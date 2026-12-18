@@ -16,6 +16,7 @@ import {
 } from "@infrastructuremap/core";
 import { Color, Group, type Object3D, OrthographicCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { createControls, DEFAULT_YAW, TILT, UNIT_PX } from "./controls.ts";
+import { exportPng } from "./export.ts";
 import { createLabelOverlay } from "./labels.ts";
 
 export interface ThreeDrawing {
@@ -26,6 +27,21 @@ export interface ThreeDrawing {
    * already; `userData.label` (a string) labels any other object.
    */
   build(map: InfraMap, theme: Theme): Object3D;
+  /**
+   * CSS px per rendered pixel (default 1), rounded to whole device pixels. The
+   * canvas is scaled up with no smoothing.
+   */
+  readonly pixelSize?: number;
+  /** Replaces the plain `renderer.render(scene, camera)`, e.g. to post-process. */
+  render?(renderer: WebGLRenderer, scene: Scene, camera: OrthographicCamera, frame: Frame): void;
+  /** Frees whatever `render` allocated. */
+  dispose?(): void;
+}
+
+export interface Frame {
+  readonly theme: Theme;
+  /** World units covered by one rendered pixel. */
+  readonly unitsPerPixel: number;
 }
 
 const CAMERA_DISTANCE = 1000;
@@ -57,19 +73,30 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
   let resetButton: HTMLButtonElement | undefined;
   let labels: ReturnType<typeof createLabelOverlay> | undefined;
   let hovered: ElementRef | null = null;
+  let theme: Theme | undefined;
 
   const emit = <E extends keyof RendererEvents>(event: E, payload: RendererEvents[E]) => {
     for (const listener of listeners[event]) listener(payload);
   };
 
-  const draw = () => {
+  /** Returns the device pixels per rendered pixel, or nothing if there is nowhere to draw. */
+  const draw = (): number | undefined => {
     const host = gl?.domElement.parentElement;
-    if (!gl || !host) return;
+    if (!gl || !host || !theme) return;
     const { clientWidth: width, clientHeight: height } = host;
     if (width === 0 || height === 0) return;
 
-    const halfWidth = width / (2 * UNIT_PX * view.zoom);
-    const halfHeight = height / (2 * UNIT_PX * view.zoom);
+    // Every rendered pixel covers the same whole number of device pixels, so the
+    // canvas may overhang its host by part of one.
+    const ratio = window.devicePixelRatio;
+    const scale = Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio));
+    const columns = Math.ceil((width * ratio) / scale);
+    const rows = Math.ceil((height * ratio) / scale);
+    const cssWidth = (columns * scale) / ratio;
+    const cssHeight = (rows * scale) / ratio;
+
+    const halfWidth = cssWidth / (2 * UNIT_PX * view.zoom);
+    const halfHeight = cssHeight / (2 * UNIT_PX * view.zoom);
     camera.left = -halfWidth;
     camera.right = halfWidth;
     camera.top = halfHeight;
@@ -84,10 +111,13 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       .add(target);
     camera.lookAt(target);
 
-    gl.setPixelRatio(window.devicePixelRatio);
-    gl.setSize(width, height, false);
-    gl.render(scene, camera);
+    gl.domElement.style.width = `${cssWidth}px`;
+    gl.domElement.style.height = `${cssHeight}px`;
+    gl.setSize(columns, rows, false);
+    if (drawing.render) drawing.render(gl, scene, camera, { theme, unitsPerPixel: (2 * halfWidth) / columns });
+    else gl.render(scene, camera);
     labels?.draw(camera, gl.domElement);
+    return scale;
   };
 
   const pick = (event: MouseEvent): ElementRef | null => {
@@ -113,7 +143,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     mount(element) {
       gl = new WebGLRenderer({ antialias: false });
       const canvas = gl.domElement;
-      canvas.style.cssText = "display:block;width:100%;height:100%";
+      canvas.style.cssText = "position:absolute;top:0;left:0;image-rendering:pixelated";
       const controls = createControls({
         canvas,
         getCamera: () => view,
@@ -132,13 +162,17 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       canvas.addEventListener("pointerleave", () => hover(null));
       resetButton = controls.resetButton;
       if (getComputedStyle(element).position === "static") element.style.position = "relative";
+      const frame = document.createElement("div");
+      frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
+      frame.append(canvas);
       labels = createLabelOverlay(element.ownerDocument, draw);
-      element.append(canvas, labels.element, resetButton);
+      element.append(frame, labels.element, resetButton);
       resizeObserver = new ResizeObserver(draw);
       resizeObserver.observe(element);
     },
 
-    update(map, viewState, theme) {
+    update(map, viewState, nextTheme) {
+      theme = nextTheme;
       disposeTree(content);
       content.clear();
       content.add(drawing.build(map, theme));
@@ -157,6 +191,14 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
 
     getCamera: () => view,
 
+    async exportPng() {
+      await labels?.ready;
+      // Drawn and copied in one task: the WebGL canvas is cleared once it reaches the screen.
+      const scale = draw();
+      if (!gl || !labels || !scale) throw new Error("exportPng: the renderer has nothing on screen");
+      return exportPng(gl.domElement, scale, labels);
+    },
+
     setCamera(next) {
       view = next;
       draw();
@@ -171,7 +213,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       resizeObserver?.disconnect();
       disposeTree(content);
       content.clear();
-      gl?.domElement.remove();
+      drawing.dispose?.();
+      gl?.domElement.parentElement?.remove();
       resetButton?.remove();
       labels?.dispose();
       labels = undefined;

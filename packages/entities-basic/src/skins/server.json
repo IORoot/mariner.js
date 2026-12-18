@@ -1,0 +1,8 @@
+{
+  "colours": { "b": "body", "a": "accent", "g": "light" },
+  "layers": [
+    ["bbbb", "bbbb", "bbbb", "aaga"],
+    ["bbbb", "bbbb", "bbbb", "bbbb"],
+    ["bbbb", "baab", "baab", "aaga"]
+  ]
+}

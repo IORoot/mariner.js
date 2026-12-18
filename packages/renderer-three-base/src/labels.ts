@@ -15,6 +15,13 @@ const FONT_URL = new URL("../fonts/departure-mono-latin-400-normal.woff2", impor
 const FAMILY = "infrastructuremap-pixel";
 const FADE = "opacity 150ms";
 
+/** A label's look, shared by the overlay and the PNG export. CSS px. */
+const FONT = `11px/14px ${FAMILY},monospace`;
+const LINE_HEIGHT = 14;
+const PADDING = { x: 4, y: 1 };
+const COLOUR = "#fff1e8";
+const BACKGROUND = "#000c";
+
 export interface Box {
   readonly left: number;
   readonly top: number;
@@ -69,6 +76,8 @@ interface Label {
   placed?: boolean;
   /** The spot it is showing in; absent while hidden. */
   spot: number | undefined;
+  /** Where it was last drawn, in CSS px from the view's top left. */
+  box?: Box;
   size?: { readonly width: number; readonly height: number };
 }
 
@@ -79,7 +88,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
 
   const face = new FontFace(FAMILY, `url("${FONT_URL}")`);
   document.fonts.add(face);
-  face.load().then(
+  const ready = face.load().then(
     () => {
       for (const label of labels) delete label.size;
       redraw();
@@ -91,13 +100,16 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
     const span = document.createElement("span");
     span.textContent = text;
     span.style.cssText =
-      "position:absolute;top:0;left:0;white-space:nowrap;padding:1px 4px;" +
-      `font:11px/14px ${FAMILY},monospace;color:#fff1e8;background:#000c`;
+      `position:absolute;top:0;left:0;white-space:nowrap;padding:${PADDING.y}px ${PADDING.x}px;` +
+      `font:${FONT};color:${COLOUR};background:${BACKGROUND}`;
     return { element: span, anchor, priority, spot: undefined };
   };
 
   return {
     element,
+
+    /** Settles once the pixel font has loaded, or failed to. */
+    ready,
 
     /** Call when the Map or its drawing changes, then `draw`. */
     update(map: InfraMap, content: Object3D) {
@@ -137,7 +149,8 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
       labels.forEach((label, index) => {
         label.spot = chosen[index];
         // A hidden label fades out in its best spot.
-        const { left, top } = candidates[index]!.spots[label.spot ?? 0]!;
+        label.box = candidates[index]!.spots[label.spot ?? 0]!;
+        const { left, top } = label.box;
         const { style } = label.element;
         style.transform = `translate(${left}px,${top}px)`;
         // No fade the first time, or a re-parse would blink every label.
@@ -145,6 +158,25 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
         style.opacity = label.spot === undefined ? "0" : "1";
         label.placed = true;
       });
+    },
+
+    /**
+     * Draws the showing labels, as of the last `draw` and without any fade, onto
+     * a context scaled to CSS px.
+     */
+    paint(context: CanvasRenderingContext2D) {
+      context.font = FONT;
+      context.textBaseline = "alphabetic";
+      // Where CSS puts the baseline: the font centred in the line box.
+      const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText("M");
+      const baseline = PADDING.y + (LINE_HEIGHT - ascent - descent) / 2 + ascent;
+      for (const { element, box, spot } of labels) {
+        if (!box || spot === undefined) continue;
+        context.fillStyle = BACKGROUND;
+        context.fillRect(box.left, box.top, box.width, box.height);
+        context.fillStyle = COLOUR;
+        context.fillText(element.textContent, box.left + PADDING.x, box.top + baseline);
+      }
     },
 
     dispose() {

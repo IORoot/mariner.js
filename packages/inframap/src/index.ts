@@ -1,5 +1,6 @@
 /** The public bundle. Plain TypeScript and Promises. */
 import { createView, parse, type Renderer, type View } from "@infrastructuremap/core";
+import { isoPixelSkins } from "@infrastructuremap/entities-basic";
 import { createIsoPixelRenderer, pico8 } from "@infrastructuremap/renderer-iso-pixel";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
 
@@ -15,7 +16,7 @@ export const render = async (source: string, element: HTMLElement): Promise<View
   try {
     const map = await parse(source);
     removeErrorBox(element);
-    renderer = createIsoPixelRenderer();
+    renderer = createIsoPixelRenderer({ skins: isoPixelSkins });
     return createView({ element, renderer, theme: pico8, map });
   } catch (error) {
     try {

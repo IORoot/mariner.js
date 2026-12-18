@@ -23,6 +23,21 @@ export interface ThreeDrawing {
    * materials in the result are disposed when it is replaced.
    */
   build(map: InfraMap, theme: Theme): Object3D;
+  /**
+   * CSS px per rendered pixel (default 1), rounded to whole device pixels. The
+   * canvas is scaled up with no smoothing.
+   */
+  readonly pixelSize?: number;
+  /** Replaces the plain `renderer.render(scene, camera)`, e.g. to post-process. */
+  render?(renderer: WebGLRenderer, scene: Scene, camera: OrthographicCamera, frame: Frame): void;
+  /** Frees whatever `render` allocated. */
+  dispose?(): void;
+}
+
+export interface Frame {
+  readonly theme: Theme;
+  /** World units covered by one rendered pixel. */
+  readonly unitsPerPixel: number;
 }
 
 /** Screen px per unit at zoom 1. */
@@ -57,6 +72,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
   let gl: WebGLRenderer | undefined;
   let resizeObserver: ResizeObserver | undefined;
   let hovered: ElementRef | null = null;
+  let theme: Theme | undefined;
 
   const emit = <E extends keyof RendererEvents>(event: E, payload: RendererEvents[E]) => {
     for (const listener of listeners[event]) listener(payload);
@@ -64,12 +80,21 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
 
   const draw = () => {
     const host = gl?.domElement.parentElement;
-    if (!gl || !host) return;
+    if (!gl || !host || !theme) return;
     const { clientWidth: width, clientHeight: height } = host;
     if (width === 0 || height === 0) return;
 
-    const halfWidth = width / (2 * UNIT_PX * view.zoom);
-    const halfHeight = height / (2 * UNIT_PX * view.zoom);
+    // Every rendered pixel covers the same whole number of device pixels, so the
+    // canvas may overhang its host by part of one.
+    const ratio = window.devicePixelRatio;
+    const scale = Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio));
+    const columns = Math.ceil((width * ratio) / scale);
+    const rows = Math.ceil((height * ratio) / scale);
+    const cssWidth = (columns * scale) / ratio;
+    const cssHeight = (rows * scale) / ratio;
+
+    const halfWidth = cssWidth / (2 * UNIT_PX * view.zoom);
+    const halfHeight = cssHeight / (2 * UNIT_PX * view.zoom);
     camera.left = -halfWidth;
     camera.right = halfWidth;
     camera.top = halfHeight;
@@ -84,9 +109,11 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       .add(target);
     camera.lookAt(target);
 
-    gl.setPixelRatio(window.devicePixelRatio);
-    gl.setSize(width, height, false);
-    gl.render(scene, camera);
+    gl.domElement.style.width = `${cssWidth}px`;
+    gl.domElement.style.height = `${cssHeight}px`;
+    gl.setSize(columns, rows, false);
+    if (drawing.render) drawing.render(gl, scene, camera, { theme, unitsPerPixel: (2 * halfWidth) / columns });
+    else gl.render(scene, camera);
   };
 
   const pick = (event: MouseEvent): ElementRef | null => {
@@ -112,16 +139,20 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     mount(element) {
       gl = new WebGLRenderer({ antialias: false });
       const canvas = gl.domElement;
-      canvas.style.cssText = "display:block;width:100%;height:100%";
+      canvas.style.cssText = "position:absolute;top:0;left:0;image-rendering:pixelated";
       canvas.addEventListener("click", (event) => emit("click", pick(event)));
       canvas.addEventListener("pointermove", (event) => hover(pick(event)));
       canvas.addEventListener("pointerleave", () => hover(null));
-      element.append(canvas);
+      const frame = document.createElement("div");
+      frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
+      frame.append(canvas);
+      element.append(frame);
       resizeObserver = new ResizeObserver(draw);
       resizeObserver.observe(element);
     },
 
-    update(map, viewState, theme) {
+    update(map, viewState, nextTheme) {
+      theme = nextTheme;
       disposeTree(content);
       content.clear();
       content.add(drawing.build(map, theme));
@@ -153,7 +184,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       resizeObserver?.disconnect();
       disposeTree(content);
       content.clear();
-      gl?.domElement.remove();
+      drawing.dispose?.();
+      gl?.domElement.parentElement?.remove();
       gl?.dispose();
       gl?.forceContextLoss();
       gl = undefined;

@@ -1,7 +1,50 @@
 import { expect, test } from "vitest";
-import { type InfraMap, type MapNode, parse, ParseError, type Position } from "../src/index.ts";
+import {
+  type InfraMap,
+  type MapNode,
+  parse,
+  ParseError,
+  type Position,
+  registerEntities,
+  UnknownEntityError,
+} from "../src/index.ts";
 import expected from "./examples/small.map.json";
 import source from "./examples/small.inframap?raw";
+
+const entity = (width: number, depth: number, height: number) => ({
+  size: { width, depth, height },
+  colourRoles: ["body"],
+});
+
+registerEntities({
+  types: {
+    server: entity(4, 4, 6),
+    ...Object.fromEntries(["cloud", "database", "cache", "region", "vpc", "subnet", "rack"].map((name) => [name, entity(4, 4, 3)])),
+  },
+});
+
+test("takes each node's size from its entity type and attaches links at the type's anchors", async () => {
+  const unknown = await parse("tower a").catch((thrown: unknown) => thrown);
+  expect(unknown).toBeInstanceOf(UnknownEntityError);
+  expect(unknown).toMatchObject({ _tag: "UnknownEntityError", entityType: "tower" });
+  // Packs can arrive at any time.
+  registerEntities({
+    types: {
+      tower: { ...entity(2, 6, 9), anchors: [{ side: "front", offset: 0 }] },
+    },
+  });
+
+  const { nodes, links } = await parse("tower a\ntower b\na --> b");
+
+  expect(nodes.map((node) => node.size)).toEqual([
+    { width: 2, depth: 6, height: 9 },
+    { width: 2, depth: 6, height: 9 },
+  ]);
+  const path = links[0]!.path;
+  for (const [end, node] of [[path[0]!, nodes[0]!], [path.at(-1)!, nodes[1]!]] as const) {
+    expect(end).toEqual({ x: node.position.x, y: node.position.y + 6, z: 0 });
+  }
+});
 
 test("parses a small diagram into a laid-out Map", async () => {
   expect(await parse(source)).toEqual(expected);
@@ -153,6 +196,7 @@ test.each([
   ["server a\na-->a [width: 2]", 2, 8, 'Unknown link attribute "width"'],
   ["vpc a {\n  vpc b {\n  }", 1, 7, 'Missing "}"'],
   ["server a\n}", 2, 1, 'Unexpected "}"'],
+  ["server a\n  sevrer b", 2, 3, 'Unknown entity type "sevrer"'],
   ["server a\nvpc v {\n  server b [right-of: a]\n}", 3, 23, '"a" is not in the same container as "b"'],
   ["server a [below: b]\nserver b [above: a]", 1, 18, 'Placement of "a" goes round in a circle'],
   ["server a [right-of: nope]", 1, 21, 'Unknown placement target "nope"'],
@@ -161,5 +205,5 @@ test.each([
 ])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);
-  expect(error).toMatchObject({ _tag: "ParseError", line, column, message: `${line}:${column}: ${message}` });
+  expect(error).toMatchObject({ line, column, message: `${line}:${column}: ${message}` });
 });

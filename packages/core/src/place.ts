@@ -117,12 +117,12 @@ const autoCorner = (corners: readonly Offset[]): Offset => ({
 
 /**
  * Turns automatic positions (`corners`, in diagram coordinates, of every
- * entity) into final boxes. `footprint` is an entity's size.
+ * entity) into final boxes. `sizeOf` gives each node's size as an entity.
  */
 export const place = (
   nodes: readonly NodeStatement[],
   corners: ReadonlyMap<string, Offset>,
-  footprint: Size,
+  sizeOf: ReadonlyMap<string, Size>,
 ): Map<string, Pick<MapNode, "position" | "size">> => {
   const childrenOf = new Map<string | undefined, NodeStatement[]>();
   for (const node of nodes) childrenOf.set(node.parent, [...(childrenOf.get(node.parent) ?? []), node]);
@@ -148,7 +148,7 @@ export const place = (
       return {
         id: text,
         placement,
-        size: inner?.size ?? footprint,
+        size: inner?.size ?? sizeOf.get(text)!,
         auto: { x: corner.x - origin.x + (inner?.shift.x ?? 0), y: corner.y - origin.y + (inner?.shift.y ?? 0) },
       };
     });
@@ -156,7 +156,7 @@ export const place = (
     const rects = arrange(children, id === undefined ? -Infinity : PLATFORM.padding);
     if (id === undefined) {
       const none = { x: 0, y: 0 };
-      contents.set("", { size: footprint, shift: none, rects });
+      contents.set("", { size: { width: 0, depth: 0, height: 0 }, shift: none, rects });
       return contents.get("")!;
     }
 
@@ -192,7 +192,7 @@ export const place = (
         z: origin.z + PLATFORM.height + (placement.z ?? 0),
       };
       positions.set(id, position);
-      return [id, { position, size: contents.get(id)?.size ?? footprint }];
+      return [id, { position, size: contents.get(id)?.size ?? sizeOf.get(id)! }];
     }),
   );
 };

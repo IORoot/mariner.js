@@ -134,6 +134,16 @@ const drape = (points: readonly Point[], platforms: readonly MapNode[]): Positio
   );
 };
 
+/** A node raised above what the cable lies on is reached by climbing at its edge. */
+const reach = (path: Position[], from: MapNode, to: MapNode): Position[] => {
+  const [first, last] = [path[0]!, path.at(-1)!];
+  return corners([
+    ...(from.position.z > first.z ? [{ ...first, z: from.position.z }] : []),
+    ...path,
+    ...(to.position.z > last.z ? [{ ...last, z: to.position.z }] : []),
+  ]);
+};
+
 /** One path per link, in order. */
 export const route = (
   nodes: readonly MapNode[],
@@ -238,7 +248,7 @@ export const route = (
         cells.slice(1).forEach((next, index) => used.add(segment(cells[index]!, next)));
         const start = starting.get(first)!;
         const between = cells.map((c) => ({ x: (c % columns) + left, y: Math.floor(c / columns) + top }));
-        return drape([start, ...between, goal], platforms);
+        return reach(drape([start, ...between, goal], platforms), source, target);
       }
 
       const [x, y] = [(cell % columns) + left, Math.floor(cell / columns) + top];
@@ -265,6 +275,6 @@ export const route = (
 
     // Walled in (only possible once nodes can be placed by hand): one bend, through whatever is there.
     const [start, end] = [starts[0]!, goals[0]!];
-    return drape([start, { x: end.x, y: start.y }, end], platforms);
+    return reach(drape([start, { x: end.x, y: start.y }, end], platforms), source, target);
   });
 };

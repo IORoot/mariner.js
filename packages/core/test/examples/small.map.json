@@ -4,7 +4,7 @@
     {
       "id": "internet",
       "type": "cloud",
-      "position": { "x": 2, "y": 6, "z": 0 },
+      "position": { "x": 2, "y": 6, "z": 2 },
       "size": { "width": 4, "depth": 4, "height": 3 }
     },
     {
@@ -12,14 +12,14 @@
       "type": "region",
       "label": "EU West",
       "position": { "x": 16, "y": 2, "z": 0 },
-      "size": { "width": 47, "depth": 11, "height": 1 }
+      "size": { "width": 46, "depth": 11, "height": 1 }
     },
     {
       "id": "main",
       "type": "vpc",
       "parent": "eu",
       "position": { "x": 17, "y": 3, "z": 1 },
-      "size": { "width": 45, "depth": 9, "height": 1 }
+      "size": { "width": 44, "depth": 9, "height": 1 }
     },
     {
       "id": "web1",
@@ -34,7 +34,7 @@
       "type": "subnet",
       "parent": "main",
       "position": { "x": 43, "y": 4, "z": 2 },
-      "size": { "width": 18, "depth": 7, "height": 1 }
+      "size": { "width": 17, "depth": 7, "height": 1 }
     },
     {
       "id": "db",
@@ -48,7 +48,7 @@
       "id": "redis",
       "type": "cache",
       "parent": "data",
-      "position": { "x": 56, "y": 6, "z": 3 },
+      "position": { "x": 55, "y": 6, "z": 3 },
       "size": { "width": 4, "depth": 4, "height": 3 }
     },
     {
@@ -56,7 +56,7 @@
       "type": "server",
       "label": "API",
       "parent": "main",
-      "position": { "x": 30, "y": 6, "z": 2 },
+      "position": { "x": 25, "y": 6, "z": 2 },
       "size": { "width": 4, "depth": 4, "height": 6 }
     }
   ],
@@ -69,6 +69,7 @@
       "arrows": "forward",
       "label": "HTTPS",
       "path": [
+        { "x": 6, "y": 8, "z": 2 },
         { "x": 6, "y": 8, "z": 0 },
         { "x": 16, "y": 8, "z": 0 },
         { "x": 16, "y": 8, "z": 1 },
@@ -85,7 +86,7 @@
       "arrows": "both",
       "path": [
         { "x": 22, "y": 8, "z": 2 },
-        { "x": 30, "y": 8, "z": 2 }
+        { "x": 25, "y": 8, "z": 2 }
       ]
     },
     {
@@ -97,7 +98,7 @@
       "label": "5432",
       "color": "red",
       "path": [
-        { "x": 34, "y": 8, "z": 2 },
+        { "x": 29, "y": 8, "z": 2 },
         { "x": 42, "y": 8, "z": 2 },
         { "x": 42, "y": 7, "z": 2 },
         { "x": 43, "y": 7, "z": 2 },
@@ -112,14 +113,14 @@
       "style": "dashed",
       "arrows": "forward",
       "path": [
-        { "x": 34, "y": 8, "z": 2 },
-        { "x": 35, "y": 8, "z": 2 },
-        { "x": 35, "y": 10, "z": 2 },
+        { "x": 29, "y": 8, "z": 2 },
+        { "x": 30, "y": 8, "z": 2 },
+        { "x": 30, "y": 10, "z": 2 },
         { "x": 43, "y": 10, "z": 2 },
         { "x": 43, "y": 10, "z": 3 },
-        { "x": 55, "y": 10, "z": 3 },
-        { "x": 55, "y": 8, "z": 3 },
-        { "x": 56, "y": 8, "z": 3 }
+        { "x": 54, "y": 10, "z": 3 },
+        { "x": 54, "y": 8, "z": 3 },
+        { "x": 55, "y": 8, "z": 3 }
       ]
     },
     {
@@ -131,9 +132,9 @@
       "label": "replica [a]",
       "path": [
         { "x": 48, "y": 7, "z": 3 },
-        { "x": 55, "y": 7, "z": 3 },
-        { "x": 55, "y": 8, "z": 3 },
-        { "x": 56, "y": 8, "z": 3 }
+        { "x": 54, "y": 7, "z": 3 },
+        { "x": 54, "y": 8, "z": 3 },
+        { "x": 55, "y": 8, "z": 3 }
       ]
     }
   ]

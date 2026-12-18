@@ -16,6 +16,7 @@ import {
 } from "@infrastructuremap/core";
 import { Color, Group, type Object3D, OrthographicCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { createControls, DEFAULT_YAW, TILT, UNIT_PX } from "./controls.ts";
+import { exportPng } from "./export.ts";
 import { createLabelOverlay } from "./labels.ts";
 
 export interface ThreeDrawing {
@@ -78,7 +79,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     for (const listener of listeners[event]) listener(payload);
   };
 
-  const draw = () => {
+  /** Returns the device pixels per rendered pixel, or nothing if there is nowhere to draw. */
+  const draw = (): number | undefined => {
     const host = gl?.domElement.parentElement;
     if (!gl || !host || !theme) return;
     const { clientWidth: width, clientHeight: height } = host;
@@ -115,6 +117,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     if (drawing.render) drawing.render(gl, scene, camera, { theme, unitsPerPixel: (2 * halfWidth) / columns });
     else gl.render(scene, camera);
     labels?.draw(camera, gl.domElement);
+    return scale;
   };
 
   const pick = (event: MouseEvent): ElementRef | null => {
@@ -187,6 +190,14 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     },
 
     getCamera: () => view,
+
+    async exportPng() {
+      await labels?.ready;
+      // Drawn and copied in one task: the WebGL canvas is cleared once it reaches the screen.
+      const scale = draw();
+      if (!gl || !labels || !scale) throw new Error("exportPng: the renderer has nothing on screen");
+      return exportPng(gl.domElement, scale, labels);
+    },
 
     setCamera(next) {
       view = next;

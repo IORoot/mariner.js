@@ -74,7 +74,16 @@ test("routes cables at right angles, node to node, around entities and over plat
   const links = ids.flatMap((id, n) => [`${id} --> n${(n + 1) % 12}`, `${id} --- n${(n * 5 + 3) % 12}`]);
   // Links that end on a platform: from outside, from a sibling, and from and to its own contents.
   links.push("n0 --> n0", "n0 --> rack", "rack --> zone", "zone --> n5", "n5 --> zone", "n11 --> vpc");
-  const server = (id: string) => `server ${id}`;
+  // Some are moved by hand, so cables are routed to where they end up.
+  const hand: Record<string, string> = {
+    n1: "[z: 2]",
+    n2: "[nudge: -3,12]",
+    n4: "[below: n3]",
+    n6: "[right-of: n5]",
+    n7: "[nudge: 6,-3]",
+    n9: "[at: 1,1]",
+  };
+  const server = (id: string) => `server ${id} ${hand[id] ?? ""}`;
   const map = await parse(
     [
       ...ids.slice(0, 3).map(server),
@@ -116,6 +125,8 @@ test("routes cables at right angles, node to node, around entities and over plat
     for (const [end, id] of [[points[0]!, link.from], [points.at(-1)!, link.to]] as const) {
       const node = byId.get(id)!;
       expect(covers(node, end) && !covers(node, end, 1)).toBe(true);
+      // The cable reaches a raised node by climbing to it.
+      if (entities.includes(node)) expect(end.z).toBe(node.position.z);
     }
     // Only the two end points may touch an entity (a leg boundary repeats a point, never an end).
     const [first, last] = [points[0]!, points.at(-1)!];
@@ -132,6 +143,53 @@ test("routes cables at right angles, node to node, around entities and over plat
   expect([climb[0], climb.at(-1)]).toEqual([0, 1]);
 });
 
+test("places nodes by hand: at, beside another node, nudged and raised", async () => {
+  const source = (hand: (attributes: string) => string) =>
+    [
+      `server a ${hand("[at: 20,30]")}`,
+      `server right ${hand("[right-of: a]")}`,
+      `server left ${hand("[left-of: a, gap: 3]")}`,
+      `server below ${hand("[below: right, gap: 0]")}`,
+      `server above ${hand("[above: a, z: 2]")}`,
+      `region r ${hand("[at: 50,0]")} {`,
+      `  server p ${hand("[at: 1,1]")}`,
+      `  server q ${hand("[at: 9,1]")}`,
+      "  server auto",
+      "}",
+      "server shifted",
+    ].join("\n");
+  const nodesOf = async (text: string) => new Map((await parse(text)).nodes.map((node) => [node.id, node]));
+  const nodes = await nodesOf(source((attributes) => attributes));
+  const at = (id: string) => nodes.get(id)!.position;
+
+  expect(at("a")).toEqual({ x: 20, y: 30, z: 0 });
+  // Footprints are 4x4 and the default gap is 2. +x is "right" and +y "below" in the default view.
+  expect(at("right")).toEqual({ x: 26, y: 30, z: 0 });
+  expect(at("left")).toEqual({ x: 13, y: 30, z: 0 });
+  expect(at("below")).toEqual({ x: 26, y: 34, z: 0 });
+  expect(at("above")).toEqual({ x: 20, y: 24, z: 2 });
+  // `at` counts from the parent's corner, and the parent grows to hold its contents.
+  expect(at("r")).toEqual({ x: 50, y: 0, z: 0 });
+  expect(at("p")).toEqual({ x: 51, y: 1, z: 1 });
+  expect(at("q")).toEqual({ x: 59, y: 1, z: 1 });
+  expect(nodes.get("r")!.size.width).toBe(14);
+
+  // Nudge and z shift a node from wherever automatic layout had put it.
+  const plain = "region r {\n  server a\n}\nserver b";
+  const before = await nodesOf(plain);
+  const after = await nodesOf(plain.replace("server a", "server a [nudge: 3,-2]").replace("server b", "server b [z: 4]"));
+  const [from, to] = [before.get("a")!.position, after.get("a")!.position];
+  expect(to).toEqual({ x: from.x + 3, y: from.y - 2, z: from.z });
+  expect(after.get("b")!.position).toEqual({ ...before.get("b")!.position, z: 4 });
+
+  // Automatic layout works around a pinned node, even one dropped on an automatic node's spot.
+  const spot = before.get("b")!.position;
+  const around = await nodesOf(`${plain}\nserver pin [at: ${spot.x},${spot.y}]`);
+  expect(around.get("pin")!.position).toEqual(spot);
+  const [b, pin] = [around.get("b")!.position, around.get("pin")!.position];
+  expect(Math.max(Math.abs(b.x - pin.x), Math.abs(b.y - pin.y))).toBeGreaterThanOrEqual(6);
+});
+
 test.each([
   ['server web1 "Web"\n  server web1\n', 2, 10, 'Duplicate id "web1"'],
   ["server a\na --> nope", 2, 7, 'Unknown link target "nope"'],
@@ -139,6 +197,11 @@ test.each([
   ["vpc a {\n  vpc b {\n  }", 1, 7, 'Missing "}"'],
   ["server a\n}", 2, 1, 'Unexpected "}"'],
   ["server a\n  sevrer b", 2, 3, 'Unknown entity type "sevrer"'],
+  ["server a\nvpc v {\n  server b [right-of: a]\n}", 3, 23, '"a" is not in the same container as "b"'],
+  ["server a [below: b]\nserver b [above: a]", 1, 18, 'Placement of "a" goes round in a circle'],
+  ["server a [right-of: nope]", 1, 21, 'Unknown placement target "nope"'],
+  ["server a [at: 1,2, nudge: 1,0]", 1, 20, '"nudge" cannot be combined with "at"'],
+  ["server a [at: 1]", 1, 15, 'Expected "at: x,y" in whole units'],
 ])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);

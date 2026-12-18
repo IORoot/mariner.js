@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { EntityRegistry, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
-import type { Document, LinkOperator, LinkStatement, NodeStatement, Token } from "./syntax.ts";
+import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
 // A word stops before `--` and `-.`, so that `a-->b` needs no spaces.
@@ -36,6 +36,105 @@ const unquote = ({ text, start, end }: Lexeme, fail: Fail): Token => {
   return { text: text.slice(1, -1), start, end };
 };
 
+/**
+ * `[key: value, flag, ...]`, starting at the "[". A value may hold commas
+ * (`at: 1,2`): only a comma followed by a word starts the next attribute.
+ */
+const parseAttributes = (source: string, lexemes: readonly Lexeme[], fail: Fail) => {
+  const close = lexemes.findIndex((lexeme) => lexeme.text === "]");
+  if (close < 0) fail('Missing "]"', lexemes.at(-1)!.end);
+  const inside = lexemes.slice(1, close);
+  const groups: Lexeme[][] = [[]];
+  inside.forEach((lexeme, index) => {
+    if (lexeme.text === "," && inside[index + 1]?.kind === "word") groups.push([]);
+    else groups.at(-1)!.push(lexeme);
+  });
+
+  const attributes = groups.map(([key, colon, ...value]): Attribute => {
+    if (!key || key.kind !== "word") fail("Expected an attribute name", (key ?? lexemes[close]!).start);
+    if (!colon) return { key: token(key!) };
+    const [first, last] = [value[0], value.at(-1)];
+    if (colon.text !== ":" || !first) fail(`Expected "${key!.text}: <value>"`, key!.end);
+    return {
+      key: token(key!),
+      value: { text: source.slice(first!.start, last!.end), start: first!.start, end: last!.end },
+    };
+  });
+  return { attributes, rest: lexemes.slice(close + 1) };
+};
+
+const SIDES: readonly string[] = ["right-of", "left-of", "above", "below"] satisfies Side[];
+/** Units between two nodes placed beside each other: room for a cable. */
+const DEFAULT_GAP = 2;
+
+const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement => {
+  const placement: { -readonly [K in keyof Placement]: Placement[K] } = {};
+  const seen = new Set<string>();
+  let gap: { key: Token; units: number } | undefined;
+
+  /** `count` whole numbers separated by commas. */
+  const units = ({ key, value }: Attribute, count: 1 | 2, shape: string): number[] => {
+    const parts = value?.text.split(",").map((part) => part.trim()) ?? [];
+    if (parts.length !== count || !parts.every((part) => /^-?\d+$/.test(part))) {
+      fail(`Expected "${key.text}: ${shape}" in whole units`, value?.start ?? key.end);
+    }
+    return parts.map(Number);
+  };
+  const distance = (attribute: Attribute) => {
+    const [n] = units(attribute, 1, "n");
+    if (n! < 0) fail(`"${attribute.key.text}" cannot be negative`, attribute.value!.start);
+    return n!;
+  };
+  /** A node's spot is decided by one of `at`, a side or `nudge`. */
+  const only = ({ text, start }: Token) => {
+    const other = placement.at ? "at" : placement.nudge ? "nudge" : placement.beside?.side;
+    if (other) fail(`"${text}" cannot be combined with "${other}"`, start);
+  };
+
+  for (const attribute of attributes) {
+    const { key, value } = attribute;
+    if (seen.has(key.text)) fail(`Duplicate attribute "${key.text}"`, key.start);
+    seen.add(key.text);
+
+    if (key.text === "at" || key.text === "nudge") {
+      only(key);
+      const [x, y] = units(attribute, 2, key.text === "at" ? "x,y" : "dx,dy");
+      placement[key.text] = { x: x!, y: y! };
+    } else if (SIDES.includes(key.text)) {
+      only(key);
+      if (!value || !/^[A-Za-z_][\w-]*$/.test(value.text)) fail(`Expected "${key.text}: <id>"`, value?.start ?? key.end);
+      placement.beside = { side: key.text as Side, target: value!, gap: DEFAULT_GAP };
+    } else if (key.text === "gap") gap = { key, units: distance(attribute) };
+    else if (key.text === "z") placement.z = distance(attribute);
+    else fail(`Unknown node attribute "${key.text}"`, key.start);
+  }
+
+  if (gap) {
+    if (!placement.beside) fail('"gap" needs "right-of", "left-of", "above" or "below"', gap.key.start);
+    placement.beside = { ...placement.beside!, gap: gap.units };
+  }
+  return placement;
+};
+
+/** Relative placement must name a sibling, and the chain of them must end. */
+const checkPlacements = (nodes: readonly NodeStatement[], fails: ReadonlyMap<string, Fail>) => {
+  const byId = new Map(nodes.map((node) => [node.id.text, node]));
+  for (const { id, parent, placement } of nodes) {
+    if (!placement.beside) continue;
+    const { target } = placement.beside;
+    const fail = fails.get(id.text)!;
+    const other = byId.get(target.text);
+    if (!other) fail(`Unknown placement target "${target.text}"`, target.start);
+    if (other!.parent !== parent) fail(`"${target.text}" is not in the same container as "${id.text}"`, target.start);
+    const walked = new Set<string>();
+    for (let at = other; at?.placement.beside && !walked.has(at.id.text); at = byId.get(at.placement.beside.target.text)) {
+      walked.add(at.id.text);
+      if (at.placement.beside.target.text === id.text) fail(`Placement of "${id.text}" goes round in a circle`, target.start);
+    }
+    if (target.text === id.text) fail(`Placement of "${id.text}" goes round in a circle`, target.start);
+  }
+};
+
 /** `<from> <operator> <to> [: label] [[color: value]]` */
 const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): LinkStatement => {
   const [from, operator, to, ...rest] = lexemes as [Lexeme, Lexeme, ...Lexeme[]];
@@ -60,18 +159,18 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
   }
 
   let color: Token | undefined;
-  if (rest[next]?.text === "[") {
-    const close = rest.findIndex((lexeme, index) => index > next && lexeme.text === "]");
-    if (close < 0) fail('Missing "]"', rest.at(-1)!.end);
-    const [name, colon, first] = rest.slice(next + 1, close);
-    if (!name || name.text !== "color") fail(`Unknown link attribute "${name?.text ?? "]"}"`, (name ?? rest[close]!).start);
-    if (colon?.text !== ":" || !first) fail('Expected "color: <name or hex>"', name!.end);
-    const value = { text: source.slice(first!.start, rest[close - 1]!.end), start: first!.start, end: rest[close - 1]!.end };
-    if (!/^#?[\w-]+$/.test(value.text)) fail(`Invalid color "${value.text}"`, value.start);
-    color = value;
-    next = close + 1;
+  let left = rest.slice(next);
+  if (left[0]?.text === "[") {
+    const parsed = parseAttributes(source, left, fail);
+    for (const { key, value } of parsed.attributes) {
+      if (key.text !== "color") fail(`Unknown link attribute "${key.text}"`, key.start);
+      if (!value) fail('Expected "color: <name or hex>"', key.end);
+      if (!/^#?[\w-]+$/.test(value!.text)) fail(`Invalid color "${value!.text}"`, value!.start);
+      color = value;
+    }
+    left = parsed.rest;
   }
-  if (rest[next]) fail(`Unexpected "${rest[next]!.text}"`, rest[next]!.start);
+  if (left[0]) fail(`Unexpected "${left[0].text}"`, left[0].start);
 
   return {
     from: token(from),
@@ -90,6 +189,8 @@ const parseStatements = (source: string, registry: Registry): Document => {
   const targets: { id: Token; fail: Fail }[] = [];
   // The containers whose braces are still open, innermost last.
   const open: { id: string; unclosed: () => never }[] = [];
+  // Where to report each node's mistakes once every node is known.
+  const fails = new Map<string, Fail>();
   let lineStart = 0;
 
   source.split("\n").forEach((line, index) => {
@@ -116,17 +217,21 @@ const parseStatements = (source: string, registry: Registry): Document => {
         ids.add(id.text);
 
         const brace = lexemes.at(-1)!.text === "{" ? lexemes.at(-1) : undefined;
-        const [, , label, extra] = brace ? lexemes.slice(0, -1) : lexemes;
-        if (label && label.kind !== "string") fail(`Unexpected "${label.text}"`, label.start);
-        if (label && (label.text.length < 2 || !label.text.endsWith('"'))) fail("Unterminated label", label.start);
-        if (extra) fail(`Unexpected "${extra.text}"`, extra.start);
+        let left = (brace ? lexemes.slice(0, -1) : lexemes).slice(2);
+        const label = left[0]?.kind === "string" ? unquote(left[0], fail) : undefined;
+        if (label) left = left.slice(1);
+        let attributes: readonly Attribute[] = [];
+        if (left[0]?.text === "[") ({ attributes, rest: left } = parseAttributes(source, left, fail));
+        if (left[0]) fail(`Unexpected "${left[0].text}"`, left[0].start);
 
-        nodes.push({
-          type,
-          id,
-          ...(label && { label: { text: label.text.slice(1, -1), start: label.start, end: label.end } }),
-          ...(open.length > 0 && { parent: open.at(-1)!.id }),
-        });
+        const parent = open.at(-1)?.id;
+        const placement = parsePlacement(attributes, fail);
+        // `at` counts from a container's corner, so inside one it can't lie outside it.
+        if (parent !== undefined && placement.at && (placement.at.x < 0 || placement.at.y < 0)) {
+          fail('"at" cannot be negative inside a container', attributes.find((a) => a.key.text === "at")!.value!.start);
+        }
+        fails.set(id.text, fail);
+        nodes.push({ type, id, ...(label && { label }), ...(parent !== undefined && { parent }), attributes, placement });
         if (brace) open.push({ id: id.text, unclosed: () => fail('Missing "}"', brace.start) });
       }
     }
@@ -137,6 +242,8 @@ const parseStatements = (source: string, registry: Registry): Document => {
   for (const { id, fail } of targets) {
     if (!ids.has(id.text)) fail(`Unknown link target "${id.text}"`, id.start);
   }
+
+  checkPlacements(nodes, fails);
 
   return { nodes, links };
 };

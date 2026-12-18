@@ -1,11 +1,9 @@
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { Registry } from "./entities.ts";
 import type { InfraMap, MapLink, MapNode } from "./map.ts";
+import { place } from "./place.ts";
 import { route } from "./route.ts";
 import type { Document, LinkOperator, NodeStatement } from "./syntax.ts";
-
-/** A container's platform is this thick, and reaches this far beyond its children. */
-const PLATFORM = { height: 1, padding: 1 };
 
 const LINK_KINDS: Record<LinkOperator, Pick<MapLink, "style" | "arrows">> = {
   "-->": { style: "solid", arrows: "forward" },
@@ -36,27 +34,12 @@ const FLAT_OPTIONS = { ...OPTIONS, "elk.layered.considerModelOrder.strategy": "N
 /** elk doesn't hand spacing down to a container's contents, so each one gets it all again. */
 const CONTAINER_OPTIONS = { ...OPTIONS, "elk.padding": "[top=1,left=1,bottom=1,right=1]" };
 
-type Box = Pick<MapNode, "position" | "size">;
-
-/** The platform that fits its children, `z` units up. */
-const platform = (children: readonly Box[], z: number): Box => {
-  const x = Math.min(...children.map((c) => c.position.x)) - PLATFORM.padding;
-  const y = Math.min(...children.map((c) => c.position.y)) - PLATFORM.padding;
-  return {
-    position: { x, y, z },
-    size: {
-      width: Math.max(...children.map((c) => c.position.x + c.size.width)) + PLATFORM.padding - x,
-      depth: Math.max(...children.map((c) => c.position.y + c.size.depth)) + PLATFORM.padding - y,
-      height: PLATFORM.height,
-    },
-  };
-};
-
 /**
  * Where elkjs puts each entity (a node with nothing in it), snapped to whole
- * units. Containers are then sized from their contents rather than taken from elk.
+ * units, then moved as the Source says. Containers are sized from their contents
+ * rather than taken from elk.
  */
-const place = async ({ nodes, links }: Document, registry: Registry): Promise<MapNode[]> => {
+const placeNodes = async ({ nodes, links }: Document, registry: Registry): Promise<MapNode[]> => {
   // The parser has already rejected types that aren't registered.
   const sizeOf = new Map(nodes.map(({ id, type }) => [id.text, registry.type(type.text)!.size]));
   const childrenOf = new Map<string | undefined, NodeStatement[]>();
@@ -88,19 +71,7 @@ const place = async ({ nodes, links }: Document, registry: Registry): Promise<Ma
   };
   visit(graph, 0, 0);
 
-  // Source order lists a container before its contents: levels go down it, sizes come back up.
-  const levels = new Map<string, number>();
-  for (const { id, parent } of nodes) levels.set(id.text, parent === undefined ? 0 : levels.get(parent)! + PLATFORM.height);
-  const boxes = new Map<string, Box>();
-  for (const { id } of [...nodes].reverse()) {
-    const [z, children] = [levels.get(id.text)!, childrenOf.get(id.text)];
-    boxes.set(
-      id.text,
-      children
-        ? platform(children.map((child) => boxes.get(child.id.text)!), z)
-        : { position: { ...corners.get(id.text)!, z }, size: sizeOf.get(id.text)! },
-    );
-  }
+  const boxes = place(nodes, corners, sizeOf);
 
   return nodes.map(({ id, type, label, parent }) => ({
     id: id.text,
@@ -113,9 +84,9 @@ const place = async ({ nodes, links }: Document, registry: Registry): Promise<Ma
 
 /** Places the nodes, then routes the links between them. */
 export const layout = async (document: Document, registry: Registry): Promise<InfraMap> => {
-  const nodes = await place(document, registry);
+  const nodes = await placeNodes(document, registry);
 
-  // elk's own edge routes don't survive snapping (or later manual placement), so ours replace them.
+  // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
     nodes,
     document.links.map(({ from, to }) => ({ from: from.text, to: to.text })),

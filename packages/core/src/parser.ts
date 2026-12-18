@@ -87,6 +87,8 @@ const parseStatements = (source: string): Document => {
   const ids = new Set<string>();
   // Links may name nodes declared further down, so targets are checked at the end.
   const targets: { id: Token; fail: Fail }[] = [];
+  // The containers whose braces are still open, innermost last.
+  const open: { id: string; unclosed: () => never }[] = [];
   let lineStart = 0;
 
   source.split("\n").forEach((line, index) => {
@@ -95,9 +97,12 @@ const parseStatements = (source: string): Document => {
       throw new ParseError(message, index + 1, at - start + 1);
     };
     const lexemes = tokenizeLine(line, lineStart);
-    const [type, id, label, extra] = lexemes;
+    const [type, id] = lexemes;
 
-    if (id?.kind === "operator") {
+    if (type?.text === "}") {
+      if (id) fail(`Unexpected "${id.text}"`, id.start);
+      if (!open.pop()) fail('Unexpected "}"', type.start);
+    } else if (id?.kind === "operator") {
       const link = parseLink(source, lexemes, fail);
       links.push(link);
       targets.push({ id: link.from, fail }, { id: link.to, fail });
@@ -108,6 +113,8 @@ const parseStatements = (source: string): Document => {
         if (ids.has(id.text)) fail(`Duplicate id "${id.text}"`, id.start);
         ids.add(id.text);
 
+        const brace = lexemes.at(-1)!.text === "{" ? lexemes.at(-1) : undefined;
+        const [, , label, extra] = brace ? lexemes.slice(0, -1) : lexemes;
         if (label && label.kind !== "string") fail(`Unexpected "${label.text}"`, label.start);
         if (label && (label.text.length < 2 || !label.text.endsWith('"'))) fail("Unterminated label", label.start);
         if (extra) fail(`Unexpected "${extra.text}"`, extra.start);
@@ -116,12 +123,15 @@ const parseStatements = (source: string): Document => {
           type,
           id,
           ...(label && { label: { text: label.text.slice(1, -1), start: label.start, end: label.end } }),
+          ...(open.length > 0 && { parent: open.at(-1)!.id }),
         });
+        if (brace) open.push({ id: id.text, unclosed: () => fail('Missing "}"', brace.start) });
       }
     }
     lineStart += line.length + 1;
   });
 
+  open.at(-1)?.unclosed();
   for (const { id, fail } of targets) {
     if (!ids.has(id.text)) fail(`Unknown link target "${id.text}"`, id.start);
   }

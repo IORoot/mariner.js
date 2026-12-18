@@ -144,7 +144,7 @@ Collapse and expand state lives in the shared view state, so every renderer beha
 
 ### 6.2 `renderer-three-base` (shared by Three.js renderers)
 - **Camera controls:** an orthographic camera at a fixed isometric tilt (about 35.26°) with free spin around the vertical axis. Pan and zoom work with mouse, trackpad and touch. A reset button returns to the default 45° view. A tilt range is optional, locked by default.
-- **Label overlay:** a crisp layer at full screen resolution with a pixel-style font. Labels follow their node and fade out when crowded.
+- **Label overlay:** a crisp layer at full screen resolution with a pixel-style font. Labels follow their node and fade out when crowded. A node without a label shows its id. The font is **Departure Mono** (SIL OFL 1.1) at 11 px, Latin subset, bundled in the package with its licence; no CDN.
 - Picking (click and hover detection) and PNG export.
 - The performance meter (§11).
 
@@ -281,7 +281,6 @@ A toggleable overlay (key `P`) in `renderer-three-base`. It is on by default in 
 ## 16. Open Questions
 
 - **Distribution:** npm and ESM output, the CDN script tag, and loading Three.js and elkjs only when needed. Deferred ("not yet").
-- The exact pixel font for labels.
 - Default spacing between nodes, and default `gap` values.
 
 ## 17. Next Steps

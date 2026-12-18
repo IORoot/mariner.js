@@ -9,11 +9,18 @@ const DELAY_MS = 150;
 const EXAMPLE = `%% Nodes: <type> <id> ["label"]
 %% Links: <id> --> <id> [: label] [[color: red]]
 %%        also <-->  ---  -.->  ==>
+%%        { } nests nodes to any depth
 cloud internet "Internet"
-server web1 "Web"
-server api "API"
-database db "Postgres"
-cache redis
+region eu "EU West" {
+  vpc main {
+    server web1 "Web"
+    server api "API"
+    subnet data {
+      database db "Postgres"
+      cache redis
+    }
+  }
+}
 
 internet --> web1 : HTTPS
 web1 <--> api

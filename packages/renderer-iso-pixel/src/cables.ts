@@ -1,4 +1,4 @@
-/** Links as voxel cables lying on the ground plane. */
+/** Links as voxel cables lying on the ground and on platforms, climbing between them. */
 import type { MapLink, Position, Theme } from "@infrastructuremap/core";
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, Object3D } from "three";
 
@@ -31,9 +31,10 @@ const paletteColour = ({ palette }: Theme, colour = DEFAULT_COLOUR): string => {
 
 interface Leg {
   readonly from: Position;
-  /** Unit direction along the ground. */
+  /** Unit direction: one of these is non-zero. */
   readonly dx: number;
   readonly dy: number;
+  readonly dz: number;
   readonly length: number;
 }
 
@@ -44,7 +45,8 @@ const legs = (path: readonly Position[]): Leg[] =>
       from,
       dx: Math.sign(to.x - from.x),
       dy: Math.sign(to.y - from.y),
-      length: Math.abs(to.x - from.x) + Math.abs(to.y - from.y),
+      dz: Math.sign(to.z - from.z),
+      length: Math.abs(to.x - from.x) + Math.abs(to.y - from.y) + Math.abs(to.z - from.z),
     };
   });
 
@@ -56,7 +58,7 @@ const along = (path: Leg[], distance: number) => {
     if (left <= leg.length) break;
     left -= leg.length;
   }
-  return { x: leg.from.x + leg.dx * left, y: leg.from.y + leg.dy * left, z: leg.from.z };
+  return { x: leg.from.x + leg.dx * left, y: leg.from.y + leg.dy * left, z: leg.from.z + leg.dz * left };
 };
 
 export const cable = ({ id, style, arrows, color, label, path }: MapLink, theme: Theme): Object3D => {
@@ -75,10 +77,12 @@ export const cable = ({ id, style, arrows, color, label, path }: MapLink, theme:
   };
 
   /** The stretch of one leg between two distances along it, overlapping half a width so corners close. */
-  const run = ({ from, dx, dy }: Leg, start: number, end: number, overlap: number) => {
+  const run = ({ from, dx, dy, dz }: Leg, start: number, end: number, overlap: number) => {
     const middle = (start + end) / 2;
     const length = end - start + overlap;
-    voxel(from.x + dx * middle, from.y + dy * middle, from.z, dx ? length : width, width, dy ? length : width);
+    // voxel() rests a box on z, so a vertical stretch is placed by its bottom.
+    const z = dz ? from.z + dz * middle - (end - start) / 2 : from.z;
+    voxel(from.x + dx * middle, from.y + dy * middle, z, dx ? length : width, dz ? end - start + width : width, dy ? length : width);
   };
 
   let travelled = 0;

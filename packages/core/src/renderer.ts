@@ -52,6 +52,13 @@ export interface ElementRef {
   readonly id: string;
 }
 
+/** A node dragged by whole units on the ground plane. */
+export interface NodeMove {
+  readonly id: string;
+  readonly dx: number;
+  readonly dy: number;
+}
+
 export interface RendererEvents {
   /** `null` when the empty background is clicked. */
   click: ElementRef | null;
@@ -59,6 +66,12 @@ export interface RendererEvents {
   hover: ElementRef | null;
   /** The user moved the camera through the renderer's own controls. */
   camera: Camera;
+  /**
+   * The user dragged a node (only when editable). The view shows it where it was
+   * dropped until the next `update`: give it the edited Map, or the same one to
+   * put the node back.
+   */
+  move: NodeMove;
 }
 
 export interface Renderer {
@@ -66,6 +79,8 @@ export interface Renderer {
   mount(element: HTMLElement): void;
   update(map: InfraMap, viewState: ViewState, theme: Theme): void;
   getCamera(): Camera;
+  /** Lets the user edit the diagram in the view. Off until asked for. */
+  setEditable(editable: boolean): void;
   setCamera(camera: Camera): void;
   /** Shows the selection, along with everything `highlighted` says goes with it. */
   setSelection(selection: ElementRef | null): void;

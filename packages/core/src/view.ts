@@ -13,6 +13,11 @@ export interface ViewOptions {
   /** A function is asked again for each new Map, e.g. to follow its header. */
   readonly theme: Theme | ((map: InfraMap) => Theme);
   readonly map: InfraMap;
+  /**
+   * Lets the user edit in the view (default false). Edits arrive as events such
+   * as `move`; apply them to the Source with `editSource`.
+   */
+  readonly editable?: boolean;
 }
 
 export interface View {
@@ -41,6 +46,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   const use = (next: Renderer) => {
     renderer = next;
     renderer.mount(element);
+    renderer.setEditable(options.editable ?? false);
     renderer.update(map, viewState, currentTheme);
     // Ahead of the callers' listeners, so that they see the new selection.
     renderer.on("click", (selection) => {

@@ -2,6 +2,7 @@
  * Camera controls: turns mouse, trackpad and touch gestures into new `Camera`
  * values. The tilt is not part of `Camera`, so no gesture can change it.
  *
+ * A press on something that can be grabbed drags it instead of panning.
  * Mouse: drag pans, right-drag (or Shift/Ctrl + drag) spins, wheel zooms.
  * Trackpad: two-finger scroll pans, pinch zooms, twist spins (Safari only).
  * Touch: one finger pans; two fingers pan, pinch-zoom and twist to spin.
@@ -62,17 +63,37 @@ interface Point {
 /** Safari's trackpad pinch and twist event, absent from the DOM typings. */
 type GestureEvent = MouseEvent & { readonly scale: number; readonly rotation: number };
 
+/** How far a drag of (dx, dy) screen px goes over the ground, in units. */
+export const groundDrag = (camera: Camera, dx: number, dy: number): { x: number; y: number } => {
+  const panned = panBy(camera, dx, dy);
+  return { x: camera.panX - panned.panX, y: camera.panY - panned.panY };
+};
+
+/** Something being dragged: (dx, dy) is from where it was pressed, in screen px. */
+export interface Grab {
+  move(dx: number, dy: number): void;
+  drop(): void;
+  cancel(): void;
+}
+
 export interface ControlsOptions {
   readonly canvas: HTMLCanvasElement;
   getCamera(): Camera;
   /** The user moved the camera. */
   onChange(camera: Camera): void;
+  /** What is under a plain press at these client px, if it can be dragged. */
+  grab?(x: number, y: number): Grab | undefined;
 }
 
-export const createControls = ({ canvas, getCamera, onChange }: ControlsOptions) => {
+export const createControls = ({ canvas, getCamera, onChange, grab }: ControlsOptions) => {
   const pointers = new Map<number, Point>();
   let spinning = false;
   let dragged = false;
+  let grabbed: Grab | undefined;
+  const letGo = () => {
+    grabbed?.cancel();
+    grabbed = undefined;
+  };
   let origin: Point = { x: 0, y: 0 };
 
   const fromCentre = (clientX: number, clientY: number): Point => {
@@ -100,8 +121,10 @@ export const createControls = ({ canvas, getCamera, onChange }: ControlsOptions)
       origin = point;
       dragged = false;
       spinning = event.button === 2 || event.shiftKey || event.ctrlKey;
+      grabbed = !spinning && event.button === 0 ? grab?.(point.x, point.y) : undefined;
     } else {
       dragged = true;
+      letGo();
     }
     pointers.set(event.pointerId, point);
     canvas.setPointerCapture(event.pointerId);
@@ -116,6 +139,11 @@ export const createControls = ({ canvas, getCamera, onChange }: ControlsOptions)
     const from = dragged ? last : origin;
     dragged = true;
 
+    if (grabbed) {
+      pointers.set(event.pointerId, point);
+      grabbed.move(point.x - origin.x, point.y - origin.y);
+      return;
+    }
     if (pointers.size === 1) {
       pointers.set(event.pointerId, point);
       const dx = point.x - from.x;
@@ -133,8 +161,16 @@ export const createControls = ({ canvas, getCamera, onChange }: ControlsOptions)
     onChange(spinAt(camera, twist, centre.x, centre.y));
   });
 
-  const release = (event: PointerEvent) => void pointers.delete(event.pointerId);
-  canvas.addEventListener("pointerup", release);
+  const release = (event: PointerEvent) => {
+    // Lost capture follows `pointerup`, by when there is nothing left to let go.
+    if (pointers.delete(event.pointerId)) letGo();
+  };
+  canvas.addEventListener("pointerup", (event) => {
+    if (dragged) grabbed?.drop();
+    else grabbed?.cancel();
+    grabbed = undefined;
+    pointers.delete(event.pointerId);
+  });
   canvas.addEventListener("pointercancel", release);
   canvas.addEventListener("lostpointercapture", release);
 

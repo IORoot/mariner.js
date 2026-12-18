@@ -20,6 +20,8 @@ export interface NodeStatement {
   readonly parent?: string;
   /** Everything between the `[ ]`, as written. */
   readonly attributes: readonly Attribute[];
+  /** The span of the `[ ]` themselves, when there are any. */
+  readonly brackets?: Token;
   /** The hand-placement attributes' values, checked. */
   readonly placement: Placement;
   /** `color` and `color.<role>` values by role, checked. */
@@ -39,7 +41,7 @@ export interface Attribute {
   readonly value?: Token;
 }
 
-/** At most one of `at`, `beside` and `nudge` is present. */
+/** `at` comes alone; `beside` and `nudge` may come together. */
 export interface Placement {
   readonly at?: Offset;
   readonly beside?: { readonly side: Side; readonly target: Token; readonly gap: number };

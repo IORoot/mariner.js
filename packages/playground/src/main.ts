@@ -1,6 +1,7 @@
+import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { type InfraMap, parse, ParseError, render, type View } from "inframap";
+import { editSource, type InfraMap, type NodeMove, parse, ParseError, render, type View } from "inframap";
 import { generateSource } from "./generate.ts";
 import allEntities from "../../entities-basic/examples/all-entities.inframap?raw";
 import { createAutoRelayout } from "./relayout.ts";
@@ -52,6 +53,14 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let latest = 0;
 /** The Map on screen, which the next layout keeps close to. */
 let shown: InfraMap | undefined;
+/** The text `shown` was laid out from. */
+let shownText: string | undefined;
+/**
+ * The latest Map of each recent text, so that undo and redo put nodes back where
+ * they were: the text alone doesn't say where an unplaced node sat.
+ */
+const layouts = new Map<string, InfraMap>();
+const REMEMBERED = 100;
 let lastKeystroke = -Infinity;
 /** A pointer is down on the diagram. */
 let dragging = false;
@@ -82,15 +91,45 @@ const refresh = async (source: string, { fresh = false } = {}) => {
   // Stale once a newer run starts, or the text moves on while this one is parsing.
   const stale = () => run !== latest || editor.state.doc.toString() !== source;
   try {
-    const map = await parse(source, shown && !fresh ? { previous: shown } : {});
+    const previous = layouts.get(source) ?? shown;
+    const map = await parse(source, previous && !fresh ? { previous } : {});
     if (stale()) return;
     if (view) view.setMap(map, toolbar.settings());
-    else view = await render(source, element("view"), { ...toolbar.settings(), meter: true });
+    else {
+      view = await render(source, element("view"), { ...toolbar.settings(), meter: true, editable: true });
+      view?.on("move", move);
+    }
     shown = map;
+    shownText = source;
+    layouts.delete(source);
+    layouts.set(source, map);
+    if (layouts.size > REMEMBERED) layouts.delete(layouts.keys().next().value!);
     report();
   } catch (error) {
     if (!stale()) report(error);
   }
+};
+
+/** Writes a node dragged in the view into the text, as one step of the editor's history. */
+const move = (dragged: NodeMove) => {
+  const text = editor.state.doc.toString();
+  // Text that has moved on from what is on screen is left alone.
+  const next = shown && text === shownText ? editSource(text, shown, { type: "move", ...dragged }) : text;
+  if (next === text) {
+    if (shown) view?.setMap(shown);
+    return;
+  }
+  // Only the part that differs, so the cursor and the scroll position stay.
+  let from = 0;
+  while (text[from] === next[from] && from < text.length) from++;
+  let to = text.length;
+  let end = next.length;
+  while (to > from && end > from && text[to - 1] === next[end - 1]) to--, end--;
+  editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent: "move.drag" });
+  // No need to wait for more typing.
+  clearTimeout(timer);
+  void publish(next);
+  void refresh(next);
 };
 
 /** Keeps the address a share link to the text. */
@@ -129,8 +168,18 @@ window.addEventListener("hashchange", () => {
     if (text === undefined || text === editor.state.doc.toString()) return;
     // Another diagram, not an edit: lay it out from scratch.
     shown = undefined;
+    layouts.clear();
     editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } });
   }, unreadableLink);
+});
+
+// Undo straight after a drag, when the editor doesn't have the keyboard.
+window.addEventListener("keydown", (event) => {
+  const key = event.key.toLowerCase();
+  if (!(event.metaKey || event.ctrlKey) || (key !== "z" && key !== "y")) return;
+  if ((event.target as Element).closest("#editor, input, textarea")) return;
+  event.preventDefault();
+  (key === "y" || event.shiftKey ? redo : undo)(editor);
 });
 
 const toolbar = createToolbar({

@@ -13,10 +13,13 @@ import { createIsoPixelRenderer, gameboy, pico8 } from "@infrastructuremap/rende
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
 
 export {
+  type Edit,
+  editSource,
   type EntityPack,
   type EntityType,
   extendTheme,
   type InfraMap,
+  type NodeMove,
   parse,
   ParseError,
   registerEntities,
@@ -51,6 +54,11 @@ export interface RenderOptions {
   readonly theme?: Theme | string;
   /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
   readonly meter?: boolean;
+  /**
+   * Lets the user edit in the view (default false), fixed when the view is made.
+   * Listen for `move` and apply it to the Source with `editSource`.
+   */
+  readonly editable?: boolean;
 }
 
 export interface View extends Omit<CoreView, "setMap" | "setRenderer"> {
@@ -96,7 +104,7 @@ export const render = async (
     let { name } = initial;
     const meter = options.meter ?? false;
     renderer = initial.create({ meter });
-    const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map });
+    const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable: options.editable ?? false });
     return {
       ...view,
       setMap(next, nextSettings = settings) {

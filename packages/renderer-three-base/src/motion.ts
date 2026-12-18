@@ -81,5 +81,13 @@ export const createMotion = (redraw: () => void, frames: Frames = BROWSER) => {
     },
 
     stop,
+
+    /** Jumps everything to where it was heading. */
+    finish() {
+      stop();
+      left = 0;
+      apply();
+      moves.clear();
+    },
   };
 };

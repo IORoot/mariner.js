@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Braces nest to any depth; container sizes are derived, never written by hand
 - [ ] Children sit on their parent's platform, each level 1 unit higher than the one below

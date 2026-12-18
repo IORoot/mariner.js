@@ -1,0 +1,27 @@
+/** What a selection lights up, so that every renderer agrees. */
+import type { InfraMap } from "./map.ts";
+import type { ElementRef } from "./renderer.ts";
+
+export interface Highlight {
+  /** Node ids. */
+  readonly nodes: ReadonlySet<string>;
+  /** Link ids. */
+  readonly links: ReadonlySet<string>;
+}
+
+/**
+ * A selected node takes its links and the nodes they connect to with it; a
+ * selected link takes the nodes at its ends.
+ */
+export const highlighted = (map: InfraMap, selection: ElementRef | null): Highlight => {
+  const nodes = new Set<string>();
+  const links = new Set<string>();
+  if (selection?.kind === "node") nodes.add(selection.id);
+  for (const { id, from, to } of map.links) {
+    const lit = selection?.kind === "node" ? from === selection.id || to === selection.id : selection?.id === id;
+    if (!lit) continue;
+    links.add(id);
+    nodes.add(from).add(to);
+  }
+  return { nodes, links };
+};

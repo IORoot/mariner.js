@@ -1,0 +1,108 @@
+/**
+ * The renderer contract. Every renderer (iso-pixel, and later ones) implements
+ * `Renderer`; the shared view layer (`view.ts`) is what drives it.
+ */
+import type { InfraMap } from "./map.ts";
+
+/** Plain numbers, so it can be saved and handed from one renderer to another. */
+export interface Camera {
+  /** Ground-plane offset of the view target from the diagram's centre, in units. */
+  readonly panX: number;
+  readonly panY: number;
+  /** 1 is the default scale (1 unit = 8 screen px in iso-pixel). */
+  readonly zoom: number;
+  /** Degrees of spin around the vertical axis from the default 45° view. */
+  readonly yaw: number;
+}
+
+export interface ViewState {
+  readonly camera: Camera;
+  /**
+   * Ids of collapsed containers. The Map given to `Renderer.update` already
+   * shows them collapsed, so a renderer need not act on this.
+   */
+  readonly collapsed: readonly string[];
+  /** The clicked node or link; `null` when nothing is selected. */
+  readonly selection: ElementRef | null;
+}
+
+export interface Theme {
+  readonly name: string;
+  /** Palette-based renderers draw with these colours only: name to CSS hex. */
+  readonly palette: Readonly<Record<string, string>>;
+  /** For flat shading: palette name to the next darker one. An absent name is not shaded. */
+  readonly shades: Readonly<Record<string, string>>;
+  /** CSS hex colour behind the diagram. */
+  readonly background: string;
+  /** CSS hex colour of model outlines. */
+  readonly outline: string;
+  /** CSS hex colours of text drawn over the diagram (labels, buttons) and of the box behind it. */
+  readonly text: string;
+  readonly textBackground: string;
+  /**
+   * Palette name for each colour role, e.g. `body`; `database.body` sets it for
+   * one entity type only. `link` is the colour of links.
+   */
+  readonly roles: Readonly<Record<string, string>>;
+  /** Body colours for types drawn as plain boxes that `roles` doesn't name: palette names. */
+  readonly boxes: readonly string[];
+  /** Draw hex values as written instead of snapping them to the palette. */
+  readonly anyColour?: boolean;
+}
+
+export interface ElementRef {
+  readonly kind: "node" | "link";
+  readonly id: string;
+}
+
+/** A node dragged by whole units on the ground plane. */
+export interface NodeMove {
+  readonly id: string;
+  readonly dx: number;
+  readonly dy: number;
+}
+
+/** What is at a point of the view. */
+export interface Location {
+  /** The topmost node there; absent over the background. */
+  readonly node?: string;
+  /** Where that is on the ground plane, in units. Fractional. */
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface RendererEvents {
+  /** `null` when the empty background is clicked. */
+  click: ElementRef | null;
+  /** Follows the two `click`s of a double-click. */
+  doubleClick: ElementRef | null;
+  /** Fires when the hovered element changes; `null` when nothing is. */
+  hover: ElementRef | null;
+  /** The user moved the camera through the renderer's own controls. */
+  camera: Camera;
+  /**
+   * The user dragged a node (only when editable). The view shows it where it was
+   * dropped until the next `update`: give it the edited Map, or the same one to
+   * put the node back.
+   */
+  move: NodeMove;
+}
+
+export interface Renderer {
+  /** Call once, before anything else. */
+  mount(element: HTMLElement): void;
+  update(map: InfraMap, viewState: ViewState, theme: Theme): void;
+  getCamera(): Camera;
+  /** Lets the user edit the diagram in the view. Off until asked for. */
+  setEditable(editable: boolean): void;
+  setCamera(camera: Camera): void;
+  /** What is at these client px, e.g. where something is being dropped. `undefined` if nothing is on screen. */
+  locate(clientX: number, clientY: number): Location | undefined;
+  /** Shows the selection, along with everything `highlighted` says goes with it. */
+  setSelection(selection: ElementRef | null): void;
+  /** The current view as a PNG, labels included, at device resolution. */
+  exportPng(): Promise<Blob>;
+  /** Returns a function that removes the listener. */
+  on<E extends keyof RendererEvents>(event: E, listener: (payload: RendererEvents[E]) => void): () => void;
+  dispose(): void;
+}

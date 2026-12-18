@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 16, 14, 15
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Each panel field round-trips through the text
 - [ ] Rename updates the node's ID and every link that references it

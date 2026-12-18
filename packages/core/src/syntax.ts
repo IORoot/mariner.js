@@ -1,0 +1,84 @@
+/** What the parser produces: the Source's statements, before layout. */
+import type { Camera } from "./renderer.ts";
+
+export interface Document {
+  readonly header?: Header;
+  readonly nodes: readonly NodeStatement[];
+  readonly links: readonly LinkStatement[];
+}
+
+/** The settings of `%%{ ... }%%`. */
+export interface Header {
+  readonly renderer?: Token;
+  readonly theme?: Token;
+  /** `camera: panX,panY,zoom,yaw`, checked. */
+  readonly camera?: Token & { readonly value: Camera };
+  /** Where another setting would be written: after the last one, or just inside an empty header. */
+  readonly end: number;
+}
+
+export interface NodeStatement {
+  readonly type: Token;
+  readonly id: Token;
+  /** `text` is the label without its quotes; the span includes them. */
+  readonly label?: Token;
+  /** Id of the node whose braces this statement sits in. */
+  readonly parent?: string;
+  /** Everything between the `[ ]`, as written. */
+  readonly attributes: readonly Attribute[];
+  /** The span of the `[ ]` themselves, when there are any. */
+  readonly brackets?: Token;
+  /** The hand-placement attributes' values, checked. */
+  readonly placement: Placement;
+  /** `color` and `color.<role>` values by role, checked. */
+  readonly colors?: Readonly<Record<string, Token>>;
+  /** The `icon` attributes, checked. */
+  readonly icons: readonly Icon[];
+  /** Where the node's `{` and `}` are, when it has them. */
+  readonly braces?: { readonly open: number; readonly close: number };
+}
+
+export interface Icon {
+  readonly source: string;
+  readonly on: string;
+}
+
+/** `key: value`, or a bare `key` flag. The value is the Source text up to the next attribute. */
+export interface Attribute {
+  readonly key: Token;
+  readonly value?: Token;
+}
+
+/** `at` comes alone; `beside` and `nudge` may come together. */
+export interface Placement {
+  readonly at?: Offset;
+  readonly beside?: { readonly side: Side; readonly target: Token; readonly gap: number };
+  readonly nudge?: Offset;
+  readonly z?: number;
+}
+
+export interface Offset {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Sides as seen in the default view: right is +x, below is +y. */
+export type Side = "right-of" | "left-of" | "above" | "below";
+
+export interface LinkStatement {
+  readonly from: Token;
+  readonly operator: Token & { readonly text: LinkOperator };
+  readonly to: Token;
+  /** As for `NodeStatement.label`; the quotes are optional on links. */
+  readonly label?: Token;
+  readonly color?: Token;
+}
+
+export type LinkOperator = "-->" | "<-->" | "---" | "-.->" | "==>";
+
+export interface Token {
+  readonly text: string;
+  /** Character offsets into the Source, end exclusive. View edits need these. */
+  readonly start: number;
+  readonly end: number;
+}

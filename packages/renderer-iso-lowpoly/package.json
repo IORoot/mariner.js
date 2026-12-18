@@ -1,0 +1,22 @@
+{
+  "name": "@infrastructuremap/renderer-iso-lowpoly",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@infrastructuremap/core": "workspace:*",
+    "@infrastructuremap/renderer-three-base": "workspace:*",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@infrastructuremap/entities-basic": "workspace:*",
+    "@types/three": "^0.187.0"
+  }
+}

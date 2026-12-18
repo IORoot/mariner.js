@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Labels stay readable at default zoom on top of the low-resolution scene
 - [ ] Labels track their node during pan, zoom and spin without visible lag

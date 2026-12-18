@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 16, 11, 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Saving writes or updates `camera` in the `%%{ }%%` header without disturbing other header keys
 - [ ] Collapse state is written as `[collapsed]` attributes, and removed for containers that are now expanded

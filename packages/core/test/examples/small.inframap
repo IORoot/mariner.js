@@ -1,0 +1,19 @@
+%%{ renderer: iso-pixel, theme: gameboy }%%
+%% A small web stack
+cloud internet [z: 2]
+region eu "EU West" {
+  vpc main { %% braces nest to any depth
+    server web1 "Web" [color: #ff004d, color.accent: blue]
+    subnet data [walls] {
+      database db "Postgres" [at: 1,1] %% labels are optional
+      cache redis [nudge: -1,0]
+    }
+    server api "API" [right-of: web1, gap: 3]
+  }
+}
+
+internet --> web1 : HTTPS
+web1 <--> api
+api ==> db : 5432 [color: red]
+api -.-> redis
+db --- redis : "replica [a]" %% quoted labels may hold anything

@@ -1,0 +1,92 @@
+import type { Camera } from "./renderer.ts";
+
+/**
+ * The Map: the public, renderer-agnostic JSON model of a laid-out diagram.
+ * These are plain types (no Effect); `schema.ts` validates against them.
+ *
+ * All positions and sizes are integer units. `x`/`y` lie on the ground plane
+ * and `z` is elevation. A node's position is its minimum corner in diagram
+ * (not parent-relative) coordinates.
+ */
+export interface InfraMap {
+  readonly version: 1;
+  /** The Source's `%%{ ... }%%` settings, as written. */
+  readonly header?: MapHeader;
+  /** Flat list; containment is expressed by `MapNode.parent`. */
+  readonly nodes: readonly MapNode[];
+  readonly links: readonly MapLink[];
+}
+
+export interface MapHeader {
+  readonly renderer?: string;
+  readonly theme?: string;
+  /** The saved view. */
+  readonly camera?: Camera;
+}
+
+export interface MapNode {
+  /** Unique across the whole diagram. */
+  readonly id: string;
+  /** Entity type name, e.g. `server`. */
+  readonly type: string;
+  readonly label?: string;
+  /** Id of the containing node. Absent at the top level. */
+  readonly parent?: string;
+  /** Colour role to a colour name or hex value, as written in the Source. */
+  readonly colors?: Readonly<Record<string, string>>;
+  readonly position: Position;
+  readonly size: Size;
+  readonly icons?: readonly MapIcon[];
+  /** `[collapsed]` in the Source: a container that starts collapsed. */
+  readonly collapsed?: boolean;
+  /** `[walls]` in the Source: low walls round a container, in renderers that draw them. */
+  readonly walls?: boolean;
+  /**
+   * Never in a parsed Map. The Map a renderer is given has it on the block that
+   * stands in for a collapsed container: how many nodes that container holds
+   * directly.
+   */
+  readonly childCount?: number;
+}
+
+export interface MapIcon {
+  /** A registered icon's name, or a path or URL, as written in the Source. */
+  readonly source: string;
+  /** One of the entity type's icon slots, or the face `top`, `front`, `left` or `right`. */
+  readonly on: string;
+  /** Kept sharp and in its own colours, rather than pixelated. */
+  readonly crisp?: boolean;
+}
+
+export interface MapLink {
+  readonly id: string;
+  readonly from: string;
+  readonly to: string;
+  readonly style: "solid" | "dashed" | "thick";
+  /** Which ends are directional and so carry an arrowhead: none, `to`, or both. */
+  readonly arrows: "none" | "forward" | "both";
+  readonly label?: string;
+  /** A colour name or hex value, as written in the Source. */
+  readonly color?: string;
+  /**
+   * The cable's end points and corners, from `from`'s edge to `to`'s edge.
+   * Consecutive points differ in exactly one of x, y or z; a z leg is the
+   * cable climbing or dropping at a platform's edge.
+   */
+  readonly path: readonly Position[];
+}
+
+export interface Position {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+export interface Size {
+  /** Extent along x. */
+  readonly width: number;
+  /** Extent along y. */
+  readonly depth: number;
+  /** Extent along z. */
+  readonly height: number;
+}

@@ -1,0 +1,167 @@
+import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
+import type { Registry } from "./entities.ts";
+import type { InfraMap, MapHeader, MapLink, MapNode } from "./map.ts";
+import { place, type Resting } from "./place.ts";
+import { route } from "./route.ts";
+import type { Document, LinkOperator, NodeStatement, Offset, Token } from "./syntax.ts";
+
+const LINK_KINDS: Record<LinkOperator, Pick<MapLink, "style" | "arrows">> = {
+  "-->": { style: "solid", arrows: "forward" },
+  "<-->": { style: "solid", arrows: "both" },
+  "---": { style: "solid", arrows: "none" },
+  "-.->": { style: "dashed", arrows: "forward" },
+  "==>": { style: "thick", arrows: "forward" },
+};
+
+const OPTIONS = {
+  "elk.algorithm": "layered",
+  "elk.direction": "RIGHT",
+  // Room for cables between entities; snapping to units moves a node by under 1.
+  "elk.spacing.nodeNode": "4",
+  "elk.spacing.componentComponent": "4",
+  "elk.layered.spacing.nodeNodeBetweenLayers": "8",
+  // elk's defaults for these are 10, which in units is far too airy.
+  "elk.spacing.edgeNode": "2",
+  "elk.spacing.edgeEdge": "2",
+  "elk.layered.spacing.edgeNodeBetweenLayers": "2",
+  "elk.layered.spacing.edgeEdgeBetweenLayers": "2",
+  "elk.padding": "[top=2,left=2,bottom=2,right=2]",
+};
+
+/** Keep Source order where it doesn't cost crossings, so typing moves less. */
+const FLAT_OPTIONS = { ...OPTIONS, "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES" };
+
+/** elk doesn't hand spacing down to a container's contents, so each one gets it all again. */
+const CONTAINER_OPTIONS = { ...OPTIONS, "elk.padding": "[top=4,left=4,bottom=4,right=4]" };
+
+/** What went into a Map's positions that the Map itself doesn't say. */
+export interface Memory {
+  /** The nudges it includes, by node. */
+  readonly nudges: ReadonlyMap<string, Offset>;
+  /**
+   * By container: from the corner `at` counts from to the platform's corner,
+   * which differ once something inside reaches past it.
+   */
+  readonly shifts: ReadonlyMap<string, Offset>;
+}
+
+/** The layout to stay close to. */
+export interface Previous extends Memory {
+  readonly map: InfraMap;
+}
+
+/** The corner each node's own position is counted from, before any shift of its own. */
+export const unshifted = (map: InfraMap, shifts: Memory["shifts"]): Map<string, Offset> =>
+  new Map(
+    map.nodes.map(({ id, position }) => {
+      const shift = shifts.get(id) ?? { x: 0, y: 0 };
+      return [id, { x: position.x - shift.x, y: position.y - shift.y }];
+    }),
+  );
+
+const restingPlaces = ({ map, nudges, shifts }: Previous): Map<string, Resting> => {
+  const positions = unshifted(map, shifts);
+  return new Map(
+    map.nodes.map(({ id, parent }) => {
+      const position = positions.get(id)!;
+      const origin = parent === undefined ? { x: 0, y: 0 } : positions.get(parent)!;
+      const nudge = nudges.get(id) ?? { x: 0, y: 0 };
+      const spot = { x: position.x - origin.x - nudge.x, y: position.y - origin.y - nudge.y };
+      return [id, { ...spot, ...(parent !== undefined && { parent }) }];
+    }),
+  );
+};
+
+const textsOf = (tokens: Readonly<Record<string, Token>>) =>
+  Object.fromEntries(Object.entries(tokens).map(([key, token]) => [key, token.text]));
+
+const settingsOf = ({ renderer, theme, camera }: NonNullable<Document["header"]>): MapHeader => ({
+  ...(renderer && { renderer: renderer.text }),
+  ...(theme && { theme: theme.text }),
+  ...(camera && { camera: camera.value }),
+});
+
+/**
+ * Where elkjs puts each entity (a node with nothing in it), snapped to whole
+ * units, then moved as the Source says. Containers are sized from their contents
+ * rather than taken from elk.
+ */
+const placeNodes = async ({ nodes, links }: Document, registry: Registry, previous?: Previous) => {
+  // The parser has already rejected types that aren't registered.
+  const sizeOf = new Map(nodes.map(({ id, type }) => [id.text, registry.type(type.text)!.size]));
+  const childrenOf = new Map<string | undefined, NodeStatement[]>();
+  for (const node of nodes) childrenOf.set(node.parent, [...(childrenOf.get(node.parent) ?? []), node]);
+
+  const elkNode = ({ id }: NodeStatement): ElkNode => {
+    const children = childrenOf.get(id.text);
+    return children
+      ? { id: id.text, layoutOptions: CONTAINER_OPTIONS, children: children.map(elkNode) }
+      : { id: id.text, width: sizeOf.get(id.text)!.width, height: sizeOf.get(id.text)!.depth };
+  };
+  const graph = await new ELK().layout({
+    id: "root",
+    // With containers, links between their contents must shape the layout too;
+    // elk can't also honour model order then.
+    layoutOptions: childrenOf.size > 1 ? { ...OPTIONS, "elk.hierarchyHandling": "INCLUDE_CHILDREN" } : FLAT_OPTIONS,
+    children: (childrenOf.get(undefined) ?? []).map(elkNode),
+    edges: links.map(({ from, to }, index) => ({ id: `${index}`, sources: [from.text], targets: [to.text] })),
+  });
+
+  // elk's positions are relative to the parent; its y is our ground-plane y.
+  const corners = new Map<string, { x: number; y: number }>();
+  const visit = (node: ElkNode, left: number, top: number) => {
+    for (const child of node.children ?? []) {
+      const [x, y] = [left + child.x!, top + child.y!];
+      corners.set(child.id, { x: Math.round(x), y: Math.round(y) });
+      visit(child, x, y);
+    }
+  };
+  visit(graph, 0, 0);
+
+  const { boxes, shifts } = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
+
+  const has = (attributes: NodeStatement["attributes"], flag: string) => attributes.some((a) => a.key.text === flag);
+  const placed: MapNode[] = nodes.map(({ id, type, label, parent, colors, attributes, icons }) => ({
+    id: id.text,
+    type: type.text,
+    ...(label && { label: label.text }),
+    ...(parent !== undefined && { parent }),
+    ...(colors && { colors: textsOf(colors) }),
+    ...boxes.get(id.text)!,
+    ...(icons.length && { icons: icons.map((icon) => ({ ...icon, ...(has(attributes, "crisp") && { crisp: true }) })) }),
+    ...(has(attributes, "collapsed") && { collapsed: true }),
+    ...(has(attributes, "walls") && { walls: true }),
+  }));
+  return { nodes: placed, shifts };
+};
+
+/** Places the nodes, then routes the links between them. */
+export const layout = async (document: Document, registry: Registry, previous?: Previous) => {
+  const { nodes, shifts } = await placeNodes(document, registry, previous);
+
+  // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
+  const paths = route(
+    nodes,
+    document.links.map(({ from, to }) => ({ from: from.text, to: to.text })),
+    (type) => registry.type(type)?.anchors,
+  );
+  const seen = new Map<string, number>();
+  const links = document.links.map(({ from, operator, to, label, color }, index): MapLink => {
+    const pair = `${from.text}>${to.text}`;
+    const count = (seen.get(pair) ?? 0) + 1;
+    seen.set(pair, count);
+    return {
+      id: count === 1 ? pair : `${pair}#${count}`,
+      from: from.text,
+      to: to.text,
+      ...LINK_KINDS[operator.text],
+      ...(label && { label: label.text }),
+      ...(color && { color: color.text }),
+      path: paths[index]!,
+    };
+  });
+
+  const { header } = document;
+  const map: InfraMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
+  return { map, shifts };
+};

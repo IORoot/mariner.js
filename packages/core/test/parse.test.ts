@@ -1,0 +1,317 @@
+import { expect, test } from "vitest";
+import {
+  type InfraMap,
+  type MapNode,
+  parse,
+  ParseError,
+  parseTimings,
+  type Position,
+  registerEntities,
+  registerIcons,
+  resolveIcon,
+  setIconUrlLoading,
+  UnknownEntityError,
+} from "../src/index.ts";
+import expected from "./examples/small.map.json";
+import source from "./examples/small.inframap?raw";
+
+const entity = (width: number, depth: number, height: number) => ({
+  size: { width, depth, height },
+  colourRoles: ["body", "accent"],
+});
+
+registerEntities({
+  types: {
+    server: entity(4, 4, 6),
+    ...Object.fromEntries(["cloud", "database", "cache", "region", "vpc", "subnet", "rack"].map((name) => [name, entity(4, 4, 3)])),
+  },
+});
+
+test("takes each node's size from its entity type and attaches links at the type's anchors", async () => {
+  const unknown = await parse("tower a").catch((thrown: unknown) => thrown);
+  expect(unknown).toBeInstanceOf(UnknownEntityError);
+  expect(unknown).toMatchObject({ _tag: "UnknownEntityError", entityType: "tower" });
+  // Packs can arrive at any time.
+  registerEntities({
+    types: {
+      tower: { ...entity(2, 6, 9), anchors: [{ side: "front", offset: 0 }] },
+    },
+  });
+
+  const { nodes, links } = await parse("tower a\ntower b\na --> b");
+
+  expect(nodes.map((node) => node.size)).toEqual([
+    { width: 2, depth: 6, height: 9 },
+    { width: 2, depth: 6, height: 9 },
+  ]);
+  const path = links[0]!.path;
+  for (const [end, node] of [[path[0]!, nodes[0]!], [path.at(-1)!, nodes[1]!]] as const) {
+    expect(end).toEqual({ x: node.position.x, y: node.position.y + 6, z: 0 });
+  }
+});
+
+test("puts icons on a node's slots and faces, from registered names or URLs", async () => {
+  registerEntities({
+    types: { screen: { ...entity(4, 4, 3), iconSlots: [{ name: "display", face: "front", u: 1, v: 0, width: 2, height: 2 }] } },
+  });
+  const { nodes } = await parse(
+    "screen a [icon: nginx on display, icon: ./my logos/x.svg on top]\n" +
+      "screen b [icon: https://example.com/i.svg?on=1 on left, crisp]",
+  );
+  expect(nodes.map((node) => node.icons)).toEqual([
+    [{ source: "nginx", on: "display" }, { source: "./my logos/x.svg", on: "top" }],
+    [{ source: "https://example.com/i.svg?on=1", on: "left", crisp: true }],
+  ]);
+
+  // Only ever a URL for an image to load, never markup.
+  registerIcons({ nginx: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+  expect(resolveIcon("nginx")).toEqual({ url: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E" });
+  expect(resolveIcon("./x.svg")).toEqual({ url: "./x.svg" });
+  expect(resolveIcon("ngnix")).toEqual({ problem: 'No icon is registered as "ngnix"' });
+  setIconUrlLoading(false);
+  expect(resolveIcon("./x.svg")).toEqual({ problem: 'Loading icons from URLs is turned off, so "./x.svg" is not shown' });
+  expect(resolveIcon("nginx")).toHaveProperty("url");
+  setIconUrlLoading(true);
+});
+
+test("parses a small diagram into a laid-out Map", async () => {
+  const map = await parse(source);
+  expect(map).toEqual(expected);
+  // Kept beside the Map, not in it, for the performance meter.
+  expect(parseTimings(map)!.layoutMs).toBeGreaterThan(0);
+  expect(parseTimings(structuredClone(map))).toBeUndefined();
+});
+
+test("a cable between sides that don't line up jogs on the way, not against either node", async () => {
+  registerEntities({ types: { hub: entity(4, 4, 3), slim: entity(4, 2, 3) } });
+  // Placed by hand: the two anchors are a unit out of line.
+  const { links } = await parse("hub a [at: 0,0]\nslim b [at: 20,0]\na <--> b");
+  const path = links[0]!.path;
+  const length = (from: Position, to: Position) => Math.abs(to.x - from.x) + Math.abs(to.y - from.y);
+  expect(path).toHaveLength(4);
+  // Room for an arrowhead, which sits 2.5 back from its end.
+  expect(length(path[0]!, path[1]!)).toBeGreaterThanOrEqual(4);
+  expect(length(path.at(-2)!, path.at(-1)!)).toBeGreaterThanOrEqual(4);
+});
+
+/** Every unit point a path covers; fails on a leg that is fractional or moves along more than one axis. */
+const walk = ({ path }: InfraMap["links"][number]) =>
+  path.slice(1).flatMap((to, index) => {
+    const from = path[index]!;
+    expect(Object.values(to).every(Number.isInteger)).toBe(true);
+    const delta = [to.x - from.x, to.y - from.y, to.z - from.z] as const;
+    expect(delta.filter((d) => d !== 0)).toHaveLength(1);
+    const length = Math.abs(delta[0] + delta[1] + delta[2]);
+    return Array.from({ length: length + 1 }, (_, step) => ({
+      x: from.x + Math.sign(delta[0]) * step,
+      y: from.y + Math.sign(delta[1]) * step,
+      z: from.z + Math.sign(delta[2]) * step,
+    }));
+  });
+
+const covers = ({ position: p, size }: MapNode, { x, y }: Position, inset = 0) =>
+  x >= p.x + inset && x <= p.x + size.width - inset && y >= p.y + inset && y <= p.y + size.depth - inset;
+
+test("routes cables at right angles, node to node, around entities and over platform edges", async () => {
+  const ids = Array.from({ length: 12 }, (_, n) => `n${n}`);
+  // Long-range, backward, parallel and self links, so straight lines would cross entities.
+  const links = ids.flatMap((id, n) => [`${id} --> n${(n + 1) % 12}`, `${id} --- n${(n * 5 + 3) % 12}`]);
+  // Links that end on a platform: from outside, from a sibling, and from and to its own contents.
+  links.push("n0 --> n0", "n0 --> rack", "rack --> zone", "zone --> n5", "n5 --> zone", "n11 --> vpc");
+  // Some are moved by hand, so cables are routed to where they end up.
+  const hand: Record<string, string> = {
+    n1: "[z: 2]",
+    n2: "[nudge: -3,12]",
+    n4: "[below: n3]",
+    n6: "[right-of: n5]",
+    n7: "[nudge: 6,-3]",
+    n9: "[at: 1,1]",
+  };
+  const server = (id: string) => `server ${id} ${hand[id] ?? ""}`;
+  const map = await parse(
+    [
+      ...ids.slice(0, 3).map(server),
+      "region zone {",
+      ...ids.slice(3, 5).map(server),
+      "  vpc vpc {",
+      ...ids.slice(5, 7).map(server),
+      "    rack rack {",
+      ...ids.slice(7, 9).map(server),
+      "    }",
+      "  }",
+      "}",
+      "region other {",
+      ...ids.slice(9).map(server),
+      "}",
+      ...links,
+    ].join("\n"),
+  );
+
+  const byId = new Map(map.nodes.map((node) => [node.id, node]));
+  const platforms = map.nodes.filter((node) => map.nodes.some((child) => child.parent === node.id));
+  expect(platforms.map((node) => node.id)).toEqual(["zone", "vpc", "rack", "other"]);
+  // A platform is 1 thick, fits its children plus 4 units all round, and they stand on it.
+  for (const { id, position, size } of platforms) {
+    const children = map.nodes.filter((node) => node.parent === id);
+    expect(size.height).toBe(1);
+    expect(children.map((child) => child.position.z)).toEqual(children.map(() => position.z + 1));
+    // `other` holds n9, pinned with `at`, which counts from the corner rather than from the padding.
+    if (id === "other") continue;
+    expect(position.x).toBe(Math.min(...children.map((c) => c.position.x)) - 4);
+    expect(position.y).toBe(Math.min(...children.map((c) => c.position.y)) - 4);
+    expect(position.x + size.width).toBe(Math.max(...children.map((c) => c.position.x + c.size.width)) + 4);
+    expect(position.y + size.depth).toBe(Math.max(...children.map((c) => c.position.y + c.size.depth)) + 4);
+  }
+
+  const entities = map.nodes.filter((node) => !platforms.includes(node));
+  expect(map.links).toHaveLength(links.length);
+  expect(new Set(map.links.map((link) => link.id)).size).toBe(map.links.length);
+  for (const link of map.links) {
+    const points = walk(link);
+    for (const [end, id] of [[points[0]!, link.from], [points.at(-1)!, link.to]] as const) {
+      const node = byId.get(id)!;
+      expect(covers(node, end) && !covers(node, end, 1)).toBe(true);
+      // The cable reaches a raised node by climbing to it.
+      if (entities.includes(node)) expect(end.z).toBe(node.position.z);
+    }
+    // Only the two end points may touch an entity (a leg boundary repeats a point, never an end).
+    const [first, last] = [points[0]!, points.at(-1)!];
+    const between = points.filter((p) => !(p.x === first.x && p.y === first.y) && !(p.x === last.x && p.y === last.y));
+    expect(between.flatMap((p) => entities.filter((node) => covers(node, p)))).toEqual([]);
+    // Over a platform, the cable lies on its top, never inside it.
+    for (const point of points) {
+      const under = platforms.filter((platform) => covers(platform, point, 1));
+      if (under.length) expect(point.z).toBeGreaterThanOrEqual(Math.max(...under.map((n) => n.position.z + 1)));
+    }
+  }
+  // From the ground to a node two platforms up, the cable climbs.
+  const climb = map.links.find((link) => link.id === "n2>n3")!.path.map((p) => p.z);
+  expect([climb[0], climb.at(-1)]).toEqual([0, 1]);
+});
+
+test("places nodes by hand: at, beside another node, nudged and raised", async () => {
+  const source = (hand: (attributes: string) => string) =>
+    [
+      `server a ${hand("[at: 20,30]")}`,
+      `server right ${hand("[right-of: a]")}`,
+      `server left ${hand("[left-of: a, gap: 3]")}`,
+      `server below ${hand("[below: right, gap: 0]")}`,
+      `server above ${hand("[above: a, z: 2]")}`,
+      `region r ${hand("[at: 50,0]")} {`,
+      `  server p ${hand("[at: 1,1]")}`,
+      `  server q ${hand("[at: 9,1]")}`,
+      "  server auto",
+      "}",
+      "server shifted",
+    ].join("\n");
+  const nodesOf = async (text: string) => new Map((await parse(text)).nodes.map((node) => [node.id, node]));
+  const nodes = await nodesOf(source((attributes) => attributes));
+  const at = (id: string) => nodes.get(id)!.position;
+
+  expect(at("a")).toEqual({ x: 20, y: 30, z: 0 });
+  // Footprints are 4x4 and the default gap is 4. +x is "right" and +y "below" in the default view.
+  expect(at("right")).toEqual({ x: 28, y: 30, z: 0 });
+  expect(at("left")).toEqual({ x: 13, y: 30, z: 0 });
+  expect(at("below")).toEqual({ x: 28, y: 34, z: 0 });
+  expect(at("above")).toEqual({ x: 20, y: 22, z: 2 });
+  // `at` counts from the parent's corner, and the parent grows to hold its contents.
+  expect(at("r")).toEqual({ x: 50, y: 0, z: 0 });
+  expect(at("p")).toEqual({ x: 51, y: 1, z: 1 });
+  expect(at("q")).toEqual({ x: 59, y: 1, z: 1 });
+  expect(nodes.get("r")!.size.width).toBe(17);
+
+  // Nudge and z shift a node from wherever automatic layout had put it.
+  const plain = "region r {\n  server a\n}\nserver b";
+  const before = await nodesOf(plain);
+  const after = await nodesOf(plain.replace("server a", "server a [nudge: 3,-2]").replace("server b", "server b [z: 4]"));
+  const [from, to] = [before.get("a")!.position, after.get("a")!.position];
+  expect(to).toEqual({ x: from.x + 3, y: from.y - 2, z: from.z });
+  expect(after.get("b")!.position).toEqual({ ...before.get("b")!.position, z: 4 });
+
+  // Automatic layout works around a pinned node, even one dropped on an automatic node's spot.
+  const spot = before.get("b")!.position;
+  const around = await nodesOf(`${plain}\nserver pin [at: ${spot.x},${spot.y}]`);
+  expect(around.get("pin")!.position).toEqual(spot);
+  const [b, pin] = [around.get("b")!.position, around.get("pin")!.position];
+  expect(Math.max(Math.abs(b.x - pin.x), Math.abs(b.y - pin.y))).toBeGreaterThanOrEqual(6);
+});
+
+test("an edit leaves the nodes it doesn't touch where they were", async () => {
+  const lines = [
+    "server a",
+    "server b [nudge: 2,3]",
+    "server pin [at: 40,2]",
+    "region r {",
+    "  server c",
+    "  server d [at: 9,9]",
+    "  vpc v {",
+    "    server e [right-of: f]",
+    "    server f",
+    "  }",
+    "}",
+    "a --> c",
+    "c --> e",
+  ];
+  const edit = (from: string, to: string) => lines.join("\n").replace(from, to);
+  const positions = (map: InfraMap) => Object.fromEntries(map.nodes.map((node) => [node.id, node.position]));
+
+  const before = await parse(lines.join("\n"));
+  // The same text again moves nothing, however often.
+  const same = await parse(lines.join("\n"), { previous: before });
+  expect(same).toEqual(before);
+  expect(await parse(lines.join("\n"), { previous: same })).toEqual(before);
+
+  // Each of these reshuffles a fresh layout, or would without the old positions.
+  for (const source of [
+    edit("a --> c", "a --> c\nb --> a"),
+    edit("server a", "server first\nserver a\nfirst --> a"),
+    edit("  server c", "  server c\n  server extra\n  extra --> c"),
+  ]) {
+    const after = await parse(source, { previous: before });
+    for (const { id, position } of before.nodes.filter((node) => !["r", "v"].includes(node.id))) {
+      expect([id, positions(after)[id]]).toEqual([id, position]);
+    }
+    // New nodes get room of their own.
+    const entities = after.nodes.filter((node) => !["r", "v"].includes(node.id));
+    for (const [index, one] of entities.entries()) {
+      for (const two of entities.slice(index + 1)) {
+        const apart =
+          Math.abs(one.position.x - two.position.x) >= one.size.width ||
+          Math.abs(one.position.y - two.position.y) >= one.size.depth;
+        expect([one.id, two.id, apart]).toEqual([one.id, two.id, true]);
+      }
+    }
+  }
+
+  // Changing a nudge moves that node by the difference, and `at` goes where it now says.
+  const moved = positions(await parse(edit("nudge: 2,3", "nudge: 3,3").replace("at: 40,2", "at: 41,2"), { previous: before }));
+  const old = positions(before);
+  expect(moved).toEqual({ ...old, b: { ...old.b!, x: old.b!.x + 1 }, pin: { ...old.pin!, x: 41 } });
+});
+
+test.each([
+  ['server web1 "Web"\n  server web1\n', 2, 10, 'Duplicate id "web1"'],
+  ["server a\na --> nope", 2, 7, 'Unknown link target "nope"'],
+  ["server a\na-->a [width: 2]", 2, 8, 'Unknown link attribute "width"'],
+  ["vpc a {\n  vpc b {\n  }", 1, 7, 'Missing "}"'],
+  ["server a\n}", 2, 1, 'Unexpected "}"'],
+  ["server a\n  sevrer b", 2, 3, 'Unknown entity type "sevrer"'],
+  ["server a\nvpc v {\n  server b [right-of: a]\n}", 3, 23, '"a" is not in the same container as "b"'],
+  ["server a [below: b]\nserver b [above: a]", 1, 18, 'Placement of "a" goes round in a circle'],
+  ["server a [right-of: nope]", 1, 21, 'Unknown placement target "nope"'],
+  ["server a [at: 1,2, nudge: 1,0]", 1, 20, '"nudge" cannot be combined with "at"'],
+  ["server a [at: 1]", 1, 15, 'Expected "at: x,y" in whole units'],
+  ["server a [icon: nginx]", 1, 17, 'Expected "icon: <name, path or URL> on <slot or face>"'],
+  ["server a [icon: nginx on back]", 1, 26, '"server" has no icon slot "back": use top, front, left or right'],
+  ["server a [crisp: yes]", 1, 18, '"crisp" takes no value'],
+  ["server a [color.trim: red]", 1, 11, 'Entity type "server" has no colour role "trim"'],
+  ["server a [color: red, color.body: blue]", 1, 23, 'Duplicate colour for role "body"'],
+  ["server a [color: #12]", 1, 18, 'Invalid color "#12"'],
+  ["server a\n%%{ theme: gameboy }%%", 2, 1, "The header must come before any statement"],
+  ["%%{ them: gameboy }%%", 1, 5, 'Unknown header setting "them"'],
+  ["%%{ camera: 1,2,0,4 }%%", 1, 13, 'Expected "camera: panX,panY,zoom,yaw"'],
+])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {
+  const error = await parse(text).catch((thrown: unknown) => thrown);
+  expect(error).toBeInstanceOf(ParseError);
+  expect(error).toMatchObject({ line, column, message: `${line}:${column}: ${message}` });
+});

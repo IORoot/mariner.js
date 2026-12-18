@@ -1,0 +1,491 @@
+/**
+ * Shared machinery for Three.js renderers: an isometric orthographic camera
+ * and its controls, labels, performance meter, moving nodes, render-on-demand, the animation clock, resizing, picking and events. A concrete renderer only
+ * says how to draw a Map.
+ *
+ * Also shared: cables (`cables.ts`) and theme colour roles (`colours.ts`).
+ *
+ * World axes: Map x → three x, Map y → three z, Map z (elevation) → three y.
+ */
+import {
+  type Camera,
+  DEFAULT_CAMERA,
+  type ElementRef,
+  highlighted,
+  type InfraMap,
+  type Renderer,
+  type RendererEvents,
+  type Theme,
+} from "@infrastructuremap/core";
+import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import { createClock } from "./clock.ts";
+import { createControls, DEFAULT_YAW, type Grab, groundDrag, TILT, UNIT_PX } from "./controls.ts";
+import { exportPng } from "./export.ts";
+import { showHighlight } from "./highlight.ts";
+import { createLabelOverlay } from "./labels.ts";
+import { createMeter } from "./meter.ts";
+import { createMotion } from "./motion.ts";
+import { createResolution } from "./resolution.ts";
+import { locatePoint, pickRef } from "./picking.ts";
+import { createTooltip, tooltipLines } from "./tooltip.ts";
+
+export { cable } from "./cables.ts";
+export type { Animate } from "./clock.ts";
+export { boxName, roleName } from "./colours.ts";
+export { createIconPainter, faceGeometry, facePoint, type FaceSquare, fitted, type IconRect, type IconStyle } from "./icons.ts";
+
+export interface ThreeDrawing {
+  /**
+   * Builds the objects for a Map. To make an object pickable, set
+   * `userData.ref` (an `ElementRef`) on it or on an ancestor. Geometries and
+   * materials in the result are disposed when it is replaced. Nodes are labelled
+   * already; `userData.label` (a string) labels any other object.
+   * `userData.animate` (an `Animate`) on an object animates it. Call
+   * `redraw` if the objects change later, e.g. when an image arrives.
+   */
+  build(map: InfraMap, theme: Theme, redraw?: () => void): Object3D;
+  /** Resolves once nothing in the last `build` is still loading. */
+  settled?(): Promise<void>;
+  /**
+   * CSS px per rendered pixel (default 1), rounded to whole device pixels. The
+   * canvas is scaled up with no smoothing.
+   */
+  readonly pixelSize?: number;
+  /**
+   * Set to draw antialiased at the device's resolution instead, but with no more
+   * than this many rendered pixels per CSS px each way. `pixelSize` is ignored.
+   * While animation frames come late, fewer are drawn (see `resolution.ts`).
+   */
+  readonly maxPixelRatio?: number;
+  /** Width of the selection outline, in rendered pixels (default 1). */
+  readonly highlightWidth?: number;
+  /** Replaces the plain `renderer.render(scene, camera)`, e.g. to post-process. */
+  render?(renderer: WebGLRenderer, scene: Scene, camera: OrthographicCamera, frame: Frame): void;
+  /** Frees whatever `render` allocated. */
+  dispose?(): void;
+}
+
+export interface Frame {
+  readonly theme: Theme;
+  /** World units covered by one rendered pixel. */
+  readonly unitsPerPixel: number;
+  /** A frame of the animation clock: only what `userData.animate` moves has changed. */
+  readonly animating: boolean;
+}
+
+export interface ThreeRendererOptions {
+  /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
+  readonly meter?: boolean;
+  /**
+   * Whether decorative animation runs (default true). It never does when the
+   * system asks for reduced motion, or while the diagram is out of sight.
+   */
+  readonly animate?: boolean;
+}
+
+const CAMERA_DISTANCE = 1000;
+
+const disposeTree = (root: Object3D) => {
+  root.traverse((object) => {
+    // Instance buffers and shadow maps belong to their object.
+    const owner = object as { isInstancedMesh?: boolean; isLight?: boolean; dispose?(): void };
+    if (owner.isInstancedMesh || owner.isLight) owner.dispose?.();
+    const { geometry, material } = object as { geometry?: { dispose(): void }; material?: unknown };
+    geometry?.dispose();
+    for (const one of [material].flat()) (one as { dispose?(): void } | undefined)?.dispose?.();
+  });
+};
+
+export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendererOptions = {}): Renderer => {
+  const scene = new Scene();
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0, CAMERA_DISTANCE * 4);
+  const content = new Group();
+  const centre = new Vector3();
+  const listeners: { [E in keyof RendererEvents]: Set<(payload: RendererEvents[E]) => void> } = {
+    click: new Set(),
+    doubleClick: new Set(),
+    hover: new Set(),
+    camera: new Set(),
+    move: new Set(),
+  };
+  scene.add(content);
+
+  let view: Camera = DEFAULT_CAMERA;
+  let gl: WebGLRenderer | undefined;
+  let resizeObserver: ResizeObserver | undefined;
+  let resetButton: HTMLButtonElement | undefined;
+  let labels: ReturnType<typeof createLabelOverlay> | undefined;
+  let meter: ReturnType<typeof createMeter> | undefined;
+  let hovered: ElementRef | null = null;
+  let theme: Theme | undefined;
+  let shown: InfraMap | undefined;
+
+  const emit = <E extends keyof RendererEvents>(event: E, payload: RendererEvents[E]) => {
+    for (const listener of listeners[event]) listener(payload);
+  };
+
+  const resolution = createResolution();
+  /** Set while exporting, which is worth drawing in full however long it takes. */
+  let exporting = false;
+  /** The most rendered pixels per CSS px wanted of a screen with this device pixel ratio. */
+  const fullRatio = (ratio: number) => Math.min(ratio, drawing.maxPixelRatio ?? ratio);
+
+  /** Device pixels per rendered pixel. */
+  const scaleFor = (ratio: number) => {
+    if (drawing.maxPixelRatio === undefined) return Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio));
+    const full = fullRatio(ratio);
+    return Math.max(1, ratio / (exporting ? full : resolution.ratio(full)));
+  };
+
+  let unitsPerPixel = 1;
+  /** Draws the scene as it stands, on a canvas already sized. */
+  const paint = (animating: boolean) => {
+    if (drawing.render) drawing.render(gl!, scene, camera, { theme: theme!, unitsPerPixel, animating });
+    else gl!.render(scene, camera);
+  };
+
+  const clock = createClock(() => {
+    const host = gl?.domElement.parentElement;
+    if (!host?.clientWidth || !host.clientHeight || !theme) return;
+    if (drawing.maxPixelRatio !== undefined) {
+      const full = fullRatio(window.devicePixelRatio);
+      const before = resolution.ratio(full);
+      resolution.frame(performance.now(), full);
+      // A new size clears the canvas and needs shadows and labels redrawn: draw everything.
+      if (resolution.ratio(full) !== before) return void draw();
+    }
+    // Only the models move, so the canvas and the labels are left as they are.
+    meter?.begin();
+    paint(true);
+    meter?.end();
+  });
+  if (options.animate === false) clock.pause("off", true);
+  /** Undoes what `mount` subscribed to for the clock's sake. */
+  let unwatch = () => {};
+
+  /** Pauses the clock while nobody could, or would want to, see it move. */
+  const watch = (element: HTMLElement) => {
+    const page = element.ownerDocument;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const motionChanged = () => clock.pause("reduced-motion", reduced.matches);
+    const visibilityChanged = () => clock.pause("hidden", page.visibilityState === "hidden");
+    const seen = new IntersectionObserver((entries) => clock.pause("off-screen", !entries.at(-1)!.isIntersecting));
+    reduced.addEventListener("change", motionChanged);
+    page.addEventListener("visibilitychange", visibilityChanged);
+    seen.observe(element);
+    motionChanged();
+    visibilityChanged();
+    unwatch = () => {
+      reduced.removeEventListener("change", motionChanged);
+      page.removeEventListener("visibilitychange", visibilityChanged);
+      seen.disconnect();
+    };
+  };
+
+  /** Returns the device pixels per rendered pixel, or nothing if there is nowhere to draw. */
+  const draw = (): number | undefined => {
+    const host = gl?.domElement.parentElement;
+    if (!gl || !host || !theme) return;
+    const { clientWidth: width, clientHeight: height } = host;
+    if (width === 0 || height === 0) return;
+    meter?.begin();
+
+    // Pixel art needs every rendered pixel to cover the same whole number of
+    // device pixels. Either way the canvas may overhang its host by part of one.
+    const ratio = window.devicePixelRatio;
+    const scale = scaleFor(ratio);
+    const columns = Math.ceil((width * ratio) / scale);
+    const rows = Math.ceil((height * ratio) / scale);
+    const cssWidth = (columns * scale) / ratio;
+    const cssHeight = (rows * scale) / ratio;
+
+    const halfWidth = cssWidth / (2 * UNIT_PX * view.zoom);
+    const halfHeight = cssHeight / (2 * UNIT_PX * view.zoom);
+    camera.left = -halfWidth;
+    camera.right = halfWidth;
+    camera.top = halfHeight;
+    camera.bottom = -halfHeight;
+    camera.updateProjectionMatrix();
+
+    const yaw = DEFAULT_YAW + (view.yaw * Math.PI) / 180;
+    const target = new Vector3(centre.x + view.panX, centre.y, centre.z + view.panY);
+    camera.position
+      .set(Math.cos(TILT) * Math.sin(yaw), Math.sin(TILT), Math.cos(TILT) * Math.cos(yaw))
+      .multiplyScalar(CAMERA_DISTANCE)
+      .add(target);
+    camera.lookAt(target);
+
+    gl.domElement.style.width = `${cssWidth}px`;
+    gl.domElement.style.height = `${cssHeight}px`;
+    gl.setSize(columns, rows, false);
+    unitsPerPixel = (2 * halfWidth) / columns;
+    paint(false);
+    labels?.draw(camera, gl.domElement);
+    meter?.end();
+    return scale;
+  };
+
+  const motion = createMotion(() => {
+    draw();
+    point();
+  });
+
+  const positionsOf = ({ nodes }: InfraMap) => new Map(nodes.map(({ id, position }) => [id, position]));
+
+  let tooltip: ReturnType<typeof createTooltip> | undefined;
+  let selection: ElementRef | null = null;
+  let clearHighlight = () => {};
+  /** Where the pointer rests over the canvas, in client px. */
+  let pointer: { x: number; y: number } | undefined;
+
+  /** Client px as normalised device coordinates of the canvas. */
+  const toDevice = (x: number, y: number) => {
+    const bounds = gl!.domElement.getBoundingClientRect();
+    return new Vector2(((x - bounds.left) / bounds.width) * 2 - 1, 1 - ((y - bounds.top) / bounds.height) * 2);
+  };
+
+  const pick = (x: number, y: number): ElementRef | null => pickRef(content, camera, toDevice(x, y));
+
+  const hover = (next: ElementRef | null) => {
+    if (next?.kind === hovered?.kind && next?.id === hovered?.id) return;
+    hovered = next;
+    emit("hover", next);
+  };
+
+  /** Call when the pointer, the camera or the Map changes: any of them moves what is under it. */
+  const point = () => {
+    const host = gl?.domElement.parentElement;
+    if (!host) return;
+    hover(pointer ? pick(pointer.x, pointer.y) : null);
+    const lines = shown && hovered?.kind === "node" ? tooltipLines(shown, hovered.id) : [];
+    const bounds = host.getBoundingClientRect();
+    tooltip?.show(lines, (pointer?.x ?? 0) - bounds.left, (pointer?.y ?? 0) - bounds.top);
+  };
+
+  let editable = false;
+  /** By node id, the scene vectors that go where it goes: its objects and label. */
+  let followers = new Map<string, Vector3[]>();
+  /** A node shown where it was dropped, until the next Map says where it is. */
+  let dropped: { ids: ReadonlySet<string>; dx: number; dy: number } | undefined;
+
+  /** Drags the node under the pointer, with everything inside it. */
+  const grab = (x: number, y: number): Grab | undefined => {
+    const ref = editable && !dropped ? pick(x, y) : null;
+    if (ref?.kind !== "node" || !shown) return;
+    const map = shown;
+    const ids = new Set([ref.id]);
+    // A container comes before its contents, so one pass finds them all.
+    for (const { id, parent } of map.nodes) if (parent !== undefined && ids.has(parent)) ids.add(id);
+    let resting: readonly (readonly [Vector3, Vector3])[] | undefined;
+    let by = { dx: 0, dy: 0 };
+    // A new Map replaces the objects, which ends the drag.
+    const place = (dx: number, dy: number) => {
+      if (shown !== map) return;
+      if (!resting) {
+        motion.finish();
+        resting = [...ids].flatMap((id) => followers.get(id) ?? []).map((point) => [point, point.clone()]);
+      }
+      by = { dx, dy };
+      // Map x, y are three x, z.
+      for (const [point, start] of resting) point.set(start.x + dx, start.y, start.z + dy);
+      draw();
+    };
+    return {
+      move(screenX, screenY) {
+        const ground = groundDrag(view, screenX, screenY);
+        place(Math.round(ground.x), Math.round(ground.y));
+      },
+      drop() {
+        if (shown !== map || (by.dx === 0 && by.dy === 0)) return;
+        dropped = { ids, ...by };
+        emit("move", { id: ref.id, ...by });
+      },
+      cancel: () => resting && place(0, 0),
+    };
+  };
+
+  const highlight = () => {
+    clearHighlight();
+    const colour = theme?.palette[theme.roles.highlight ?? ""];
+    clearHighlight = shown ? showHighlight(content, highlighted(shown, selection), colour, drawing.highlightWidth) : () => {};
+  };
+
+  return {
+    mount(element) {
+      const smooth = drawing.maxPixelRatio !== undefined;
+      gl = new WebGLRenderer({ antialias: smooth });
+      const canvas = gl.domElement;
+      canvas.style.cssText = `position:absolute;top:0;left:0;user-select:none${smooth ? "" : ";image-rendering:pixelated"}`;
+      const controls = createControls({
+        canvas,
+        grab,
+        getCamera: () => view,
+        onChange(next) {
+          view = next;
+          draw();
+          point();
+          emit("camera", next);
+        },
+      });
+      canvas.addEventListener("click", (event) => {
+        if (!controls.wasDrag()) emit("click", pick(event.clientX, event.clientY));
+      });
+      canvas.addEventListener("dblclick", (event) => {
+        if (!controls.wasDrag()) emit("doubleClick", pick(event.clientX, event.clientY));
+      });
+      canvas.addEventListener("pointermove", (event) => {
+        // The tooltip gets out of the way of a drag.
+        pointer = controls.isDragging() ? undefined : { x: event.clientX, y: event.clientY };
+        point();
+      });
+      canvas.addEventListener("pointerleave", () => {
+        pointer = undefined;
+        point();
+      });
+      tooltip = createTooltip(element.ownerDocument);
+      resetButton = controls.resetButton;
+      if (getComputedStyle(element).position === "static") element.style.position = "relative";
+      const frame = document.createElement("div");
+      frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
+      frame.append(canvas);
+      labels = createLabelOverlay(element.ownerDocument, draw);
+      element.append(frame, labels.element, resetButton, tooltip.element);
+      meter = createMeter({
+        document: element.ownerDocument,
+        gl,
+        camera,
+        countLabels: () => labels!.count(canvas),
+        redraw: draw,
+        visible: options.meter ?? false,
+      });
+      element.append(meter.element);
+      resizeObserver = new ResizeObserver(draw);
+      resizeObserver.observe(element);
+      watch(element);
+    },
+
+    update(map, viewState, nextTheme) {
+      theme = nextTheme;
+      clearHighlight();
+      clearHighlight = () => {};
+      disposeTree(content);
+      content.clear();
+      content.add(drawing.build(map, theme, draw));
+      scene.background = new Color(theme.background);
+
+      // Positions can be negative once nodes have been kept in place across edits.
+      const middle = (starts: number[], ends: number[]) =>
+        starts.length ? (Math.min(...starts) + Math.max(...ends)) / 2 : 0;
+      const before = centre.clone();
+      centre.set(
+        middle(map.nodes.map((n) => n.position.x), map.nodes.map((n) => n.position.x + n.size.width)),
+        0,
+        middle(map.nodes.map((n) => n.position.y), map.nodes.map((n) => n.position.y + n.size.depth)),
+      );
+      // A camera other than the one on screen has just been chosen: leave it as it is.
+      const chosen = viewState.camera !== view;
+      view = viewState.camera;
+
+      const from = shown && positionsOf(shown);
+      // A container turning into a block, or back, changes where it stands: it mustn't slide.
+      const closed = new Set(shown?.nodes.filter((n) => n.childCount !== undefined).map((n) => n.id));
+      for (const node of map.nodes) if (closed.has(node.id) !== (node.childCount !== undefined)) from?.delete(node.id);
+      // A dropped node is already where the pointer left it: slide from there.
+      for (const id of dropped?.ids ?? []) {
+        const was = from?.get(id);
+        if (was) from!.set(id, { ...was, x: was.x + dropped!.dx, y: was.y + dropped!.dy });
+      }
+      dropped = undefined;
+      const to = positionsOf(map);
+      // An edit leaves most nodes where they were, so the screen shouldn't slide
+      // just because the diagram's centre did: pan by the difference.
+      const stayed = [...to].some(([id, position]) => {
+        const was = from?.get(id);
+        return was && was.x === position.x && was.y === position.y;
+      });
+      if (!chosen && stayed && !centre.equals(before)) {
+        view = { ...view, panX: view.panX + before.x - centre.x, panY: view.panY + before.z - centre.z };
+        emit("camera", view);
+      }
+      shown = map;
+      selection = viewState.selection;
+      highlight();
+
+      meter?.setMap(map);
+      const anchors = labels?.update(map, content, theme);
+      const points = new Map<string, Vector3[]>(map.nodes.map(({ id }) => [id, [...(anchors?.get(id) ?? [])]]));
+      content.traverse((object) => {
+        const ref = object.userData.ref as ElementRef | undefined;
+        if (ref?.kind === "node") points.get(ref.id)?.push(object.position);
+      });
+      followers = points;
+      if (from) motion.start(from, to, points);
+      clock.show(content);
+      if (resetButton) {
+        const { text, textBackground } = theme;
+        Object.assign(resetButton.style, { color: text, background: textBackground, border: `1px solid ${text}` });
+      }
+      draw();
+      point();
+    },
+
+    getCamera: () => view,
+
+    setEditable(next) {
+      editable = next;
+    },
+
+    async exportPng() {
+      await Promise.all([labels?.ready, drawing.settled?.()]);
+      // Drawn and copied in one task: the WebGL canvas is cleared once it reaches the screen.
+      exporting = true;
+      const scale = draw();
+      exporting = false;
+      if (!gl || !labels || !scale) throw new Error("exportPng: the renderer has nothing on screen");
+      return exportPng(gl.domElement, scale, labels);
+    },
+
+    setCamera(next) {
+      view = next;
+      draw();
+      point();
+    },
+
+    locate: (x, y) => (gl && shown ? locatePoint(content, camera, toDevice(x, y)) : undefined),
+
+    setSelection(next) {
+      selection = next;
+      highlight();
+      draw();
+    },
+
+    on(event, listener) {
+      listeners[event].add(listener);
+      return () => void listeners[event].delete(listener);
+    },
+
+    dispose() {
+      motion.stop();
+      clock.stop();
+      unwatch();
+      shown = undefined;
+      dropped = undefined;
+      resizeObserver?.disconnect();
+      clearHighlight();
+      meter?.dispose();
+      meter = undefined;
+      disposeTree(content);
+      content.clear();
+      tooltip?.element.remove();
+      drawing.dispose?.();
+      gl?.domElement.parentElement?.remove();
+      resetButton?.remove();
+      labels?.dispose();
+      labels = undefined;
+      gl?.dispose();
+      gl?.forceContextLoss();
+      gl = undefined;
+      for (const set of Object.values(listeners)) set.clear();
+    },
+  };
+};

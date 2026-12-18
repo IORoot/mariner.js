@@ -1,0 +1,14 @@
+{
+  "name": "example-vitepress",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview"
+  },
+  "dependencies": {
+    "inframap": "workspace:*",
+    "vitepress": "^1.6.4"
+  }
+}

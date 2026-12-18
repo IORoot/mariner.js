@@ -1,5 +1,5 @@
 /** The `iso-lowpoly` renderer: rounded shapes, full resolution, lit, with soft shadows. */
-import type { MapNode, Renderer, Theme } from "@infrastructuremap/core";
+import { getEntityType, getSkin, type MapNode, type Renderer, type Theme } from "@infrastructuremap/core";
 import {
   boxName,
   cable,
@@ -18,10 +18,12 @@ import {
   MeshStandardMaterial,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import type { LowpolySkin } from "./glb.ts";
 import { lighting } from "./lighting.ts";
 import { hexFor } from "./themes.ts";
 import { placeWalls, WALL, walls } from "./walls.ts";
 
+export { glbSkin, type LowpolySkin } from "./glb.ts";
 export { navy } from "./themes.ts";
 
 const MAX_PIXEL_RATIO = 2;
@@ -119,6 +121,21 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     );
   };
 
+  /** The entity's registered model, in the colours of its type's roles; nothing without one. */
+  const skinned = ({ type, size, colors }: MapNode, theme: Theme) => {
+    const skin = getSkin("iso-lowpoly", type) as LowpolySkin | undefined;
+    if (!skin) return undefined;
+    const roles = getEntityType(type)?.colourRoles ?? [];
+    const model = skin(
+      size,
+      Object.fromEntries(roles.map((role) => [role, hexFor(theme, colors?.[role], roleName(theme, type, role))])),
+    );
+    model.traverse((part) => {
+      if ((part as Mesh).isMesh) shadowed(part as Mesh);
+    });
+    return model;
+  };
+
   return {
     maxPixelRatio: MAX_PIXEL_RATIO,
     highlightWidth: HIGHLIGHT_WIDTH,
@@ -128,7 +145,9 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
       const platforms = new Set(map.nodes.map((node) => node.parent));
       for (const node of map.nodes) {
         const isContainer = node.childCount !== undefined || platforms.has(node.id);
-        const mesh = shadowed(isContainer ? platform(node, theme) : box(node, theme));
+        const mesh = isContainer
+          ? shadowed(platform(node, theme))
+          : (skinned(node, theme) ?? shadowed(box(node, theme)));
         mesh.position.set(node.position.x, node.position.z, node.position.y);
         mesh.userData.ref = { kind: "node", id: node.id };
         // A collapsed container is a block with nothing in it to wall in.

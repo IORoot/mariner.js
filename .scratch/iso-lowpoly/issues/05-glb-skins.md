@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-iso-lowpoly-renderer-design.md`
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A registered \`.glb\` draws in place of the built-in model
-- [ ] Role-named materials follow theme and per-node colours
+- [x] A registered \`.glb\` draws in place of the built-in model
+- [x] Role-named materials follow theme and per-node colours

@@ -29,6 +29,17 @@ export interface MapLink {
   readonly id: string;
   readonly from: string;
   readonly to: string;
+  readonly style: "solid" | "dashed" | "thick";
+  /** Which ends are directional and so carry an arrowhead: none, `to`, or both. */
+  readonly arrows: "none" | "forward" | "both";
+  readonly label?: string;
+  /** A colour name or hex value, as written in the Source. */
+  readonly color?: string;
+  /**
+   * The cable's end points and corners, from `from`'s edge to `to`'s edge.
+   * Consecutive points differ in either x or y.
+   */
+  readonly path: readonly Position[];
 }
 
 export interface Position {

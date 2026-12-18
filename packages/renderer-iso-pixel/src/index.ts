@@ -1,7 +1,8 @@
-/** The `iso-pixel` renderer. For now: one flat-shaded, outlined box per node. */
+/** The `iso-pixel` renderer. For now: a flat-shaded, outlined box per node, and cables. */
 import type { MapNode, Renderer, Theme } from "@infrastructuremap/core";
 import { createThreeRenderer } from "@infrastructuremap/renderer-three-base";
 import { BoxGeometry, Color, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial } from "three";
+import { cable } from "./cables.ts";
 
 export const pico8: Theme = { name: "pico8", background: "#1d2b53" };
 
@@ -34,6 +35,7 @@ export const createIsoPixelRenderer = (): Renderer =>
     build(map) {
       const group = new Group();
       for (const node of map.nodes) group.add(box(node));
+      for (const link of map.links) group.add(cable(link));
       return group;
     },
   });

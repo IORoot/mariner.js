@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { EntityRegistry, type EntityType, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
-import type { Attribute, Document, Header, LinkOperator, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
+import type { Attribute, Document, Header, Icon, LinkOperator, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
 // A word stops before `--` and `-.`, so that `a-->b` needs no spaces.
@@ -124,6 +124,7 @@ const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement
 
   for (const attribute of attributes) {
     const { key, value } = attribute;
+    if (key.text === "icon") continue; // Repeatable: see parseIcons.
     if (seen.has(key.text)) fail(`Duplicate attribute "${key.text}"`, key.start);
     seen.add(key.text);
 
@@ -137,7 +138,9 @@ const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement
       placement.beside = { side: key.text as Side, target: value!, gap: DEFAULT_GAP };
     } else if (key.text === "gap") gap = { key, units: distance(attribute) };
     else if (key.text === "z") placement.z = distance(attribute);
-    else if (!isColourKey(attribute)) fail(`Unknown node attribute "${key.text}"`, key.start);
+    else if (key.text === "crisp") {
+      if (value) fail('"crisp" takes no value', value.start);
+    } else if (!isColourKey(attribute)) fail(`Unknown node attribute "${key.text}"`, key.start);
   }
 
   if (gap) {
@@ -145,6 +148,27 @@ const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement
     placement.beside = { ...placement.beside!, gap: gap.units };
   }
   return placement;
+};
+
+/** Faces that take an icon whether or not the entity type has slots. */
+const FACES = ["top", "front", "left", "right"];
+
+/** `icon: <name, path or URL> on <slot or face>`, any number of times. */
+const parseIcons = (attributes: readonly Attribute[], type: string, registry: Registry, fail: Fail): Icon[] => {
+  const slots = registry.type(type)!.iconSlots?.map((slot) => slot.name) ?? [];
+  return attributes
+    .filter(({ key }) => key.text === "icon")
+    .map(({ key, value }) => {
+      const match = /^(.*\S)\s+on\s+([\w-]+)$/.exec(value?.text ?? "");
+      if (!match) fail('Expected "icon: <name, path or URL> on <slot or face>"', value?.start ?? key.end);
+      const [, source, on] = match as unknown as [string, string, string];
+      if (!FACES.includes(on) && !slots.includes(on)) {
+        const names = [...new Set([...slots, ...FACES])];
+        const list = `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+        fail(`"${type}" has no icon slot "${on}": use ${list}`, value!.end - on.length);
+      }
+      return { source, on };
+    });
 };
 
 /** Relative placement must name a sibling, and the chain of them must end. */
@@ -287,6 +311,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
         if (parent !== undefined && placement.at && (placement.at.x < 0 || placement.at.y < 0)) {
           fail('"at" cannot be negative inside a container', attributes.find((a) => a.key.text === "at")!.value!.start);
         }
+        const icons = parseIcons(attributes, type.text, registry, fail);
         fails.set(id.text, fail);
         nodes.push({
           type,
@@ -296,6 +321,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
           attributes,
           placement,
           ...(colors && { colors }),
+          icons,
         });
         if (brace) open.push({ id: id.text, unclosed: () => fail('Missing "}"', brace.start) });
       }

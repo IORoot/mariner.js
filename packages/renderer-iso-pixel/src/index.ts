@@ -3,6 +3,7 @@ import { getSkin, type MapNode, type Renderer, type Theme } from "@infrastructur
 import { createThreeRenderer, type ThreeDrawing } from "@infrastructuremap/renderer-three-base";
 import { Group, Mesh, MeshBasicMaterial } from "three";
 import { cable } from "./cables.ts";
+import { createIconPainter } from "./icons.ts";
 import { createOutlinePass } from "./outline.ts";
 import { darker, hexOf, pick } from "./themes.ts";
 import { type FaceColours, voxelGeometry, type VoxelSkin } from "./voxels.ts";
@@ -40,11 +41,15 @@ const faceColours = (theme: Theme, name: string): FaceColours => {
 /** How iso-pixel draws a Map, separate from the canvas so it can run without WebGL. */
 export const createIsoPixelDrawing = (): ThreeDrawing => {
   let outline: ReturnType<typeof createOutlinePass> | undefined;
+  const icons = createIconPainter();
 
   return {
     pixelSize: PIXEL_SIZE,
 
-    build(map, theme) {
+    settled: icons.settled,
+
+    build(map, theme, redraw = () => {}) {
+      icons.reset();
       const group = new Group();
       const platforms = new Set(map.nodes.map((node) => node.parent));
       for (const node of map.nodes) {
@@ -60,6 +65,10 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
         const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true }));
         mesh.position.set(node.position.x, node.position.z, node.position.y);
         mesh.userData.ref = { kind: "node", id: node.id };
+        for (const icon of node.icons ?? []) {
+          const painted = icons.mesh(node, model, icon, platforms.has(node.id), theme, redraw);
+          if (painted) mesh.add(painted);
+        }
         group.add(mesh);
       }
       for (const link of map.links) group.add(cable(link, theme));

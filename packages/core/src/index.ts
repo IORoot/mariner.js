@@ -10,7 +10,8 @@ export {
   type Side,
 } from "./entities.ts";
 export { ParseError, UnknownEntityError } from "./errors.ts";
-export type { InfraMap, MapHeader, MapLink, MapNode, Position, Size } from "./map.ts";
+export { registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";
+export type { InfraMap, MapHeader, MapIcon, MapLink, MapNode, Position, Size } from "./map.ts";
 export { parse, type ParseOptions } from "./parse.ts";
 export type { Camera, ElementRef, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
 export { extendTheme, type ThemeChanges } from "./theme.ts";

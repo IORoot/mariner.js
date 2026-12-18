@@ -94,13 +94,14 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
 
   const boxes = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
 
-  return nodes.map(({ id, type, label, parent, colors }) => ({
+  return nodes.map(({ id, type, label, parent, colors, attributes, icons }) => ({
     id: id.text,
     type: type.text,
     ...(label && { label: label.text }),
     ...(parent !== undefined && { parent }),
     ...(colors && { colors: textsOf(colors) }),
     ...boxes.get(id.text)!,
+    ...(icons.length && { icons: icons.map((icon) => ({ ...icon, ...(attributes.some((a) => a.key.text === "crisp") && { crisp: true }) })) }),
   }));
 };
 

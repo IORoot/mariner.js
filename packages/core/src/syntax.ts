@@ -24,6 +24,13 @@ export interface NodeStatement {
   readonly placement: Placement;
   /** `color` and `color.<role>` values by role, checked. */
   readonly colors?: Readonly<Record<string, Token>>;
+  /** The `icon` attributes, checked. */
+  readonly icons: readonly Icon[];
+}
+
+export interface Icon {
+  readonly source: string;
+  readonly on: string;
 }
 
 /** `key: value`, or a bare `key` flag. The value is the Source text up to the next attribute. */

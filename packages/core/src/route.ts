@@ -163,7 +163,8 @@ export const route = (
   const containers = nodes.filter((node) => parents.has(node.id));
   // A platform is sized by its contents, so its type's anchors don't apply.
   const anchors = (node: MapNode) => {
-    const own = parents.has(node.id) ? undefined : anchorsOf(node.type);
+    // Nor to the block of a collapsed container, which is not its type's size.
+    const own = parents.has(node.id) || node.childCount !== undefined ? undefined : anchorsOf(node.type);
     return own?.length ? own : middles(node.size);
   };
   const isInside = (id: string, container: string) => {

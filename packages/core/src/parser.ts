@@ -146,6 +146,8 @@ const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement
     else if (key.text === "z") placement.z = distance(attribute);
     else if (key.text === "crisp") {
       if (value) fail('"crisp" takes no value', value.start);
+    } else if (key.text === "collapsed") {
+      if (value) fail('"collapsed" takes no value', value.start);
     } else if (!isColourKey(attribute)) fail(`Unknown node attribute "${key.text}"`, key.start);
   }
 

@@ -75,6 +75,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   const centre = new Vector3();
   const listeners: { [E in keyof RendererEvents]: Set<(payload: RendererEvents[E]) => void> } = {
     click: new Set(),
+    doubleClick: new Set(),
     hover: new Set(),
     camera: new Set(),
     move: new Set(),
@@ -227,7 +228,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     mount(element) {
       gl = new WebGLRenderer({ antialias: false });
       const canvas = gl.domElement;
-      canvas.style.cssText = "position:absolute;top:0;left:0;image-rendering:pixelated";
+      canvas.style.cssText = "position:absolute;top:0;left:0;image-rendering:pixelated;user-select:none";
       const controls = createControls({
         canvas,
         grab,
@@ -241,6 +242,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       });
       canvas.addEventListener("click", (event) => {
         if (!controls.wasDrag()) emit("click", pick(event.clientX, event.clientY));
+      });
+      canvas.addEventListener("dblclick", (event) => {
+        if (!controls.wasDrag()) emit("doubleClick", pick(event.clientX, event.clientY));
       });
       canvas.addEventListener("pointermove", (event) => {
         // The tooltip gets out of the way of a drag.
@@ -293,6 +297,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       view = viewState.camera;
 
       const from = shown && positionsOf(shown);
+      // A container turning into a block, or back, changes where it stands: it mustn't slide.
+      const closed = new Set(shown?.nodes.filter((n) => n.childCount !== undefined).map((n) => n.id));
+      for (const node of map.nodes) if (closed.has(node.id) !== (node.childCount !== undefined)) from?.delete(node.id);
       // A dropped node is already where the pointer left it: slide from there.
       for (const id of dropped?.ids ?? []) {
         const was = from?.get(id);
@@ -316,7 +323,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
       meter?.setMap(map);
       const anchors = labels?.update(map, content, theme);
-      const points = new Map<string, Vector3[]>(map.nodes.map(({ id }) => [id, anchors?.get(id) ? [anchors.get(id)!] : []]));
+      const points = new Map<string, Vector3[]>(map.nodes.map(({ id }) => [id, [...(anchors?.get(id) ?? [])]]));
       content.traverse((object) => {
         const ref = object.userData.ref as ElementRef | undefined;
         if (ref?.kind === "node") points.get(ref.id)?.push(object.position);

@@ -2,6 +2,7 @@
  * The shared view layer. It owns view state (camera, collapsed containers) so
  * that every renderer behaves the same and switching renderer keeps it.
  */
+import { collapse } from "./collapse.ts";
 import type { InfraMap } from "./map.ts";
 import type { Camera, ElementRef, Location, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
 
@@ -36,24 +37,51 @@ export interface View {
 const exists = (map: InfraMap, ref: ElementRef | null): boolean =>
   ref !== null && (ref.kind === "node" ? map.nodes : map.links).some((element) => element.id === ref.id);
 
+/**
+ * The containers collapsed in `next`: as they were, except where the Source's
+ * `[collapsed]` flag is new or has changed since `previous`.
+ */
+const collapsedIn = (next: InfraMap, previous?: InfraMap, collapsed: readonly string[] = []): string[] => {
+  const flags = new Map(previous?.nodes.map((node) => [node.id, Boolean(node.collapsed)]));
+  return next.nodes
+    .filter(({ id, collapsed: flag = false }) => (flags.get(id) === flag ? collapsed.includes(id) : flag))
+    .map((node) => node.id);
+};
+
 export const createView = ({ element, theme, map: initialMap, ...options }: ViewOptions): View => {
   let map = initialMap;
   const themeFor = typeof theme === "function" ? theme : () => theme;
   let currentTheme = themeFor(map);
-  let viewState: ViewState = { camera: DEFAULT_CAMERA, collapsed: [], selection: null };
+  let viewState: ViewState = { camera: DEFAULT_CAMERA, collapsed: collapsedIn(map), selection: null };
+  /** The Map as drawn: `map` with the collapsed containers closed. */
+  let visible = collapse(map, viewState.collapsed);
   let renderer: Renderer;
   /** Each puts a caller's listener on a renderer; its value takes it off again. */
   const listeners = new Map<(to: Renderer) => () => void, () => void>();
+
+  /** Call when `map` or what is collapsed changes. */
+  const redraw = () => {
+    visible = collapse(map, viewState.collapsed);
+    if (!exists(visible, viewState.selection)) viewState = { ...viewState, selection: null };
+    renderer.update(visible, viewState, currentTheme);
+  };
 
   const use = (next: Renderer) => {
     renderer = next;
     renderer.mount(element);
     renderer.setEditable(options.editable ?? false);
-    renderer.update(map, viewState, currentTheme);
+    renderer.update(visible, viewState, currentTheme);
     // Ahead of the callers' listeners, so that they see the new selection.
     renderer.on("click", (selection) => {
       viewState = { ...viewState, selection };
       renderer.setSelection(selection);
+    });
+    renderer.on("doubleClick", (ref) => {
+      if (ref?.kind !== "node" || !map.nodes.some((node) => node.parent === ref.id)) return;
+      const { collapsed } = viewState;
+      const others = collapsed.filter((id) => id !== ref.id);
+      viewState = { ...viewState, collapsed: others.length < collapsed.length ? others : [...collapsed, ref.id] };
+      redraw();
     });
     renderer.on("camera", (camera) => {
       viewState = { ...viewState, camera };
@@ -65,9 +93,9 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   return {
     setMap(next) {
       currentTheme = themeFor(next);
+      viewState = { ...viewState, collapsed: collapsedIn(next, map, viewState.collapsed) };
       map = next;
-      if (!exists(map, viewState.selection)) viewState = { ...viewState, selection: null };
-      renderer.update(map, viewState, currentTheme);
+      redraw();
     },
     setRenderer(next) {
       renderer.dispose();

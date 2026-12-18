@@ -217,6 +217,59 @@ test("places nodes by hand: at, beside another node, nudged and raised", async (
   expect(Math.max(Math.abs(b.x - pin.x), Math.abs(b.y - pin.y))).toBeGreaterThanOrEqual(6);
 });
 
+test("an edit leaves the nodes it doesn't touch where they were", async () => {
+  const lines = [
+    "server a",
+    "server b [nudge: 2,3]",
+    "server pin [at: 40,2]",
+    "region r {",
+    "  server c",
+    "  server d [at: 9,9]",
+    "  vpc v {",
+    "    server e [right-of: f]",
+    "    server f",
+    "  }",
+    "}",
+    "a --> c",
+    "c --> e",
+  ];
+  const edit = (from: string, to: string) => lines.join("\n").replace(from, to);
+  const positions = (map: InfraMap) => Object.fromEntries(map.nodes.map((node) => [node.id, node.position]));
+
+  const before = await parse(lines.join("\n"));
+  // The same text again moves nothing, however often.
+  const same = await parse(lines.join("\n"), { previous: before });
+  expect(same).toEqual(before);
+  expect(await parse(lines.join("\n"), { previous: same })).toEqual(before);
+
+  // Each of these reshuffles a fresh layout, or would without the old positions.
+  for (const source of [
+    edit("a --> c", "a --> c\nb --> a"),
+    edit("server a", "server first\nserver a\nfirst --> a"),
+    edit("  server c", "  server c\n  server extra\n  extra --> c"),
+  ]) {
+    const after = await parse(source, { previous: before });
+    for (const { id, position } of before.nodes.filter((node) => !["r", "v"].includes(node.id))) {
+      expect([id, positions(after)[id]]).toEqual([id, position]);
+    }
+    // New nodes get room of their own.
+    const entities = after.nodes.filter((node) => !["r", "v"].includes(node.id));
+    for (const [index, one] of entities.entries()) {
+      for (const two of entities.slice(index + 1)) {
+        const apart =
+          Math.abs(one.position.x - two.position.x) >= one.size.width ||
+          Math.abs(one.position.y - two.position.y) >= one.size.depth;
+        expect([one.id, two.id, apart]).toEqual([one.id, two.id, true]);
+      }
+    }
+  }
+
+  // Changing a nudge moves that node by the difference, and `at` goes where it now says.
+  const moved = positions(await parse(edit("nudge: 2,3", "nudge: 3,3").replace("at: 40,2", "at: 41,2"), { previous: before }));
+  const old = positions(before);
+  expect(moved).toEqual({ ...old, b: { ...old.b!, x: old.b!.x + 1 }, pin: { ...old.pin!, x: 41 } });
+});
+
 test.each([
   ['server web1 "Web"\n  server web1\n', 2, 10, 'Duplicate id "web1"'],
   ["server a\na --> nope", 2, 7, 'Unknown link target "nope"'],

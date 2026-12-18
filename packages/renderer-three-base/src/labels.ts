@@ -110,7 +110,10 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
     /** Settles once the pixel font has loaded, or failed to. */
     ready,
 
-    /** Call when the Map or its drawing changes, then `draw`. */
+    /**
+     * Call when the Map or its drawing changes, then `draw`. Returns each node
+     * label's anchor, to move it with its node.
+     */
     update(map: InfraMap, content: Object3D, nextTheme: Theme) {
       theme = nextTheme;
       labels = map.nodes.map(({ id, label, position, size }) => {
@@ -123,6 +126,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
         if (typeof text === "string") labels.push(create(text, object.getWorldPosition(new Vector3()), 0));
       });
       element.replaceChildren(...labels.map((label) => label.element));
+      return new Map(map.nodes.map(({ id }, index) => [id, labels[index]!.anchor]));
     },
 
     /**

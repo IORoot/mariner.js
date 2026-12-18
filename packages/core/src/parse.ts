@@ -17,6 +17,12 @@ const timings = new WeakMap<InfraMap, ParseTimings>();
 /** The timings of the `parse` call that made this Map object, if one did. */
 export const parseTimings = (map: InfraMap): ParseTimings | undefined => timings.get(map);
 
+/** For a Map made from a parsed one: it reports the same timings. */
+export const keepTimings = (from: InfraMap, to: InfraMap): void => {
+  const known = timings.get(from);
+  if (known) timings.set(to, known);
+};
+
 export interface ParseOptions {
   /**
    * The Map this text was edited from. Nodes it has stay where they were; leave

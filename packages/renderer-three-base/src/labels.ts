@@ -2,7 +2,9 @@
  * The label overlay: HTML text over the canvas, so it stays at full screen
  * resolution however coarsely the scene is rendered.
  *
- * Every node gets a label (its id if it has none) above its top face. A renderer
+ * Every node gets a label (its id if it has none): an entity's sits above its
+ * top face, a platform's on the edge facing the viewer, clear of what stands on
+ * it. A collapsed container's also carries its child count. A renderer
  * can label anything else, e.g. a link, by giving an object in its drawing a
  * `userData.label` string; the text sits beside the object's position.
  * Labels that would overlap fade out, node labels outlasting the others.
@@ -19,6 +21,8 @@ const FADE = "opacity 150ms";
 const FONT = `11px/14px ${FAMILY},monospace`;
 const LINE_HEIGHT = 14;
 const PADDING = { x: 4, y: 1 };
+/** Space between a label's text and its badge, which has `PADDING.x` of its own. */
+const BADGE_GAP = 4;
 
 export interface Box {
   readonly left: number;
@@ -66,10 +70,34 @@ const ABOVE = [-0.5, -1] as const;
 const NODE_SPOTS = [ABOVE];
 const OTHER_SPOTS = [ABOVE, [-1, 0], [0, 0]] as const;
 
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Where a platform's label may go, best first, given its top face's corners on
+ * screen (CSS px, y down) in order round the face.
+ */
+export const platformSpots = (corners: readonly Point[], size: { readonly width: number; readonly height: number }): Box[] => {
+  const front = corners.reduce((best, corner, index) => (corner.y > corners[best]!.y ? index : best), 0);
+  const tip = corners[front]!;
+  const centred = ({ x, y }: Point, down = -0.5): Box => ({ ...size, left: x - size.width / 2, top: y + down * size.height });
+  const edges = [1, 3].map((step) => {
+    const end = corners[(front + step) % 4]!;
+    return { x: (tip.x + end.x) / 2, y: (tip.y + end.y) / 2, run: Math.abs(tip.x - end.x) };
+  });
+  // The wider edge is the one more nearly facing us; level ones keep left before right.
+  edges.sort((a, b) => (Math.abs(a.run - b.run) > 1 ? b.run - a.run : a.x - b.x));
+  return [...edges.map((middle) => centred(middle)), centred(tip, 0)];
+};
+
 interface Label {
   readonly element: HTMLElement;
-  /** World position the label belongs to. */
-  readonly anchor: Vector3;
+  /** World position the label belongs to; a platform's top corners, in order round it. */
+  readonly anchors: readonly Vector3[];
+  /** Shown beside the text in inverted colours. */
+  readonly badge?: string | undefined;
   readonly priority: number;
   placed?: boolean;
   /** The spot it is showing in; absent while hidden. */
@@ -95,13 +123,20 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
     () => {}, // The monospace fallback will do.
   );
 
-  const create = (text: string, anchor: Vector3, priority: number): Label => {
+  const create = (text: string, anchors: readonly Vector3[], priority: number, badge?: string): Label => {
     const span = document.createElement("span");
     span.textContent = text;
     span.style.cssText =
       `position:absolute;top:0;left:0;white-space:nowrap;padding:${PADDING.y}px ${PADDING.x}px;` +
       `font:${FONT};color:${theme.text};background:${theme.textBackground}`;
-    return { element: span, anchor, priority, spot: undefined };
+    if (badge !== undefined) {
+      const mark = document.createElement("span");
+      mark.textContent = badge;
+      mark.style.cssText =
+        `margin-left:${BADGE_GAP}px;padding:0 ${PADDING.x}px;color:${theme.textBackground};background:${theme.text}`;
+      span.append(mark);
+    }
+    return { element: span, anchors, badge, priority, spot: undefined };
   };
 
   return {
@@ -112,21 +147,33 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
 
     /**
      * Call when the Map or its drawing changes, then `draw`. Returns each node
-     * label's anchor, to move it with its node.
+     * label's anchors, to move it with its node.
      */
     update(map: InfraMap, content: Object3D, nextTheme: Theme) {
       theme = nextTheme;
-      labels = map.nodes.map(({ id, label, position, size }) => {
-        const top = new Vector3(position.x + size.width / 2, position.z + size.height, position.y + size.depth / 2);
-        return create(label ?? id, top, 1);
+      const platforms = new Set(map.nodes.map((node) => node.parent));
+      labels = map.nodes.map(({ id, label, position, size, childCount }) => {
+        const [x, y, z] = [position.x, position.z + size.height, position.y];
+        const anchors = platforms.has(id)
+          ? [
+              new Vector3(x, y, z),
+              new Vector3(x + size.width, y, z),
+              new Vector3(x + size.width, y, z + size.depth),
+              new Vector3(x, y, z + size.depth),
+            ]
+          : [new Vector3(x + size.width / 2, y, z + size.depth / 2)];
+        // A collapsed container's label says what it is hiding, so it outranks the
+        // rest. A platform has other spots to go to, so it gives way to entities.
+        if (childCount !== undefined) return create(label ?? id, anchors, 2, String(childCount));
+        return create(label ?? id, anchors, platforms.has(id) ? 0.5 : 1);
       });
       content.updateMatrixWorld();
       content.traverse((object) => {
         const text: unknown = object.userData.label;
-        if (typeof text === "string") labels.push(create(text, object.getWorldPosition(new Vector3()), 0));
+        if (typeof text === "string") labels.push(create(text, [object.getWorldPosition(new Vector3())], 0));
       });
       element.replaceChildren(...labels.map((label) => label.element));
-      return new Map(map.nodes.map(({ id }, index) => [id, labels[index]!.anchor]));
+      return new Map(map.nodes.map(({ id }, index) => [id, labels[index]!.anchors]));
     },
 
     /**
@@ -141,12 +188,20 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
       const candidates = labels.map((label) => {
         label.size ??= { width: label.element.offsetWidth, height: label.element.offsetHeight };
         const size = label.size;
-        const { x, y } = label.anchor.clone().project(camera);
-        const spots = (label.priority > 0 ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
-          ...size,
-          left: snap(((x + 1) * width) / 2 + across * size.width),
-          top: snap(((1 - y) * height) / 2 + down * size.height),
-        }));
+        const points = label.anchors.map((anchor) => {
+          const { x, y } = anchor.clone().project(camera);
+          return { x: ((x + 1) * width) / 2, y: ((1 - y) * height) / 2 };
+        });
+        const { x, y } = points[0]!;
+        const boxes =
+          points.length > 1
+            ? platformSpots(points, size)
+            : (label.priority > 0 ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
+                ...size,
+                left: x + across * size.width,
+                top: y + down * size.height,
+              }));
+        const spots = boxes.map((box) => ({ ...box, left: snap(box.left), top: snap(box.top) }));
         return { spots, priority: label.priority, last: label.spot };
       });
       const chosen = uncrowded(candidates);
@@ -181,12 +236,21 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
       // Where CSS puts the baseline: the font centred in the line box.
       const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText("M");
       const baseline = PADDING.y + (LINE_HEIGHT - ascent - descent) / 2 + ascent;
-      for (const { element, box, spot } of labels) {
+      for (const { element, badge, box, spot } of labels) {
         if (!box || spot === undefined) continue;
         context.fillStyle = theme.textBackground;
         context.fillRect(box.left, box.top, box.width, box.height);
         context.fillStyle = theme.text;
-        context.fillText(element.textContent, box.left + PADDING.x, box.top + baseline);
+        // The element's own text, without the badge's.
+        const text = element.firstChild!.textContent!;
+        const [left, top] = [box.left + PADDING.x, box.top];
+        context.fillText(text, left, top + baseline);
+        if (badge === undefined) continue;
+        const mark = left + context.measureText(text).width + BADGE_GAP;
+        context.fillStyle = theme.text;
+        context.fillRect(mark, top + PADDING.y, context.measureText(badge).width + 2 * PADDING.x, LINE_HEIGHT);
+        context.fillStyle = theme.textBackground;
+        context.fillText(badge, mark + PADDING.x, top + baseline);
       }
     },
 

@@ -33,6 +33,14 @@ export interface MapNode {
   readonly position: Position;
   readonly size: Size;
   readonly icons?: readonly MapIcon[];
+  /** `[collapsed]` in the Source: a container that starts collapsed. */
+  readonly collapsed?: boolean;
+  /**
+   * Never in a parsed Map. The Map a renderer is given has it on the block that
+   * stands in for a collapsed container: how many nodes that container holds
+   * directly.
+   */
+  readonly childCount?: number;
 }
 
 export interface MapIcon {

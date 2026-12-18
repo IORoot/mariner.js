@@ -1,10 +1,14 @@
 import { expect, test } from "vitest";
-import { type InfraMap, type MapNode, parse, ParseError, type Position } from "../src/index.ts";
+import { type InfraMap, type MapNode, parse, ParseError, parseTimings, type Position } from "../src/index.ts";
 import expected from "./examples/small.map.json";
 import source from "./examples/small.inframap?raw";
 
 test("parses a small diagram into a laid-out Map", async () => {
-  expect(await parse(source)).toEqual(expected);
+  const map = await parse(source);
+  expect(map).toEqual(expected);
+  // Kept beside the Map, not in it, for the performance meter.
+  expect(parseTimings(map)!.layoutMs).toBeGreaterThan(0);
+  expect(parseTimings(structuredClone(map))).toBeUndefined();
 });
 
 /** Every unit point a path covers; fails on a leg that is fractional or moves along more than one axis. */

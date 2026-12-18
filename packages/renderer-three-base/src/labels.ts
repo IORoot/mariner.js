@@ -70,6 +70,8 @@ interface Label {
   /** The spot it is showing in; absent while hidden. */
   spot: number | undefined;
   size?: { readonly width: number; readonly height: number };
+  /** Where it was last put. */
+  box?: Box;
 }
 
 export const createLabelOverlay = (document: Document, redraw: () => void) => {
@@ -137,7 +139,8 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
       labels.forEach((label, index) => {
         label.spot = chosen[index];
         // A hidden label fades out in its best spot.
-        const { left, top } = candidates[index]!.spots[label.spot ?? 0]!;
+        label.box = candidates[index]!.spots[label.spot ?? 0]!;
+        const { left, top } = label.box;
         const { style } = label.element;
         style.transform = `translate(${left}px,${top}px)`;
         // No fade the first time, or a re-parse would blink every label.
@@ -145,6 +148,13 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
         style.opacity = label.spot === undefined ? "0" : "1";
         label.placed = true;
       });
+    },
+
+    /** Labels showing within the canvas, as of the last `draw`, out of all of them. */
+    count({ clientWidth: width, clientHeight: height }: HTMLCanvasElement) {
+      const view = { left: 0, top: 0, width, height };
+      const shown = labels.filter(({ spot, box }) => spot !== undefined && box && overlap(box, view)).length;
+      return { shown, total: labels.length };
     },
 
     dispose() {

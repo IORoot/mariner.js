@@ -9,14 +9,19 @@ export { type InfraMap, parse, ParseError, type View } from "@infrastructuremap/
 /**
  * Draws Source into `element`, which needs a size. Never rejects: if the diagram
  * can't be drawn, `element` shows an error box and the result is `undefined`.
- * Use `parse` to get the error itself.
+ * Use `parse` to get the error itself. The performance meter (toggled with `P`)
+ * starts hidden unless `meter` is set.
  */
-export const render = async (source: string, element: HTMLElement): Promise<View | undefined> => {
+export const render = async (
+  source: string,
+  element: HTMLElement,
+  { meter = false }: { readonly meter?: boolean } = {},
+): Promise<View | undefined> => {
   let renderer: Renderer | undefined;
   try {
     const map = await parse(source);
     removeErrorBox(element);
-    renderer = createIsoPixelRenderer({ skins: isoPixelSkins });
+    renderer = createIsoPixelRenderer({ skins: isoPixelSkins, meter });
     return createView({ element, renderer, theme: pico8, map });
   } catch (error) {
     try {

@@ -1,6 +1,7 @@
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
 import { parse, ParseError, render, type View } from "inframap";
+import { generateSource } from "./generate.ts";
 import "./style.css";
 
 /** Quiet time after the last keystroke before re-parsing. */
@@ -28,6 +29,10 @@ api ==> db : 5432
 api -.-> redis
 db --- redis : replica [color: red]
 `;
+
+/** `?nodes=300` starts with a generated diagram that size, to check performance. */
+const generated = Number(new URLSearchParams(location.search).get("nodes"));
+const initial = generated > 0 ? generateSource(generated) : EXAMPLE;
 
 const element = (id: string) => document.getElementById(id)!;
 const status = element("status");
@@ -62,7 +67,7 @@ const refresh = async (source: string) => {
     const map = await parse(source);
     if (stale()) return;
     if (view) view.setMap(map);
-    else view = await render(source, element("view"));
+    else view = await render(source, element("view"), { meter: true });
     report();
   } catch (error) {
     if (!stale()) report(error);
@@ -70,7 +75,7 @@ const refresh = async (source: string) => {
 };
 
 const editor = new EditorView({
-  doc: EXAMPLE,
+  doc: initial,
   parent: element("editor"),
   extensions: [
     basicSetup,
@@ -82,4 +87,4 @@ const editor = new EditorView({
   ],
 });
 
-void refresh(EXAMPLE);
+void refresh(initial);

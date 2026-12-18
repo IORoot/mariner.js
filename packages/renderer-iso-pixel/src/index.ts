@@ -1,6 +1,6 @@
 /** The `iso-pixel` renderer: voxel models, palette colours, big outlined pixels, and cables. */
 import type { MapNode, Renderer, Theme } from "@infrastructuremap/core";
-import { createThreeRenderer, type ThreeDrawing } from "@infrastructuremap/renderer-three-base";
+import { createThreeRenderer, type ThreeDrawing, type ThreeRendererOptions } from "@infrastructuremap/renderer-three-base";
 import { Group, Mesh, MeshBasicMaterial } from "three";
 import { cable } from "./cables.ts";
 import { createOutlinePass } from "./outline.ts";
@@ -73,7 +73,7 @@ const faceColours = ({ palette, shades }: Theme, name: string): FaceColours => {
   return { top: colour(name), front: colour(darker(name)), side: colour(darker(darker(name))) };
 };
 
-export interface IsoPixelOptions {
+export interface IsoPixelOptions extends ThreeRendererOptions {
   /** Voxel skins by entity type name. A type without one is drawn as a box. */
   readonly skins?: Readonly<Record<string, VoxelSkin>>;
 }
@@ -117,4 +117,4 @@ export const createIsoPixelDrawing = ({ skins = {} }: IsoPixelOptions = {}): Thr
 };
 
 export const createIsoPixelRenderer = (options?: IsoPixelOptions): Renderer =>
-  createThreeRenderer(createIsoPixelDrawing(options));
+  createThreeRenderer(createIsoPixelDrawing(options), options);

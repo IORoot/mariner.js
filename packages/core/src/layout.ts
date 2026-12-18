@@ -1,10 +1,9 @@
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
-import type { InfraMap, MapLink, MapNode, Size } from "./map.ts";
+import type { Registry } from "./entities.ts";
+import type { InfraMap, MapLink, MapNode } from "./map.ts";
 import { place, type Resting } from "./place.ts";
 import { route } from "./route.ts";
 import type { Document, LinkOperator, NodeStatement, Offset } from "./syntax.ts";
-
-const FOOTPRINT: Size = { width: 4, depth: 4, height: 3 };
 
 const LINK_KINDS: Record<LinkOperator, Pick<MapLink, "style" | "arrows">> = {
   "-->": { style: "solid", arrows: "forward" },
@@ -58,7 +57,9 @@ const restingPlaces = ({ map, nudges }: Previous): Map<string, Resting> => {
  * units, then moved as the Source says. Containers are sized from their contents
  * rather than taken from elk.
  */
-const placeNodes = async ({ nodes, links }: Document, previous?: Previous): Promise<MapNode[]> => {
+const placeNodes = async ({ nodes, links }: Document, registry: Registry, previous?: Previous): Promise<MapNode[]> => {
+  // The parser has already rejected types that aren't registered.
+  const sizeOf = new Map(nodes.map(({ id, type }) => [id.text, registry.type(type.text)!.size]));
   const childrenOf = new Map<string | undefined, NodeStatement[]>();
   for (const node of nodes) childrenOf.set(node.parent, [...(childrenOf.get(node.parent) ?? []), node]);
 
@@ -66,7 +67,7 @@ const placeNodes = async ({ nodes, links }: Document, previous?: Previous): Prom
     const children = childrenOf.get(id.text);
     return children
       ? { id: id.text, layoutOptions: CONTAINER_OPTIONS, children: children.map(elkNode) }
-      : { id: id.text, width: FOOTPRINT.width, height: FOOTPRINT.depth };
+      : { id: id.text, width: sizeOf.get(id.text)!.width, height: sizeOf.get(id.text)!.depth };
   };
   const graph = await new ELK().layout({
     id: "root",
@@ -88,7 +89,7 @@ const placeNodes = async ({ nodes, links }: Document, previous?: Previous): Prom
   };
   visit(graph, 0, 0);
 
-  const boxes = place(nodes, corners, FOOTPRINT, previous && restingPlaces(previous));
+  const boxes = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
 
   return nodes.map(({ id, type, label, parent }) => ({
     id: id.text,
@@ -100,11 +101,15 @@ const placeNodes = async ({ nodes, links }: Document, previous?: Previous): Prom
 };
 
 /** Places the nodes, then routes the links between them. */
-export const layout = async (document: Document, previous?: Previous): Promise<InfraMap> => {
-  const nodes = await placeNodes(document, previous);
+export const layout = async (document: Document, registry: Registry, previous?: Previous): Promise<InfraMap> => {
+  const nodes = await placeNodes(document, registry, previous);
 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
-  const paths = route(nodes, document.links.map(({ from, to }) => ({ from: from.text, to: to.text })));
+  const paths = route(
+    nodes,
+    document.links.map(({ from, to }) => ({ from: from.text, to: to.text })),
+    (type) => registry.type(type)?.anchors,
+  );
   const seen = new Map<string, number>();
   const links = document.links.map(({ from, operator, to, label, color }, index): MapLink => {
     const pair = `${from.text}>${to.text}`;

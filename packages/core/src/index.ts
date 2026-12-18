@@ -1,4 +1,15 @@
-export { ParseError } from "./errors.ts";
+export {
+  type Anchor,
+  type EntityPack,
+  type EntityType,
+  type Face,
+  getEntityType,
+  getSkin,
+  type IconSlot,
+  registerEntities,
+  type Side,
+} from "./entities.ts";
+export { ParseError, UnknownEntityError } from "./errors.ts";
 export type { InfraMap, MapLink, MapNode, Position, Size } from "./map.ts";
 export { parse, type ParseOptions } from "./parse.ts";
 export type { Camera, ElementRef, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";

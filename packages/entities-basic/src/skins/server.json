@@ -1,8 +1,11 @@
 {
   "colours": { "b": "body", "a": "accent", "g": "light" },
   "layers": [
-    ["bbbb", "bbbb", "bbbb", "aaga"],
-    ["bbbb", "bbbb", "bbbb", "bbbb"],
-    ["bbbb", "baab", "baab", "aaga"]
+    ["aaaa", "aaaa", "aaaa", "aaaa"],
+    ["bbbb", "bbbb", "bbbb", "baab"],
+    ["bbbb", "bbba", "bbbb", "bbbb"],
+    ["bbbb", "bbbb", "bbbb", "baab"],
+    ["bbbb", "bbba", "bbbb", "bgab"],
+    ["bbbb", "baab", "baab", "bbbb"]
   ]
 }

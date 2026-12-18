@@ -29,6 +29,7 @@ import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { cable } from "./cables.ts";
 export { boxName, roleName } from "./colours.ts";
+export { createIconPainter, faceGeometry, facePoint, type FaceSquare, fitted, type IconRect, type IconStyle } from "./icons.ts";
 
 export interface ThreeDrawing {
   /**

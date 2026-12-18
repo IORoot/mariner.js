@@ -1,19 +1,11 @@
 /**
  * Icons painted on models: one textured square on each voxel face an icon
- * covers, so it follows the model's surface and turns with it. SVG is only ever
- * loaded into an image and drawn onto a canvas, so it can't run scripts.
+ * covers, so it follows the model's surface and turns with it, pixelated to the
+ * theme's palette unless `[crisp]`.
  */
-import { getEntityType, type IconSlot, type MapIcon, type MapNode, resolveIcon, type Theme } from "@infrastructuremap/core";
-import {
-  BufferGeometry,
-  CanvasTexture,
-  Color,
-  Float32BufferAttribute,
-  Mesh,
-  MeshBasicMaterial,
-  NearestFilter,
-  SRGBColorSpace,
-} from "three";
+import type { MapIcon, MapNode, Theme } from "@infrastructuremap/core";
+import { createIconPainter, faceGeometry, type FaceSquare, fitted, type IconRect } from "@infrastructuremap/renderer-three-base";
+import { type BufferGeometry, CanvasTexture, Color, NearestFilter } from "three";
 import type { VoxelSkin } from "./voxels.ts";
 
 /** Icon pixels per unit: 1 is the voxel resolution. */
@@ -27,24 +19,13 @@ const COVERAGE = 0.3;
 /** How far in front of the voxel face an icon is drawn. */
 const LIFT = 0.02;
 
-/** Where on the node an icon goes: the named slot, else centred on the face. */
-const iconRect = ({ type, size }: MapNode, on: string, isPlatform: boolean): Omit<IconSlot, "name" | "inset"> => {
-  // Slots are measured on the type's own size, which a platform doesn't have.
-  const slot = isPlatform ? undefined : getEntityType(type)?.iconSlots?.find((s) => s.name === on);
-  if (slot) return slot;
-  const face = (["top", "front", "left", "right"] as const).find((name) => name === on) ?? "front";
-  const across = face === "left" || face === "right" ? size.depth : size.width;
-  const up = face === "top" ? size.depth : size.height;
-  const side = Math.min(across, up);
-  return { face, u: Math.floor((across - side) / 2), v: Math.floor((up - side) / 2), width: side, height: side };
-};
-
 /**
  * A square on the outermost voxel face under each unit of the rectangle, in
  * three.js axes from the model's corner. Units with no voxel behind them are
  * left out.
  */
-const iconGeometry = ({ layers }: VoxelSkin, { face, u, v, width, height }: ReturnType<typeof iconRect>): BufferGeometry => {
+const iconGeometry = ({ layers }: VoxelSkin, rect: IconRect): BufferGeometry => {
+  const { face, u, v, width, height } = rect;
   const [across, deep, tall] = [layers[0]![0]!.length, layers[0]!.length, layers.length];
   const filled = (x: number, y: number, z: number) => (layers[z]?.[y]?.[x] ?? ".") !== ".";
   /**
@@ -57,21 +38,6 @@ const iconGeometry = ({ layers }: VoxelSkin, { face, u, v, width, height }: Retu
       if (at(n)) return high ? n + 1 + LIFT : n - LIFT;
     }
     return undefined;
-  };
-  /** The point `a` units rightwards and `b` up the face, `d` along its axis, as x, y (up), z. */
-  const point = (a: number, b: number, d: number): [number, number, number] => {
-    switch (face) {
-      case "front":
-        return [a, b, d];
-      case "back":
-        return [across - a, b, d];
-      case "right":
-        return [d, b, deep - a];
-      case "left":
-        return [d, b, a];
-      case "top":
-        return [a, d, deep - b];
-    }
   };
   const depthAt = (a: number, b: number) => {
     switch (face) {
@@ -88,27 +54,14 @@ const iconGeometry = ({ layers }: VoxelSkin, { face, u, v, width, height }: Retu
     }
   };
 
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
+  const squares: FaceSquare[] = [];
   for (let i = 0; i < width; i++) {
     for (let j = 0; j < height; j++) {
       const depth = depthAt(u + i, v + j);
-      if (depth === undefined) continue;
-      const first = positions.length / 3;
-      // Anticlockwise from outside.
-      for (const [di, dj] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) {
-        positions.push(...point(u + i + di, v + j + dj, depth));
-        uvs.push((i + di) / width, (j + dj) / height);
-      }
-      indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+      if (depth !== undefined) squares.push({ a: u + i, b: v + j, width: 1, height: 1, depth });
     }
   }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
-  return geometry;
+  return faceGeometry(rect, { width: across, depth: deep }, squares);
 };
 
 /**
@@ -155,18 +108,6 @@ export const pixelate = (
   return result;
 };
 
-/** The image scaled to fit in the middle of a canvas of this size. */
-const fitted = (image: HTMLImageElement, width: number, height: number) => {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d", { willReadFrequently: true })!;
-  const [w, h] = [image.naturalWidth || width, image.naturalHeight || height];
-  const scale = Math.min(width / w, height / h);
-  context.drawImage(image, (width - w * scale) / 2, (height - h * scale) / 2, w * scale, h * scale);
-  return { canvas, context };
-};
-
 /** `columns` and `rows` are the icon's size in units. */
 const texture = (image: HTMLImageElement, columns: number, rows: number, crisp: boolean, theme: Theme): CanvasTexture => {
   let result: CanvasTexture;
@@ -184,90 +125,18 @@ const texture = (image: HTMLImageElement, columns: number, rows: number, crisp: 
     result.minFilter = result.magFilter = NearestFilter;
     result.generateMipmaps = false;
   }
-  result.colorSpace = SRGBColorSpace;
   return result;
 };
 
-const loadImage = (url: string) =>
-  new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    // Without the server's permission another site's image can't be used by WebGL: fail instead.
-    image.crossOrigin = "anonymous";
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("could not be loaded"));
-    image.src = url;
+export const createPixelIcons = () => {
+  const painter = createIconPainter({
+    material: ({ crisp = false }) => ({ transparent: crisp, alphaTest: crisp ? 0.01 : 0.5 }),
+    texture: (image, { width, height }, { crisp = false }, theme) => texture(image, width, height, crisp, theme),
   });
-
-export const createIconPainter = () => {
-  // Kept from one Map to the next, so that re-parsing doesn't make icons blink.
-  const images = new Map<string, { image?: HTMLImageElement; readonly loading: Promise<HTMLImageElement> }>();
-  const warned = new Set<string>();
-  let pending: Promise<void>[] = [];
-
-  const warn = (message: string) => {
-    if (warned.has(message)) return;
-    warned.add(message);
-    console.warn(`infrastructuremap: ${message}`);
-  };
-
-  const imageOf = (url: string) => {
-    let entry = images.get(url);
-    if (!entry) {
-      const added: { image?: HTMLImageElement; loading: Promise<HTMLImageElement> } = { loading: loadImage(url) };
-      added.loading.then(
-        (image) => (added.image = image),
-        () => {},
-      );
-      images.set(url, (entry = added));
-    }
-    return entry;
-  };
-
-  const mesh = (node: MapNode, model: VoxelSkin, icon: MapIcon, isPlatform: boolean, theme: Theme, redraw: () => void) => {
-    const resolved = resolveIcon(icon.source);
-    if ("problem" in resolved) return void warn(resolved.problem);
-
-    const rect = iconRect(node, icon.on, isPlatform);
-    const crisp = icon.crisp ?? false;
-    // Hidden until there is something to show.
-    const material = new MeshBasicMaterial({ visible: false, transparent: crisp, alphaTest: crisp ? 0.01 : 0.5 });
-    let disposed = false;
-    material.addEventListener("dispose", () => {
-      disposed = true;
-      material.map?.dispose();
-    });
-
-    const failed = () => warn(`Icon "${icon.source}" could not be loaded`);
-    const paint = (image: HTMLImageElement) => {
-      if (disposed) return;
-      try {
-        material.map = texture(image, rect.width, rect.height, crisp, theme);
-        material.visible = true;
-        material.needsUpdate = true;
-      } catch {
-        failed();
-      }
-    };
-    const { image, loading } = imageOf(resolved.url);
-    if (image) paint(image);
-    else {
-      pending.push(
-        loading.then((loaded) => {
-          paint(loaded);
-          if (!disposed) redraw();
-        }, failed),
-      );
-    }
-    return new Mesh(iconGeometry(model, rect), material);
-  };
-
   return {
-    mesh,
-    /** Call before painting a new Map. */
-    reset() {
-      pending = [];
-    },
-    /** Resolves once the icons of the latest Map are painted, or have failed. */
-    settled: async (): Promise<void> => void (await Promise.all(pending)),
+    reset: painter.reset,
+    settled: painter.settled,
+    mesh: (node: MapNode, model: VoxelSkin, icon: MapIcon, isPlatform: boolean, theme: Theme, redraw: () => void) =>
+      painter.mesh(node, icon, isPlatform, theme, redraw, (rect) => iconGeometry(model, rect)),
   };
 };

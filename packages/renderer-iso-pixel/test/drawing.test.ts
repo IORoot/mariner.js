@@ -106,7 +106,7 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
   }
 });
 
-test("paints icons on the model's surface at a slot or face, skipping blocked URLs with a warning", () => {
+test("paints icons on each renderer's model surface at a slot or face, skipping blocked URLs with a warning", () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   registerIcons({ logo: "<svg/>" });
   setIconUrlLoading(false);
@@ -143,6 +143,20 @@ test("paints icons on the model's surface at a slot or face, skipping blocked UR
   expect(extents).toEqual([
     [1, 0, 1, 3, 1, 2],
     [0, 0, 0, 0, 2, 2],
+  ]);
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining("turned off"));
+
+  // iso-lowpoly puts the same slot and face on its own model's surface (this box stands 0.1 in from its footprint).
+  warn.mockClear();
+  const [box] = createIsoLowpolyDrawing().build({ version: 1, nodes: [kiosk], links: [] }, navy).children;
+  box!.updateWorldMatrix(false, true);
+  const decals = box!.children.map((decal) => {
+    const { min, max } = new Box3().setFromObject(decal);
+    return [...min.sub(box!.position).toArray(), ...max.sub(box!.position).toArray()].map((n) => Math.round(n * 100) / 100 + 0);
+  });
+  expect(decals).toEqual([
+    [1, 0, 1.92, 3, 1, 1.92],
+    [0.08, 0, 0, 0.08, 2, 2],
   ]);
   expect(warn).toHaveBeenCalledWith(expect.stringContaining("turned off"));
   setIconUrlLoading(true);

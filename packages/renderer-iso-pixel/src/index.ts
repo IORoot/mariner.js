@@ -9,7 +9,7 @@ import {
   type ThreeRendererOptions,
 } from "@infrastructuremap/renderer-three-base";
 import { Group, Mesh, MeshBasicMaterial } from "three";
-import { createIconPainter } from "./icons.ts";
+import { createPixelIcons } from "./icons.ts";
 import { createOutlinePass } from "./outline.ts";
 import { darker, hexOf, pick } from "./themes.ts";
 import { type FaceColours, type Skin, voxelGeometry, type VoxelSkin } from "./voxels.ts";
@@ -49,7 +49,7 @@ const stacked = ({ colours, layers }: VoxelSkin, height: number): VoxelSkin => (
 /** How iso-pixel draws a Map, separate from the canvas so it can run without WebGL. */
 export const createIsoPixelDrawing = (): ThreeDrawing => {
   let outline: ReturnType<typeof createOutlinePass> | undefined;
-  const icons = createIconPainter();
+  const icons = createPixelIcons();
 
   return {
     pixelSize: PIXEL_SIZE,

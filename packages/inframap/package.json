@@ -1,0 +1,18 @@
+{
+  "name": "inframap",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@infrastructuremap/core": "workspace:*",
+    "@infrastructuremap/entities-basic": "workspace:*",
+    "@infrastructuremap/renderer-iso-pixel": "workspace:*"
+  }
+}

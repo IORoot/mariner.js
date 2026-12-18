@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "web1",
+      "type": "server",
+      "label": "Web",
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "size": { "width": 4, "depth": 4, "height": 3 }
+    },
+    {
+      "id": "api",
+      "type": "server",
+      "label": "API",
+      "position": { "x": 6, "y": 0, "z": 0 },
+      "size": { "width": 4, "depth": 4, "height": 3 }
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "Postgres",
+      "position": { "x": 0, "y": 6, "z": 0 },
+      "size": { "width": 4, "depth": 4, "height": 3 }
+    },
+    {
+      "id": "redis",
+      "type": "cache",
+      "position": { "x": 6, "y": 6, "z": 0 },
+      "size": { "width": 4, "depth": 4, "height": 3 }
+    }
+  ],
+  "links": []
+}

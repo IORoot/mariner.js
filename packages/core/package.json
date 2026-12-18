@@ -1,0 +1,16 @@
+{
+  "name": "@infrastructuremap/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "effect": "^4.2.1"
+  }
+}

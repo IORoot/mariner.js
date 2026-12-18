@@ -1,0 +1,137 @@
+/** The `iso-lowpoly` renderer: rounded shapes, full resolution, lit, with soft shadows. */
+import type { MapNode, Renderer, Theme } from "@infrastructuremap/core";
+import {
+  boxName,
+  cable,
+  createThreeRenderer,
+  roleName,
+  type ThreeDrawing,
+  type ThreeRendererOptions,
+} from "@infrastructuremap/renderer-three-base";
+import {
+  BoxGeometry,
+  type BufferGeometry,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+} from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { lighting } from "./lighting.ts";
+import { hexFor } from "./themes.ts";
+
+export { navy } from "./themes.ts";
+
+const MAX_PIXEL_RATIO = 2;
+/** Largest corner radius, in units. */
+const RADIUS = 0.35;
+const CURVE_SEGMENTS = 3;
+/** Selection outlines, in device px: a 1px line all but vanishes at full resolution. */
+const HIGHLIGHT_WIDTH = 4;
+/** Space left on each side of a box, so that neighbours never fuse. */
+const INSET = 0.1;
+/** Floor tiles: their rough edge length, the grout between them and their thickness. */
+// A diagram has thousands of tiles, so their corners are cut coarsely.
+const TILE = { size: 3, gap: 0.15, height: 0.3, radius: 0.15, segments: 1 };
+
+const material = (color: string) => new MeshStandardMaterial({ color, roughness: 0.85, metalness: 0 });
+
+const shadowed = <M extends Mesh>(mesh: M): M => {
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+};
+
+/** How iso-lowpoly draws a Map, separate from the canvas so it can run without WebGL. */
+export const createIsoLowpolyDrawing = (): ThreeDrawing => {
+  /** Built once per size and reused from one Map to the next. */
+  const cache = new Map<string, BufferGeometry>();
+
+  const cached = (key: string, make: () => BufferGeometry) => {
+    let geometry = cache.get(key);
+    if (!geometry) cache.set(key, (geometry = make()));
+    return geometry;
+  };
+
+  /** A rounded box from the origin to (`width`, `height`, `depth`), inset from its sides. */
+  const rounded = (width: number, height: number, depth: number, inset: number, radius: number, segments = CURVE_SEGMENTS) =>
+    cached([width, height, depth, inset, radius, segments].join(), () => {
+      const [w, d] = [width - 2 * inset, depth - 2 * inset];
+      const corner = Math.min(radius, w / 4, height / 4, d / 4);
+      return new RoundedBoxGeometry(w, height, d, segments, corner).translate(width / 2, height / 2, depth / 2);
+    });
+
+  /** The sharp box that highlighting traces: tracing the curves would draw every facet. */
+  const outline = (width: number, height: number, depth: number, inset: number) =>
+    cached(["outline", width, height, depth, inset].join(), () =>
+      new BoxGeometry(width - 2 * inset, height, depth - 2 * inset).translate(width / 2, height / 2, depth / 2),
+    );
+
+  /** The body of an entity until it has a model of its own. */
+  const box = ({ type, size: { width, depth, height }, colors }: MapNode, theme: Theme) => {
+    const colour = hexFor(theme, colors?.body, boxName(theme, type));
+    const mesh = new Mesh(rounded(width, height, depth, INSET, RADIUS), material(colour));
+    mesh.userData.outline = outline(width, height, depth, INSET);
+    return mesh;
+  };
+
+  /** A slab with a floor of rounded tiles on top; a collapsed container is a thick one. */
+  const platform = ({ type, size: { width, depth, height }, colors }: MapNode, theme: Theme) => {
+    const colour = (role: string) => hexFor(theme, colors?.[role], roleName(theme, type, role));
+    const thickness = Math.min(TILE.height, height / 2);
+    // Sunk a little into the tiles, so that their rounded undersides leave no gap.
+    const under = height - thickness / 2;
+    const slab = new Mesh(rounded(width, under, depth, 0, TILE.radius), material(colour("accent")));
+    slab.userData.outline = outline(width, height, depth, 0);
+
+    const columns = Math.max(1, Math.round(width / TILE.size));
+    const rows = Math.max(1, Math.round(depth / TILE.size));
+    const [across, deep] = [width / columns, depth / rows];
+    const tiles = new InstancedMesh(
+      rounded(across, thickness, deep, TILE.gap / 2, TILE.radius, TILE.segments),
+      material(colour("body")),
+      columns * rows,
+    );
+    const at = new Matrix4();
+    for (let i = 0; i < columns * rows; i++) {
+      tiles.setMatrixAt(i, at.makeTranslation((i % columns) * across, height - thickness, Math.floor(i / columns) * deep));
+    }
+    // The slab casts the platform's shadow; the tiles only need to catch them.
+    tiles.receiveShadow = true;
+    slab.add(tiles);
+    return slab;
+  };
+
+  return {
+    maxPixelRatio: MAX_PIXEL_RATIO,
+    highlightWidth: HIGHLIGHT_WIDTH,
+
+    build(map, theme) {
+      const group = new Group();
+      const platforms = new Set(map.nodes.map((node) => node.parent));
+      for (const node of map.nodes) {
+        const isContainer = node.childCount !== undefined || platforms.has(node.id);
+        const mesh = shadowed(isContainer ? platform(node, theme) : box(node, theme));
+        mesh.position.set(node.position.x, node.position.z, node.position.y);
+        mesh.userData.ref = { kind: "node", id: node.id };
+        group.add(mesh);
+      }
+      for (const link of map.links) group.add(cable(link, hexFor(theme, link.color, theme.roles.link!)));
+      group.add(...lighting(map));
+      return group;
+    },
+
+    render(gl, scene, camera) {
+      gl.shadowMap.enabled = true;
+      gl.render(scene, camera);
+    },
+
+    dispose() {
+      for (const geometry of cache.values()) geometry.dispose();
+      cache.clear();
+    },
+  };
+};
+
+export const createIsoLowpolyRenderer = (options?: ThreeRendererOptions): Renderer =>
+  createThreeRenderer(createIsoLowpolyDrawing(), options);

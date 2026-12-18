@@ -268,7 +268,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
   // Links may name nodes declared further down, so targets are checked at the end.
   const targets: { id: Token; fail: Fail }[] = [];
   // The containers whose braces are still open, innermost last.
-  const open: { id: string; unclosed: () => never }[] = [];
+  const open: { id: string; index: number; brace: number; unclosed: () => never }[] = [];
   // Where to report each node's mistakes once every node is known.
   const fails = new Map<string, Fail>();
   let header: Header | undefined;
@@ -290,7 +290,9 @@ const parseStatements = (source: string, registry: Registry): Document => {
       header = parseHeader(match![2]!, start + match![1]!.length, fail);
     } else if (type?.text === "}") {
       if (id) fail(`Unexpected "${id.text}"`, id.start);
-      if (!open.pop()) fail('Unexpected "}"', type.start);
+      const closed = open.pop();
+      if (!closed) fail('Unexpected "}"', type.start);
+      nodes[closed!.index] = { ...nodes[closed!.index]!, braces: { open: closed!.brace, close: type.start } };
     } else if (id?.kind === "operator") {
       const link = parseLink(source, lexemes, fail);
       links.push(link);
@@ -333,7 +335,10 @@ const parseStatements = (source: string, registry: Registry): Document => {
           ...(colors && { colors }),
           icons,
         });
-        if (brace) open.push({ id: id.text, unclosed: () => fail('Missing "}"', brace.start) });
+        if (brace) {
+          const unclosed = () => fail('Missing "}"', brace.start);
+          open.push({ id: id.text, index: nodes.length - 1, brace: brace.start, unclosed });
+        }
       }
     }
     lineStart += line.length + 1;

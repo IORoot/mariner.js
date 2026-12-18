@@ -1,6 +1,6 @@
 /** Which element of the Map is drawn under a point of the view. */
-import type { ElementRef } from "@infrastructuremap/core";
-import { type Camera, type Mesh, type Object3D, Raycaster, type Vector2 } from "three";
+import type { ElementRef, Location } from "@infrastructuremap/core";
+import { type Camera, type Mesh, type Object3D, Plane, Raycaster, type Vector2, Vector3 } from "three";
 
 /** The element an object draws: its own `userData.ref` or its nearest ancestor's. */
 export const refOf = (object: Object3D | null): ElementRef | null => {
@@ -17,8 +17,24 @@ const raycaster = new Raycaster();
  * resolution the scene is rendered at makes no difference.
  */
 export const pickRef = (content: Object3D, camera: Camera, pointer: Vector2): ElementRef | null => {
+  return refOf(solidHits(content, camera, pointer)[0]?.object ?? null);
+};
+
+/** Solid faces only, nearest first: Three treats lines as a whole unit thick. */
+const solidHits = (content: Object3D, camera: Camera, pointer: Vector2) => {
   raycaster.setFromCamera(pointer, camera);
-  // Solid faces only: Three treats lines as a whole unit thick.
-  const hit = raycaster.intersectObject(content).find(({ object }) => (object as Mesh).isMesh);
-  return refOf(hit?.object ?? null);
+  return raycaster.intersectObject(content).filter(({ object }) => (object as Mesh).isMesh);
+};
+
+const GROUND = new Plane(new Vector3(0, 1, 0), 0);
+
+/**
+ * The node under `pointer` (looking past links) and the ground-plane spot there:
+ * on top of whatever it is, or on the floor over the background.
+ */
+export const locatePoint = (content: Object3D, camera: Camera, pointer: Vector2): Location | undefined => {
+  const hit = solidHits(content, camera, pointer).find(({ object }) => refOf(object)?.kind === "node");
+  const point = hit?.point ?? raycaster.ray.intersectPlane(GROUND, new Vector3());
+  // Map x, y are three x, z.
+  return point ? { ...(hit && { node: refOf(hit.object)!.id }), x: point.x, y: point.z } : undefined;
 };

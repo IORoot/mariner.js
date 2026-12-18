@@ -1,7 +1,7 @@
 import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { editSource, type InfraMap, type NodeMove, parse, ParseError, render, type View } from "inframap";
+import { type Edit, editSource, type InfraMap, parse, ParseError, render, type View } from "inframap";
 import { generateSource } from "./generate.ts";
 import allEntities from "../../entities-basic/examples/all-entities.inframap?raw";
 import { createAutoRelayout } from "./relayout.ts";
@@ -97,7 +97,7 @@ const refresh = async (source: string, { fresh = false } = {}) => {
     if (view) view.setMap(map, toolbar.settings());
     else {
       view = await render(source, element("view"), { ...toolbar.settings(), meter: true, editable: true });
-      view?.on("move", move);
+      view?.on("edit", apply);
     }
     shown = map;
     shownText = source;
@@ -110,11 +110,11 @@ const refresh = async (source: string, { fresh = false } = {}) => {
   }
 };
 
-/** Writes a node dragged in the view into the text, as one step of the editor's history. */
-const move = (dragged: NodeMove) => {
+/** Writes an edit made in the view into the text, as one step of the editor's history. */
+const apply = (edit: Edit) => {
   const text = editor.state.doc.toString();
   // Text that has moved on from what is on screen is left alone.
-  const next = shown && text === shownText ? editSource(text, shown, { type: "move", ...dragged }) : text;
+  const next = shown && text === shownText ? editSource(text, shown, edit) : text;
   if (next === text) {
     if (shown) view?.setMap(shown);
     return;
@@ -125,7 +125,7 @@ const move = (dragged: NodeMove) => {
   let to = text.length;
   let end = next.length;
   while (to > from && end > from && text[to - 1] === next[end - 1]) to--, end--;
-  editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent: "move.drag" });
+  editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent: "view.edit" });
   // No need to wait for more typing.
   clearTimeout(timer);
   void publish(next);
@@ -173,7 +173,7 @@ window.addEventListener("hashchange", () => {
   }, unreadableLink);
 });
 
-// Undo straight after a drag, when the editor doesn't have the keyboard.
+// Undo straight after an edit in the view, when the editor doesn't have the keyboard.
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (!(event.metaKey || event.ctrlKey) || (key !== "z" && key !== "y")) return;

@@ -62,6 +62,15 @@ export interface NodeMove {
   readonly dy: number;
 }
 
+/** What is at a point of the view. */
+export interface Location {
+  /** The topmost node there; absent over the background. */
+  readonly node?: string;
+  /** Where that is on the ground plane, in units. Fractional. */
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface RendererEvents {
   /** `null` when the empty background is clicked. */
   click: ElementRef | null;
@@ -87,6 +96,8 @@ export interface Renderer {
   /** Lets the user edit the diagram in the view. Off until asked for. */
   setEditable(editable: boolean): void;
   setCamera(camera: Camera): void;
+  /** What is at these client px, e.g. where something is being dropped. `undefined` if nothing is on screen. */
+  locate(clientX: number, clientY: number): Location | undefined;
   /** Shows the selection, along with everything `highlighted` says goes with it. */
   setSelection(selection: ElementRef | null): void;
   /** The current view as a PNG, labels included, at device resolution. */

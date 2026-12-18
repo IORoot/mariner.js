@@ -4,7 +4,7 @@
  */
 import { collapse } from "./collapse.ts";
 import type { InfraMap } from "./map.ts";
-import type { Camera, ElementRef, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
+import type { Camera, ElementRef, Location, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
 
 export const DEFAULT_CAMERA: Camera = { panX: 0, panY: 0, zoom: 1, yaw: 0 };
 
@@ -28,6 +28,8 @@ export interface View {
   getViewState(): ViewState;
   setCamera(camera: Camera): void;
   exportPng(): Promise<Blob>;
+  /** What is at these client px; see `Renderer.locate`. */
+  locate(clientX: number, clientY: number): Location | undefined;
   on<E extends keyof RendererEvents>(event: E, listener: (payload: RendererEvents[E]) => void): () => void;
   dispose(): void;
 }
@@ -105,6 +107,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       renderer.setCamera(camera);
     },
     exportPng: () => renderer.exportPng(),
+    locate: (clientX, clientY) => renderer.locate(clientX, clientY),
     on(event, listener) {
       const attach = (to: Renderer) => to.on(event, listener);
       listeners.set(attach, attach(renderer));

@@ -22,7 +22,7 @@ import { showHighlight } from "./highlight.ts";
 import { createLabelOverlay } from "./labels.ts";
 import { createMeter } from "./meter.ts";
 import { createMotion } from "./motion.ts";
-import { pickRef } from "./picking.ts";
+import { locatePoint, pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export interface ThreeDrawing {
@@ -152,14 +152,13 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   /** Where the pointer rests over the canvas, in client px. */
   let pointer: { x: number; y: number } | undefined;
 
-  const pick = (x: number, y: number): ElementRef | null => {
+  /** Client px as normalised device coordinates of the canvas. */
+  const toDevice = (x: number, y: number) => {
     const bounds = gl!.domElement.getBoundingClientRect();
-    return pickRef(
-      content,
-      camera,
-      new Vector2(((x - bounds.left) / bounds.width) * 2 - 1, 1 - ((y - bounds.top) / bounds.height) * 2),
-    );
+    return new Vector2(((x - bounds.left) / bounds.width) * 2 - 1, 1 - ((y - bounds.top) / bounds.height) * 2);
   };
+
+  const pick = (x: number, y: number): ElementRef | null => pickRef(content, camera, toDevice(x, y));
 
   const hover = (next: ElementRef | null) => {
     if (next?.kind === hovered?.kind && next?.id === hovered?.id) return;
@@ -358,6 +357,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       draw();
       point();
     },
+
+    locate: (x, y) => (gl && shown ? locatePoint(content, camera, toDevice(x, y)) : undefined),
 
     setSelection(next) {
       selection = next;

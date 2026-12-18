@@ -18,6 +18,7 @@ import {
   MeshStandardMaterial,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { createLowpolyIcons } from "./icons.ts";
 import { lighting } from "./lighting.ts";
 import { hexFor } from "./themes.ts";
 
@@ -46,6 +47,7 @@ const shadowed = <M extends Mesh>(mesh: M): M => {
 export const createIsoLowpolyDrawing = (): ThreeDrawing => {
   /** Built once per size and reused from one Map to the next. */
   const cache = new Map<string, BufferGeometry>();
+  const icons = createLowpolyIcons();
 
   const cached = (key: string, make: () => BufferGeometry) => {
     let geometry = cache.get(key);
@@ -106,7 +108,10 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     maxPixelRatio: MAX_PIXEL_RATIO,
     highlightWidth: HIGHLIGHT_WIDTH,
 
-    build(map, theme) {
+    settled: icons.settled,
+
+    build(map, theme, redraw = () => {}) {
+      icons.reset();
       const group = new Group();
       const platforms = new Set(map.nodes.map((node) => node.parent));
       for (const node of map.nodes) {
@@ -114,6 +119,7 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
         const mesh = shadowed(isContainer ? platform(node, theme) : box(node, theme));
         mesh.position.set(node.position.x, node.position.z, node.position.y);
         mesh.userData.ref = { kind: "node", id: node.id };
+        icons.add(mesh, node, isContainer, theme, redraw);
         group.add(mesh);
       }
       for (const link of map.links) group.add(cable(link, hexFor(theme, link.color, theme.roles.link!)));

@@ -54,7 +54,7 @@ export const showHighlight = (
     const ref = mesh.isMesh ? refOf(mesh) : null;
     if (ref?.kind === "link" && links.has(ref.id)) lit.push([mesh, new Mesh(mesh.geometry, fill)]);
     // Not what is mounted on a node, such as its icons.
-    if (ref?.kind === "node" && nodes.has(ref.id) && !(mesh.parent as Mesh).isMesh) lit.push([mesh, trace(mesh)]);
+    if (ref?.kind === "node" && nodes.has(ref.id) && !(mesh.parent as Mesh).isMesh && !mesh.userData.decal) lit.push([mesh, trace(mesh)]);
   });
   for (const [mesh, overlay] of lit) {
     // Drawn after what it covers, so it wins at equal depth.

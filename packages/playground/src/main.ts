@@ -2,7 +2,10 @@ import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
 import { type InfraMap, parse, ParseError, render, type View } from "inframap";
 import { generateSource } from "./generate.ts";
+import allEntities from "../../entities-basic/examples/all-entities.inframap?raw";
 import { createAutoRelayout } from "./relayout.ts";
+import { shareHash, sharedText } from "./share.ts";
+import { createToolbar } from "./toolbar.ts";
 import "./style.css";
 
 /** Quiet time after the last keystroke before re-parsing. */
@@ -33,9 +36,13 @@ api -.-> redis
 db --- redis : replica [color: red]
 `;
 
-/** `?nodes=300` starts with a generated diagram that size, to check performance. */
-const generated = Number(new URLSearchParams(location.search).get("nodes"));
-const initial = generated > 0 ? generateSource(generated) : EXAMPLE;
+/**
+ * `?example=entities` opens the visual reference of every starter entity instead,
+ * and `?nodes=300` a generated diagram that size, to check performance.
+ */
+const params = new URLSearchParams(location.search);
+const generated = Number(params.get("nodes"));
+const initial = generated > 0 ? generateSource(generated) : params.get("example") === "entities" ? allEntities : EXAMPLE;
 
 const element = (id: string) => document.getElementById(id)!;
 const status = element("status");
@@ -77,8 +84,8 @@ const refresh = async (source: string, { fresh = false } = {}) => {
   try {
     const map = await parse(source, shown && !fresh ? { previous: shown } : {});
     if (stale()) return;
-    if (view) view.setMap(map);
-    else view = await render(source, element("view"), { meter: true });
+    if (view) view.setMap(map, toolbar.settings());
+    else view = await render(source, element("view"), { ...toolbar.settings(), meter: true });
     shown = map;
     report();
   } catch (error) {
@@ -86,8 +93,20 @@ const refresh = async (source: string, { fresh = false } = {}) => {
   }
 };
 
+/** Keeps the address a share link to the text. */
+let published = 0;
+const publish = async (text: string) => {
+  const run = ++published;
+  const hash = await shareHash(text);
+  if (run === published) history.replaceState(history.state, "", hash);
+};
+
+const unreadableLink = () => report(new Error("Couldn't read the shared link"));
+let linkIsBad = false;
+const shared = await sharedText(location.hash).catch(() => void (linkIsBad = true));
+
 const editor = new EditorView({
-  doc: initial,
+  doc: shared ?? initial,
   parent: element("editor"),
   extensions: [
     basicSetup,
@@ -95,9 +114,41 @@ const editor = new EditorView({
       if (!update.docChanged) return;
       lastKeystroke = performance.now();
       clearTimeout(timer);
-      timer = setTimeout(() => void refresh(update.state.doc.toString()), DELAY_MS);
+      timer = setTimeout(() => {
+        const text = update.state.doc.toString();
+        void publish(text);
+        void refresh(text);
+      }, DELAY_MS);
     }),
   ],
+});
+
+/** A share link opened in this tab changes only the fragment, so nothing reloads. */
+window.addEventListener("hashchange", () => {
+  sharedText(location.hash).then((text) => {
+    if (text === undefined || text === editor.state.doc.toString()) return;
+    // Another diagram, not an edit: lay it out from scratch.
+    shown = undefined;
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } });
+  }, unreadableLink);
+});
+
+const toolbar = createToolbar({
+  onPick() {
+    // Restyle what is on screen even if the text is currently broken.
+    try {
+      if (view && shown) view.setMap(shown, toolbar.settings());
+    } catch {
+      // The refresh below reports it.
+    }
+    clearTimeout(timer);
+    void refresh(editor.state.doc.toString());
+  },
+  async exportPng() {
+    if (!view) throw new Error("There is no diagram to export");
+    return view.exportPng();
+  },
+  onError: report,
 });
 
 const relayout = () => {
@@ -121,4 +172,6 @@ interval.addEventListener("change", () => auto.every(Number(interval.value) * 10
 // The browser may restore the choice on reload.
 auto.every(Number(interval.value) * 1000);
 
-void refresh(initial);
+void refresh(editor.state.doc.toString()).then(() => {
+  if (linkIsBad) unreadableLink();
+});

@@ -57,6 +57,15 @@ export const pico8: Theme = {
     "subnet.body": "dark-grey",
     "rack.body": "brown",
     "cluster.body": "pink",
+    // Edging that shows up on each platform.
+    "zone.accent": "grey",
+    "region.accent": "green",
+    "vpc.accent": "pink",
+    "subnet.accent": "grey",
+    "rack.accent": "orange",
+    "cluster.accent": "white",
+    "firewall.body": "red",
+    "cache.light": "yellow",
   },
   boxes: ["blue", "green", "orange", "pink", "yellow"],
 };
@@ -84,6 +93,8 @@ export const gameboy: Theme = {
     "subnet.body": "dark",
     "rack.body": "darkest",
     "cluster.body": "light",
+    "region.accent": "lightest",
+    "subnet.accent": "lightest",
   },
   boxes: ["lightest", "light", "dark"],
 };

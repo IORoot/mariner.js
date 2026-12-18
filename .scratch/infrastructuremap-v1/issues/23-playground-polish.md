@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 14, 21
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Switching theme or renderer keeps the camera and collapse state
 - [ ] The export button downloads a PNG

@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 12
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Every listed entity type has a skin, sensible footprints, link anchors and colour roles
 - [ ] Each entity is recognisable at default zoom

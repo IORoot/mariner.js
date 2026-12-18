@@ -5,6 +5,7 @@ import {
   registerEntities,
   registerIcons,
   setIconUrlLoading,
+  type Size,
   type Theme,
 } from "@infrastructuremap/core";
 import { Color, type Mesh, type MeshBasicMaterial } from "three";
@@ -63,6 +64,13 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
     }
   }
   expect(Object.values(pico8.palette)).toContain(pico8.background);
+
+  // A platform follows its contents' size, so only a skin that is a function of size can draw one.
+  const slab = ({ width }: Size) => ({ colours: { b: "body" }, layers: [["b".repeat(width - 1)]] });
+  registerEntities({ skins: { "iso-pixel": { region: slab } } });
+  const platform = { ...node("p", "region"), size: { width: 6, depth: 6, height: 1 } };
+  const nested = { ...map, nodes: [platform, { ...node("a", "server"), parent: "p" }], links: [] };
+  expect(extent(createIsoPixelDrawing().build(nested, pico8).children[0] as Mesh)).toEqual([5, 1, 1]);
 });
 
 test("paints icons on the model's surface at a slot or face, skipping blocked URLs with a warning", () => {

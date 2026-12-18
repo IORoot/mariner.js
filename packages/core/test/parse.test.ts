@@ -82,6 +82,18 @@ test("parses a small diagram into a laid-out Map", async () => {
   expect(parseTimings(structuredClone(map))).toBeUndefined();
 });
 
+test("a cable between sides that don't line up jogs on the way, not against either node", async () => {
+  registerEntities({ types: { hub: entity(4, 4, 3), slim: entity(4, 2, 3) } });
+  // Placed by hand: the two anchors are a unit out of line.
+  const { links } = await parse("hub a [at: 0,0]\nslim b [at: 20,0]\na <--> b");
+  const path = links[0]!.path;
+  const length = (from: Position, to: Position) => Math.abs(to.x - from.x) + Math.abs(to.y - from.y);
+  expect(path).toHaveLength(4);
+  // Room for an arrowhead, which sits 2.5 back from its end.
+  expect(length(path[0]!, path[1]!)).toBeGreaterThanOrEqual(4);
+  expect(length(path.at(-2)!, path.at(-1)!)).toBeGreaterThanOrEqual(4);
+});
+
 /** Every unit point a path covers; fails on a leg that is fractional or moves along more than one axis. */
 const walk = ({ path }: InfraMap["links"][number]) =>
   path.slice(1).flatMap((to, index) => {

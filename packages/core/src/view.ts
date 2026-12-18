@@ -3,7 +3,7 @@
  * that every renderer behaves the same and switching renderer keeps it.
  */
 import type { InfraMap } from "./map.ts";
-import type { Camera, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
+import type { Camera, ElementRef, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
 
 export const DEFAULT_CAMERA: Camera = { panX: 0, panY: 0, zoom: 1, yaw: 0 };
 
@@ -22,12 +22,19 @@ export interface View {
   dispose(): void;
 }
 
+const exists = (map: InfraMap, ref: ElementRef | null): boolean =>
+  ref !== null && (ref.kind === "node" ? map.nodes : map.links).some((element) => element.id === ref.id);
+
 export const createView = ({ element, renderer, theme, map: initialMap }: ViewOptions): View => {
   let map = initialMap;
-  let viewState: ViewState = { camera: DEFAULT_CAMERA, collapsed: [] };
+  let viewState: ViewState = { camera: DEFAULT_CAMERA, collapsed: [], selection: null };
 
   renderer.mount(element);
   renderer.update(map, viewState, theme);
+  renderer.on("click", (selection) => {
+    viewState = { ...viewState, selection };
+    renderer.setSelection(selection);
+  });
   renderer.on("camera", (camera) => {
     viewState = { ...viewState, camera };
   });
@@ -35,6 +42,7 @@ export const createView = ({ element, renderer, theme, map: initialMap }: ViewOp
   return {
     setMap(next) {
       map = next;
+      if (!exists(map, viewState.selection)) viewState = { ...viewState, selection: null };
       renderer.update(map, viewState, theme);
     },
     getViewState: () => viewState,

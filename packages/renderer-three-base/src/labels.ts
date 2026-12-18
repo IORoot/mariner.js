@@ -4,7 +4,7 @@
  *
  * Every node gets a label (its id if it has none) above its top face. A renderer
  * can label anything else, e.g. a link, by giving an object in its drawing a
- * `userData.label` string; the text sits just above the object's position.
+ * `userData.label` string; the text sits beside the object's position.
  * Labels that would overlap fade out, node labels outlasting the others.
  */
 import type { InfraMap } from "@infrastructuremap/core";
@@ -15,46 +15,60 @@ const FONT_URL = new URL("../fonts/departure-mono-latin-400-normal.woff2", impor
 const FAMILY = "infrastructuremap-pixel";
 const FADE = "opacity 150ms";
 
-export interface LabelBox {
+export interface Box {
   readonly left: number;
   readonly top: number;
   readonly width: number;
   readonly height: number;
-  /** Higher wins a crowded spot. */
-  readonly priority: number;
-  /** Already on screen, which breaks ties so that labels don't flicker. */
-  readonly shown: boolean;
 }
 
-/** Which labels to show so that no two overlap. */
-export const uncrowded = (boxes: readonly LabelBox[]): boolean[] => {
-  const visible = boxes.map(() => false);
-  const kept: LabelBox[] = [];
-  const ranked = [...boxes.entries()].sort(
-    ([, a], [, b]) => b.priority - a.priority || Number(b.shown) - Number(a.shown),
+export interface Candidate {
+  /** Where the label may go, best first. */
+  readonly spots: readonly Box[];
+  /** Higher wins a crowded place. */
+  readonly priority: number;
+  /** The spot it is showing in. Kept if possible, so that labels don't flicker. */
+  readonly last: number | undefined;
+}
+
+const overlap = (a: Box, b: Box) =>
+  a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+
+/** The spot to show each label in so that no two overlap; `undefined` hides it. */
+export const uncrowded = (candidates: readonly Candidate[]): (number | undefined)[] => {
+  const chosen: (number | undefined)[] = candidates.map(() => undefined);
+  const kept: Box[] = [];
+  const ranked = [...candidates.entries()].sort(
+    ([, a], [, b]) => b.priority - a.priority || Number(b.last !== undefined) - Number(a.last !== undefined),
   );
-  for (const [index, box] of ranked) {
-    const clear = kept.every(
-      (other) =>
-        box.left >= other.left + other.width ||
-        other.left >= box.left + box.width ||
-        box.top >= other.top + other.height ||
-        other.top >= box.top + box.height,
-    );
-    if (!clear) continue;
-    kept.push(box);
-    visible[index] = true;
+  for (const [index, { spots, last }] of ranked) {
+    const order = [...spots.keys()];
+    if (last !== undefined) order.unshift(last);
+    const spot = order.find((i) => kept.every((other) => !overlap(spots[i]!, other)));
+    if (spot === undefined) continue;
+    kept.push(spots[spot]!);
+    chosen[index] = spot;
   }
-  return visible;
+  return chosen;
 };
+
+/**
+ * Spots as offsets from the anchor, in label widths and heights. A node's label
+ * sits above it. Another label may also drop below, to either side, clear of the
+ * node labels along its cable.
+ */
+const ABOVE = [-0.5, -1] as const;
+const NODE_SPOTS = [ABOVE];
+const OTHER_SPOTS = [ABOVE, [-1, 0], [0, 0]] as const;
 
 interface Label {
   readonly element: HTMLElement;
-  /** World position the label sits above. */
+  /** World position the label belongs to. */
   readonly anchor: Vector3;
   readonly priority: number;
-  /** Absent until first placed. */
-  shown?: boolean;
+  placed?: boolean;
+  /** The spot it is showing in; absent while hidden. */
+  spot: number | undefined;
   size?: { readonly width: number; readonly height: number };
 }
 
@@ -79,7 +93,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
     span.style.cssText =
       "position:absolute;top:0;left:0;white-space:nowrap;padding:1px 4px;" +
       `font:11px/14px ${FAMILY},monospace;color:#fff1e8;background:#000c`;
-    return { element: span, anchor, priority };
+    return { element: span, anchor, priority, spot: undefined };
   };
 
   return {
@@ -108,26 +122,28 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
       const ratio = window.devicePixelRatio;
       // Whole device pixels, or the pixel font blurs.
       const snap = (value: number) => Math.round(value * ratio) / ratio;
-      const boxes = labels.map((label) => {
+      const candidates = labels.map((label) => {
         label.size ??= { width: label.element.offsetWidth, height: label.element.offsetHeight };
+        const size = label.size;
         const { x, y } = label.anchor.clone().project(camera);
-        return {
-          ...label.size,
-          left: snap(((x + 1) * width - label.size.width) / 2),
-          top: snap(((1 - y) * height) / 2 - label.size.height),
-          priority: label.priority,
-          shown: label.shown ?? false,
-        };
+        const spots = (label.priority > 0 ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
+          ...size,
+          left: snap(((x + 1) * width) / 2 + across * size.width),
+          top: snap(((1 - y) * height) / 2 + down * size.height),
+        }));
+        return { spots, priority: label.priority, last: label.spot };
       });
-      const visible = uncrowded(boxes);
+      const chosen = uncrowded(candidates);
       labels.forEach((label, index) => {
-        const { left, top } = boxes[index]!;
+        label.spot = chosen[index];
+        // A hidden label fades out in its best spot.
+        const { left, top } = candidates[index]!.spots[label.spot ?? 0]!;
         const { style } = label.element;
         style.transform = `translate(${left}px,${top}px)`;
         // No fade the first time, or a re-parse would blink every label.
-        style.transition = label.shown === undefined ? "none" : FADE;
-        label.shown = visible[index]!;
-        style.opacity = label.shown ? "1" : "0";
+        style.transition = label.placed ? FADE : "none";
+        style.opacity = label.spot === undefined ? "0" : "1";
+        label.placed = true;
       });
     },
 

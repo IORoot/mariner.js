@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] All five link types parse and render with distinct styles (dashed, thick, and so on)
 - [ ] Node IDs are unique across the whole diagram; a duplicate ID or unknown link target is an error

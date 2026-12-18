@@ -6,11 +6,20 @@ import "./style.css";
 /** Quiet time after the last keystroke before re-parsing. */
 const DELAY_MS = 150;
 
-const EXAMPLE = `%% One node per line: <type> <id> ["label"]
+const EXAMPLE = `%% Nodes: <type> <id> ["label"]
+%% Links: <id> --> <id> [: label] [[color: red]]
+%%        also <-->  ---  -.->  ==>
+cloud internet "Internet"
 server web1 "Web"
 server api "API"
 database db "Postgres"
 cache redis
+
+internet --> web1 : HTTPS
+web1 <--> api
+api ==> db : 5432
+api -.-> redis
+db --- redis : replica [color: red]
 `;
 
 const element = (id: string) => document.getElementById(id)!;

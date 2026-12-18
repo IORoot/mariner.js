@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-iso-lowpoly-renderer-design.md`
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Every starter entity has a recognisable animated or static model
 - [x] The all-entities example renders in iso-lowpoly

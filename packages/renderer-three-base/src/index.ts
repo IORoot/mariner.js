@@ -1,6 +1,6 @@
 /**
  * Shared machinery for Three.js renderers: an isometric orthographic camera
- * and its controls, render-on-demand, resizing, picking and events. A concrete renderer only
+ * and its controls, labels, render-on-demand, resizing, picking and events. A concrete renderer only
  * says how to draw a Map.
  *
  * World axes: Map x → three x, Map y → three z, Map z (elevation) → three y.
@@ -16,12 +16,14 @@ import {
 } from "@infrastructuremap/core";
 import { Color, Group, type Object3D, OrthographicCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { createControls, DEFAULT_YAW, TILT, UNIT_PX } from "./controls.ts";
+import { createLabelOverlay } from "./labels.ts";
 
 export interface ThreeDrawing {
   /**
    * Builds the objects for a Map. To make an object pickable, set
    * `userData.ref` (an `ElementRef`) on it or on an ancestor. Geometries and
-   * materials in the result are disposed when it is replaced.
+   * materials in the result are disposed when it is replaced. Nodes are labelled
+   * already; `userData.label` (a string) labels any other object.
    */
   build(map: InfraMap, theme: Theme): Object3D;
 }
@@ -53,6 +55,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
   let gl: WebGLRenderer | undefined;
   let resizeObserver: ResizeObserver | undefined;
   let resetButton: HTMLButtonElement | undefined;
+  let labels: ReturnType<typeof createLabelOverlay> | undefined;
   let hovered: ElementRef | null = null;
 
   const emit = <E extends keyof RendererEvents>(event: E, payload: RendererEvents[E]) => {
@@ -84,6 +87,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     gl.setPixelRatio(window.devicePixelRatio);
     gl.setSize(width, height, false);
     gl.render(scene, camera);
+    labels?.draw(camera, gl.domElement);
   };
 
   const pick = (event: MouseEvent): ElementRef | null => {
@@ -128,7 +132,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       canvas.addEventListener("pointerleave", () => hover(null));
       resetButton = controls.resetButton;
       if (getComputedStyle(element).position === "static") element.style.position = "relative";
-      element.append(canvas, resetButton);
+      labels = createLabelOverlay(element.ownerDocument, draw);
+      element.append(canvas, labels.element, resetButton);
       resizeObserver = new ResizeObserver(draw);
       resizeObserver.observe(element);
     },
@@ -146,6 +151,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
         max(map.nodes.map((n) => n.position.y + n.size.depth)) / 2,
       );
       view = viewState.camera;
+      labels?.update(map, content);
       draw();
     },
 
@@ -167,6 +173,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       content.clear();
       gl?.domElement.remove();
       resetButton?.remove();
+      labels?.dispose();
+      labels = undefined;
       gl?.dispose();
       gl?.forceContextLoss();
       gl = undefined;

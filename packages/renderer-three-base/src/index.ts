@@ -1,6 +1,6 @@
 /**
  * Shared machinery for Three.js renderers: an isometric orthographic camera
- * and its controls, labels, moving nodes, render-on-demand, resizing, picking and events. A concrete renderer only
+ * and its controls, labels, performance meter, moving nodes, render-on-demand, resizing, picking and events. A concrete renderer only
  * says how to draw a Map.
  *
  * World axes: Map x → three x, Map y → three z, Map z (elevation) → three y.
@@ -18,6 +18,7 @@ import { Color, Group, type Object3D, OrthographicCamera, Raycaster, Scene, Vect
 import { createControls, DEFAULT_YAW, TILT, UNIT_PX } from "./controls.ts";
 import { exportPng } from "./export.ts";
 import { createLabelOverlay } from "./labels.ts";
+import { createMeter } from "./meter.ts";
 import { createMotion } from "./motion.ts";
 
 export interface ThreeDrawing {
@@ -48,6 +49,11 @@ export interface Frame {
   readonly unitsPerPixel: number;
 }
 
+export interface ThreeRendererOptions {
+  /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
+  readonly meter?: boolean;
+}
+
 const CAMERA_DISTANCE = 1000;
 
 const disposeTree = (root: Object3D) => {
@@ -58,7 +64,7 @@ const disposeTree = (root: Object3D) => {
   });
 };
 
-export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
+export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendererOptions = {}): Renderer => {
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, CAMERA_DISTANCE * 4);
   const content = new Group();
@@ -76,6 +82,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
   let resizeObserver: ResizeObserver | undefined;
   let resetButton: HTMLButtonElement | undefined;
   let labels: ReturnType<typeof createLabelOverlay> | undefined;
+  let meter: ReturnType<typeof createMeter> | undefined;
   let hovered: ElementRef | null = null;
   let theme: Theme | undefined;
   let shown: InfraMap | undefined;
@@ -90,6 +97,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     if (!gl || !host || !theme) return;
     const { clientWidth: width, clientHeight: height } = host;
     if (width === 0 || height === 0) return;
+    meter?.begin();
 
     // Every rendered pixel covers the same whole number of device pixels, so the
     // canvas may overhang its host by part of one.
@@ -122,6 +130,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     if (drawing.render) drawing.render(gl, scene, camera, { theme, unitsPerPixel: (2 * halfWidth) / columns });
     else gl.render(scene, camera);
     labels?.draw(camera, gl.domElement);
+    meter?.end();
     return scale;
   };
 
@@ -176,6 +185,15 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       frame.append(canvas);
       labels = createLabelOverlay(element.ownerDocument, draw);
       element.append(frame, labels.element, resetButton);
+      meter = createMeter({
+        document: element.ownerDocument,
+        gl,
+        camera,
+        countLabels: () => labels!.count(canvas),
+        redraw: draw,
+        visible: options.meter ?? false,
+      });
+      element.append(meter.element);
       resizeObserver = new ResizeObserver(draw);
       resizeObserver.observe(element);
     },
@@ -212,6 +230,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       }
       shown = map;
 
+      meter?.setMap(map);
       const anchors = labels?.update(map, content, theme);
       const points = new Map<string, Vector3[]>(map.nodes.map(({ id }) => [id, anchors?.get(id) ? [anchors.get(id)!] : []]));
       content.traverse((object) => {
@@ -250,6 +269,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       motion.stop();
       shown = undefined;
       resizeObserver?.disconnect();
+      meter?.dispose();
+      meter = undefined;
       disposeTree(content);
       content.clear();
       drawing.dispose?.();

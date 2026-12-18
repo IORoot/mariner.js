@@ -1,6 +1,6 @@
 /** The `iso-pixel` renderer: voxel models, palette colours, big outlined pixels, and cables. */
 import { getSkin, type MapNode, type Renderer, type Theme } from "@infrastructuremap/core";
-import { createThreeRenderer, type ThreeDrawing } from "@infrastructuremap/renderer-three-base";
+import { createThreeRenderer, type ThreeDrawing, type ThreeRendererOptions } from "@infrastructuremap/renderer-three-base";
 import { Group, Mesh, MeshBasicMaterial } from "three";
 import { cable } from "./cables.ts";
 import { createIconPainter } from "./icons.ts";
@@ -88,4 +88,5 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
   };
 };
 
-export const createIsoPixelRenderer = (): Renderer => createThreeRenderer(createIsoPixelDrawing());
+export const createIsoPixelRenderer = (options?: ThreeRendererOptions): Renderer =>
+  createThreeRenderer(createIsoPixelDrawing(), options);

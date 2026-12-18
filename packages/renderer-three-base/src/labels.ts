@@ -164,6 +164,13 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
       });
     },
 
+    /** Labels showing within the canvas, as of the last `draw`, out of all of them. */
+    count({ clientWidth: width, clientHeight: height }: HTMLCanvasElement) {
+      const view = { left: 0, top: 0, width, height };
+      const shown = labels.filter(({ spot, box }) => spot !== undefined && box && overlap(box, view)).length;
+      return { shown, total: labels.length };
+    },
+
     /**
      * Draws the showing labels, as of the last `draw` and without any fade, onto
      * a context scaled to CSS px.

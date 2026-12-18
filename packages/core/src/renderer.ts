@@ -19,6 +19,8 @@ export interface ViewState {
   readonly camera: Camera;
   /** Ids of collapsed containers. */
   readonly collapsed: readonly string[];
+  /** The clicked node or link; `null` when nothing is selected. */
+  readonly selection: ElementRef | null;
 }
 
 export interface Theme {
@@ -65,6 +67,8 @@ export interface Renderer {
   update(map: InfraMap, viewState: ViewState, theme: Theme): void;
   getCamera(): Camera;
   setCamera(camera: Camera): void;
+  /** Shows the selection, along with everything `highlighted` says goes with it. */
+  setSelection(selection: ElementRef | null): void;
   /** The current view as a PNG, labels included, at device resolution. */
   exportPng(): Promise<Blob>;
   /** Returns a function that removes the listener. */

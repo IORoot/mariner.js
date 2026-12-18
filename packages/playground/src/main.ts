@@ -156,8 +156,7 @@ const relayout = () => {
   void refresh(editor.state.doc.toString(), { fresh: true });
 };
 
-/** Ticket 10 (hover and select) fills this in: `view?.getViewState().selection != null`. */
-const hasSelection = () => false;
+const hasSelection = () => (view?.getViewState().selection ?? null) !== null;
 
 const auto = createAutoRelayout({
   busy: () => dragging || hasSelection() || performance.now() - lastKeystroke < TYPING_MS,

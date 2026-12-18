@@ -9,17 +9,21 @@ import {
   type Camera,
   DEFAULT_CAMERA,
   type ElementRef,
+  highlighted,
   type InfraMap,
   type Renderer,
   type RendererEvents,
   type Theme,
 } from "@infrastructuremap/core";
-import { Color, Group, type Object3D, OrthographicCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { createControls, DEFAULT_YAW, TILT, UNIT_PX } from "./controls.ts";
 import { exportPng } from "./export.ts";
+import { showHighlight } from "./highlight.ts";
 import { createLabelOverlay } from "./labels.ts";
 import { createMeter } from "./meter.ts";
 import { createMotion } from "./motion.ts";
+import { pickRef } from "./picking.ts";
+import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export interface ThreeDrawing {
   /**
@@ -69,7 +73,6 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, CAMERA_DISTANCE * 4);
   const content = new Group();
   const centre = new Vector3();
-  const raycaster = new Raycaster();
   const listeners: { [E in keyof RendererEvents]: Set<(payload: RendererEvents[E]) => void> } = {
     click: new Set(),
     hover: new Set(),
@@ -134,27 +137,48 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     return scale;
   };
 
-  const motion = createMotion(() => void draw());
+  const motion = createMotion(() => {
+    draw();
+    point();
+  });
 
   const positionsOf = ({ nodes }: InfraMap) => new Map(nodes.map(({ id, position }) => [id, position]));
 
-  const pick = (event: MouseEvent): ElementRef | null => {
+  let tooltip: ReturnType<typeof createTooltip> | undefined;
+  let selection: ElementRef | null = null;
+  let clearHighlight = () => {};
+  /** Where the pointer rests over the canvas, in client px. */
+  let pointer: { x: number; y: number } | undefined;
+
+  const pick = (x: number, y: number): ElementRef | null => {
     const bounds = gl!.domElement.getBoundingClientRect();
-    const pointer = new Vector2(
-      ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
-      1 - ((event.clientY - bounds.top) / bounds.height) * 2,
+    return pickRef(
+      content,
+      camera,
+      new Vector2(((x - bounds.left) / bounds.width) * 2 - 1, 1 - ((y - bounds.top) / bounds.height) * 2),
     );
-    raycaster.setFromCamera(pointer, camera);
-    for (let object: Object3D | null = raycaster.intersectObject(content)[0]?.object ?? null; object; object = object.parent) {
-      if (object.userData.ref) return object.userData.ref as ElementRef;
-    }
-    return null;
   };
 
   const hover = (next: ElementRef | null) => {
     if (next?.kind === hovered?.kind && next?.id === hovered?.id) return;
     hovered = next;
     emit("hover", next);
+  };
+
+  /** Call when the pointer, the camera or the Map changes: any of them moves what is under it. */
+  const point = () => {
+    const host = gl?.domElement.parentElement;
+    if (!host) return;
+    hover(pointer ? pick(pointer.x, pointer.y) : null);
+    const lines = shown && hovered?.kind === "node" ? tooltipLines(shown, hovered.id) : [];
+    const bounds = host.getBoundingClientRect();
+    tooltip?.show(lines, (pointer?.x ?? 0) - bounds.left, (pointer?.y ?? 0) - bounds.top);
+  };
+
+  const highlight = () => {
+    clearHighlight();
+    const colour = theme?.palette[theme.roles.highlight ?? ""];
+    clearHighlight = shown ? showHighlight(content, highlighted(shown, selection), colour) : () => {};
   };
 
   return {
@@ -168,23 +192,30 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         onChange(next) {
           view = next;
           draw();
+          point();
           emit("camera", next);
         },
       });
       canvas.addEventListener("click", (event) => {
-        if (!controls.wasDrag()) emit("click", pick(event));
+        if (!controls.wasDrag()) emit("click", pick(event.clientX, event.clientY));
       });
       canvas.addEventListener("pointermove", (event) => {
-        if (!controls.isDragging()) hover(pick(event));
+        // The tooltip gets out of the way of a drag.
+        pointer = controls.isDragging() ? undefined : { x: event.clientX, y: event.clientY };
+        point();
       });
-      canvas.addEventListener("pointerleave", () => hover(null));
+      canvas.addEventListener("pointerleave", () => {
+        pointer = undefined;
+        point();
+      });
+      tooltip = createTooltip(element.ownerDocument);
       resetButton = controls.resetButton;
       if (getComputedStyle(element).position === "static") element.style.position = "relative";
       const frame = document.createElement("div");
       frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
       frame.append(canvas);
       labels = createLabelOverlay(element.ownerDocument, draw);
-      element.append(frame, labels.element, resetButton);
+      element.append(frame, labels.element, resetButton, tooltip.element);
       meter = createMeter({
         document: element.ownerDocument,
         gl,
@@ -200,6 +231,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
     update(map, viewState, nextTheme) {
       theme = nextTheme;
+      clearHighlight();
+      clearHighlight = () => {};
       disposeTree(content);
       content.clear();
       content.add(drawing.build(map, theme, draw));
@@ -229,6 +262,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         emit("camera", view);
       }
       shown = map;
+      selection = viewState.selection;
+      highlight();
 
       meter?.setMap(map);
       const anchors = labels?.update(map, content, theme);
@@ -243,6 +278,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         Object.assign(resetButton.style, { color: text, background: textBackground, border: `1px solid ${text}` });
       }
       draw();
+      point();
     },
 
     getCamera: () => view,
@@ -258,6 +294,13 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     setCamera(next) {
       view = next;
       draw();
+      point();
+    },
+
+    setSelection(next) {
+      selection = next;
+      highlight();
+      draw();
     },
 
     on(event, listener) {
@@ -269,10 +312,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       motion.stop();
       shown = undefined;
       resizeObserver?.disconnect();
+      clearHighlight();
       meter?.dispose();
       meter = undefined;
       disposeTree(content);
       content.clear();
+      tooltip?.element.remove();
       drawing.dispose?.();
       gl?.domElement.parentElement?.remove();
       resetButton?.remove();

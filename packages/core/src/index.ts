@@ -10,6 +10,7 @@ export {
   type Side,
 } from "./entities.ts";
 export { ParseError, UnknownEntityError } from "./errors.ts";
+export { highlighted, type Highlight } from "./highlight.ts";
 export { registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";
 export type { InfraMap, MapHeader, MapIcon, MapLink, MapNode, Position, Size } from "./map.ts";
 export { parse, type ParseOptions, type ParseTimings, parseTimings } from "./parse.ts";

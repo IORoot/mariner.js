@@ -6,10 +6,10 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `core` exposes `parse()` producing a Map that matches its Effect Schema; `core` has no Three.js dependency
-- [ ] The renderer contract is defined in one place and the iso-pixel renderer implements it (plain boxes are fine for now)
-- [ ] The playground shows an editor and live view; editing the text re-renders after a short delay
-- [ ] The public API is plain TypeScript and Promises; Effect does not leak into public types
-- [ ] One Map JSON snapshot test for a small example diagram; `vitest --changed` and running a single package's tests both work
+- [x] `core` exposes `parse()` producing a Map that matches its Effect Schema; `core` has no Three.js dependency
+- [x] The renderer contract is defined in one place and the iso-pixel renderer implements it (plain boxes are fine for now)
+- [x] The playground shows an editor and live view; editing the text re-renders after a short delay
+- [x] The public API is plain TypeScript and Promises; Effect does not leak into public types
+- [x] One Map JSON snapshot test for a small example diagram; `vitest --changed` and running a single package's tests both work

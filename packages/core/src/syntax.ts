@@ -1,7 +1,14 @@
 /** What the parser produces: the Source's statements, before layout. */
 export interface Document {
+  readonly header?: Header;
   readonly nodes: readonly NodeStatement[];
   readonly links: readonly LinkStatement[];
+}
+
+/** The settings of `%%{ ... }%%`. */
+export interface Header {
+  readonly renderer?: Token;
+  readonly theme?: Token;
 }
 
 export interface NodeStatement {
@@ -15,6 +22,8 @@ export interface NodeStatement {
   readonly attributes: readonly Attribute[];
   /** The hand-placement attributes' values, checked. */
   readonly placement: Placement;
+  /** `color` and `color.<role>` values by role, checked. */
+  readonly colors?: Readonly<Record<string, Token>>;
   /** The `icon` attributes, checked. */
   readonly icons: readonly Icon[];
 }

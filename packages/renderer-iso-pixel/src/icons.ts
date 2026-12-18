@@ -7,6 +7,7 @@ import { getEntityType, type IconSlot, type MapIcon, type MapNode, resolveIcon, 
 import {
   BufferGeometry,
   CanvasTexture,
+  Color,
   Float32BufferAttribute,
   Mesh,
   MeshBasicMaterial,
@@ -122,7 +123,7 @@ export const pixelate = (
   palette: readonly string[],
 ): Uint8ClampedArray<ArrayBuffer> => {
   const colours = palette.map((hex) => {
-    const n = Number.parseInt(hex.slice(1), 16);
+    const n = new Color(hex).getHex();
     return [n >> 16, (n >> 8) & 255, n & 255] as const;
   });
   const nearest = (at: number) => {

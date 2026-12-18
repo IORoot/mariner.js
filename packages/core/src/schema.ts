@@ -10,6 +10,7 @@ const MapNode = Schema.Struct({
   type: Schema.String,
   label: Schema.optionalKey(Schema.String),
   parent: Schema.optionalKey(Schema.String),
+  colors: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   position: Position,
   size: Size,
   icons: Schema.optionalKey(
@@ -30,6 +31,9 @@ const MapLink = Schema.Struct({
 
 export const MapSchema: Schema.Codec<InfraMap> = Schema.Struct({
   version: Schema.Literal(1),
+  header: Schema.optionalKey(
+    Schema.Struct({ renderer: Schema.optionalKey(Schema.String), theme: Schema.optionalKey(Schema.String) }),
+  ),
   nodes: Schema.Array(MapNode),
   links: Schema.Array(MapLink),
 });

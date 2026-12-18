@@ -188,7 +188,11 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
         max(map.nodes.map((n) => n.position.y + n.size.depth)) / 2,
       );
       view = viewState.camera;
-      labels?.update(map, content);
+      labels?.update(map, content, theme);
+      if (resetButton) {
+        const { text, textBackground } = theme;
+        Object.assign(resetButton.style, { color: text, background: textBackground, border: `1px solid ${text}` });
+      }
       draw();
     },
 

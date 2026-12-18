@@ -16,6 +16,19 @@ test("every built-in model fills its entity's footprint and height, with named p
   const skins = lowpolyModels.skins!["iso-lowpoly"] as Record<string, LowpolySkin>;
   expect(Object.keys(skins)).toEqual(expect.arrayContaining(["server", "database", "router", "firewall", "cloud"]));
 
+  // Every starter type is covered: by a skin, or as a platform with its own edging even when empty.
+  for (const [name, { size }] of Object.entries(basicEntities.types!)) {
+    if (name in skins) continue;
+    const node = { id: name, type: name, position: { x: 0, y: 0, z: 0 }, size: size as Size };
+    const [drawn] = createIsoLowpolyDrawing().build({ version: 1, nodes: [node], links: [] }, navy).children;
+    // The floor of tiles, then the edging.
+    expect(drawn!.children.length, name).toBe(2);
+    const { min, max } = new Box3().setFromObject(drawn!.children[1]!);
+    expect(Math.min(min.x, min.z), name).toBeGreaterThanOrEqual(-0.01);
+    expect(Math.max(max.x / node.size.width, max.z / node.size.depth), name).toBeLessThanOrEqual(1.01);
+  }
+  expect(Object.keys(skins)).toHaveLength(20);
+
   for (const [name, skin] of Object.entries(skins)) {
     const type: EntityType = basicEntities.types![name]!;
     const size: Size = type.size;

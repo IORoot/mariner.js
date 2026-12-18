@@ -8,5 +8,5 @@ Spec: `docs/superpowers/specs/2026-12-18-iso-lowpoly-renderer-design.md`
 
 **Status:** ready-for-agent
 
-- [ ] Every starter entity has a recognisable animated or static model
-- [ ] The all-entities example renders in iso-lowpoly
+- [x] Every starter entity has a recognisable animated or static model
+- [x] The all-entities example renders in iso-lowpoly

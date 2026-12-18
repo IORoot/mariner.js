@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 12
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Icons render on named slots and on the fallback faces, and stay attached as the model rotates
 - [ ] Pixelated and `[crisp]` modes both work

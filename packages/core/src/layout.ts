@@ -3,7 +3,7 @@ import type { Registry } from "./entities.ts";
 import type { InfraMap, MapLink, MapNode } from "./map.ts";
 import { place } from "./place.ts";
 import { route } from "./route.ts";
-import type { Document, LinkOperator, NodeStatement } from "./syntax.ts";
+import type { Document, LinkOperator, NodeStatement, Token } from "./syntax.ts";
 
 const LINK_KINDS: Record<LinkOperator, Pick<MapLink, "style" | "arrows">> = {
   "-->": { style: "solid", arrows: "forward" },
@@ -33,6 +33,9 @@ const FLAT_OPTIONS = { ...OPTIONS, "elk.layered.considerModelOrder.strategy": "N
 
 /** elk doesn't hand spacing down to a container's contents, so each one gets it all again. */
 const CONTAINER_OPTIONS = { ...OPTIONS, "elk.padding": "[top=1,left=1,bottom=1,right=1]" };
+
+const textsOf = (tokens: Readonly<Record<string, Token>>) =>
+  Object.fromEntries(Object.entries(tokens).map(([key, token]) => [key, token.text]));
 
 /**
  * Where elkjs puts each entity (a node with nothing in it), snapped to whole
@@ -73,11 +76,12 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry): Promi
 
   const boxes = place(nodes, corners, sizeOf);
 
-  return nodes.map(({ id, type, label, parent }) => ({
+  return nodes.map(({ id, type, label, parent, colors }) => ({
     id: id.text,
     type: type.text,
     ...(label && { label: label.text }),
     ...(parent !== undefined && { parent }),
+    ...(colors && { colors: textsOf(colors) }),
     ...boxes.get(id.text)!,
   }));
 };
@@ -108,5 +112,6 @@ export const layout = async (document: Document, registry: Registry): Promise<In
     };
   });
 
-  return { version: 1, nodes, links };
+  const { header } = document;
+  return { version: 1, ...(header && { header: textsOf(header as Record<string, Token>) }), nodes, links };
 };

@@ -16,7 +16,7 @@ import {
   type Theme,
 } from "@infrastructuremap/core";
 import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
-import { createControls, DEFAULT_YAW, TILT, UNIT_PX } from "./controls.ts";
+import { createControls, DEFAULT_YAW, type Grab, groundDrag, TILT, UNIT_PX } from "./controls.ts";
 import { exportPng } from "./export.ts";
 import { showHighlight } from "./highlight.ts";
 import { createLabelOverlay } from "./labels.ts";
@@ -78,6 +78,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     doubleClick: new Set(),
     hover: new Set(),
     camera: new Set(),
+    move: new Set(),
   };
   scene.add(content);
 
@@ -176,6 +177,48 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     tooltip?.show(lines, (pointer?.x ?? 0) - bounds.left, (pointer?.y ?? 0) - bounds.top);
   };
 
+  let editable = false;
+  /** By node id, the scene vectors that go where it goes: its objects and label. */
+  let followers = new Map<string, Vector3[]>();
+  /** A node shown where it was dropped, until the next Map says where it is. */
+  let dropped: { ids: ReadonlySet<string>; dx: number; dy: number } | undefined;
+
+  /** Drags the node under the pointer, with everything inside it. */
+  const grab = (x: number, y: number): Grab | undefined => {
+    const ref = editable && !dropped ? pick(x, y) : null;
+    if (ref?.kind !== "node" || !shown) return;
+    const map = shown;
+    const ids = new Set([ref.id]);
+    // A container comes before its contents, so one pass finds them all.
+    for (const { id, parent } of map.nodes) if (parent !== undefined && ids.has(parent)) ids.add(id);
+    let resting: readonly (readonly [Vector3, Vector3])[] | undefined;
+    let by = { dx: 0, dy: 0 };
+    // A new Map replaces the objects, which ends the drag.
+    const place = (dx: number, dy: number) => {
+      if (shown !== map) return;
+      if (!resting) {
+        motion.finish();
+        resting = [...ids].flatMap((id) => followers.get(id) ?? []).map((point) => [point, point.clone()]);
+      }
+      by = { dx, dy };
+      // Map x, y are three x, z.
+      for (const [point, start] of resting) point.set(start.x + dx, start.y, start.z + dy);
+      draw();
+    };
+    return {
+      move(screenX, screenY) {
+        const ground = groundDrag(view, screenX, screenY);
+        place(Math.round(ground.x), Math.round(ground.y));
+      },
+      drop() {
+        if (shown !== map || (by.dx === 0 && by.dy === 0)) return;
+        dropped = { ids, ...by };
+        emit("move", { id: ref.id, ...by });
+      },
+      cancel: () => resting && place(0, 0),
+    };
+  };
+
   const highlight = () => {
     clearHighlight();
     const colour = theme?.palette[theme.roles.highlight ?? ""];
@@ -189,6 +232,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       canvas.style.cssText = "position:absolute;top:0;left:0;image-rendering:pixelated;user-select:none";
       const controls = createControls({
         canvas,
+        grab,
         getCamera: () => view,
         onChange(next) {
           view = next;
@@ -257,6 +301,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       // A container turning into a block, or back, changes where it stands: it mustn't slide.
       const closed = new Set(shown?.nodes.filter((n) => n.childCount !== undefined).map((n) => n.id));
       for (const node of map.nodes) if (closed.has(node.id) !== (node.childCount !== undefined)) from?.delete(node.id);
+      // A dropped node is already where the pointer left it: slide from there.
+      for (const id of dropped?.ids ?? []) {
+        const was = from?.get(id);
+        if (was) from!.set(id, { ...was, x: was.x + dropped!.dx, y: was.y + dropped!.dy });
+      }
+      dropped = undefined;
       const to = positionsOf(map);
       // An edit leaves most nodes where they were, so the screen shouldn't slide
       // just because the diagram's centre did: pan by the difference.
@@ -279,6 +329,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         const ref = object.userData.ref as ElementRef | undefined;
         if (ref?.kind === "node") points.get(ref.id)?.push(object.position);
       });
+      followers = points;
       if (from) motion.start(from, to, points);
       if (resetButton) {
         const { text, textBackground } = theme;
@@ -289,6 +340,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     },
 
     getCamera: () => view,
+
+    setEditable(next) {
+      editable = next;
+    },
 
     async exportPng() {
       await Promise.all([labels?.ready, drawing.settled?.()]);
@@ -318,6 +373,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     dispose() {
       motion.stop();
       shown = undefined;
+      dropped = undefined;
       resizeObserver?.disconnect();
       clearHighlight();
       meter?.dispose();

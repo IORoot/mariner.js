@@ -1,10 +1,9 @@
 import { Effect, Schema } from "effect";
 import { EntityRegistry } from "./entities.ts";
-import { layout } from "./layout.ts";
+import { layout, type Memory } from "./layout.ts";
 import type { InfraMap } from "./map.ts";
 import { parseDocument } from "./parser.ts";
 import { MapSchema } from "./schema.ts";
-import type { Offset } from "./syntax.ts";
 
 /** How long the two steps of one `parse` took, in ms. */
 export interface ParseTimings {
@@ -32,8 +31,11 @@ export interface ParseOptions {
   readonly previous?: InfraMap;
 }
 
-/** The nudges each Map was made with, so the next layout doesn't apply them twice. */
-const nudgesOf = new WeakMap<InfraMap, ReadonlyMap<string, Offset>>();
+// So that the next layout, or a view edit, can work back from a Map's positions.
+const memories = new WeakMap<InfraMap, Memory>();
+
+/** A Map that `parse` didn't make is taken to have no nudges or shifts. */
+export const memoryOf = (map: InfraMap): Memory => memories.get(map) ?? { nudges: new Map(), shifts: new Map() };
 
 const pipeline = (source: string, { previous }: ParseOptions) =>
   Effect.gen(function* () {
@@ -41,14 +43,14 @@ const pipeline = (source: string, { previous }: ParseOptions) =>
     const document = yield* parseDocument(source);
     const parsed = performance.now();
     const registry = yield* EntityRegistry;
-    const before = previous && { map: previous, nudges: nudgesOf.get(previous) ?? new Map<string, Offset>() };
+    const before = previous && { map: previous, ...memoryOf(previous) };
     const laidOut = yield* Effect.promise(() => layout(document, registry, before));
     const parseMs = parsed - started;
     const layoutMs = performance.now() - parsed;
     // A Map that fails its own schema is a bug in the library, not in the Source.
-    const map: InfraMap = yield* Effect.orDie(Schema.decodeUnknownEffect(MapSchema)(laidOut));
+    const map: InfraMap = yield* Effect.orDie(Schema.decodeUnknownEffect(MapSchema)(laidOut.map));
     const nudged = document.nodes.flatMap(({ id, placement: { nudge } }) => (nudge ? [[id.text, nudge] as const] : []));
-    nudgesOf.set(map, new Map(nudged));
+    memories.set(map, { nudges: new Map(nudged), shifts: laidOut.shifts });
     timings.set(map, { parseMs, layoutMs });
     return map;
   });

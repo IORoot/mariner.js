@@ -47,6 +47,9 @@ importers:
 
   packages/playground:
     dependencies:
+      '@codemirror/commands':
+        specifier: ^6.11.2
+        version: 6.11.2
       '@codemirror/lint':
         specifier: ^6.9.8
         version: 6.9.8

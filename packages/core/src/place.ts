@@ -72,7 +72,7 @@ const RANK = { keptContainer: 0, keptEntity: 1, new: 2 };
 
 /**
  * Final positions of one container's children, from its corner. `at` and sides
- * go exactly where they say, as does a nudge; the rest stay where automatic
+ * go exactly where they say, as does a nudge (from the side, if there is one); the rest stay where automatic
  * layout had them unless that is now in the way, when they move as little as
  * they can.
  */
@@ -85,7 +85,7 @@ const arrange = (children: readonly Child[], least: number): Map<string, Rect> =
     }),
   );
 
-  const settled = new Set(children.filter((c) => c.placement.at || c.placement.nudge).map((c) => c.id));
+  const settled = new Set(children.filter(({ placement: p }) => p.at || (p.nudge && !p.beside)).map((c) => c.id));
   const settle = (id: string) => {
     if (settled.has(id)) return;
     const { placement, size } = byId.get(id)!;
@@ -93,7 +93,9 @@ const arrange = (children: readonly Child[], least: number): Map<string, Rect> =
     if (placement.beside) {
       const target = placement.beside.target.text;
       settle(target);
-      rects.set(id, { ...rect, ...beside(placement.beside, size, rects.get(target)!) });
+      const spot = beside(placement.beside, size, rects.get(target)!);
+      const { x, y } = placement.nudge ?? { x: 0, y: 0 };
+      rects.set(id, { ...rect, x: spot.x + x, y: spot.y + y });
     } else if ([...settled].some((other) => near(rect, rects.get(other)!))) {
       // A node still waiting for its side isn't anywhere yet, so it isn't in the way.
       const others = children.filter((c) => c.id !== id && (settled.has(c.id) || !c.placement.beside));
@@ -136,7 +138,7 @@ export const place = (
   corners: ReadonlyMap<string, Offset>,
   sizeOf: ReadonlyMap<string, Size>,
   previous?: ReadonlyMap<string, Resting>,
-): Map<string, Pick<MapNode, "position" | "size">> => {
+): { boxes: Map<string, Pick<MapNode, "position" | "size">>; shifts: Map<string, Offset> } => {
   const childrenOf = new Map<string | undefined, NodeStatement[]>();
   for (const node of nodes) childrenOf.set(node.parent, [...(childrenOf.get(node.parent) ?? []), node]);
 
@@ -216,9 +218,11 @@ export const place = (
   };
   fill(undefined);
 
+  const shifts = new Map([...contents].map(([id, { shift }]) => [id, shift]));
+
   // Source order lists a container before its contents, so parents are placed first.
   const positions = new Map<string, Position>();
-  return new Map(
+  const boxes = new Map(
     nodes.map(({ id: { text: id }, parent, placement }) => {
       const rect = contents.get(parent ?? "")!.rects.get(id)!;
       const origin = parent === undefined ? { x: 0, y: 0, z: -PLATFORM.height } : positions.get(parent)!;
@@ -231,4 +235,5 @@ export const place = (
       return [id, { position, size: contents.get(id)?.size ?? sizeOf.get(id)! }];
     }),
   );
+  return { boxes, shifts };
 };

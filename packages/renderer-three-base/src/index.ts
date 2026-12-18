@@ -1,6 +1,6 @@
 /**
  * Shared machinery for Three.js renderers: an isometric orthographic camera
- * and its controls, render-on-demand, resizing, picking and events. A concrete renderer only
+ * and its controls, labels, render-on-demand, resizing, picking and events. A concrete renderer only
  * says how to draw a Map.
  *
  * World axes: Map x → three x, Map y → three z, Map z (elevation) → three y.
@@ -18,6 +18,7 @@ import {
 import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { createControls, DEFAULT_YAW, TILT, UNIT_PX } from "./controls.ts";
 import { showHighlight } from "./highlight.ts";
+import { createLabelOverlay } from "./labels.ts";
 import { pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
@@ -25,10 +26,25 @@ export interface ThreeDrawing {
   /**
    * Builds the objects for a Map. To make an object pickable, set
    * `userData.ref` (an `ElementRef`) on it or on an ancestor. Geometries and
-   * materials in the result are disposed when it is replaced. An object with
-   * `userData.label` (a string) has that text shown over its position.
+   * materials in the result are disposed when it is replaced. Nodes are labelled
+   * already; `userData.label` (a string) labels any other object.
    */
   build(map: InfraMap, theme: Theme): Object3D;
+  /**
+   * CSS px per rendered pixel (default 1), rounded to whole device pixels. The
+   * canvas is scaled up with no smoothing.
+   */
+  readonly pixelSize?: number;
+  /** Replaces the plain `renderer.render(scene, camera)`, e.g. to post-process. */
+  render?(renderer: WebGLRenderer, scene: Scene, camera: OrthographicCamera, frame: Frame): void;
+  /** Frees whatever `render` allocated. */
+  dispose?(): void;
+}
+
+export interface Frame {
+  readonly theme: Theme;
+  /** World units covered by one rendered pixel. */
+  readonly unitsPerPixel: number;
 }
 
 const CAMERA_DISTANCE = 1000;
@@ -52,16 +68,14 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     camera: new Set(),
   };
   scene.add(content);
-  // Plain text over the canvas at full resolution. Just enough for link labels.
-  const overlay = document.createElement("div");
-  overlay.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
-  let labels: { anchor: Object3D; element: HTMLElement }[] = [];
 
   let view: Camera = DEFAULT_CAMERA;
   let gl: WebGLRenderer | undefined;
   let resizeObserver: ResizeObserver | undefined;
   let resetButton: HTMLButtonElement | undefined;
+  let labels: ReturnType<typeof createLabelOverlay> | undefined;
   let hovered: ElementRef | null = null;
+  let theme: Theme | undefined;
 
   const emit = <E extends keyof RendererEvents>(event: E, payload: RendererEvents[E]) => {
     for (const listener of listeners[event]) listener(payload);
@@ -69,12 +83,21 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
 
   const draw = () => {
     const host = gl?.domElement.parentElement;
-    if (!gl || !host) return;
+    if (!gl || !host || !theme) return;
     const { clientWidth: width, clientHeight: height } = host;
     if (width === 0 || height === 0) return;
 
-    const halfWidth = width / (2 * UNIT_PX * view.zoom);
-    const halfHeight = height / (2 * UNIT_PX * view.zoom);
+    // Every rendered pixel covers the same whole number of device pixels, so the
+    // canvas may overhang its host by part of one.
+    const ratio = window.devicePixelRatio;
+    const scale = Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio));
+    const columns = Math.ceil((width * ratio) / scale);
+    const rows = Math.ceil((height * ratio) / scale);
+    const cssWidth = (columns * scale) / ratio;
+    const cssHeight = (rows * scale) / ratio;
+
+    const halfWidth = cssWidth / (2 * UNIT_PX * view.zoom);
+    const halfHeight = cssHeight / (2 * UNIT_PX * view.zoom);
     camera.left = -halfWidth;
     camera.right = halfWidth;
     camera.top = halfHeight;
@@ -89,15 +112,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       .add(target);
     camera.lookAt(target);
 
-    gl.setPixelRatio(window.devicePixelRatio);
-    gl.setSize(width, height, false);
-    gl.render(scene, camera);
-
-    for (const { anchor, element } of labels) {
-      const { x, y } = anchor.getWorldPosition(new Vector3()).project(camera);
-      element.style.left = `${Math.round(((x + 1) * width) / 2)}px`;
-      element.style.top = `${Math.round(((1 - y) * height) / 2)}px`;
-    }
+    gl.domElement.style.width = `${cssWidth}px`;
+    gl.domElement.style.height = `${cssHeight}px`;
+    gl.setSize(columns, rows, false);
+    if (drawing.render) drawing.render(gl, scene, camera, { theme, unitsPerPixel: (2 * halfWidth) / columns });
+    else gl.render(scene, camera);
+    labels?.draw(camera, gl.domElement);
   };
 
   let map: InfraMap | undefined;
@@ -134,14 +154,14 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
 
   const highlight = () => {
     clearHighlight();
-    clearHighlight = map ? showHighlight(content, highlighted(map, selection)) : () => {};
+    clearHighlight = map ? showHighlight(content, highlighted(map, selection), theme?.palette.red) : () => {};
   };
 
   return {
     mount(element) {
       gl = new WebGLRenderer({ antialias: false });
       const canvas = gl.domElement;
-      canvas.style.cssText = "display:block;width:100%;height:100%";
+      canvas.style.cssText = "position:absolute;top:0;left:0;image-rendering:pixelated";
       const controls = createControls({
         canvas,
         getCamera: () => view,
@@ -167,30 +187,24 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       tooltip = createTooltip(element.ownerDocument);
       resetButton = controls.resetButton;
       if (getComputedStyle(element).position === "static") element.style.position = "relative";
-      element.append(canvas, overlay, resetButton, tooltip.element);
+      const frame = document.createElement("div");
+      frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
+      frame.append(canvas);
+      labels = createLabelOverlay(element.ownerDocument, draw);
+      element.append(frame, labels.element, resetButton, tooltip.element);
       resizeObserver = new ResizeObserver(draw);
       resizeObserver.observe(element);
     },
 
-    update(next, viewState, theme) {
+    update(next, viewState, nextTheme) {
       map = next;
+      theme = nextTheme;
       clearHighlight();
       clearHighlight = () => {};
       disposeTree(content);
       content.clear();
       content.add(drawing.build(map, theme));
       scene.background = new Color(theme.background);
-      labels = [];
-      content.traverse((anchor) => {
-        if (typeof anchor.userData.label !== "string") return;
-        const element = document.createElement("span");
-        element.textContent = anchor.userData.label;
-        element.style.cssText =
-          "position:absolute;transform:translate(4px,-100%);white-space:nowrap;padding:0 3px;" +
-          "font:12px monospace;color:#fff1e8;background:#000";
-        labels.push({ anchor, element });
-      });
-      overlay.replaceChildren(...labels.map((label) => label.element));
 
       const max = (values: number[]) => Math.max(0, ...values);
       centre.set(
@@ -201,6 +215,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       view = viewState.camera;
       selection = viewState.selection;
       highlight();
+      labels?.update(map, content);
       draw();
       point();
     },
@@ -230,9 +245,11 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       disposeTree(content);
       content.clear();
       tooltip?.element.remove();
-      gl?.domElement.remove();
-      overlay.remove();
+      drawing.dispose?.();
+      gl?.domElement.parentElement?.remove();
       resetButton?.remove();
+      labels?.dispose();
+      labels = undefined;
       gl?.dispose();
       gl?.forceContextLoss();
       gl = undefined;

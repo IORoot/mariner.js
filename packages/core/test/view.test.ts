@@ -23,7 +23,7 @@ const fakeRenderer = () => {
 test("clicking selects, empty space clears, and a selection dies with its element", async () => {
   const map = await parse("server a\nserver b\nserver c\na --> b\nc --> a\nb --- c");
   const { renderer, shown, click } = fakeRenderer();
-  const view = createView({ element: {} as HTMLElement, renderer, theme: { name: "t", background: "#000" }, map });
+  const view = createView({ element: {} as HTMLElement, renderer, theme: { name: "t", background: "#000", outline: "#000", palette: {}, shades: {} }, map });
   const a: ElementRef = { kind: "node", id: "a" };
 
   click(a);

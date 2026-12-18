@@ -1,9 +1,15 @@
 %% A small web stack
-server web1 "Web"
-server api "API"
-database db "Postgres" %% labels are optional
-cache redis
 cloud internet
+region eu "EU West" {
+  vpc main { %% braces nest to any depth
+    server web1 "Web"
+    subnet data {
+      database db "Postgres" %% labels are optional
+      cache redis
+    }
+    server api "API"
+  }
+}
 
 internet --> web1 : HTTPS
 web1 <--> api

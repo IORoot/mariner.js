@@ -25,8 +25,14 @@ export interface ViewState {
 
 export interface Theme {
   readonly name: string;
+  /** Palette-based renderers draw with these colours only: name to CSS hex. */
+  readonly palette: Readonly<Record<string, string>>;
+  /** For flat shading: palette name to the next darker one. An absent name is not shaded. */
+  readonly shades: Readonly<Record<string, string>>;
   /** CSS hex colour behind the diagram. */
   readonly background: string;
+  /** CSS hex colour of model outlines. */
+  readonly outline: string;
 }
 
 export interface ElementRef {

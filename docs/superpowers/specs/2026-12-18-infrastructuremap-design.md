@@ -144,13 +144,16 @@ Collapse and expand state lives in the shared view state, so every renderer beha
 
 ### 6.2 `renderer-three-base` (shared by Three.js renderers)
 - **Camera controls:** an orthographic camera at a fixed isometric tilt (about 35.26°) with free spin around the vertical axis. Pan and zoom work with mouse, trackpad and touch. A reset button returns to the default 45° view. A tilt range is optional, locked by default.
-- **Label overlay:** a crisp layer at full screen resolution with a pixel-style font. Labels follow their node and fade out when crowded.
+- **Label overlay:** a crisp layer at full screen resolution with a pixel-style font. Labels follow their node and fade out when crowded. A node without a label shows its id. The font is **Departure Mono** (SIL OFL 1.1) at 11 px, Latin subset, bundled in the package with its licence; no CDN.
 - Picking (click and hover detection) and PNG export.
 - The performance meter (§11).
 
 ### 6.3 `iso-pixel` (first renderer)
 - Entities are **voxel models**.
 - The scene renders at a **low internal resolution** and is scaled up with **nearest-neighbour** filtering (no smoothing).
+  - One rendered pixel is **2 CSS px** (rounded to a whole number of device pixels), so the internal resolution is half the view's CSS size and 1 unit is 4 rendered px at default zoom. Zooming changes what a pixel covers, never its size.
+  - The **1px outline** is a post-process: the scene is drawn into a low-resolution target with a depth texture, and any pixel lying at least 0.75 units (or 3 pixels' worth, if more) behind one of its four neighbours is painted the theme's outline colour. It falls just outside each silhouette. Faces that only touch in depth, such as a model's base on a platform, get no line.
+  - Flat shading stays inside the palette: each theme lists the next darker colour of each entry (`shades`), used for the two visible side directions.
 - Colours are limited to the theme palette, with flat lighting and a 1-pixel dark outline.
 - Default theme: **PICO-8 16-colour palette** on a dark background. Other themes are swappable (`gameboy`, custom).
 
@@ -278,9 +281,7 @@ A toggleable overlay (key `P`) in `renderer-three-base`. It is on by default in 
 ## 16. Open Questions
 
 - **Distribution:** npm and ESM output, the CDN script tag, and loading Three.js and elkjs only when needed. Deferred ("not yet").
-- The exact pixel font for labels.
 - Default spacing between nodes, and default `gap` values.
-- The exact low internal resolution and outline technique for `iso-pixel`. Prototype these before settling.
 
 ## 17. Next Steps
 

@@ -6,13 +6,16 @@ import type { Highlight } from "@infrastructuremap/core";
 import { EdgesGeometry, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, type Object3D } from "three";
 import { refOf } from "./picking.ts";
 
-/** PICO-8 yellow. */
-const COLOUR = "#ffec27";
-
 /** Returns a function that takes the highlight off again. */
-export const showHighlight = (content: Object3D, { nodes, links }: Highlight): (() => void) => {
-  const fill = new MeshBasicMaterial({ color: COLOUR });
-  const line = new LineBasicMaterial({ color: COLOUR });
+export const showHighlight = (
+  content: Object3D,
+  { nodes, links }: Highlight,
+  // The theme's red, or PICO-8's for a palette without one. Neither platforms
+  // nor cables are red unless the Source asks.
+  colour = "#ff004d",
+): (() => void) => {
+  const fill = new MeshBasicMaterial({ color: colour });
+  const line = new LineBasicMaterial({ color: colour });
   const lit: [Mesh, Mesh | LineSegments][] = [];
   content.traverse((object) => {
     const mesh = object as Mesh;

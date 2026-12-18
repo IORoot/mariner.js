@@ -37,7 +37,8 @@ export interface MapLink {
   readonly color?: string;
   /**
    * The cable's end points and corners, from `from`'s edge to `to`'s edge.
-   * Consecutive points differ in either x or y.
+   * Consecutive points differ in exactly one of x, y or z; a z leg is the
+   * cable climbing or dropping at a platform's edge.
    */
   readonly path: readonly Position[];
 }

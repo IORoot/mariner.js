@@ -11,7 +11,7 @@ import {
   type View as CoreView,
 } from "@infrastructuremap/core";
 import { basicEntities } from "@infrastructuremap/entities-basic";
-import { createIsoLowpolyRenderer, navy } from "@infrastructuremap/renderer-iso-lowpoly";
+import { createIsoLowpolyRenderer, lowpolyModels, navy } from "@infrastructuremap/renderer-iso-lowpoly";
 import { createIsoPixelRenderer, gameboy, pico8 } from "@infrastructuremap/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
@@ -43,9 +43,10 @@ export { gameboy, pico8, type VoxelSkin, voxSkin } from "@infrastructuremap/rend
 export { run, type RunOptions } from "./run.ts";
 
 registerEntities(basicEntities);
+registerEntities(lowpolyModels);
 
-/** A renderer without a performance meter can ignore `meter`. */
-type CreateRenderer = (options?: { readonly meter?: boolean }) => Renderer;
+/** A renderer without a performance meter or animation can ignore `meter` and `animate`. */
+type CreateRenderer = (options?: { readonly meter?: boolean; readonly animate?: boolean }) => Renderer;
 
 interface Registered {
   readonly create: CreateRenderer;
@@ -89,6 +90,11 @@ export interface RenderOptions {
   readonly theme?: Theme | string;
   /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
   readonly meter?: boolean;
+  /**
+   * Whether decorative animation runs (default true). It never does when the
+   * system asks for reduced motion, or while the diagram is out of sight.
+   */
+  readonly animate?: boolean;
   /**
    * Lets the user edit in the view (default false), fixed when the view is made:
    * nodes can be added, dragged, linked and deleted, and a selected one has a
@@ -163,7 +169,8 @@ export const render = async (
     const initial = rendererFor(map, settings);
     let { name } = initial;
     const meter = options.meter ?? false;
-    renderer = initial.create({ meter });
+    const make = (create: CreateRenderer) => create({ meter, animate: settings.animate ?? true });
+    renderer = make(initial.create);
     const editable = options.editable ?? false;
     const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable });
     let shown = map;
@@ -216,9 +223,11 @@ export const render = async (
         // Both are looked up before anything changes, so a throw leaves the view as it was.
         themeFor(next, nextSettings);
         const wanted = rendererFor(next, nextSettings);
+        const animationChanged = (nextSettings.animate ?? true) !== (settings.animate ?? true);
         settings = nextSettings;
-        if (wanted.name !== name) {
-          view.setRenderer(wanted.create({ meter }));
+        // Animation is fixed when a renderer is made; the view keeps its state across the swap.
+        if (wanted.name !== name || animationChanged) {
+          view.setRenderer(make(wanted.create));
           name = wanted.name;
         }
         view.setMap(next);

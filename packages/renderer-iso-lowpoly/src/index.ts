@@ -18,6 +18,7 @@ import {
   MeshStandardMaterial,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { animateParts } from "./animate.ts";
 import type { LowpolySkin } from "./glb.ts";
 import { createLowpolyIcons } from "./icons.ts";
 import { lighting } from "./lighting.ts";
@@ -25,6 +26,7 @@ import { hexFor } from "./themes.ts";
 import { placeWalls, WALL, walls } from "./walls.ts";
 
 export { glbSkin, type LowpolySkin } from "./glb.ts";
+export { lowpolyModels } from "./models/index.ts";
 export { navy } from "./themes.ts";
 
 const MAX_PIXEL_RATIO = 2;
@@ -135,6 +137,8 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     model.traverse((part) => {
       if ((part as Mesh).isMesh) shadowed(part as Mesh);
     });
+    // One box round the whole model: tracing every part would be a thicket.
+    model.userData.outline = outline(size.width, size.height, size.depth, INSET);
     return model;
   };
 
@@ -148,11 +152,12 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
       icons.reset();
       const group = new Group();
       const platforms = new Set(map.nodes.map((node) => node.parent));
-      for (const node of map.nodes) {
+      for (const [index, node] of map.nodes.entries()) {
         const isContainer = node.childCount !== undefined || platforms.has(node.id);
         const mesh = isContainer
           ? shadowed(platform(node, theme))
           : (skinned(node, theme) ?? shadowed(box(node, theme)));
+        animateParts(mesh, index);
         mesh.position.set(node.position.x, node.position.z, node.position.y);
         mesh.userData.ref = { kind: "node", id: node.id };
         // A collapsed container is a block with nothing in it to wall in.
@@ -165,9 +170,12 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
       return group;
     },
 
-    render(gl, scene, camera) {
+    render(gl, scene, camera, { animating }) {
       placeWalls(scene, camera);
       gl.shadowMap.enabled = true;
+      // What animates casts next to no shadow, so the map is only redrawn when the rest changes.
+      gl.shadowMap.autoUpdate = false;
+      gl.shadowMap.needsUpdate = !animating;
       gl.render(scene, camera);
     },
 

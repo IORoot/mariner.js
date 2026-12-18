@@ -1,6 +1,6 @@
 /**
  * Shared machinery for Three.js renderers: an isometric orthographic camera
- * and its controls, labels, performance meter, moving nodes, render-on-demand, resizing, picking and events. A concrete renderer only
+ * and its controls, labels, performance meter, moving nodes, render-on-demand, the animation clock, resizing, picking and events. A concrete renderer only
  * says how to draw a Map.
  *
  * Also shared: cables (`cables.ts`) and theme colour roles (`colours.ts`).
@@ -18,6 +18,7 @@ import {
   type Theme,
 } from "@infrastructuremap/core";
 import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import { createClock } from "./clock.ts";
 import { createControls, DEFAULT_YAW, type Grab, groundDrag, TILT, UNIT_PX } from "./controls.ts";
 import { exportPng } from "./export.ts";
 import { showHighlight } from "./highlight.ts";
@@ -28,6 +29,7 @@ import { locatePoint, pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { cable } from "./cables.ts";
+export type { Animate } from "./clock.ts";
 export { boxName, roleName } from "./colours.ts";
 export { createIconPainter, faceGeometry, facePoint, type FaceSquare, fitted, type IconRect, type IconStyle } from "./icons.ts";
 
@@ -36,7 +38,8 @@ export interface ThreeDrawing {
    * Builds the objects for a Map. To make an object pickable, set
    * `userData.ref` (an `ElementRef`) on it or on an ancestor. Geometries and
    * materials in the result are disposed when it is replaced. Nodes are labelled
-   * already; `userData.label` (a string) labels any other object. Call
+   * already; `userData.label` (a string) labels any other object.
+   * `userData.animate` (an `Animate`) on an object animates it. Call
    * `redraw` if the objects change later, e.g. when an image arrives.
    */
   build(map: InfraMap, theme: Theme, redraw?: () => void): Object3D;
@@ -64,11 +67,18 @@ export interface Frame {
   readonly theme: Theme;
   /** World units covered by one rendered pixel. */
   readonly unitsPerPixel: number;
+  /** A frame of the animation clock: only what `userData.animate` moves has changed. */
+  readonly animating: boolean;
 }
 
 export interface ThreeRendererOptions {
   /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
   readonly meter?: boolean;
+  /**
+   * Whether decorative animation runs (default true). It never does when the
+   * system asks for reduced motion, or while the diagram is out of sight.
+   */
+  readonly animate?: boolean;
 }
 
 const CAMERA_DISTANCE = 1000;
@@ -118,6 +128,44 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       ? Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio))
       : Math.max(1, ratio / drawing.maxPixelRatio);
 
+  let unitsPerPixel = 1;
+  /** Draws the scene as it stands, on a canvas already sized. */
+  const paint = (animating: boolean) => {
+    if (drawing.render) drawing.render(gl!, scene, camera, { theme: theme!, unitsPerPixel, animating });
+    else gl!.render(scene, camera);
+  };
+
+  const clock = createClock(() => {
+    const host = gl?.domElement.parentElement;
+    if (!host?.clientWidth || !host.clientHeight || !theme) return;
+    // Only the models move, so the canvas and the labels are left as they are.
+    meter?.begin();
+    paint(true);
+    meter?.end();
+  });
+  if (options.animate === false) clock.pause("off", true);
+  /** Undoes what `mount` subscribed to for the clock's sake. */
+  let unwatch = () => {};
+
+  /** Pauses the clock while nobody could, or would want to, see it move. */
+  const watch = (element: HTMLElement) => {
+    const page = element.ownerDocument;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const motionChanged = () => clock.pause("reduced-motion", reduced.matches);
+    const visibilityChanged = () => clock.pause("hidden", page.visibilityState === "hidden");
+    const seen = new IntersectionObserver((entries) => clock.pause("off-screen", !entries.at(-1)!.isIntersecting));
+    reduced.addEventListener("change", motionChanged);
+    page.addEventListener("visibilitychange", visibilityChanged);
+    seen.observe(element);
+    motionChanged();
+    visibilityChanged();
+    unwatch = () => {
+      reduced.removeEventListener("change", motionChanged);
+      page.removeEventListener("visibilitychange", visibilityChanged);
+      seen.disconnect();
+    };
+  };
+
   /** Returns the device pixels per rendered pixel, or nothing if there is nowhere to draw. */
   const draw = (): number | undefined => {
     const host = gl?.domElement.parentElement;
@@ -154,8 +202,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     gl.domElement.style.width = `${cssWidth}px`;
     gl.domElement.style.height = `${cssHeight}px`;
     gl.setSize(columns, rows, false);
-    if (drawing.render) drawing.render(gl, scene, camera, { theme, unitsPerPixel: (2 * halfWidth) / columns });
-    else gl.render(scene, camera);
+    unitsPerPixel = (2 * halfWidth) / columns;
+    paint(false);
     labels?.draw(camera, gl.domElement);
     meter?.end();
     return scale;
@@ -297,6 +345,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       element.append(meter.element);
       resizeObserver = new ResizeObserver(draw);
       resizeObserver.observe(element);
+      watch(element);
     },
 
     update(map, viewState, nextTheme) {
@@ -355,6 +404,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       });
       followers = points;
       if (from) motion.start(from, to, points);
+      clock.show(content);
       if (resetButton) {
         const { text, textBackground } = theme;
         Object.assign(resetButton.style, { color: text, background: textBackground, border: `1px solid ${text}` });
@@ -398,6 +448,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
     dispose() {
       motion.stop();
+      clock.stop();
+      unwatch();
       shown = undefined;
       dropped = undefined;
       resizeObserver?.disconnect();

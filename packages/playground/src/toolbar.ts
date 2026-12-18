@@ -1,4 +1,4 @@
-/** The renderer and theme pickers, and PNG export. */
+/** The renderer and theme pickers, the animation switch, and PNG export. */
 import { rendererNames, type RenderOptions, themeNames } from "inframap";
 
 const element = (id: string) => document.getElementById(id)!;
@@ -42,6 +42,8 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
     theme.replaceChildren(theme.options[0]!, ...names.map((name) => new Option(name)));
     theme.value = names.includes(picked) ? picked : "";
   };
+  const animate = element("animate") as HTMLInputElement;
+  animate.addEventListener("change", onPick);
   element("export").addEventListener("click", () => {
     exportPng().then((blob) => download(blob, "diagram.png"), onError);
   });
@@ -56,6 +58,7 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
     settings: (): RenderOptions => ({
       ...(renderer.value && { renderer: renderer.value }),
       ...(theme.value && { theme: theme.value }),
+      animate: animate.checked,
     }),
   };
 };

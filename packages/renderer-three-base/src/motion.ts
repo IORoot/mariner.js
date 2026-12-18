@@ -10,7 +10,7 @@ export interface Frames {
   cancel(handle: number): void;
 }
 
-const BROWSER: Frames = {
+export const BROWSER: Frames = {
   request: (frame) => requestAnimationFrame(frame),
   cancel: (handle) => cancelAnimationFrame(handle),
 };

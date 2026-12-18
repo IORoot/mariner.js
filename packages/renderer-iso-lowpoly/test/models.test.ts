@@ -1,0 +1,39 @@
+import { type EntityType, registerEntities, type Size } from "@infrastructuremap/core";
+import { basicEntities } from "@infrastructuremap/entities-basic";
+import { Box3, type Object3D } from "three";
+import { expect, test } from "vitest";
+import { createIsoLowpolyDrawing, type LowpolySkin, lowpolyModels, navy } from "../src/index.ts";
+
+const partsOf = (model: Object3D) => {
+  const parts: Object3D[] = [];
+  model.traverse((object) => void (object.name.includes(":") && parts.push(object)));
+  return parts;
+};
+
+test("every built-in model fills its entity's footprint and height, with named parts the drawing animates", () => {
+  registerEntities(basicEntities);
+  registerEntities(lowpolyModels);
+  const skins = lowpolyModels.skins!["iso-lowpoly"] as Record<string, LowpolySkin>;
+  expect(Object.keys(skins)).toEqual(expect.arrayContaining(["server", "database", "router", "firewall", "cloud"]));
+
+  for (const [name, skin] of Object.entries(skins)) {
+    const type: EntityType = basicEntities.types![name]!;
+    const size: Size = type.size;
+    const model = skin(size, Object.fromEntries(type.colourRoles.map((role) => [role, "#3366cc"])));
+    const { min, max } = new Box3().setFromObject(model);
+    const limit = [size.width, size.height, size.depth];
+    for (const [axis, key] of (["x", "y", "z"] as const).entries()) {
+      expect(min[key], `${name} ${key}`).toBeGreaterThanOrEqual(-0.01);
+      expect(max[key], `${name} ${key}`).toBeLessThanOrEqual(limit[axis]! + 0.01);
+      expect(max[key] - min[key], `${name} ${key}`).toBeGreaterThan(limit[axis]! * 0.7);
+    }
+
+    const parts = partsOf(model);
+    expect(parts.length, name).toBeGreaterThan(0);
+    for (const part of parts) expect(part.name, name).toMatch(/^(led|fan|dish|screen|bob):\w+$/);
+
+    const node = { id: name, type: name, position: { x: 0, y: 0, z: 0 }, size };
+    const [drawn] = createIsoLowpolyDrawing().build({ version: 1, nodes: [node], links: [] }, navy).children;
+    expect(partsOf(drawn!).filter((part) => part.userData.animate).length, name).toBe(parts.length);
+  }
+});

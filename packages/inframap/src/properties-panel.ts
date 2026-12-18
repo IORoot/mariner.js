@@ -135,7 +135,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     iconRow("icon.new", "", places[0]!);
     rows.push(icons);
     if (node.icons?.length) rows.push(checkbox("Crisp icons", "crisp", node.icons.some((icon) => icon.crisp)));
-    if (container) rows.push(checkbox("Collapsed", "collapsed", Boolean((node as { collapsed?: boolean }).collapsed)));
+    if (container) rows.push(checkbox("Collapsed", "collapsed", Boolean(node.collapsed)));
 
     panel.replaceChildren(...rows, problem);
     if (focused) panel.querySelector<HTMLElement>(`[name="${focused}"]`)?.focus();

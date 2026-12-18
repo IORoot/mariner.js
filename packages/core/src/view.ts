@@ -109,7 +109,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       renderer.setCamera(camera);
     },
     setSelection(selection) {
-      viewState = { ...viewState, selection: exists(map, selection) ? selection : null };
+      viewState = { ...viewState, selection: exists(visible, selection) ? selection : null };
       renderer.setSelection(viewState.selection);
     },
     exportPng: () => renderer.exportPng(),

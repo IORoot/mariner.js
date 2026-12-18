@@ -123,6 +123,17 @@ describe("editing properties", () => {
   });
 });
 
+describe("collapsing", () => {
+  it("writes `[collapsed]` and takes it away again", async () => {
+    const source = "vpc v {   %% the network\n  server a\n}\n";
+    const flag = (text: string, set: boolean) => edited(text, { type: "flag", id: "v", flag: "collapsed", set });
+    const collapsed = await flag(source, true);
+    expect(collapsed).toBe(source.replace("vpc v", "vpc v [collapsed]"));
+    expect((await parse(collapsed)).nodes[0]!.collapsed).toBe(true);
+    expect(await flag(collapsed, false)).toBe(source);
+  });
+});
+
 describe("renaming", () => {
   const source = `%% web is the front end
 vpc web-vpc {

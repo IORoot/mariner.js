@@ -218,6 +218,8 @@ export const createEditUi = (element: HTMLElement, { view, emit, theme }: EditUi
   element.addEventListener(
     "keydown",
     (event) => {
+      // Keys typed into a field, as in the properties panel, are the field's.
+      if ((event.target as Element).closest("input, select, textarea")) return;
       if (event.key === "Escape") {
         closeMenu();
         linking = false;

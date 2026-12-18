@@ -1,7 +1,7 @@
 import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { type Edit, editSource, type InfraMap, parse, ParseError, render, type View } from "inframap";
+import { type Edit, editSource, type InfraMap, parse, ParseError, previousFor, render, type View } from "inframap";
 import { generateSource } from "./generate.ts";
 import allEntities from "../../entities-basic/examples/all-entities.inframap?raw";
 import { createAutoRelayout } from "./relayout.ts";
@@ -110,15 +110,24 @@ const refresh = async (source: string, { fresh = false } = {}) => {
   }
 };
 
+/** Those the properties panel asks for, which shows why one can't be made. */
+const PROPERTY_EDITS: readonly Edit["type"][] = ["rename", "label", "color", "icon", "flag"];
+
 /** Writes an edit made in the view into the text, as one step of the editor's history. */
 const apply = (edit: Edit) => {
   const text = editor.state.doc.toString();
   // Text that has moved on from what is on screen is left alone.
-  const next = shown && text === shownText ? editSource(text, shown, edit) : text;
+  const stale = !shown || text !== shownText;
+  const next = stale ? text : editSource(text, shown!, edit);
   if (next === text) {
+    if (stale && PROPERTY_EDITS.includes(edit.type)) {
+      throw new Error("The diagram is behind the text: fix or finish the text first");
+    }
     if (shown) view?.setMap(shown);
     return;
   }
+  // A renamed node is a new one to the layout unless it is told.
+  if (!layouts.has(next)) layouts.set(next, previousFor(shown!, edit));
   // Only the part that differs, so the cursor and the scroll position stay.
   let from = 0;
   while (text[from] === next[from] && from < text.length) from++;
@@ -177,7 +186,7 @@ window.addEventListener("hashchange", () => {
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (!(event.metaKey || event.ctrlKey) || (key !== "z" && key !== "y")) return;
-  if ((event.target as Element).closest("#editor, input, textarea")) return;
+  if ((event.target as Element).closest("#editor, input:not([type=checkbox]), textarea")) return;
   event.preventDefault();
   (key === "y" || event.shiftKey ? redo : undo)(editor);
 });

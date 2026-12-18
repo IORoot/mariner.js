@@ -5,8 +5,9 @@
 import { Effect } from "effect";
 import { unshifted } from "./layout.ts";
 import type { InfraMap } from "./map.ts";
-import { memoryOf } from "./parse.ts";
+import { memoryOf, remember } from "./parse.ts";
 import { DEFAULT_GAP, parseDocument } from "./parser.ts";
+import { type PropertyEdit, propertyChanges } from "./properties.ts";
 import type { ElementRef, NodeMove } from "./renderer.ts";
 import type { Attribute, Document, LinkOperator, NodeStatement, Offset, Placement, Side } from "./syntax.ts";
 
@@ -16,10 +17,11 @@ export type Edit =
   | { readonly type: "add"; readonly entity: string; readonly parent?: string; readonly at?: Offset }
   | { readonly type: "link"; readonly from: string; readonly to: string; readonly operator: LinkOperator }
   /** A node goes with its contents and every link to any of them. */
-  | ({ readonly type: "delete" } & ElementRef);
+  | ({ readonly type: "delete" } & ElementRef)
+  | PropertyEdit;
 
 /** Replaces `start` to `end` of the Source with `text`. */
-interface Change {
+export interface Change {
   readonly start: number;
   readonly end: number;
   readonly text: string;
@@ -278,13 +280,44 @@ const changesFor = (source: string, document: Document, map: InfraMap, edit: Edi
       return edit.kind === "node"
         ? deleteNode(source, document, map, edit.id)
         : deleteLink(source, document, map, edit.id);
+    default: {
+      const node = document.nodes.find(({ id }) => id.text === edit.id);
+      return node ? propertyChanges(source, document, node, edit) : [];
+    }
   }
 };
 
 /**
  * The Source with `edit` made to it. `map` is the Map on screen, laid out from
- * this `source`; the edit is in its terms. Throws a `ParseError` if the Source
- * doesn't parse, and returns it unchanged if there is nothing to do.
+ * this `source`; the edit is in its terms. Returns the Source unchanged if there
+ * is nothing to do. Throws a `ParseError` if the Source doesn't parse, or if the
+ * edited one wouldn't, and an `EditError` for an edit that can't be made.
  */
-export const editSource = (source: string, map: InfraMap, edit: Edit): string =>
-  apply(source, changesFor(source, Effect.runSync(parseDocument(source)), map, edit));
+export const editSource = (source: string, map: InfraMap, edit: Edit): string => {
+  const next = apply(source, changesFor(source, Effect.runSync(parseDocument(source)), map, edit));
+  // E.g. an icon slot or colour role the type doesn't have.
+  Effect.runSync(parseDocument(next));
+  return next;
+};
+
+/**
+ * What to give `parse` as `previous` for the text `edit` made: `map`, but with a
+ * renamed node under its new id, so that it stays where it was.
+ */
+export const previousFor = (map: InfraMap, edit: Edit): InfraMap => {
+  if (edit.type !== "rename") return map;
+  const renamed = (id: string) => (id === edit.id ? edit.to : id);
+  const next: InfraMap = {
+    ...map,
+    nodes: map.nodes.map((node) => ({
+      ...node,
+      id: renamed(node.id),
+      ...(node.parent !== undefined && { parent: renamed(node.parent) }),
+    })),
+    links: map.links.map((link) => ({ ...link, from: renamed(link.from), to: renamed(link.to) })),
+  };
+  const { nudges, shifts } = memoryOf(map);
+  const rekey = <T>(entries: ReadonlyMap<string, T>) => new Map([...entries].map(([id, value]) => [renamed(id), value]));
+  remember(next, { nudges: rekey(nudges), shifts: rekey(shifts) });
+  return next;
+};

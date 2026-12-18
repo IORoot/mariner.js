@@ -1,7 +1,7 @@
 import { Effect } from "effect";
-import { EntityRegistry, type Registry } from "./entities.ts";
+import { EntityRegistry, type EntityType, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
-import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
+import type { Attribute, Document, Header, Icon, LinkOperator, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
 // A word stops before `--` and `-.`, so that `a-->b` needs no spaces.
@@ -50,7 +50,14 @@ const parseAttributes = (source: string, lexemes: readonly Lexeme[], fail: Fail)
     else groups.at(-1)!.push(lexeme);
   });
 
-  const attributes = groups.map(([key, colon, ...value]): Attribute => {
+  const attributes = groups.map((group): Attribute => {
+    let [key, colon, ...value] = group;
+    // `color.<role>` lexes as three pieces: put the key back together.
+    if (colon?.text === "." && value[0]?.kind === "word" && key!.end === colon.start && colon.end === value[0].start) {
+      const end = value[0].end;
+      key = { ...key!, text: source.slice(key!.start, end), end };
+      [colon, ...value] = value.slice(1);
+    }
     if (!key || key.kind !== "word") fail("Expected an attribute name", (key ?? lexemes[close]!).start);
     if (!colon) return { key: token(key!) };
     const [first, last] = [value[0], value.at(-1)];
@@ -61,6 +68,30 @@ const parseAttributes = (source: string, lexemes: readonly Lexeme[], fail: Fail)
     };
   });
   return { attributes, rest: lexemes.slice(close + 1) };
+};
+
+const isColourKey = ({ key }: Attribute) => key.text === "color" || key.text.startsWith("color.");
+
+/** A palette name or a hex value. */
+const colourValue = ({ key, value }: Attribute, fail: Fail): Token => {
+  if (!value) fail(`Expected "${key.text}: <name or hex>"`, key.end);
+  if (!/^([\w-]+|#([\da-f]{3}){1,2})$/i.test(value!.text)) fail(`Invalid color "${value!.text}"`, value!.start);
+  return value!;
+};
+
+/** `color` sets the type's primary colour role, `color.<role>` any of its roles. */
+const parseColours = (attributes: readonly Attribute[], type: string, { colourRoles }: EntityType, fail: Fail) => {
+  const colours: Record<string, Token> = {};
+  for (const attribute of attributes.filter(isColourKey)) {
+    const { key } = attribute;
+    const role = key.text === "color" ? colourRoles[0] : key.text.slice("color.".length);
+    if (role === undefined || !colourRoles.includes(role)) {
+      fail(`Entity type "${type}" has no colour role${role === undefined ? "s" : ` "${role}"`}`, key.start);
+    }
+    if (Object.hasOwn(colours, role!)) fail(`Duplicate colour for role "${role}"`, key.start);
+    colours[role!] = colourValue(attribute, fail);
+  }
+  return Object.keys(colours).length ? colours : undefined;
 };
 
 const SIDES: readonly string[] = ["right-of", "left-of", "above", "below"] satisfies Side[];
@@ -93,6 +124,7 @@ const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement
 
   for (const attribute of attributes) {
     const { key, value } = attribute;
+    if (key.text === "icon") continue; // Repeatable: see parseIcons.
     if (seen.has(key.text)) fail(`Duplicate attribute "${key.text}"`, key.start);
     seen.add(key.text);
 
@@ -106,7 +138,9 @@ const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement
       placement.beside = { side: key.text as Side, target: value!, gap: DEFAULT_GAP };
     } else if (key.text === "gap") gap = { key, units: distance(attribute) };
     else if (key.text === "z") placement.z = distance(attribute);
-    else fail(`Unknown node attribute "${key.text}"`, key.start);
+    else if (key.text === "crisp") {
+      if (value) fail('"crisp" takes no value', value.start);
+    } else if (!isColourKey(attribute)) fail(`Unknown node attribute "${key.text}"`, key.start);
   }
 
   if (gap) {
@@ -114,6 +148,27 @@ const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement
     placement.beside = { ...placement.beside!, gap: gap.units };
   }
   return placement;
+};
+
+/** Faces that take an icon whether or not the entity type has slots. */
+const FACES = ["top", "front", "left", "right"];
+
+/** `icon: <name, path or URL> on <slot or face>`, any number of times. */
+const parseIcons = (attributes: readonly Attribute[], type: string, registry: Registry, fail: Fail): Icon[] => {
+  const slots = registry.type(type)!.iconSlots?.map((slot) => slot.name) ?? [];
+  return attributes
+    .filter(({ key }) => key.text === "icon")
+    .map(({ key, value }) => {
+      const match = /^(.*\S)\s+on\s+([\w-]+)$/.exec(value?.text ?? "");
+      if (!match) fail('Expected "icon: <name, path or URL> on <slot or face>"', value?.start ?? key.end);
+      const [, source, on] = match as unknown as [string, string, string];
+      if (!FACES.includes(on) && !slots.includes(on)) {
+        const names = [...new Set([...slots, ...FACES])];
+        const list = `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+        fail(`"${type}" has no icon slot "${on}": use ${list}`, value!.end - on.length);
+      }
+      return { source, on };
+    });
 };
 
 /** Relative placement must name a sibling, and the chain of them must end. */
@@ -162,11 +217,10 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
   let left = rest.slice(next);
   if (left[0]?.text === "[") {
     const parsed = parseAttributes(source, left, fail);
-    for (const { key, value } of parsed.attributes) {
+    for (const attribute of parsed.attributes) {
+      const { key } = attribute;
       if (key.text !== "color") fail(`Unknown link attribute "${key.text}"`, key.start);
-      if (!value) fail('Expected "color: <name or hex>"', key.end);
-      if (!/^#?[\w-]+$/.test(value!.text)) fail(`Invalid color "${value!.text}"`, value!.start);
-      color = value;
+      color = colourValue(attribute, fail);
     }
     left = parsed.rest;
   }
@@ -181,6 +235,24 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
   };
 };
 
+const HEADER = /^(\s*%%\{)(.*)\}%%\s*(%%.*)?$/;
+const HEADER_SETTINGS: readonly string[] = ["renderer", "theme"] satisfies (keyof Header)[];
+
+/** `%%{ key: value, ... }%%`, given what is between the braces. */
+const parseHeader = (inside: string, start: number, fail: Fail): Header => {
+  const lexemes = tokenizeLine(inside, start);
+  const header: Record<string, Token> = {};
+  for (let at = 0; at < lexemes.length; at += 4) {
+    const [key, colon, value, comma] = lexemes.slice(at, at + 4);
+    if (!HEADER_SETTINGS.includes(key!.text)) fail(`Unknown header setting "${key!.text}"`, key!.start);
+    if (Object.hasOwn(header, key!.text)) fail(`Duplicate header setting "${key!.text}"`, key!.start);
+    if (colon?.text !== ":" || value?.kind !== "word") fail(`Expected "${key!.text}: <name>"`, key!.end);
+    if (comma && comma.text !== ",") fail(`Unexpected "${comma.text}"`, comma.start);
+    header[key!.text] = token(value!);
+  }
+  return header;
+};
+
 const parseStatements = (source: string, registry: Registry): Document => {
   const nodes: NodeStatement[] = [];
   const links: LinkStatement[] = [];
@@ -191,6 +263,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
   const open: { id: string; unclosed: () => never }[] = [];
   // Where to report each node's mistakes once every node is known.
   const fails = new Map<string, Fail>();
+  let header: Header | undefined;
   let lineStart = 0;
 
   source.split("\n").forEach((line, index) => {
@@ -201,7 +274,13 @@ const parseStatements = (source: string, registry: Registry): Document => {
     const lexemes = tokenizeLine(line, lineStart);
     const [type, id] = lexemes;
 
-    if (type?.text === "}") {
+    if (line.trimStart().startsWith("%%{")) {
+      const at = start + line.indexOf("%%{");
+      const match = HEADER.exec(line);
+      if (!match) fail('Expected "%%{ key: value }%%"', at);
+      if (header || nodes.length || links.length) fail("The header must come before any statement", at);
+      header = parseHeader(match![2]!, start + match![1]!.length, fail);
+    } else if (type?.text === "}") {
       if (id) fail(`Unexpected "${id.text}"`, id.start);
       if (!open.pop()) fail('Unexpected "}"', type.start);
     } else if (id?.kind === "operator") {
@@ -212,7 +291,8 @@ const parseStatements = (source: string, registry: Registry): Document => {
       if (type.kind !== "word") fail("Expected an entity type", type.start);
       if (!id || id.kind !== "word") fail(`Expected an id after "${type.text}"`, id?.start ?? type.end);
       else {
-        if (!registry.type(type.text)) throw new UnknownEntityError(type.text, index + 1, type.start - start + 1);
+        const entityType = registry.type(type.text);
+        if (!entityType) throw new UnknownEntityError(type.text, index + 1, type.start - start + 1);
         if (ids.has(id.text)) fail(`Duplicate id "${id.text}"`, id.start);
         ids.add(id.text);
 
@@ -226,12 +306,23 @@ const parseStatements = (source: string, registry: Registry): Document => {
 
         const parent = open.at(-1)?.id;
         const placement = parsePlacement(attributes, fail);
+        const colors = parseColours(attributes, type.text, entityType, fail);
         // `at` counts from a container's corner, so inside one it can't lie outside it.
         if (parent !== undefined && placement.at && (placement.at.x < 0 || placement.at.y < 0)) {
           fail('"at" cannot be negative inside a container', attributes.find((a) => a.key.text === "at")!.value!.start);
         }
+        const icons = parseIcons(attributes, type.text, registry, fail);
         fails.set(id.text, fail);
-        nodes.push({ type, id, ...(label && { label }), ...(parent !== undefined && { parent }), attributes, placement });
+        nodes.push({
+          type,
+          id,
+          ...(label && { label }),
+          ...(parent !== undefined && { parent }),
+          attributes,
+          placement,
+          ...(colors && { colors }),
+          icons,
+        });
         if (brace) open.push({ id: id.text, unclosed: () => fail('Missing "}"', brace.start) });
       }
     }
@@ -245,7 +336,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
 
   checkPlacements(nodes, fails);
 
-  return { nodes, links };
+  return { ...(header && { header }), nodes, links };
 };
 
 export const parseDocument = (source: string): Effect.Effect<Document, ParseError> =>

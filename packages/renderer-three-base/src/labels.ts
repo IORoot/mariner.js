@@ -7,7 +7,7 @@
  * `userData.label` string; the text sits beside the object's position.
  * Labels that would overlap fade out, node labels outlasting the others.
  */
-import type { InfraMap } from "@infrastructuremap/core";
+import type { InfraMap, Theme } from "@infrastructuremap/core";
 import { type Camera, type Object3D, Vector3 } from "three";
 
 /** Departure Mono (SIL OFL 1.1, see `fonts/`), a pixel font drawn for 11px. */
@@ -19,8 +19,6 @@ const FADE = "opacity 150ms";
 const FONT = `11px/14px ${FAMILY},monospace`;
 const LINE_HEIGHT = 14;
 const PADDING = { x: 4, y: 1 };
-const COLOUR = "#fff1e8";
-const BACKGROUND = "#000c";
 
 export interface Box {
   readonly left: number;
@@ -85,6 +83,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
   const element = document.createElement("div");
   element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
   let labels: Label[] = [];
+  let theme: Theme;
 
   const face = new FontFace(FAMILY, `url("${FONT_URL}")`);
   document.fonts.add(face);
@@ -101,7 +100,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
     span.textContent = text;
     span.style.cssText =
       `position:absolute;top:0;left:0;white-space:nowrap;padding:${PADDING.y}px ${PADDING.x}px;` +
-      `font:${FONT};color:${COLOUR};background:${BACKGROUND}`;
+      `font:${FONT};color:${theme.text};background:${theme.textBackground}`;
     return { element: span, anchor, priority, spot: undefined };
   };
 
@@ -111,8 +110,12 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
     /** Settles once the pixel font has loaded, or failed to. */
     ready,
 
-    /** Call when the Map or its drawing changes, then `draw`. */
-    update(map: InfraMap, content: Object3D) {
+    /**
+     * Call when the Map or its drawing changes, then `draw`. Returns each node
+     * label's anchor, to move it with its node.
+     */
+    update(map: InfraMap, content: Object3D, nextTheme: Theme) {
+      theme = nextTheme;
       labels = map.nodes.map(({ id, label, position, size }) => {
         const top = new Vector3(position.x + size.width / 2, position.z + size.height, position.y + size.depth / 2);
         return create(label ?? id, top, 1);
@@ -123,6 +126,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
         if (typeof text === "string") labels.push(create(text, object.getWorldPosition(new Vector3()), 0));
       });
       element.replaceChildren(...labels.map((label) => label.element));
+      return new Map(map.nodes.map(({ id }, index) => [id, labels[index]!.anchor]));
     },
 
     /**
@@ -172,9 +176,9 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
       const baseline = PADDING.y + (LINE_HEIGHT - ascent - descent) / 2 + ascent;
       for (const { element, box, spot } of labels) {
         if (!box || spot === undefined) continue;
-        context.fillStyle = BACKGROUND;
+        context.fillStyle = theme.textBackground;
         context.fillRect(box.left, box.top, box.width, box.height);
-        context.fillStyle = COLOUR;
+        context.fillStyle = theme.text;
         context.fillText(element.textContent, box.left + PADDING.x, box.top + baseline);
       }
     },

@@ -57,7 +57,7 @@ export const bucket = () => {
     .paint("b", [2, 7], 4, 12);
   return entity(v.skin(), [
     { name: "front", face: "front", u: 3, v: 6, width: 4, height: 3 },
-    { name: "top", face: "top", u: 3, v: 3, width: 4, height: 4, inset: 7 },
+    { name: "top", face: "top", u: 3, v: 2, width: 4, height: 3, inset: 7 },
   ]);
 };
 

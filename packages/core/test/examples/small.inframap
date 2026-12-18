@@ -1,8 +1,9 @@
+%%{ renderer: iso-pixel, theme: gameboy }%%
 %% A small web stack
 cloud internet [z: 2]
 region eu "EU West" {
   vpc main { %% braces nest to any depth
-    server web1 "Web"
+    server web1 "Web" [color: #ff004d, color.accent: blue]
     subnet data {
       database db "Postgres" [at: 1,1] %% labels are optional
       cache redis [nudge: -1,0]

@@ -17,7 +17,10 @@ interface Skin {
   readonly layers: readonly (readonly string[])[];
 }
 
-/** Whether a voxel surface lies under every unit of the slot, with nothing in front of it. */
+/**
+ * Whether a voxel surface lies under every unit of the slot, with nothing
+ * anywhere in front of it: icons are painted on the outermost voxel.
+ */
 const backed = ({ layers }: Skin, { width, depth, height }: Size, slot: IconSlot) => {
   const inset = slot.inset ?? 0;
   const solid = (x: number, y: number, z: number) => (layers[z]?.[y]?.[x] ?? ".") !== ".";
@@ -31,7 +34,8 @@ const backed = ({ layers }: Skin, { width, depth, height }: Size, slot: IconSlot
       right: [width - 1 - inset, depth - 1 - u, v, 1, 0, 0],
       left: [inset, u, v, -1, 0, 0],
     }[slot.face] as [number, number, number, number, number, number];
-    return solid(x, y, z) && !solid(x + dx, y + dy, z + dz);
+    const outwards = Array.from({ length: inset + 1 }, (_, n) => solid(x + dx * (n + 1), y + dy * (n + 1), z + dz * (n + 1)));
+    return solid(x, y, z) && !outwards.includes(true);
   }).every(Boolean);
 };
 

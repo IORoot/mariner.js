@@ -6,6 +6,9 @@ import {
   ParseError,
   type Position,
   registerEntities,
+  registerIcons,
+  resolveIcon,
+  setIconUrlLoading,
   UnknownEntityError,
 } from "../src/index.ts";
 import expected from "./examples/small.map.json";
@@ -13,7 +16,7 @@ import source from "./examples/small.inframap?raw";
 
 const entity = (width: number, depth: number, height: number) => ({
   size: { width, depth, height },
-  colourRoles: ["body"],
+  colourRoles: ["body", "accent"],
 });
 
 registerEntities({
@@ -44,6 +47,30 @@ test("takes each node's size from its entity type and attaches links at the type
   for (const [end, node] of [[path[0]!, nodes[0]!], [path.at(-1)!, nodes[1]!]] as const) {
     expect(end).toEqual({ x: node.position.x, y: node.position.y + 6, z: 0 });
   }
+});
+
+test("puts icons on a node's slots and faces, from registered names or URLs", async () => {
+  registerEntities({
+    types: { screen: { ...entity(4, 4, 3), iconSlots: [{ name: "display", face: "front", u: 1, v: 0, width: 2, height: 2 }] } },
+  });
+  const { nodes } = await parse(
+    "screen a [icon: nginx on display, icon: ./my logos/x.svg on top]\n" +
+      "screen b [icon: https://example.com/i.svg?on=1 on left, crisp]",
+  );
+  expect(nodes.map((node) => node.icons)).toEqual([
+    [{ source: "nginx", on: "display" }, { source: "./my logos/x.svg", on: "top" }],
+    [{ source: "https://example.com/i.svg?on=1", on: "left", crisp: true }],
+  ]);
+
+  // Only ever a URL for an image to load, never markup.
+  registerIcons({ nginx: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+  expect(resolveIcon("nginx")).toEqual({ url: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E" });
+  expect(resolveIcon("./x.svg")).toEqual({ url: "./x.svg" });
+  expect(resolveIcon("ngnix")).toEqual({ problem: 'No icon is registered as "ngnix"' });
+  setIconUrlLoading(false);
+  expect(resolveIcon("./x.svg")).toEqual({ problem: 'Loading icons from URLs is turned off, so "./x.svg" is not shown' });
+  expect(resolveIcon("nginx")).toHaveProperty("url");
+  setIconUrlLoading(true);
 });
 
 test("parses a small diagram into a laid-out Map", async () => {
@@ -190,6 +217,59 @@ test("places nodes by hand: at, beside another node, nudged and raised", async (
   expect(Math.max(Math.abs(b.x - pin.x), Math.abs(b.y - pin.y))).toBeGreaterThanOrEqual(6);
 });
 
+test("an edit leaves the nodes it doesn't touch where they were", async () => {
+  const lines = [
+    "server a",
+    "server b [nudge: 2,3]",
+    "server pin [at: 40,2]",
+    "region r {",
+    "  server c",
+    "  server d [at: 9,9]",
+    "  vpc v {",
+    "    server e [right-of: f]",
+    "    server f",
+    "  }",
+    "}",
+    "a --> c",
+    "c --> e",
+  ];
+  const edit = (from: string, to: string) => lines.join("\n").replace(from, to);
+  const positions = (map: InfraMap) => Object.fromEntries(map.nodes.map((node) => [node.id, node.position]));
+
+  const before = await parse(lines.join("\n"));
+  // The same text again moves nothing, however often.
+  const same = await parse(lines.join("\n"), { previous: before });
+  expect(same).toEqual(before);
+  expect(await parse(lines.join("\n"), { previous: same })).toEqual(before);
+
+  // Each of these reshuffles a fresh layout, or would without the old positions.
+  for (const source of [
+    edit("a --> c", "a --> c\nb --> a"),
+    edit("server a", "server first\nserver a\nfirst --> a"),
+    edit("  server c", "  server c\n  server extra\n  extra --> c"),
+  ]) {
+    const after = await parse(source, { previous: before });
+    for (const { id, position } of before.nodes.filter((node) => !["r", "v"].includes(node.id))) {
+      expect([id, positions(after)[id]]).toEqual([id, position]);
+    }
+    // New nodes get room of their own.
+    const entities = after.nodes.filter((node) => !["r", "v"].includes(node.id));
+    for (const [index, one] of entities.entries()) {
+      for (const two of entities.slice(index + 1)) {
+        const apart =
+          Math.abs(one.position.x - two.position.x) >= one.size.width ||
+          Math.abs(one.position.y - two.position.y) >= one.size.depth;
+        expect([one.id, two.id, apart]).toEqual([one.id, two.id, true]);
+      }
+    }
+  }
+
+  // Changing a nudge moves that node by the difference, and `at` goes where it now says.
+  const moved = positions(await parse(edit("nudge: 2,3", "nudge: 3,3").replace("at: 40,2", "at: 41,2"), { previous: before }));
+  const old = positions(before);
+  expect(moved).toEqual({ ...old, b: { ...old.b!, x: old.b!.x + 1 }, pin: { ...old.pin!, x: 41 } });
+});
+
 test.each([
   ['server web1 "Web"\n  server web1\n', 2, 10, 'Duplicate id "web1"'],
   ["server a\na --> nope", 2, 7, 'Unknown link target "nope"'],
@@ -202,6 +282,14 @@ test.each([
   ["server a [right-of: nope]", 1, 21, 'Unknown placement target "nope"'],
   ["server a [at: 1,2, nudge: 1,0]", 1, 20, '"nudge" cannot be combined with "at"'],
   ["server a [at: 1]", 1, 15, 'Expected "at: x,y" in whole units'],
+  ["server a [icon: nginx]", 1, 17, 'Expected "icon: <name, path or URL> on <slot or face>"'],
+  ["server a [icon: nginx on back]", 1, 26, '"server" has no icon slot "back": use top, front, left or right'],
+  ["server a [crisp: yes]", 1, 18, '"crisp" takes no value'],
+  ["server a [color.trim: red]", 1, 11, 'Entity type "server" has no colour role "trim"'],
+  ["server a [color: red, color.body: blue]", 1, 23, 'Duplicate colour for role "body"'],
+  ["server a [color: #12]", 1, 18, 'Invalid color "#12"'],
+  ["server a\n%%{ theme: gameboy }%%", 2, 1, "The header must come before any statement"],
+  ["%%{ them: gameboy }%%", 1, 5, 'Unknown header setting "them"'],
 ])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);

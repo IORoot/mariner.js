@@ -29,28 +29,28 @@ const platform = (pattern: Pattern) => {
     }
     return v.skin();
   };
-  const type: EntityType = { size: SIZE, colourRoles: ["accent", "body", "light"], iconSlots: [top] };
+  const type: EntityType = { size: SIZE, colourRoles: ["body", "accent", "light"], iconSlots: [top] };
   return { type, skin };
 };
 
 /** Plain, with a thin border. */
-export const zone = () => platform(({ edge }) => (edge === 0 ? "b" : "a"));
+export const zone = () => platform(({ edge }) => (edge === 0 ? "a" : "b"));
 
 /** A heavy border with a lit mark at each corner. */
-export const region = () => platform(({ edge, corner }) => (edge === 0 ? (corner ? "l" : "b") : "a"));
+export const region = () => platform(({ edge, corner }) => (edge === 0 ? (corner ? "l" : "a") : "b"));
 
 /** A lit fence: a private network. */
-export const vpc = () => platform(({ edge }) => (edge === 0 ? "l" : "a"));
+export const vpc = () => platform(({ edge }) => (edge === 0 ? "l" : "b"));
 
 /** A dashed border. */
-export const subnet = () => platform(({ edge, along }) => (edge === 0 && along % 4 < 2 ? "b" : "a"));
+export const subnet = () => platform(({ edge, along }) => (edge === 0 && along % 4 < 2 ? "a" : "b"));
 
 /** Rails down both sides and slots across. */
 export const rack = () =>
   platform(({ x, y, edge, along, width }) => {
-    if (edge === 0) return along % 2 === 0 ? "b" : "a";
-    return y % 4 === 1 && x > 1 && x < width - 2 ? "b" : "a";
+    if (edge === 0) return along % 2 === 0 ? "a" : "b";
+    return y % 4 === 1 && x > 1 && x < width - 2 ? "a" : "b";
   });
 
 /** A grid of dots: many of the same. */
-export const cluster = () => platform(({ x, y, edge }) => (edge === 0 || (x % 3 === 1 && y % 3 === 1) ? "b" : "a"));
+export const cluster = () => platform(({ x, y, edge }) => (edge === 0 || (x % 3 === 1 && y % 3 === 1) ? "a" : "b"));

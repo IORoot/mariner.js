@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Each override produces the expected unit positions (covered by one snapshot example plus one targeted test)
 - [ ] Pinned (`at`) nodes are respected and automatic layout works around them

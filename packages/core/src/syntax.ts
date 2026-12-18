@@ -9,6 +9,8 @@ export interface NodeStatement {
   readonly id: Token;
   /** `text` is the label without its quotes; the span includes them. */
   readonly label?: Token;
+  /** Id of the node whose braces this statement sits in. */
+  readonly parent?: string;
 }
 
 export interface LinkStatement {

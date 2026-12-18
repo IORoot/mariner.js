@@ -1,6 +1,6 @@
 /**
  * Shared machinery for Three.js renderers: an isometric orthographic camera
- * and its controls, render-on-demand, resizing, picking and events. A concrete renderer only
+ * and its controls, labels, render-on-demand, resizing, picking and events. A concrete renderer only
  * says how to draw a Map.
  *
  * World axes: Map x → three x, Map y → three z, Map z (elevation) → three y.
@@ -16,13 +16,14 @@ import {
 } from "@infrastructuremap/core";
 import { Color, Group, type Object3D, OrthographicCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { createControls, DEFAULT_YAW, TILT, UNIT_PX } from "./controls.ts";
+import { createLabelOverlay } from "./labels.ts";
 
 export interface ThreeDrawing {
   /**
    * Builds the objects for a Map. To make an object pickable, set
    * `userData.ref` (an `ElementRef`) on it or on an ancestor. Geometries and
-   * materials in the result are disposed when it is replaced. An object with
-   * `userData.label` (a string) has that text shown over its position.
+   * materials in the result are disposed when it is replaced. Nodes are labelled
+   * already; `userData.label` (a string) labels any other object.
    */
   build(map: InfraMap, theme: Theme): Object3D;
 }
@@ -49,15 +50,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     camera: new Set(),
   };
   scene.add(content);
-  // Plain text over the canvas at full resolution. Just enough for link labels.
-  const overlay = document.createElement("div");
-  overlay.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
-  let labels: { anchor: Object3D; element: HTMLElement }[] = [];
 
   let view: Camera = DEFAULT_CAMERA;
   let gl: WebGLRenderer | undefined;
   let resizeObserver: ResizeObserver | undefined;
   let resetButton: HTMLButtonElement | undefined;
+  let labels: ReturnType<typeof createLabelOverlay> | undefined;
   let hovered: ElementRef | null = null;
 
   const emit = <E extends keyof RendererEvents>(event: E, payload: RendererEvents[E]) => {
@@ -89,12 +87,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     gl.setPixelRatio(window.devicePixelRatio);
     gl.setSize(width, height, false);
     gl.render(scene, camera);
-
-    for (const { anchor, element } of labels) {
-      const { x, y } = anchor.getWorldPosition(new Vector3()).project(camera);
-      element.style.left = `${Math.round(((x + 1) * width) / 2)}px`;
-      element.style.top = `${Math.round(((1 - y) * height) / 2)}px`;
-    }
+    labels?.draw(camera, gl.domElement);
   };
 
   const pick = (event: MouseEvent): ElementRef | null => {
@@ -139,7 +132,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       canvas.addEventListener("pointerleave", () => hover(null));
       resetButton = controls.resetButton;
       if (getComputedStyle(element).position === "static") element.style.position = "relative";
-      element.append(canvas, overlay, resetButton);
+      labels = createLabelOverlay(element.ownerDocument, draw);
+      element.append(canvas, labels.element, resetButton);
       resizeObserver = new ResizeObserver(draw);
       resizeObserver.observe(element);
     },
@@ -149,17 +143,6 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       content.clear();
       content.add(drawing.build(map, theme));
       scene.background = new Color(theme.background);
-      labels = [];
-      content.traverse((anchor) => {
-        if (typeof anchor.userData.label !== "string") return;
-        const element = document.createElement("span");
-        element.textContent = anchor.userData.label;
-        element.style.cssText =
-          "position:absolute;transform:translate(4px,-100%);white-space:nowrap;padding:0 3px;" +
-          "font:12px monospace;color:#fff1e8;background:#000";
-        labels.push({ anchor, element });
-      });
-      overlay.replaceChildren(...labels.map((label) => label.element));
 
       const max = (values: number[]) => Math.max(0, ...values);
       centre.set(
@@ -168,6 +151,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
         max(map.nodes.map((n) => n.position.y + n.size.depth)) / 2,
       );
       view = viewState.camera;
+      labels?.update(map, content);
       draw();
     },
 
@@ -188,8 +172,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       disposeTree(content);
       content.clear();
       gl?.domElement.remove();
-      overlay.remove();
       resetButton?.remove();
+      labels?.dispose();
+      labels = undefined;
       gl?.dispose();
       gl?.forceContextLoss();
       gl = undefined;

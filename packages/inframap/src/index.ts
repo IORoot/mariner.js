@@ -38,6 +38,8 @@ export {
 } from "@infrastructuremap/core";
 export { gameboy, pico8, type VoxelSkin, voxSkin } from "@infrastructuremap/renderer-iso-pixel";
 
+export { run, type RunOptions } from "./run.ts";
+
 registerEntities(basicEntities);
 
 const themes = new Map([pico8, gameboy].map((theme) => [theme.name, theme]));

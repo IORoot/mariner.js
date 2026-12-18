@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 05, 11
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] `run()` renders every ```inframap block on a page
 - [ ] The markdown-it and remark plugins work in a sample VitePress or Astro page

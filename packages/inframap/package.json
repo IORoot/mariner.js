@@ -5,7 +5,9 @@
   "type": "module",
   "license": "MIT",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./markdown-it": "./src/markdown-it.ts",
+    "./remark": "./src/remark.ts"
   },
   "scripts": {
     "test": "vitest run --passWithNoTests"
@@ -14,5 +16,14 @@
     "@infrastructuremap/core": "workspace:*",
     "@infrastructuremap/entities-basic": "workspace:*",
     "@infrastructuremap/renderer-iso-pixel": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
+    "happy-dom": "^21.0.4",
+    "markdown-it": "^15.1.0",
+    "rehype-stringify": "^10.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "unified": "^11.0.5"
   }
 }

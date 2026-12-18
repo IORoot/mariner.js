@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-iso-lowpoly-renderer-design.md`
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Walls move as the camera spins and never hide the contents
 - [ ] Layout is identical with and without walls; iso-pixel ignores the attribute

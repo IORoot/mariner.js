@@ -33,6 +33,7 @@
     },
     {
       "id": "data",
+      "walls": true,
       "type": "subnet",
       "parent": "main",
       "position": { "x": 49, "y": 10, "z": 2 },

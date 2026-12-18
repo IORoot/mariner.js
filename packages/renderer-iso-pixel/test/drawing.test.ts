@@ -8,7 +8,7 @@ import {
   type Size,
   type Theme,
 } from "@infrastructuremap/core";
-import { createIsoLowpolyDrawing, navy } from "@infrastructuremap/renderer-iso-lowpoly";
+import { createIsoLowpolyDrawing, glbSkin, navy } from "@infrastructuremap/renderer-iso-lowpoly";
 import { Box3, Color, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D } from "three";
 import { expect, test, vi } from "vitest";
 import { pixelate } from "../src/icons.ts";
@@ -252,4 +252,61 @@ test("reads a .vox file as a skin, its palette slots becoming colour roles", () 
   ]);
   expect(() => voxSkin(file, { 1: "body" })).toThrow("palette slot 7");
   expect(() => voxSkin(new Uint8Array([1, 2, 3, 4]), {})).toThrow("Not a .vox file");
+});
+
+/** A binary glTF holding one box per part, from the origin to (2, 4, 2), each with its own named material. */
+const glb = (parts: readonly { name: string; material: string }[]) => {
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [i & 1 ? 2 : 0, i & 2 ? 4 : 0, i & 4 ? 2 : 0]);
+  const binary = new Uint8Array(new Float32Array(corners).buffer);
+  const json = JSON.stringify({
+    asset: { version: "2.0" },
+    scene: 0,
+    scenes: [{ nodes: parts.map((_, i) => i) }],
+    nodes: parts.map(({ name }, i) => ({ name, mesh: i })),
+    meshes: parts.map((_, i) => ({ primitives: [{ attributes: { POSITION: 0 }, material: i }] })),
+    materials: parts.map(({ material }) => ({ name: material, pbrMetallicRoughness: { baseColorFactor: [0, 0, 0, 1] } })),
+    accessors: [{ bufferView: 0, componentType: 5126, count: 8, type: "VEC3", min: [0, 0, 0], max: [2, 4, 2] }],
+    bufferViews: [{ buffer: 0, byteLength: binary.length }],
+    buffers: [{ byteLength: binary.length }],
+  });
+  const text = new TextEncoder().encode(json.padEnd(Math.ceil(json.length / 4) * 4));
+  const words = (...n: number[]) => new Uint8Array(new Uint32Array(n).buffer);
+  // Header ("glTF", version, length), then the JSON and BIN chunks.
+  const length = 12 + 8 + text.length + 8 + binary.length;
+  const file = [words(0x46546c67, 2, length, text.length, 0x4e4f534a), text, words(binary.length, 0x004e4942), binary];
+  return new Uint8Array(file.flatMap((bytes) => [...bytes]));
+};
+
+test("draws a .glb skin fitted to the node, its role-named materials coloured by theme and node", async () => {
+  const file = glb([
+    { name: "led:status", material: "light" },
+    { name: "case", material: "body" },
+    { name: "trim", material: "chrome" },
+  ]);
+  registerEntities({
+    types: { pillar: { size: { width: 4, depth: 4, height: 2 }, colourRoles: ["body", "light"] } },
+    skins: { "iso-lowpoly": { pillar: await glbSkin(file) } },
+  });
+  const pillar = (id: string, colors?: MapNode["colors"]): MapNode => ({
+    ...node(id, "pillar"),
+    size: { width: 4, depth: 4, height: 2 },
+    position: { x: 10, y: 20, z: 0 },
+    ...(colors && { colors }),
+  });
+
+  const [themed, own] = createIsoLowpolyDrawing().build(
+    { version: 1, nodes: [pillar("a"), pillar("b", { body: "#123456" })], links: [] },
+    navy,
+  ).children;
+
+  // Scaled evenly until the height is reached, standing in the middle of the footprint.
+  const { min, max } = new Box3().setFromObject(themed!);
+  expect([...min.toArray(), ...max.toArray()].map((n) => Math.round(n * 1000) / 1000)).toEqual([11.5, 0, 21.5, 12.5, 2, 22.5]);
+  const painted = (model: Object3D, part: string) =>
+    `#${(model.getObjectByName(part) as Mesh<never, MeshStandardMaterial>).material.color.getHexString()}`;
+  const parts = ["led:status", "case", "trim"];
+  expect(parts.map((part) => painted(themed!, part))).toEqual([navy.palette.green, navy.palette.grey, "#000000"]);
+  expect(parts.map((part) => painted(own!, part))).toEqual([navy.palette.green, "#123456", "#000000"]);
+  expect(themed!.userData.ref).toEqual({ kind: "node", id: "a" });
+  await expect(glbSkin(new Uint8Array([1, 2, 3, 4]))).rejects.toThrow("Not a .glb file");
 });

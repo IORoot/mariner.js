@@ -35,10 +35,13 @@ const themes = new Map([pico8, gameboy].map((theme) => [theme.name, theme]));
 export const registerTheme = (theme: Theme): void => void themes.set(theme.name, theme);
 export const themeNames = (): string[] => [...themes.keys()];
 
-const renderers = new Map<string, () => Renderer>([["iso-pixel", createIsoPixelRenderer]]);
+/** A renderer without a performance meter can ignore `meter`. */
+type CreateRenderer = (options?: { readonly meter?: boolean }) => Renderer;
+
+const renderers = new Map<string, CreateRenderer>([["iso-pixel", createIsoPixelRenderer]]);
 
 /** Adds a renderer, which the Source's header can then name. */
-export const registerRenderer = (name: string, create: () => Renderer): void => void renderers.set(name, create);
+export const registerRenderer = (name: string, create: CreateRenderer): void => void renderers.set(name, create);
 export const rendererNames = (): string[] => [...renderers.keys()];
 
 export interface RenderOptions {
@@ -46,6 +49,8 @@ export interface RenderOptions {
   readonly renderer?: string;
   /** A theme, or a registered theme's name. Wins over the Source's header. */
   readonly theme?: Theme | string;
+  /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
+  readonly meter?: boolean;
 }
 
 export interface View extends Omit<CoreView, "setMap" | "setRenderer"> {
@@ -89,7 +94,8 @@ export const render = async (
     let settings = options;
     const initial = rendererFor(map, settings);
     let { name } = initial;
-    renderer = initial.create();
+    const meter = options.meter ?? false;
+    renderer = initial.create({ meter });
     const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map });
     return {
       ...view,
@@ -99,7 +105,7 @@ export const render = async (
         const wanted = rendererFor(next, nextSettings);
         settings = nextSettings;
         if (wanted.name !== name) {
-          view.setRenderer(wanted.create());
+          view.setRenderer(wanted.create({ meter }));
           name = wanted.name;
         }
         view.setMap(next);

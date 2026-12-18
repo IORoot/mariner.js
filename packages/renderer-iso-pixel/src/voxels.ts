@@ -1,3 +1,4 @@
+import type { Size } from "@infrastructuremap/core";
 import { BufferGeometry, Color, Float32BufferAttribute } from "three";
 
 /**
@@ -10,6 +11,9 @@ export interface VoxelSkin {
   readonly colours: Readonly<Record<string, string>>;
   readonly layers: readonly (readonly string[])[];
 }
+
+/** An entity type's skin: one model, or for platforms a model made to the node's size. */
+export type Skin = VoxelSkin | ((size: Size) => VoxelSkin);
 
 export interface FaceColours {
   readonly top: string;

@@ -1,6 +1,8 @@
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
 import { type InfraMap, parse, ParseError, render, type View } from "inframap";
+import { generateSource } from "./generate.ts";
+import allEntities from "../../entities-basic/examples/all-entities.inframap?raw";
 import { createAutoRelayout } from "./relayout.ts";
 import { shareHash, sharedText } from "./share.ts";
 import { createToolbar } from "./toolbar.ts";
@@ -33,6 +35,14 @@ api ==> db : 5432
 api -.-> redis
 db --- redis : replica [color: red]
 `;
+
+/**
+ * `?example=entities` opens the visual reference of every starter entity instead,
+ * and `?nodes=300` a generated diagram that size, to check performance.
+ */
+const params = new URLSearchParams(location.search);
+const generated = Number(params.get("nodes"));
+const initial = generated > 0 ? generateSource(generated) : params.get("example") === "entities" ? allEntities : EXAMPLE;
 
 const element = (id: string) => document.getElementById(id)!;
 const status = element("status");
@@ -75,7 +85,7 @@ const refresh = async (source: string, { fresh = false } = {}) => {
     const map = await parse(source, shown && !fresh ? { previous: shown } : {});
     if (stale()) return;
     if (view) view.setMap(map, toolbar.settings());
-    else view = await render(source, element("view"), toolbar.settings());
+    else view = await render(source, element("view"), { ...toolbar.settings(), meter: true });
     shown = map;
     report();
   } catch (error) {
@@ -96,7 +106,7 @@ let linkIsBad = false;
 const shared = await sharedText(location.hash).catch(() => void (linkIsBad = true));
 
 const editor = new EditorView({
-  doc: shared ?? EXAMPLE,
+  doc: shared ?? initial,
   parent: element("editor"),
   extensions: [
     basicSetup,

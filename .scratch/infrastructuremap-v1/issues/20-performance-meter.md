@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] All listed metrics are shown; GPU time shows "n/a" where it can't be measured
 - [ ] The meter itself adds negligible cost to each frame

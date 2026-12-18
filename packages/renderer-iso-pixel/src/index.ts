@@ -1,16 +1,16 @@
 /** The `iso-pixel` renderer: voxel models, palette colours, big outlined pixels, and cables. */
 import { getSkin, type MapNode, type Renderer, type Theme } from "@infrastructuremap/core";
-import { createThreeRenderer, type ThreeDrawing } from "@infrastructuremap/renderer-three-base";
+import { createThreeRenderer, type ThreeDrawing, type ThreeRendererOptions } from "@infrastructuremap/renderer-three-base";
 import { Group, Mesh, MeshBasicMaterial } from "three";
 import { cable } from "./cables.ts";
 import { createIconPainter } from "./icons.ts";
 import { createOutlinePass } from "./outline.ts";
 import { darker, hexOf, pick } from "./themes.ts";
-import { type FaceColours, voxelGeometry, type VoxelSkin } from "./voxels.ts";
+import { type FaceColours, type Skin, voxelGeometry, type VoxelSkin } from "./voxels.ts";
 
 export { gameboy, pico8 } from "./themes.ts";
 export { voxSkin } from "./vox.ts";
-export type { VoxelSkin } from "./voxels.ts";
+export type { Skin, VoxelSkin } from "./voxels.ts";
 
 /** CSS px per rendered pixel: the internal resolution is the view's size divided by this. */
 const PIXEL_SIZE = 2;
@@ -53,8 +53,9 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
       const group = new Group();
       const platforms = new Set(map.nodes.map((node) => node.parent));
       for (const node of map.nodes) {
+        const found = getSkin("iso-pixel", node.type) as Skin | undefined;
         // A platform is sized by its contents, which a fixed voxel model can't follow.
-        const skin = platforms.has(node.id) ? undefined : (getSkin("iso-pixel", node.type) as VoxelSkin | undefined);
+        const skin = typeof found === "function" ? found(node.size) : platforms.has(node.id) ? undefined : found;
         const box = skin ? undefined : boxSkin(node, theme);
         const model = skin ?? box!.model;
         const geometry = voxelGeometry(model, (key) => {
@@ -87,4 +88,5 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
   };
 };
 
-export const createIsoPixelRenderer = (): Renderer => createThreeRenderer(createIsoPixelDrawing());
+export const createIsoPixelRenderer = (options?: ThreeRendererOptions): Renderer =>
+  createThreeRenderer(createIsoPixelDrawing(), options);

@@ -1,15 +1,18 @@
 /** The public bundle. Plain TypeScript and Promises. */
 import {
   createView,
+  type Edit,
   type InfraMap,
   parse,
   registerEntities,
   type Renderer,
+  type RendererEvents,
   type Theme,
   type View as CoreView,
 } from "@infrastructuremap/core";
 import { basicEntities } from "@infrastructuremap/entities-basic";
 import { createIsoPixelRenderer, gameboy, pico8 } from "@infrastructuremap/renderer-iso-pixel";
+import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
 
 export {
@@ -19,6 +22,8 @@ export {
   type EntityType,
   extendTheme,
   type InfraMap,
+  type LinkOperator,
+  type Location,
   type NodeMove,
   parse,
   ParseError,
@@ -56,12 +61,18 @@ export interface RenderOptions {
   readonly meter?: boolean;
   /**
    * Lets the user edit in the view (default false), fixed when the view is made.
-   * Listen for `move` and apply it to the Source with `editSource`.
+   * Listen for `edit` and apply it to the Source with `editSource`.
    */
   readonly editable?: boolean;
 }
 
-export interface View extends Omit<CoreView, "setMap" | "setRenderer"> {
+export interface ViewEvents extends RendererEvents {
+  /** Every change the user makes in an editable view, moves included. */
+  edit: Edit;
+}
+
+export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
+  on<E extends keyof ViewEvents>(event: E, listener: (payload: ViewEvents[E]) => void): () => void;
   /**
    * `options` replace those the view was drawn with; camera and collapse state
    * stay. Throws, changing nothing, if there is no such renderer or theme.
@@ -104,9 +115,30 @@ export const render = async (
     let { name } = initial;
     const meter = options.meter ?? false;
     renderer = initial.create({ meter });
-    const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable: options.editable ?? false });
+    const editable = options.editable ?? false;
+    const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable });
+    let shown = map;
+    const edits = new Set<(edit: Edit) => void>();
+    const emit = (edit: Edit) => {
+      for (const listener of edits) listener(edit);
+    };
+    let ui: ReturnType<typeof createEditUi> | undefined;
+    if (editable) {
+      view.on("move", (move) => emit({ type: "move", ...move }));
+      ui = createEditUi(element, { view, emit, theme: () => themeFor(shown, settings) });
+    }
     return {
       ...view,
+      on(event, listener) {
+        if (event !== "edit") return view.on(event as keyof RendererEvents, listener as never);
+        const added = listener as (edit: Edit) => void;
+        edits.add(added);
+        return () => void edits.delete(added);
+      },
+      dispose() {
+        ui?.dispose();
+        view.dispose();
+      },
       setMap(next, nextSettings = settings) {
         // Both are looked up before anything changes, so a throw leaves the view as it was.
         themeFor(next, nextSettings);
@@ -117,6 +149,8 @@ export const render = async (
           name = wanted.name;
         }
         view.setMap(next);
+        shown = next;
+        ui?.update();
       },
     };
   } catch (error) {

@@ -1,10 +1,13 @@
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { parse, ParseError, render, type View } from "inframap";
+import { type InfraMap, parse, ParseError, render, type View } from "inframap";
+import { createAutoRelayout } from "./relayout.ts";
 import "./style.css";
 
 /** Quiet time after the last keystroke before re-parsing. */
 const DELAY_MS = 150;
+/** Automatic re-layout counts the user as typing until the keys are quiet this long. */
+const TYPING_MS = 1000;
 
 const EXAMPLE = `%% Nodes: <type> <id> ["label"]
 %% Links: <id> --> <id> [: label] [[color: red]]
@@ -35,6 +38,11 @@ const status = element("status");
 let view: View | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let latest = 0;
+/** The Map on screen, which the next layout keeps close to. */
+let shown: InfraMap | undefined;
+let lastKeystroke = -Infinity;
+/** A pointer is down on the diagram. */
+let dragging = false;
 
 /** Underlines the word the error points at. */
 const diagnostic = ({ message, line, column }: ParseError): Diagnostic => {
@@ -53,16 +61,20 @@ const report = (error?: unknown) => {
   editor.dispatch(setDiagnostics(editor.state, diagnostics));
 };
 
-/** On error the last diagram that worked stays on screen. */
-const refresh = async (source: string) => {
+/**
+ * On error the last diagram that worked stays on screen. `fresh` lays the whole
+ * diagram out again instead of leaving nodes where they are.
+ */
+const refresh = async (source: string, { fresh = false } = {}) => {
   const run = ++latest;
   // Stale once a newer run starts, or the text moves on while this one is parsing.
   const stale = () => run !== latest || editor.state.doc.toString() !== source;
   try {
-    const map = await parse(source);
+    const map = await parse(source, shown && !fresh ? { previous: shown } : {});
     if (stale()) return;
     if (view) view.setMap(map);
     else view = await render(source, element("view"));
+    shown = map;
     report();
   } catch (error) {
     if (!stale()) report(error);
@@ -76,10 +88,32 @@ const editor = new EditorView({
     basicSetup,
     EditorView.updateListener.of((update) => {
       if (!update.docChanged) return;
+      lastKeystroke = performance.now();
       clearTimeout(timer);
       timer = setTimeout(() => void refresh(update.state.doc.toString()), DELAY_MS);
     }),
   ],
 });
+
+const relayout = () => {
+  clearTimeout(timer);
+  void refresh(editor.state.doc.toString(), { fresh: true });
+};
+
+/** Ticket 10 (hover and select) fills this in: `view?.getViewState().selection != null`. */
+const hasSelection = () => false;
+
+const auto = createAutoRelayout({
+  busy: () => dragging || hasSelection() || performance.now() - lastKeystroke < TYPING_MS,
+  relayout,
+});
+
+element("view").addEventListener("pointerdown", () => (dragging = true), { capture: true });
+for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => (dragging = false));
+element("relayout").addEventListener("click", relayout);
+const interval = element("interval") as HTMLSelectElement;
+interval.addEventListener("change", () => auto.every(Number(interval.value) * 1000));
+// The browser may restore the choice on reload.
+auto.every(Number(interval.value) * 1000);
 
 void refresh(EXAMPLE);

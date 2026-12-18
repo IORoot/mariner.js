@@ -8,6 +8,20 @@
   <body>
     <main>
       <section id="source">
+        <div id="toolbar">
+          <button id="relayout" type="button">Re-layout</button>
+          <label>
+            Automatically
+            <select id="interval">
+              <option value="0">off</option>
+              <option value="3">every 3s</option>
+              <option value="5">every 5s</option>
+              <option value="10">every 10s</option>
+              <option value="30">every 30s</option>
+              <option value="60">every 1m</option>
+            </select>
+          </label>
+        </div>
         <div id="editor"></div>
         <output id="status"></output>
       </section>

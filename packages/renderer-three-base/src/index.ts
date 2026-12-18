@@ -1,6 +1,6 @@
 /**
  * Shared machinery for Three.js renderers: an isometric orthographic camera
- * and its controls, labels, render-on-demand, resizing, picking and events. A concrete renderer only
+ * and its controls, labels, moving nodes, render-on-demand, resizing, picking and events. A concrete renderer only
  * says how to draw a Map.
  *
  * World axes: Map x → three x, Map y → three z, Map z (elevation) → three y.
@@ -18,6 +18,7 @@ import { Color, Group, type Object3D, OrthographicCamera, Raycaster, Scene, Vect
 import { createControls, DEFAULT_YAW, TILT, UNIT_PX } from "./controls.ts";
 import { exportPng } from "./export.ts";
 import { createLabelOverlay } from "./labels.ts";
+import { createMotion } from "./motion.ts";
 
 export interface ThreeDrawing {
   /**
@@ -74,6 +75,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
   let labels: ReturnType<typeof createLabelOverlay> | undefined;
   let hovered: ElementRef | null = null;
   let theme: Theme | undefined;
+  let shown: InfraMap | undefined;
 
   const emit = <E extends keyof RendererEvents>(event: E, payload: RendererEvents[E]) => {
     for (const listener of listeners[event]) listener(payload);
@@ -119,6 +121,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     labels?.draw(camera, gl.domElement);
     return scale;
   };
+
+  const motion = createMotion(() => void draw());
+
+  const positionsOf = ({ nodes }: InfraMap) => new Map(nodes.map(({ id, position }) => [id, position]));
 
   const pick = (event: MouseEvent): ElementRef | null => {
     const bounds = gl!.domElement.getBoundingClientRect();
@@ -178,14 +184,38 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       content.add(drawing.build(map, theme));
       scene.background = new Color(theme.background);
 
-      const max = (values: number[]) => Math.max(0, ...values);
+      // Positions can be negative once nodes have been kept in place across edits.
+      const middle = (starts: number[], ends: number[]) =>
+        starts.length ? (Math.min(...starts) + Math.max(...ends)) / 2 : 0;
+      const before = centre.clone();
       centre.set(
-        max(map.nodes.map((n) => n.position.x + n.size.width)) / 2,
+        middle(map.nodes.map((n) => n.position.x), map.nodes.map((n) => n.position.x + n.size.width)),
         0,
-        max(map.nodes.map((n) => n.position.y + n.size.depth)) / 2,
+        middle(map.nodes.map((n) => n.position.y), map.nodes.map((n) => n.position.y + n.size.depth)),
       );
       view = viewState.camera;
-      labels?.update(map, content);
+
+      const from = shown && positionsOf(shown);
+      const to = positionsOf(map);
+      // An edit leaves most nodes where they were, so the screen shouldn't slide
+      // just because the diagram's centre did: pan by the difference.
+      const stayed = [...to].some(([id, position]) => {
+        const was = from?.get(id);
+        return was && was.x === position.x && was.y === position.y;
+      });
+      if (stayed && !centre.equals(before)) {
+        view = { ...view, panX: view.panX + before.x - centre.x, panY: view.panY + before.z - centre.z };
+        emit("camera", view);
+      }
+      shown = map;
+
+      const anchors = labels?.update(map, content);
+      const points = new Map<string, Vector3[]>(map.nodes.map(({ id }) => [id, anchors?.get(id) ? [anchors.get(id)!] : []]));
+      content.traverse((object) => {
+        const ref = object.userData.ref as ElementRef | undefined;
+        if (ref?.kind === "node") points.get(ref.id)?.push(object.position);
+      });
+      if (from) motion.start(from, to, points);
       draw();
     },
 
@@ -210,6 +240,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     },
 
     dispose() {
+      motion.stop();
+      shown = undefined;
       resizeObserver?.disconnect();
       disposeTree(content);
       content.clear();

@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-iso-lowpoly-renderer-design.md`
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Five models built in code, using colour roles
 - [ ] Animation stops when switched off, under reduced motion, or when not visible

@@ -1,6 +1,7 @@
 /** What the parser produces: the Source's statements, before layout. */
 export interface Document {
   readonly nodes: readonly NodeStatement[];
+  readonly links: readonly LinkStatement[];
 }
 
 export interface NodeStatement {
@@ -9,6 +10,17 @@ export interface NodeStatement {
   /** `text` is the label without its quotes; the span includes them. */
   readonly label?: Token;
 }
+
+export interface LinkStatement {
+  readonly from: Token;
+  readonly operator: Token & { readonly text: LinkOperator };
+  readonly to: Token;
+  /** As for `NodeStatement.label`; the quotes are optional on links. */
+  readonly label?: Token;
+  readonly color?: Token;
+}
+
+export type LinkOperator = "-->" | "<-->" | "---" | "-.->" | "==>";
 
 export interface Token {
   readonly text: string;

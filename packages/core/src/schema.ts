@@ -14,7 +14,16 @@ const MapNode = Schema.Struct({
   size: Size,
 });
 
-const MapLink = Schema.Struct({ id: Schema.String, from: Schema.String, to: Schema.String });
+const MapLink = Schema.Struct({
+  id: Schema.String,
+  from: Schema.String,
+  to: Schema.String,
+  style: Schema.Literals(["solid", "dashed", "thick"]),
+  arrows: Schema.Literals(["none", "forward", "both"]),
+  label: Schema.optionalKey(Schema.String),
+  color: Schema.optionalKey(Schema.String),
+  path: Schema.Array(Position),
+});
 
 export const MapSchema: Schema.Codec<InfraMap> = Schema.Struct({
   version: Schema.Literal(1),

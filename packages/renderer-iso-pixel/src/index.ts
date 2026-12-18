@@ -1,7 +1,8 @@
-/** The `iso-pixel` renderer: voxel models, palette colours, big outlined pixels. */
+/** The `iso-pixel` renderer: voxel models, palette colours, big outlined pixels, and cables. */
 import type { MapNode, Renderer, Theme } from "@infrastructuremap/core";
 import { createThreeRenderer, type ThreeDrawing } from "@infrastructuremap/renderer-three-base";
 import { Group, Mesh, MeshBasicMaterial } from "three";
+import { cable } from "./cables.ts";
 import { createOutlinePass } from "./outline.ts";
 import { type FaceColours, voxelGeometry, type VoxelSkin } from "./voxels.ts";
 
@@ -21,7 +22,7 @@ export const pico8: Theme = {
     "dark-green": "#008751",
     brown: "#ab5236",
     "dark-grey": "#5f574f",
-    "light-grey": "#c2c3c7",
+    grey: "#c2c3c7",
     white: "#fff1e8",
     red: "#ff004d",
     orange: "#ffa300",
@@ -38,8 +39,8 @@ export const pico8: Theme = {
     "dark-green": "dark-grey",
     brown: "dark-purple",
     "dark-grey": "dark-blue",
-    "light-grey": "lavender",
-    white: "light-grey",
+    grey: "lavender",
+    white: "grey",
     red: "dark-purple",
     orange: "brown",
     yellow: "orange",
@@ -52,7 +53,7 @@ export const pico8: Theme = {
 };
 
 /** Palette name for each colour role a skin can use. */
-const ROLES: Readonly<Record<string, string>> = { body: "light-grey", accent: "dark-grey", light: "green" };
+const ROLES: Readonly<Record<string, string>> = { body: "grey", accent: "dark-grey", light: "green" };
 
 /** Box colours for entity types without a skin. */
 const BOX_COLOURS = ["blue", "green", "orange", "pink", "yellow"];
@@ -99,6 +100,7 @@ export const createIsoPixelDrawing = ({ skins = {} }: IsoPixelOptions = {}): Thr
         mesh.userData.ref = { kind: "node", id: node.id };
         group.add(mesh);
       }
+      for (const link of map.links) group.add(cable(link, theme));
       return group;
     },
 

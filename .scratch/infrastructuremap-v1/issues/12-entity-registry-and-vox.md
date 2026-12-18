@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Entity types live in `core` with no renderer dependency; skins live with the renderer or pack
 - [ ] `registerEntities` adds a pack at runtime; an unknown entity type in the text is a typed error

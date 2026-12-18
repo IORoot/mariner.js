@@ -1,6 +1,6 @@
 /**
- * Shared machinery for Three.js renderers: an isometric orthographic camera,
- * render-on-demand, resizing, picking and events. A concrete renderer only
+ * Shared machinery for Three.js renderers: an isometric orthographic camera
+ * and its controls, render-on-demand, resizing, picking and events. A concrete renderer only
  * says how to draw a Map.
  *
  * World axes: Map x → three x, Map y → three z, Map z (elevation) → three y.
@@ -15,6 +15,7 @@ import {
   type Theme,
 } from "@infrastructuremap/core";
 import { Color, Group, type Object3D, OrthographicCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import { createControls, DEFAULT_YAW, TILT, UNIT_PX } from "./controls.ts";
 
 export interface ThreeDrawing {
   /**
@@ -40,11 +41,6 @@ export interface Frame {
   readonly unitsPerPixel: number;
 }
 
-/** Screen px per unit at zoom 1. */
-const UNIT_PX = 8;
-/** Elevation of the true isometric view (about 35.26°). */
-const TILT = Math.atan(Math.SQRT1_2);
-const DEFAULT_YAW = Math.PI / 4;
 const CAMERA_DISTANCE = 1000;
 
 const disposeTree = (root: Object3D) => {
@@ -71,6 +67,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
   let view: Camera = DEFAULT_CAMERA;
   let gl: WebGLRenderer | undefined;
   let resizeObserver: ResizeObserver | undefined;
+  let resetButton: HTMLButtonElement | undefined;
   let hovered: ElementRef | null = null;
   let theme: Theme | undefined;
 
@@ -140,13 +137,28 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       gl = new WebGLRenderer({ antialias: false });
       const canvas = gl.domElement;
       canvas.style.cssText = "position:absolute;top:0;left:0;image-rendering:pixelated";
-      canvas.addEventListener("click", (event) => emit("click", pick(event)));
-      canvas.addEventListener("pointermove", (event) => hover(pick(event)));
+      const controls = createControls({
+        canvas,
+        getCamera: () => view,
+        onChange(next) {
+          view = next;
+          draw();
+          emit("camera", next);
+        },
+      });
+      canvas.addEventListener("click", (event) => {
+        if (!controls.wasDrag()) emit("click", pick(event));
+      });
+      canvas.addEventListener("pointermove", (event) => {
+        if (!controls.isDragging()) hover(pick(event));
+      });
       canvas.addEventListener("pointerleave", () => hover(null));
+      resetButton = controls.resetButton;
+      if (getComputedStyle(element).position === "static") element.style.position = "relative";
       const frame = document.createElement("div");
       frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
       frame.append(canvas);
-      element.append(frame);
+      element.append(frame, resetButton);
       resizeObserver = new ResizeObserver(draw);
       resizeObserver.observe(element);
     },
@@ -186,6 +198,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       content.clear();
       drawing.dispose?.();
       gl?.domElement.parentElement?.remove();
+      resetButton?.remove();
       gl?.dispose();
       gl?.forceContextLoss();
       gl = undefined;

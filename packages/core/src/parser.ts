@@ -67,7 +67,8 @@ const parseAttributes = (source: string, lexemes: readonly Lexeme[], fail: Fail)
       value: { text: source.slice(first!.start, last!.end), start: first!.start, end: last!.end },
     };
   });
-  return { attributes, rest: lexemes.slice(close + 1) };
+  const [from, to] = [lexemes[0]!.start, lexemes[close]!.end];
+  return { attributes, brackets: { text: source.slice(from, to), start: from, end: to }, rest: lexemes.slice(close + 1) };
 };
 
 const isColourKey = ({ key }: Attribute) => key.text === "color" || key.text.startsWith("color.");
@@ -96,7 +97,7 @@ const parseColours = (attributes: readonly Attribute[], type: string, { colourRo
 
 const SIDES: readonly string[] = ["right-of", "left-of", "above", "below"] satisfies Side[];
 /** Units between two nodes placed beside each other: room for a cable. */
-const DEFAULT_GAP = 2;
+export const DEFAULT_GAP = 2;
 
 const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement => {
   const placement: { -readonly [K in keyof Placement]: Placement[K] } = {};
@@ -116,9 +117,14 @@ const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement
     if (n! < 0) fail(`"${attribute.key.text}" cannot be negative`, attribute.value!.start);
     return n!;
   };
-  /** A node's spot is decided by one of `at`, a side or `nudge`. */
+  /** A node's spot is decided by `at`, or by a side and `nudge`, either of which may be missing. */
   const only = ({ text, start }: Token) => {
-    const other = placement.at ? "at" : placement.nudge ? "nudge" : placement.beside?.side;
+    const others = [
+      placement.at && "at",
+      text !== "nudge" && placement.beside?.side,
+      (text === "at" || text === "nudge") && placement.nudge && "nudge",
+    ];
+    const other = others.find(Boolean);
     if (other) fail(`"${text}" cannot be combined with "${other}"`, start);
   };
 
@@ -301,7 +307,8 @@ const parseStatements = (source: string, registry: Registry): Document => {
         const label = left[0]?.kind === "string" ? unquote(left[0], fail) : undefined;
         if (label) left = left.slice(1);
         let attributes: readonly Attribute[] = [];
-        if (left[0]?.text === "[") ({ attributes, rest: left } = parseAttributes(source, left, fail));
+        let brackets: Token | undefined;
+        if (left[0]?.text === "[") ({ attributes, brackets, rest: left } = parseAttributes(source, left, fail));
         if (left[0]) fail(`Unexpected "${left[0].text}"`, left[0].start);
 
         const parent = open.at(-1)?.id;
@@ -319,6 +326,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
           ...(label && { label }),
           ...(parent !== undefined && { parent }),
           attributes,
+          ...(brackets && { brackets }),
           placement,
           ...(colors && { colors }),
           icons,

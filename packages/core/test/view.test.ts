@@ -19,6 +19,7 @@ const fakeRenderer = () => {
       renderer.drawn = viewState;
       renderer.shown.push(viewState.selection);
     },
+    setEditable() {},
     setSelection: (selection: ElementRef | null) => void renderer.shown.push(selection),
     getCamera: () => renderer.drawn!.camera,
     setCamera() {},

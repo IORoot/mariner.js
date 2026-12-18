@@ -129,7 +129,7 @@ test("collapsing by double-click hides a container's contents and re-attaches it
       "b --> c",
       "v --> v",
     ].join("\n");
-  const map = await parse(source("[collapsed]"));
+  const map = await parse(source("[collapsed, walls]"));
   const before = structuredClone(map);
   const renderer = fakeRenderer();
   const view = createView({ element: {} as HTMLElement, renderer: renderer as Renderer, theme: {} as Theme, map });
@@ -142,6 +142,7 @@ test("collapsing by double-click hides a container's contents and re-attaches it
   expect(drawn()).toEqual(["r", "v", "c", "out"]);
   const [platform, block] = [map.nodes[1]!, renderer.map!.nodes[1]!];
   expect(block.childCount).toBe(2);
+  expect(block.walls).toBe(true);
   expect(block.size.width).toBeLessThanOrEqual(4);
   expect(block.position.x).toBe(platform.position.x + Math.floor((platform.size.width - block.size.width) / 2));
   // Links into it end on its edge, under their own ids; those inside it are gone.

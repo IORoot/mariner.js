@@ -20,6 +20,7 @@ import {
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { lighting } from "./lighting.ts";
 import { hexFor } from "./themes.ts";
+import { placeWalls, WALL, walls } from "./walls.ts";
 
 export { navy } from "./themes.ts";
 
@@ -102,6 +103,22 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     return slab;
   };
 
+  /** A platform's walls: the pair along x (back and front) and the pair along z (left and right). */
+  const walled = (node: MapNode, theme: Theme) => {
+    const { width, depth } = node.size;
+    const paint = material(hexFor(theme, node.colors?.accent, roleName(theme, node.type, "accent")));
+    return walls(node.size, (along, length) =>
+      shadowed(
+        new Mesh(
+          along === "x"
+            ? rounded(length, WALL.height, WALL.thickness, 0, TILE.radius)
+            : rounded(WALL.thickness, WALL.height, length, 0, TILE.radius),
+          paint,
+        ),
+      ),
+    );
+  };
+
   return {
     maxPixelRatio: MAX_PIXEL_RATIO,
     highlightWidth: HIGHLIGHT_WIDTH,
@@ -114,6 +131,8 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
         const mesh = shadowed(isContainer ? platform(node, theme) : box(node, theme));
         mesh.position.set(node.position.x, node.position.z, node.position.y);
         mesh.userData.ref = { kind: "node", id: node.id };
+        // A collapsed container is a block with nothing in it to wall in.
+        if (node.walls && isContainer && node.childCount === undefined) mesh.add(...walled(node, theme));
         group.add(mesh);
       }
       for (const link of map.links) group.add(cable(link, hexFor(theme, link.color, theme.roles.link!)));
@@ -122,6 +141,7 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     },
 
     render(gl, scene, camera) {
+      placeWalls(scene, camera);
       gl.shadowMap.enabled = true;
       gl.render(scene, camera);
     },

@@ -39,6 +39,8 @@ export interface MapNode {
   readonly icons?: readonly MapIcon[];
   /** `[collapsed]` in the Source: a container that starts collapsed. */
   readonly collapsed?: boolean;
+  /** `[walls]` in the Source: low walls round a container, in renderers that draw them. */
+  readonly walls?: boolean;
   /**
    * Never in a parsed Map. The Map a renderer is given has it on the block that
    * stands in for a collapsed container: how many nodes that container holds

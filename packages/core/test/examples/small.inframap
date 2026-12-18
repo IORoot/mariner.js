@@ -1,13 +1,13 @@
 %% A small web stack
-cloud internet
+cloud internet [z: 2]
 region eu "EU West" {
   vpc main { %% braces nest to any depth
     server web1 "Web"
     subnet data {
-      database db "Postgres" %% labels are optional
-      cache redis
+      database db "Postgres" [at: 1,1] %% labels are optional
+      cache redis [nudge: -1,0]
     }
-    server api "API"
+    server api "API" [right-of: web1, gap: 3]
   }
 }
 

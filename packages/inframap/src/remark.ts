@@ -1,0 +1,29 @@
+/**
+ * A remark plugin (Astro and Docusaurus use remark): ```` ```inframap ```` fences
+ * become blocks that `run()` draws in the browser. No imports, so that a config
+ * file can load it in Node.
+ */
+
+/** The parts of an mdast node used here, so that its types aren't needed. */
+interface Node {
+  type: string;
+  lang?: string | null;
+  value?: string;
+  data?: object;
+  children?: Node[];
+}
+
+const transform = (node: Node): void => {
+  if (node.type === "code" && node.lang === "inframap") {
+    // No longer a code node, so that syntax highlighters leave it alone.
+    node.type = "inframap";
+    node.data = {
+      hName: "pre",
+      hProperties: { className: ["inframap"] },
+      hChildren: [{ type: "text", value: node.value }],
+    };
+  }
+  node.children?.forEach(transform);
+};
+
+export const remarkInframap = () => transform;

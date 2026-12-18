@@ -1,0 +1,13 @@
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>inframap in Astro</title>
+  </head>
+  <body style="max-width: 720px; margin: auto">
+    <slot />
+    <script>
+      import { run } from "inframap";
+      run();
+    </script>
+  </body>
+</html>

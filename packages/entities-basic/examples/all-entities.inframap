@@ -1,0 +1,41 @@
+%% Every entity of the starter pack, labelled with its type name.
+%% The platforms are entities too: zone, region, vpc, subnet, cluster and rack.
+zone zone "zone" {
+  cloud cloud
+  user user [right-of: cloud, gap: 6]
+  client client [right-of: user, gap: 6]
+  laptop laptop [below: cloud, gap: 8]
+  phone phone [right-of: laptop, gap: 8]
+}
+
+region region "region" [right-of: zone, gap: 8] {
+  vpc vpc "vpc" {
+    subnet subnet "subnet" {
+      load-balancer load-balancer
+      firewall firewall [right-of: load-balancer, gap: 6]
+      router router [right-of: firewall, gap: 6]
+      switch switch [below: load-balancer, gap: 10]
+      gateway gateway [right-of: switch, gap: 6]
+      dns dns [right-of: gateway, gap: 6]
+      cdn cdn [right-of: dns, gap: 6]
+    }
+
+    cluster cluster "cluster" [below: subnet, gap: 4] {
+      server server
+      vm vm [right-of: server, gap: 10]
+      container container [below: server, gap: 12]
+      function function [right-of: container, gap: 8]
+    }
+
+    rack rack "rack" [right-of: cluster, gap: 8] {
+      database database
+      cache cache [right-of: database, gap: 9]
+      bucket bucket [below: database, gap: 12]
+      queue queue [right-of: bucket, gap: 9]
+    }
+  }
+}
+
+phone --> load-balancer : HTTPS
+load-balancer --> server
+server ==> database

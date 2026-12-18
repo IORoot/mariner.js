@@ -1,6 +1,7 @@
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
 import { parse, ParseError, render, type View } from "inframap";
+import allEntities from "../../entities-basic/examples/all-entities.inframap?raw";
 import "./style.css";
 
 /** Quiet time after the last keystroke before re-parsing. */
@@ -28,6 +29,9 @@ api ==> db : 5432
 api -.-> redis
 db --- redis : replica [color: red]
 `;
+
+/** `?example=entities` opens the visual reference of every starter entity instead. */
+const initial = new URLSearchParams(location.search).get("example") === "entities" ? allEntities : EXAMPLE;
 
 const element = (id: string) => document.getElementById(id)!;
 const status = element("status");
@@ -70,7 +74,7 @@ const refresh = async (source: string) => {
 };
 
 const editor = new EditorView({
-  doc: EXAMPLE,
+  doc: initial,
   parent: element("editor"),
   extensions: [
     basicSetup,
@@ -82,4 +86,4 @@ const editor = new EditorView({
   ],
 });
 
-void refresh(EXAMPLE);
+void refresh(initial);

@@ -43,11 +43,11 @@ test("routes cables at right angles, from node to node, around everything else",
 });
 
 test.each([
-  ["server a\nserver a", 2, 8, 'Duplicate id "a"'],
+  ['server web1 "Web"\n  server web1\n', 2, 10, 'Duplicate id "web1"'],
   ["server a\na --> nope", 2, 7, 'Unknown link target "nope"'],
   ["server a\na-->a [width: 2]", 2, 8, 'Unknown link attribute "width"'],
-])("reports where %j is wrong", async (text, line, column, message) => {
+])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);
-  expect(error).toMatchObject({ line, column, message: `${line}:${column}: ${message}` });
+  expect(error).toMatchObject({ _tag: "ParseError", line, column, message: `${line}:${column}: ${message}` });
 });

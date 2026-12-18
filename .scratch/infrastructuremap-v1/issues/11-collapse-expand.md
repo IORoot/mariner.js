@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 07, 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Collapsing and expanding by double-click works at any nesting depth
 - [ ] External links re-attach to the collapsed block's edge; internal links are hidden

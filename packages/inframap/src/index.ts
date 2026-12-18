@@ -1,11 +1,29 @@
 /** The public bundle. Plain TypeScript and Promises. */
-import { createView, parse, type View } from "@infrastructuremap/core";
+import { createView, parse, type Renderer, type View } from "@infrastructuremap/core";
 import { createIsoPixelRenderer, pico8 } from "@infrastructuremap/renderer-iso-pixel";
+import { removeErrorBox, showErrorBox } from "./error-box.ts";
 
 export { type InfraMap, parse, ParseError, type View } from "@infrastructuremap/core";
 
-/** Draws Source into `element`, which needs a size. Rejects with a `ParseError`. */
-export const render = async (source: string, element: HTMLElement): Promise<View> => {
-  const map = await parse(source);
-  return createView({ element, renderer: createIsoPixelRenderer(), theme: pico8, map });
+/**
+ * Draws Source into `element`, which needs a size. Never rejects: if the diagram
+ * can't be drawn, `element` shows an error box and the result is `undefined`.
+ * Use `parse` to get the error itself.
+ */
+export const render = async (source: string, element: HTMLElement): Promise<View | undefined> => {
+  let renderer: Renderer | undefined;
+  try {
+    const map = await parse(source);
+    removeErrorBox(element);
+    renderer = createIsoPixelRenderer();
+    return createView({ element, renderer, theme: pico8, map });
+  } catch (error) {
+    try {
+      renderer?.dispose();
+    } catch {
+      // A half-mounted renderer may not dispose cleanly; the box still has to show.
+    }
+    showErrorBox(element, error instanceof Error ? error.message : String(error));
+    return undefined;
+  }
 };

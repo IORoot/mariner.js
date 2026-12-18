@@ -31,6 +31,18 @@ export interface Theme {
   readonly background: string;
   /** CSS hex colour of model outlines. */
   readonly outline: string;
+  /** CSS hex colours of text drawn over the diagram (labels, buttons) and of the box behind it. */
+  readonly text: string;
+  readonly textBackground: string;
+  /**
+   * Palette name for each colour role, e.g. `body`; `database.body` sets it for
+   * one entity type only. `link` is the colour of links.
+   */
+  readonly roles: Readonly<Record<string, string>>;
+  /** Body colours for types drawn as plain boxes that `roles` doesn't name: palette names. */
+  readonly boxes: readonly string[];
+  /** Draw hex values as written instead of snapping them to the palette. */
+  readonly anyColour?: boolean;
 }
 
 export interface ElementRef {
@@ -53,6 +65,8 @@ export interface Renderer {
   update(map: InfraMap, viewState: ViewState, theme: Theme): void;
   getCamera(): Camera;
   setCamera(camera: Camera): void;
+  /** The current view as a PNG, labels included, at device resolution. */
+  exportPng(): Promise<Blob>;
   /** Returns a function that removes the listener. */
   on<E extends keyof RendererEvents>(event: E, listener: (payload: RendererEvents[E]) => void): () => void;
   dispose(): void;

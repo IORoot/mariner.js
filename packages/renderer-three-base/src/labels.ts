@@ -7,13 +7,18 @@
  * `userData.label` string; the text sits beside the object's position.
  * Labels that would overlap fade out, node labels outlasting the others.
  */
-import type { InfraMap } from "@infrastructuremap/core";
+import type { InfraMap, Theme } from "@infrastructuremap/core";
 import { type Camera, type Object3D, Vector3 } from "three";
 
 /** Departure Mono (SIL OFL 1.1, see `fonts/`), a pixel font drawn for 11px. */
 const FONT_URL = new URL("../fonts/departure-mono-latin-400-normal.woff2", import.meta.url).href;
 const FAMILY = "infrastructuremap-pixel";
 const FADE = "opacity 150ms";
+
+/** A label's look, shared by the overlay and the PNG export. CSS px. */
+const FONT = `11px/14px ${FAMILY},monospace`;
+const LINE_HEIGHT = 14;
+const PADDING = { x: 4, y: 1 };
 
 export interface Box {
   readonly left: number;
@@ -69,19 +74,20 @@ interface Label {
   placed?: boolean;
   /** The spot it is showing in; absent while hidden. */
   spot: number | undefined;
-  size?: { readonly width: number; readonly height: number };
-  /** Where it was last put. */
+  /** Where it was last drawn, in CSS px from the view's top left. */
   box?: Box;
+  size?: { readonly width: number; readonly height: number };
 }
 
 export const createLabelOverlay = (document: Document, redraw: () => void) => {
   const element = document.createElement("div");
   element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
   let labels: Label[] = [];
+  let theme: Theme;
 
   const face = new FontFace(FAMILY, `url("${FONT_URL}")`);
   document.fonts.add(face);
-  face.load().then(
+  const ready = face.load().then(
     () => {
       for (const label of labels) delete label.size;
       redraw();
@@ -93,16 +99,23 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
     const span = document.createElement("span");
     span.textContent = text;
     span.style.cssText =
-      "position:absolute;top:0;left:0;white-space:nowrap;padding:1px 4px;" +
-      `font:11px/14px ${FAMILY},monospace;color:#fff1e8;background:#000c`;
+      `position:absolute;top:0;left:0;white-space:nowrap;padding:${PADDING.y}px ${PADDING.x}px;` +
+      `font:${FONT};color:${theme.text};background:${theme.textBackground}`;
     return { element: span, anchor, priority, spot: undefined };
   };
 
   return {
     element,
 
-    /** Call when the Map or its drawing changes, then `draw`. */
-    update(map: InfraMap, content: Object3D) {
+    /** Settles once the pixel font has loaded, or failed to. */
+    ready,
+
+    /**
+     * Call when the Map or its drawing changes, then `draw`. Returns each node
+     * label's anchor, to move it with its node.
+     */
+    update(map: InfraMap, content: Object3D, nextTheme: Theme) {
+      theme = nextTheme;
       labels = map.nodes.map(({ id, label, position, size }) => {
         const top = new Vector3(position.x + size.width / 2, position.z + size.height, position.y + size.depth / 2);
         return create(label ?? id, top, 1);
@@ -113,6 +126,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
         if (typeof text === "string") labels.push(create(text, object.getWorldPosition(new Vector3()), 0));
       });
       element.replaceChildren(...labels.map((label) => label.element));
+      return new Map(map.nodes.map(({ id }, index) => [id, labels[index]!.anchor]));
     },
 
     /**
@@ -155,6 +169,25 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
       const view = { left: 0, top: 0, width, height };
       const shown = labels.filter(({ spot, box }) => spot !== undefined && box && overlap(box, view)).length;
       return { shown, total: labels.length };
+    },
+
+    /**
+     * Draws the showing labels, as of the last `draw` and without any fade, onto
+     * a context scaled to CSS px.
+     */
+    paint(context: CanvasRenderingContext2D) {
+      context.font = FONT;
+      context.textBaseline = "alphabetic";
+      // Where CSS puts the baseline: the font centred in the line box.
+      const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText("M");
+      const baseline = PADDING.y + (LINE_HEIGHT - ascent - descent) / 2 + ascent;
+      for (const { element, box, spot } of labels) {
+        if (!box || spot === undefined) continue;
+        context.fillStyle = theme.textBackground;
+        context.fillRect(box.left, box.top, box.width, box.height);
+        context.fillStyle = theme.text;
+        context.fillText(element.textContent, box.left + PADDING.x, box.top + baseline);
+      }
     },
 
     dispose() {

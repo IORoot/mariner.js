@@ -256,3 +256,49 @@ db --> c
     );
   });
 });
+
+describe("saving the view", () => {
+  const save = (source: string, collapsed: string[], camera = { panX: 1.23456, panY: -3, zoom: 1.5, yaw: -90 }) =>
+    edited(source, { type: "save-view", camera, collapsed });
+  const camera = "camera: 1.23,-3,1.5,-90";
+
+  it("writes the camera into the header, leaving its other settings alone", async () => {
+    const body = "server a   %% first\n";
+    for (const [header, saved] of [
+      ["", `%%{ ${camera} }%%\n`],
+      ["%%{ theme: gameboy }%% %% look\n", `%%{ theme: gameboy, ${camera} }%% %% look\n`],
+      ["%%{ camera: 0, 0, 2, 45 , theme: gameboy }%%\n", `%%{ ${camera} , theme: gameboy }%%\n`],
+      ["%%{}%%\n", `%%{ ${camera} }%%\n`],
+    ]) {
+      expect(await save(header + body, [])).toBe(saved + body);
+    }
+    const map = await parse(await save(body, []));
+    expect(map.header?.camera).toEqual({ panX: 1.23, panY: -3, zoom: 1.5, yaw: -90 });
+  });
+
+  it("writes `[collapsed]` on what is collapsed and takes it off the rest", async () => {
+    const source = `%%{ ${camera} }%%
+vpc a "A" {
+  server s
+}
+vpc b [collapsed] {
+  server t
+}
+vpc c [color: red, collapsed] {
+  server u [collapsed]
+}
+vpc d [at: 30,0] {
+  server v
+}
+`;
+    const next = await save(source, ["a", "d", "u"]);
+    expect(next).toBe(
+      source
+        .replace('vpc a "A" {', 'vpc a "A" [collapsed] {')
+        .replace("vpc b [collapsed] {", "vpc b {")
+        .replace("color: red, collapsed", "color: red")
+        .replace("at: 30,0", "at: 30,0, collapsed"),
+    );
+    expect((await parse(next)).nodes.filter((n) => n.collapsed).map((n) => n.id)).toEqual(["a", "u", "d"]);
+  });
+});

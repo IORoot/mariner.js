@@ -14,9 +14,11 @@ import { basicEntities } from "@infrastructuremap/entities-basic";
 import { createIsoPixelRenderer, gameboy, pico8 } from "@infrastructuremap/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
+import { createPropertiesPanel, type PropertiesPanel } from "./properties-panel.ts";
 
 export {
   type Edit,
+  EditError,
   editSource,
   type EntityPack,
   type EntityType,
@@ -27,6 +29,7 @@ export {
   type NodeMove,
   parse,
   ParseError,
+  previousFor,
   registerEntities,
   registerIcons,
   setIconUrlLoading,
@@ -62,18 +65,26 @@ export interface RenderOptions {
   /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
   readonly meter?: boolean;
   /**
-   * Lets the user edit in the view (default false), fixed when the view is made.
-   * Listen for `edit` and apply it to the Source with `editSource`.
+   * Lets the user edit in the view (default false), fixed when the view is made:
+   * nodes can be added, dragged, linked and deleted, and a selected one has a
+   * properties panel. Listen for `edit`, apply it to the Source with
+   * `editSource`, and `setMap` what that parses to, giving `parse`
+   * `previousFor` as `previous`.
    */
   readonly editable?: boolean;
 }
 
 export interface ViewEvents extends RendererEvents {
-  /** Every change the user makes in an editable view, moves included. */
+  /**
+   * Every change the user makes in an editable view, moves included. A listener
+   * that throws, as `editSource` does for an id that is taken, has the message
+   * shown in the properties panel if the change came from there.
+   */
   edit: Edit;
 }
 
 export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
+  /** Returns a function that removes the listener. */
   on<E extends keyof ViewEvents>(event: E, listener: (payload: ViewEvents[E]) => void): () => void;
   /**
    * `options` replace those the view was drawn with; camera and collapse state
@@ -124,11 +135,29 @@ export const render = async (
     const emit = (edit: Edit) => {
       for (const listener of edits) listener(edit);
     };
+    /** So that a renamed node stays selected. */
+    let renaming: { readonly id: string; readonly to: string } | undefined;
     let ui: ReturnType<typeof createEditUi> | undefined;
+    let panel: PropertiesPanel | undefined;
+    const showPanel = () => {
+      const { selection } = view.getViewState();
+      panel?.show(shown, themeFor(shown, settings), selection?.kind === "node" ? selection.id : undefined);
+    };
     if (editable) {
       view.on("move", (move) => emit({ type: "move", ...move }));
       ui = createEditUi(element, { view, emit, theme: () => themeFor(shown, settings) });
+      panel = createPropertiesPanel(element, (edit) => {
+        if (edit.type === "rename") renaming = edit;
+        try {
+          emit(edit);
+        } catch (error) {
+          renaming = undefined;
+          throw error;
+        }
+      });
+      view.on("click", showPanel);
     }
+
     return {
       ...view,
       on(event, listener) {
@@ -137,8 +166,14 @@ export const render = async (
         edits.add(added);
         return () => void edits.delete(added);
       },
+      setSelection(selection) {
+        view.setSelection(selection);
+        ui?.update();
+        showPanel();
+      },
       dispose() {
         ui?.dispose();
+        panel?.dispose();
         view.dispose();
       },
       setMap(next, nextSettings = settings) {
@@ -152,7 +187,13 @@ export const render = async (
         }
         view.setMap(next);
         shown = next;
+        const has = (id: string) => next.nodes.some((node) => node.id === id);
+        if (renaming && has(renaming.to) && !has(renaming.id)) {
+          view.setSelection({ kind: "node", id: renaming.to });
+          renaming = undefined;
+        }
         ui?.update();
+        showPanel();
       },
     };
   } catch (error) {

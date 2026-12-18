@@ -5,9 +5,10 @@
 import { Effect } from "effect";
 import { unshifted } from "./layout.ts";
 import type { InfraMap } from "./map.ts";
-import { memoryOf } from "./parse.ts";
+import { memoryOf, remember } from "./parse.ts";
 import { DEFAULT_GAP, parseDocument } from "./parser.ts";
-import type { ElementRef, NodeMove } from "./renderer.ts";
+import { type PropertyEdit, propertyChanges } from "./properties.ts";
+import type { Camera, ElementRef, NodeMove } from "./renderer.ts";
 import type { Attribute, Document, LinkOperator, NodeStatement, Offset, Placement, Side } from "./syntax.ts";
 
 export type Edit =
@@ -16,10 +17,13 @@ export type Edit =
   | { readonly type: "add"; readonly entity: string; readonly parent?: string; readonly at?: Offset }
   | { readonly type: "link"; readonly from: string; readonly to: string; readonly operator: LinkOperator }
   /** A node goes with its contents and every link to any of them. */
-  | ({ readonly type: "delete" } & ElementRef);
+  | ({ readonly type: "delete" } & ElementRef)
+  /** Writes the view state: the camera into the header, `[collapsed]` onto just these nodes. */
+  | { readonly type: "save-view"; readonly camera: Camera; readonly collapsed: readonly string[] }
+  | PropertyEdit;
 
 /** Replaces `start` to `end` of the Source with `text`. */
-interface Change {
+export interface Change {
   readonly start: number;
   readonly end: number;
   readonly text: string;
@@ -264,6 +268,33 @@ const deleteLink = (source: string, { links }: Document, map: InfraMap, id: stri
   return statement ? [cut(source, statement.from.start, statement.from.start)] : [];
 };
 
+const rounded = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
+
+const saveCamera = (source: string, { header }: Document, { panX, panY, zoom, yaw }: Camera): Change => {
+  const value = [rounded(panX, 2), rounded(panY, 2), rounded(zoom, 3), rounded(yaw, 1)].join(",");
+  if (header?.camera) return { start: header.camera.start, end: header.camera.end, text: value };
+  if (header) {
+    const { end } = header;
+    const empty = source[end - 1] === "{";
+    return { start: end, end, text: empty ? ` camera: ${value} ` : `, camera: ${value}` };
+  }
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  return { start: 0, end: 0, text: `%%{ camera: ${value} }%%${newline}` };
+};
+
+const saveView = (source: string, document: Document, { camera, collapsed }: Edit & { type: "save-view" }): Change[] => {
+  const changes = [saveCamera(source, document, camera)];
+  for (const node of document.nodes) {
+    const flag = node.attributes.find(({ key }) => key.text === "collapsed");
+    if (collapsed.includes(node.id.text) === Boolean(flag)) continue;
+    if (!flag) changes.push(append(node, "collapsed"));
+    else if (node.attributes.length > 1) changes.push(remove(node, flag));
+    // The last attribute takes its brackets with it.
+    else changes.push({ start: (node.label ?? node.id).end, end: node.brackets!.end, text: "" });
+  }
+  return changes;
+};
+
 const changesFor = (source: string, document: Document, map: InfraMap, edit: Edit): Change[] => {
   switch (edit.type) {
     case "move": {
@@ -274,17 +305,50 @@ const changesFor = (source: string, document: Document, map: InfraMap, edit: Edi
       return add(source, document, map, edit);
     case "link":
       return link(source, document, edit);
+    case "save-view":
+      return saveView(source, document, edit);
     case "delete":
       return edit.kind === "node"
         ? deleteNode(source, document, map, edit.id)
         : deleteLink(source, document, map, edit.id);
+    default: {
+      const node = document.nodes.find(({ id }) => id.text === edit.id);
+      return node ? propertyChanges(source, document, node, edit) : [];
+    }
   }
 };
 
 /**
  * The Source with `edit` made to it. `map` is the Map on screen, laid out from
- * this `source`; the edit is in its terms. Throws a `ParseError` if the Source
- * doesn't parse, and returns it unchanged if there is nothing to do.
+ * this `source`; the edit is in its terms. Returns the Source unchanged if there
+ * is nothing to do. Throws a `ParseError` if the Source doesn't parse, or if the
+ * edited one wouldn't, and an `EditError` for an edit that can't be made.
  */
-export const editSource = (source: string, map: InfraMap, edit: Edit): string =>
-  apply(source, changesFor(source, Effect.runSync(parseDocument(source)), map, edit));
+export const editSource = (source: string, map: InfraMap, edit: Edit): string => {
+  const next = apply(source, changesFor(source, Effect.runSync(parseDocument(source)), map, edit));
+  // E.g. an icon slot or colour role the type doesn't have.
+  Effect.runSync(parseDocument(next));
+  return next;
+};
+
+/**
+ * What to give `parse` as `previous` for the text `edit` made: `map`, but with a
+ * renamed node under its new id, so that it stays where it was.
+ */
+export const previousFor = (map: InfraMap, edit: Edit): InfraMap => {
+  if (edit.type !== "rename") return map;
+  const renamed = (id: string) => (id === edit.id ? edit.to : id);
+  const next: InfraMap = {
+    ...map,
+    nodes: map.nodes.map((node) => ({
+      ...node,
+      id: renamed(node.id),
+      ...(node.parent !== undefined && { parent: renamed(node.parent) }),
+    })),
+    links: map.links.map((link) => ({ ...link, from: renamed(link.from), to: renamed(link.to) })),
+  };
+  const { nudges, shifts } = memoryOf(map);
+  const rekey = <T>(entries: ReadonlyMap<string, T>) => new Map([...entries].map(([id, value]) => [renamed(id), value]));
+  remember(next, { nudges: rekey(nudges), shifts: rekey(shifts) });
+  return next;
+};

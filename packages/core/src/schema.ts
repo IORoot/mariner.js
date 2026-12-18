@@ -34,7 +34,13 @@ const MapLink = Schema.Struct({
 export const MapSchema: Schema.Codec<InfraMap> = Schema.Struct({
   version: Schema.Literal(1),
   header: Schema.optionalKey(
-    Schema.Struct({ renderer: Schema.optionalKey(Schema.String), theme: Schema.optionalKey(Schema.String) }),
+    Schema.Struct({
+      renderer: Schema.optionalKey(Schema.String),
+      theme: Schema.optionalKey(Schema.String),
+      camera: Schema.optionalKey(
+        Schema.Struct({ panX: Schema.Finite, panY: Schema.Finite, zoom: Schema.Finite, yaw: Schema.Finite }),
+      ),
+    }),
   ),
   nodes: Schema.Array(MapNode),
   links: Schema.Array(MapLink),

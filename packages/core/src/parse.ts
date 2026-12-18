@@ -37,6 +37,8 @@ const memories = new WeakMap<InfraMap, Memory>();
 /** A Map that `parse` didn't make is taken to have no nudges or shifts. */
 export const memoryOf = (map: InfraMap): Memory => memories.get(map) ?? { nudges: new Map(), shifts: new Map() };
 
+export const remember = (map: InfraMap, memory: Memory): void => void memories.set(map, memory);
+
 const pipeline = (source: string, { previous }: ParseOptions) =>
   Effect.gen(function* () {
     const started = performance.now();

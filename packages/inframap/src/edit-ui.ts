@@ -73,7 +73,12 @@ export const createEditUi = (element: HTMLElement, { view, emit, theme }: EditUi
     if (selection) emit({ type: "delete", ...selection });
   };
   const trash = button("Delete", remove);
-  bar.append(showPalette, link, trash);
+  // Camera moves and collapsing are temporary until this writes them into the Source.
+  const save = button("Save view", () => {
+    const { camera, collapsed } = view.getViewState();
+    emit({ type: "save-view", camera, collapsed });
+  });
+  bar.append(showPalette, link, save, trash);
   panel.append(palette, bar);
 
   /** Colours follow the theme; a toggle that is on is inverted. */
@@ -85,7 +90,7 @@ export const createEditUi = (element: HTMLElement, { view, emit, theme }: EditUi
         background: on ? text : textBackground,
         border: `1px solid ${text}`,
       });
-    for (const one of [...palette.children, ...menu.children, trash]) colour(one as HTMLElement);
+    for (const one of [...palette.children, ...menu.children, save, trash]) colour(one as HTMLElement);
     colour(palette);
     colour(menu);
     colour(showPalette, palette.style.display !== "none");
@@ -218,6 +223,8 @@ export const createEditUi = (element: HTMLElement, { view, emit, theme }: EditUi
   element.addEventListener(
     "keydown",
     (event) => {
+      // Keys typed into a field, as in the properties panel, are the field's.
+      if ((event.target as Element).closest("input, select, textarea")) return;
       if (event.key === "Escape") {
         closeMenu();
         linking = false;

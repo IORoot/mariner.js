@@ -294,6 +294,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         0,
         middle(map.nodes.map((n) => n.position.y), map.nodes.map((n) => n.position.y + n.size.depth)),
       );
+      // A camera other than the one on screen has just been chosen: leave it as it is.
+      const chosen = viewState.camera !== view;
       view = viewState.camera;
 
       const from = shown && positionsOf(shown);
@@ -313,7 +315,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         const was = from?.get(id);
         return was && was.x === position.x && was.y === position.y;
       });
-      if (stayed && !centre.equals(before)) {
+      if (!chosen && stayed && !centre.equals(before)) {
         view = { ...view, panX: view.panX + before.x - centre.x, panY: view.panY + before.z - centre.z };
         emit("camera", view);
       }

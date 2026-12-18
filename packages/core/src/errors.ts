@@ -30,3 +30,9 @@ export class UnknownEntityError extends ParseError {
     super(`Unknown entity type "${entityType}"`, line, column);
   }
 }
+
+/** An edit that can't be written into the Source, e.g. renaming to an id that is taken. */
+export class EditError extends Error {
+  readonly _tag = "EditError";
+  override readonly name = "EditError";
+}

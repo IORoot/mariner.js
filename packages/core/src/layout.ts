@@ -1,6 +1,6 @@
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { Registry } from "./entities.ts";
-import type { InfraMap, MapLink, MapNode } from "./map.ts";
+import type { InfraMap, MapHeader, MapLink, MapNode } from "./map.ts";
 import { place, type Resting } from "./place.ts";
 import { route } from "./route.ts";
 import type { Document, LinkOperator, NodeStatement, Offset, Token } from "./syntax.ts";
@@ -74,6 +74,12 @@ const restingPlaces = ({ map, nudges, shifts }: Previous): Map<string, Resting> 
 
 const textsOf = (tokens: Readonly<Record<string, Token>>) =>
   Object.fromEntries(Object.entries(tokens).map(([key, token]) => [key, token.text]));
+
+const settingsOf = ({ renderer, theme, camera }: NonNullable<Document["header"]>): MapHeader => ({
+  ...(renderer && { renderer: renderer.text }),
+  ...(theme && { theme: theme.text }),
+  ...(camera && { camera: camera.value }),
+});
 
 /**
  * Where elkjs puts each entity (a node with nothing in it), snapped to whole
@@ -155,6 +161,6 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   });
 
   const { header } = document;
-  const map: InfraMap = { version: 1, ...(header && { header: textsOf(header as Record<string, Token>) }), nodes, links };
+  const map: InfraMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
   return { map, shifts };
 };

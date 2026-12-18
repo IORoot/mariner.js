@@ -1,4 +1,6 @@
 /** What the parser produces: the Source's statements, before layout. */
+import type { Camera } from "./renderer.ts";
+
 export interface Document {
   readonly header?: Header;
   readonly nodes: readonly NodeStatement[];
@@ -9,6 +11,10 @@ export interface Document {
 export interface Header {
   readonly renderer?: Token;
   readonly theme?: Token;
+  /** `camera: panX,panY,zoom,yaw`, checked. */
+  readonly camera?: Token & { readonly value: Camera };
+  /** Where another setting would be written: after the last one, or just inside an empty header. */
+  readonly end: number;
 }
 
 export interface NodeStatement {

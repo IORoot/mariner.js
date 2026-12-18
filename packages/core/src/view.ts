@@ -48,11 +48,18 @@ const collapsedIn = (next: InfraMap, previous?: InfraMap, collapsed: readonly st
     .map((node) => node.id);
 };
 
+/** The camera in `next`'s header, if it is new or has changed since `previous`. */
+const savedSince = ({ header }: InfraMap, previous: InfraMap): Camera | undefined => {
+  const [saved, before] = [header?.camera, previous.header?.camera];
+  const keys = ["panX", "panY", "zoom", "yaw"] as const;
+  return saved && keys.some((key) => saved[key] !== before?.[key]) ? saved : undefined;
+};
+
 export const createView = ({ element, theme, map: initialMap, ...options }: ViewOptions): View => {
   let map = initialMap;
   const themeFor = typeof theme === "function" ? theme : () => theme;
   let currentTheme = themeFor(map);
-  let viewState: ViewState = { camera: DEFAULT_CAMERA, collapsed: collapsedIn(map), selection: null };
+  let viewState: ViewState = { camera: map.header?.camera ?? DEFAULT_CAMERA, collapsed: collapsedIn(map), selection: null };
   /** The Map as drawn: `map` with the collapsed containers closed. */
   let visible = collapse(map, viewState.collapsed);
   let renderer: Renderer;
@@ -93,7 +100,8 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   return {
     setMap(next) {
       currentTheme = themeFor(next);
-      viewState = { ...viewState, collapsed: collapsedIn(next, map, viewState.collapsed) };
+      const camera = savedSince(next, map) ?? viewState.camera;
+      viewState = { ...viewState, camera, collapsed: collapsedIn(next, map, viewState.collapsed) };
       map = next;
       redraw();
     },

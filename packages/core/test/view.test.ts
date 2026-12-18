@@ -96,6 +96,22 @@ test("clicking selects, empty space clears, and a selection dies with its elemen
   expect(highlighted(map, null)).toEqual({ nodes: new Set(), links: new Set() });
 });
 
+test("a saved camera is restored on load, and again only when the header changes it", async () => {
+  const source = (zoom: number) => parse(`%%{ camera: 3,-2,${zoom},90 }%%\nserver a`);
+  const renderer = fakeRenderer();
+  const view = createView({ element: {} as HTMLElement, renderer: renderer as Renderer, theme: {} as Theme, map: await source(2) });
+  expect(renderer.drawn!.camera).toEqual({ panX: 3, panY: -2, zoom: 2, yaw: 90 });
+
+  // Moving about is temporary: typing doesn't snap the view back.
+  const moved: Camera = { panX: 0, panY: 0, zoom: 1, yaw: 10 };
+  renderer.emit("camera", moved);
+  view.setMap(await source(2));
+  view.setMap(await parse("server a"));
+  expect(view.getViewState().camera).toEqual(moved);
+  view.setMap(await source(4));
+  expect(view.getViewState().camera.zoom).toBe(4);
+});
+
 test("collapsing by double-click hides a container's contents and re-attaches its links, leaving the Map alone", async () => {
   const source = (flag = "") =>
     [

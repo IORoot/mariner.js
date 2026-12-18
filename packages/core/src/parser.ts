@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { EntityRegistry, type EntityType, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
+import type { Camera } from "./renderer.ts";
 import type { Attribute, Document, Header, Icon, LinkOperator, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
@@ -244,21 +245,43 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
 };
 
 const HEADER = /^(\s*%%\{)(.*)\}%%\s*(%%.*)?$/;
-const HEADER_SETTINGS: readonly string[] = ["renderer", "theme"] satisfies (keyof Header)[];
+const HEADER_SETTINGS: readonly string[] = ["renderer", "theme", "camera"] satisfies (keyof Header)[];
+const NUMBER = /^-?\d+(\.\d+)?$/;
+
+const cameraValue = ({ text, start }: Token, fail: Fail): Camera => {
+  const parts = text.split(",").map((part) => part.trim());
+  const [panX, panY, zoom, yaw] = parts.map(Number);
+  if (parts.length !== 4 || !parts.every((part) => NUMBER.test(part)) || !(zoom! > 0)) {
+    fail('Expected "camera: panX,panY,zoom,yaw"', start);
+  }
+  return { panX: panX!, panY: panY!, zoom: zoom!, yaw: yaw! };
+};
 
 /** `%%{ key: value, ... }%%`, given what is between the braces. */
 const parseHeader = (inside: string, start: number, fail: Fail): Header => {
   const lexemes = tokenizeLine(inside, start);
-  const header: Record<string, Token> = {};
-  for (let at = 0; at < lexemes.length; at += 4) {
-    const [key, colon, value, comma] = lexemes.slice(at, at + 4);
+  const header: Record<string, Token & { value?: Camera }> = {};
+  let end = start;
+  for (let at = 0; at < lexemes.length; ) {
+    const [key, colon, first] = lexemes.slice(at, at + 3);
     if (!HEADER_SETTINGS.includes(key!.text)) fail(`Unknown header setting "${key!.text}"`, key!.start);
     if (Object.hasOwn(header, key!.text)) fail(`Duplicate header setting "${key!.text}"`, key!.start);
-    if (colon?.text !== ":" || value?.kind !== "word") fail(`Expected "${key!.text}: <name>"`, key!.end);
+    const camera = key!.text === "camera";
+    if (colon?.text !== ":" || !first || (!camera && first.kind !== "word")) {
+      fail(`Expected "${key!.text}: <${camera ? "panX,panY,zoom,yaw" : "name"}>"`, key!.end);
+    }
+    let next = at + 3;
+    // The camera's numbers hold commas: only one followed by a word, or by nothing, ends them.
+    const ends = () => lexemes[next]!.text === "," && (lexemes[next + 1]?.kind ?? "word") === "word";
+    if (camera) while (lexemes[next] && !ends()) next++;
+    end = lexemes[next - 1]!.end;
+    const value = { text: inside.slice(first!.start - start, end - start), start: first!.start, end };
+    header[key!.text] = camera ? { ...value, value: cameraValue(value, fail) } : value;
+    const comma = lexemes[next];
     if (comma && comma.text !== ",") fail(`Unexpected "${comma.text}"`, comma.start);
-    header[key!.text] = token(value!);
+    at = next + 1;
   }
-  return header;
+  return { ...(header as Omit<Header, "end">), end };
 };
 
 const parseStatements = (source: string, registry: Registry): Document => {

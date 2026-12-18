@@ -1,3 +1,5 @@
+import type { Camera } from "./renderer.ts";
+
 /**
  * The Map: the public, renderer-agnostic JSON model of a laid-out diagram.
  * These are plain types (no Effect); `schema.ts` validates against them.
@@ -18,6 +20,8 @@ export interface InfraMap {
 export interface MapHeader {
   readonly renderer?: string;
   readonly theme?: string;
+  /** The saved view. */
+  readonly camera?: Camera;
 }
 
 export interface MapNode {

@@ -17,7 +17,10 @@ export interface Camera {
 
 export interface ViewState {
   readonly camera: Camera;
-  /** Ids of collapsed containers. */
+  /**
+   * Ids of collapsed containers. The Map given to `Renderer.update` already
+   * shows them collapsed, so a renderer need not act on this.
+   */
   readonly collapsed: readonly string[];
   /** The clicked node or link; `null` when nothing is selected. */
   readonly selection: ElementRef | null;
@@ -55,6 +58,8 @@ export interface ElementRef {
 export interface RendererEvents {
   /** `null` when the empty background is clicked. */
   click: ElementRef | null;
+  /** Follows the two `click`s of a double-click. */
+  doubleClick: ElementRef | null;
   /** Fires when the hovered element changes; `null` when nothing is. */
   hover: ElementRef | null;
   /** The user moved the camera through the renderer's own controls. */

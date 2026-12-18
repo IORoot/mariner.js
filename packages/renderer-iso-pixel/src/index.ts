@@ -38,6 +38,12 @@ const faceColours = (theme: Theme, name: string): FaceColours => {
   return { top: hexOf(theme, name), front: hexOf(theme, front), side: hexOf(theme, darker(theme, front)) };
 };
 
+/** The block of a collapsed container: its platform's pattern, as thick as the block is tall. */
+const stacked = ({ colours, layers }: VoxelSkin, height: number): VoxelSkin => ({
+  colours,
+  layers: Array.from({ length: height }, () => layers[0]!),
+});
+
 /** How iso-pixel draws a Map, separate from the canvas so it can run without WebGL. */
 export const createIsoPixelDrawing = (): ThreeDrawing => {
   let outline: ReturnType<typeof createOutlinePass> | undefined;
@@ -54,8 +60,11 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
       const platforms = new Set(map.nodes.map((node) => node.parent));
       for (const node of map.nodes) {
         const found = getSkin("iso-pixel", node.type) as Skin | undefined;
-        // A platform is sized by its contents, which a fixed voxel model can't follow.
-        const skin = typeof found === "function" ? found(node.size) : platforms.has(node.id) ? undefined : found;
+        const collapsed = node.childCount !== undefined;
+        const isContainer = collapsed || platforms.has(node.id);
+        // A container is sized by its contents, which a fixed voxel model can't follow.
+        let skin = typeof found === "function" ? found(node.size) : isContainer ? undefined : found;
+        if (skin && collapsed) skin = stacked(skin, node.size.height);
         const box = skin ? undefined : boxSkin(node, theme);
         const model = skin ?? box!.model;
         const geometry = voxelGeometry(model, (key) => {
@@ -67,7 +76,7 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
         mesh.position.set(node.position.x, node.position.z, node.position.y);
         mesh.userData.ref = { kind: "node", id: node.id };
         for (const icon of node.icons ?? []) {
-          const painted = icons.mesh(node, model, icon, platforms.has(node.id), theme, redraw);
+          const painted = icons.mesh(node, model, icon, isContainer, theme, redraw);
           if (painted) mesh.add(painted);
         }
         group.add(mesh);

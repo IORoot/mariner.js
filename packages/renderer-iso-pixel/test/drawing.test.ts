@@ -71,6 +71,9 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
   const platform = { ...node("p", "region"), size: { width: 6, depth: 6, height: 1 } };
   const nested = { ...map, nodes: [platform, { ...node("a", "server"), parent: "p" }], links: [] };
   expect(extent(createIsoPixelDrawing().build(nested, pico8).children[0] as Mesh)).toEqual([5, 1, 1]);
+  // Collapsed, it is a solid block in the same pattern.
+  const block = { ...platform, size: { width: 4, depth: 4, height: 3 }, childCount: 1 };
+  expect(extent(createIsoPixelDrawing().build({ ...nested, nodes: [block] }, pico8).children[0] as Mesh)).toEqual([3, 3, 1]);
 });
 
 test("paints icons on the model's surface at a slot or face, skipping blocked URLs with a warning", () => {

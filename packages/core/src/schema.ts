@@ -16,6 +16,8 @@ const MapNode = Schema.Struct({
   icons: Schema.optionalKey(
     Schema.Array(Schema.Struct({ source: Schema.String, on: Schema.String, crisp: Schema.optionalKey(Schema.Boolean) })),
   ),
+  collapsed: Schema.optionalKey(Schema.Boolean),
+  childCount: Schema.optionalKey(Schema.Int),
 });
 
 const MapLink = Schema.Struct({

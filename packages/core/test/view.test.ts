@@ -1,13 +1,15 @@
 import { expect, test } from "vitest";
-import { createView, type Camera, type ElementRef, highlighted, parse, registerEntities, type Renderer, type Theme, type ViewState } from "../src/index.ts";
+import { createView, type Camera, type ElementRef, highlighted, type InfraMap, parse, registerEntities, type Renderer, type Theme, type ViewState } from "../src/index.ts";
 
-registerEntities({ types: { server: { size: { width: 4, depth: 4, height: 4 }, colourRoles: ["body"] } } });
+const entity = { size: { width: 4, depth: 4, height: 4 }, colourRoles: ["body"] };
+registerEntities({ types: { server: entity, region: entity, vpc: entity } });
 
 /** A renderer that only remembers what it was told. */
 const fakeRenderer = () => {
   const listeners = new Map<string, Set<(payload: never) => void>>();
   const renderer = {
     drawn: undefined as ViewState | undefined,
+    map: undefined as InfraMap | undefined,
     disposed: false,
     /** Every selection it has been told to show. */
     shown: [] as (ElementRef | null)[],
@@ -15,7 +17,8 @@ const fakeRenderer = () => {
       for (const listener of listeners.get(event) ?? []) listener(payload as never);
     },
     mount() {},
-    update(_map: unknown, viewState: ViewState) {
+    update(map: InfraMap, viewState: ViewState) {
+      renderer.map = map;
       renderer.drawn = viewState;
       renderer.shown.push(viewState.selection);
     },
@@ -89,4 +92,78 @@ test("clicking selects, empty space clears, and a selection dies with its elemen
   expect(highlighted(map, a)).toEqual({ nodes: new Set(["a", "b", "c"]), links: new Set([ab, ca]) });
   expect(highlighted(map, { kind: "link", id: ab! })).toEqual({ nodes: new Set(["a", "b"]), links: new Set([ab]) });
   expect(highlighted(map, null)).toEqual({ nodes: new Set(), links: new Set() });
+});
+
+test("collapsing by double-click hides a container's contents and re-attaches its links, leaving the Map alone", async () => {
+  const source = (flag = "") =>
+    [
+      "region r {",
+      `  vpc v ${flag} {`,
+      "    server a",
+      "    server b",
+      "  }",
+      "  server c",
+      "}",
+      "server out",
+      "a --> b",
+      "v --> a",
+      "out --> a : in",
+      "b --> c",
+      "v --> v",
+    ].join("\n");
+  const map = await parse(source("[collapsed]"));
+  const before = structuredClone(map);
+  const renderer = fakeRenderer();
+  const view = createView({ element: {} as HTMLElement, renderer: renderer as Renderer, theme: {} as Theme, map });
+  const open = (id: string) => renderer.emit("doubleClick", { kind: "node", id });
+  const drawn = () => renderer.map!.nodes.map((node) => node.id);
+  const links = () => renderer.map!.links.map(({ from, to }) => `${from}>${to}`);
+
+  // `[collapsed]` sets the starting state: a block in the middle of where the platform was.
+  expect(view.getViewState().collapsed).toEqual(["v"]);
+  expect(drawn()).toEqual(["r", "v", "c", "out"]);
+  const [platform, block] = [map.nodes[1]!, renderer.map!.nodes[1]!];
+  expect(block.childCount).toBe(2);
+  expect(block.size.width).toBeLessThanOrEqual(4);
+  expect(block.position.x).toBe(platform.position.x + Math.floor((platform.size.width - block.size.width) / 2));
+  // Links into it end on its edge, under their own ids; those inside it are gone.
+  expect(links()).toEqual(["out>v", "v>c", "v>v"]);
+  expect(renderer.map!.links[0]).toMatchObject({ id: "out>a", label: "in" });
+  const end = renderer.map!.links[0]!.path.at(-1)!;
+  const { position, size } = block;
+  expect([position.x, position.x + size.width, position.y, position.y + size.depth]).toContain(
+    end.x === position.x || end.x === position.x + size.width ? end.x : end.y,
+  );
+
+  open("v");
+  expect(view.getViewState().collapsed).toEqual([]);
+  expect(renderer.map).toEqual(map);
+
+  // At any depth; a container inside a collapsed one keeps its own state.
+  open("v");
+  open("r");
+  expect(drawn()).toEqual(["r", "out"]);
+  expect(links()).toEqual(["out>r"]);
+  renderer.emit("click", { kind: "node", id: "r" });
+  open("r");
+  expect(drawn()).toEqual(["r", "v", "c", "out"]);
+  // An entity has nothing to collapse.
+  open("c");
+  expect(view.getViewState().collapsed).toEqual(["v"]);
+
+  // A re-parse keeps what was clicked, unless the text's own flag changed.
+  open("v");
+  view.setMap(await parse(source("[collapsed]")));
+  expect(view.getViewState().collapsed).toEqual([]);
+  view.setMap(await parse(source()));
+  open("r");
+  view.setMap(await parse(source("[collapsed]")));
+  expect(view.getViewState().collapsed).toEqual(["r", "v"]);
+  // What can no longer be seen can't stay selected.
+  view.setMap(map);
+  renderer.emit("click", { kind: "node", id: "c" });
+  open("r");
+  open("r");
+  expect(view.getViewState().selection).toBeNull();
+  expect(map).toEqual(before);
 });

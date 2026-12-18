@@ -94,6 +94,7 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
 
   const boxes = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
 
+  const has = (attributes: NodeStatement["attributes"], flag: string) => attributes.some((a) => a.key.text === flag);
   return nodes.map(({ id, type, label, parent, colors, attributes, icons }) => ({
     id: id.text,
     type: type.text,
@@ -101,7 +102,8 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     ...(parent !== undefined && { parent }),
     ...(colors && { colors: textsOf(colors) }),
     ...boxes.get(id.text)!,
-    ...(icons.length && { icons: icons.map((icon) => ({ ...icon, ...(attributes.some((a) => a.key.text === "crisp") && { crisp: true }) })) }),
+    ...(icons.length && { icons: icons.map((icon) => ({ ...icon, ...(has(attributes, "crisp") && { crisp: true }) })) }),
+    ...(has(attributes, "collapsed") && { collapsed: true }),
   }));
 };
 

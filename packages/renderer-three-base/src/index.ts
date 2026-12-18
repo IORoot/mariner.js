@@ -25,6 +25,7 @@ import { showHighlight } from "./highlight.ts";
 import { createLabelOverlay } from "./labels.ts";
 import { createMeter } from "./meter.ts";
 import { createMotion } from "./motion.ts";
+import { createResolution } from "./resolution.ts";
 import { locatePoint, pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
@@ -53,6 +54,7 @@ export interface ThreeDrawing {
   /**
    * Set to draw antialiased at the device's resolution instead, but with no more
    * than this many rendered pixels per CSS px each way. `pixelSize` is ignored.
+   * While animation frames come late, fewer are drawn (see `resolution.ts`).
    */
   readonly maxPixelRatio?: number;
   /** Width of the selection outline, in rendered pixels (default 1). */
@@ -122,11 +124,18 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     for (const listener of listeners[event]) listener(payload);
   };
 
+  const resolution = createResolution();
+  /** Set while exporting, which is worth drawing in full however long it takes. */
+  let exporting = false;
+  /** The most rendered pixels per CSS px wanted of a screen with this device pixel ratio. */
+  const fullRatio = (ratio: number) => Math.min(ratio, drawing.maxPixelRatio ?? ratio);
+
   /** Device pixels per rendered pixel. */
-  const scaleFor = (ratio: number) =>
-    drawing.maxPixelRatio === undefined
-      ? Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio))
-      : Math.max(1, ratio / drawing.maxPixelRatio);
+  const scaleFor = (ratio: number) => {
+    if (drawing.maxPixelRatio === undefined) return Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio));
+    const full = fullRatio(ratio);
+    return Math.max(1, ratio / (exporting ? full : resolution.ratio(full)));
+  };
 
   let unitsPerPixel = 1;
   /** Draws the scene as it stands, on a canvas already sized. */
@@ -138,6 +147,13 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   const clock = createClock(() => {
     const host = gl?.domElement.parentElement;
     if (!host?.clientWidth || !host.clientHeight || !theme) return;
+    if (drawing.maxPixelRatio !== undefined) {
+      const full = fullRatio(window.devicePixelRatio);
+      const before = resolution.ratio(full);
+      resolution.frame(performance.now(), full);
+      // A new size clears the canvas and needs shadows and labels redrawn: draw everything.
+      if (resolution.ratio(full) !== before) return void draw();
+    }
     // Only the models move, so the canvas and the labels are left as they are.
     meter?.begin();
     paint(true);
@@ -422,7 +438,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     async exportPng() {
       await Promise.all([labels?.ready, drawing.settled?.()]);
       // Drawn and copied in one task: the WebGL canvas is cleared once it reaches the screen.
+      exporting = true;
       const scale = draw();
+      exporting = false;
       if (!gl || !labels || !scale) throw new Error("exportPng: the renderer has nothing on screen");
       return exportPng(gl.domElement, scale, labels);
     },

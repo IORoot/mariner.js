@@ -1,11 +1,12 @@
 /** The `iso-pixel` renderer: voxel models, palette colours, big outlined pixels, and cables. */
-import type { MapNode, Renderer, Theme } from "@infrastructuremap/core";
+import { getSkin, type MapNode, type Renderer, type Theme } from "@infrastructuremap/core";
 import { createThreeRenderer, type ThreeDrawing } from "@infrastructuremap/renderer-three-base";
 import { Group, Mesh, MeshBasicMaterial } from "three";
 import { cable } from "./cables.ts";
 import { createOutlinePass } from "./outline.ts";
 import { type FaceColours, voxelGeometry, type VoxelSkin } from "./voxels.ts";
 
+export { voxSkin } from "./vox.ts";
 export type { VoxelSkin } from "./voxels.ts";
 
 /** CSS px per rendered pixel: the internal resolution is the view's size divided by this. */
@@ -52,7 +53,7 @@ export const pico8: Theme = {
   },
 };
 
-/** Palette name for each colour role a skin can use. */
+/** Palette name for each colour role a skin can use; any other role is drawn as `body`. */
 const ROLES: Readonly<Record<string, string>> = { body: "grey", accent: "dark-grey", light: "green" };
 
 /** Box colours for entity types without a skin. */
@@ -73,13 +74,8 @@ const faceColours = ({ palette, shades }: Theme, name: string): FaceColours => {
   return { top: colour(name), front: colour(darker(name)), side: colour(darker(darker(name))) };
 };
 
-export interface IsoPixelOptions {
-  /** Voxel skins by entity type name. A type without one is drawn as a box. */
-  readonly skins?: Readonly<Record<string, VoxelSkin>>;
-}
-
 /** How iso-pixel draws a Map, separate from the canvas so it can run without WebGL. */
-export const createIsoPixelDrawing = ({ skins = {} }: IsoPixelOptions = {}): ThreeDrawing => {
+export const createIsoPixelDrawing = (): ThreeDrawing => {
   let outline: ReturnType<typeof createOutlinePass> | undefined;
 
   return {
@@ -87,13 +83,15 @@ export const createIsoPixelDrawing = ({ skins = {} }: IsoPixelOptions = {}): Thr
 
     build(map, theme) {
       const group = new Group();
+      const platforms = new Set(map.nodes.map((node) => node.parent));
       for (const node of map.nodes) {
-        const skin = Object.hasOwn(skins, node.type) ? skins[node.type]! : undefined;
+        // A platform is sized by its contents, which a fixed voxel model can't follow.
+        const skin = platforms.has(node.id) ? undefined : (getSkin("iso-pixel", node.type) as VoxelSkin | undefined);
         // A skin names colour roles; the box names a palette colour directly.
         const model = skin ?? boxSkin(node);
         const geometry = voxelGeometry(model, (key) => {
           const name = model.colours[key]!;
-          return faceColours(theme, skin ? ROLES[name]! : name);
+          return faceColours(theme, skin ? (ROLES[name] ?? ROLES.body!) : name);
         });
         const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true }));
         mesh.position.set(node.position.x, node.position.z, node.position.y);
@@ -116,5 +114,4 @@ export const createIsoPixelDrawing = ({ skins = {} }: IsoPixelOptions = {}): Thr
   };
 };
 
-export const createIsoPixelRenderer = (options?: IsoPixelOptions): Renderer =>
-  createThreeRenderer(createIsoPixelDrawing(options));
+export const createIsoPixelRenderer = (): Renderer => createThreeRenderer(createIsoPixelDrawing());

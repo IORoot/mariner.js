@@ -4,6 +4,7 @@
  * Containers are platforms, not obstacles: a cable lies on whatever is under it
  * and climbs or drops where it crosses a platform's edge.
  */
+import type { Anchor, Side } from "./entities.ts";
 import type { MapNode, Position } from "./map.ts";
 
 /** How far outside the outermost nodes a cable may run. */
@@ -28,20 +29,30 @@ interface End {
   readonly lead: 0 | 1;
 }
 
+/** The STEPS index pointing away from each side. */
+const OUTWARDS: Record<Side, number> = { right: 0, front: 1, left: 2, back: 3 };
+
+/** Anchors for a node whose type names none, and for every platform: the middle of each side. */
+const middles = ({ width, depth }: MapNode["size"]): Anchor[] => [
+  { side: "right", offset: Math.floor(depth / 2) },
+  { side: "front", offset: Math.floor(width / 2) },
+  { side: "left", offset: Math.floor(depth / 2) },
+  { side: "back", offset: Math.floor(width / 2) },
+];
+
 /**
- * The middle of each side. A cable leaves outwards, except when it joins a
+ * Where a cable may meet the node. It leaves outwards, except when it joins a
  * container to something inside it: then it heads inwards, over the platform,
  * starting on the edge itself (a child may be only one unit in).
  */
-const ends = ({ position: { x, y }, size: { width, depth } }: MapNode, inward: boolean): End[] => {
-  const [midX, midY] = [x + Math.floor(width / 2), y + Math.floor(depth / 2)];
+const ends = ({ position: { x, y }, size }: MapNode, anchors: readonly Anchor[], inward: boolean): End[] => {
   const [turn, lead] = inward ? ([2, 0] as const) : ([0, 1] as const);
-  return [
-    { x: x + width, y: midY, out: 0 },
-    { x: midX, y: y + depth, out: 1 },
-    { x, y: midY, out: 2 },
-    { x: midX, y, out: 3 },
-  ].map((end) => ({ ...end, out: end.out ^ turn, lead }));
+  return anchors.map(({ side, offset }) => ({
+    x: side === "right" ? x + size.width : side === "left" ? x : x + offset,
+    y: side === "front" ? y + size.depth : side === "back" ? y : y + offset,
+    out: OUTWARDS[side] ^ turn,
+    lead,
+  }));
 };
 
 const beyond = ({ x, y, out, lead }: End) => [x + STEPS[out]![0] * lead, y + STEPS[out]![1] * lead] as const;
@@ -127,6 +138,7 @@ const drape = (points: readonly Point[], platforms: readonly MapNode[]): Positio
 export const route = (
   nodes: readonly MapNode[],
   links: readonly { readonly from: string; readonly to: string }[],
+  anchorsOf: (type: string) => readonly Anchor[] | undefined,
 ): Position[][] => {
   if (links.length === 0) return [];
 
@@ -139,6 +151,11 @@ export const route = (
 
   const parents = new Set(nodes.map((node) => node.parent));
   const containers = nodes.filter((node) => parents.has(node.id));
+  // A platform is sized by its contents, so its type's anchors don't apply.
+  const anchors = (node: MapNode) => {
+    const own = parents.has(node.id) ? undefined : anchorsOf(node.type);
+    return own?.length ? own : middles(node.size);
+  };
   const isInside = (id: string, container: string) => {
     for (let at = byId.get(id)!.parent; at !== undefined; at = byId.get(at)!.parent) if (at === container) return true;
     return false;
@@ -171,10 +188,10 @@ export const route = (
   return links.map(({ from, to }) => {
     const [source, target] = [byId.get(from)!, byId.get(to)!];
     // A self link leaves by one side and comes back by another.
-    const sourceEnds = ends(source, isInside(to, from));
-    const targetEnds = ends(target, isInside(from, to));
+    const sourceEnds = ends(source, anchors(source), isInside(to, from));
+    const targetEnds = ends(target, anchors(target), isInside(from, to));
     const starts = from === to ? [sourceEnds[0]!] : sourceEnds;
-    const goals = from === to ? [targetEnds[1]!] : targetEnds;
+    const goals = from === to ? [targetEnds[1] ?? targetEnds[0]!] : targetEnds;
     const goalAt = new Map(goals.map((end) => [cellAt(...beyond(end)), end]));
 
     // A container this link meets from outside is solid to it, and no platform to climb.

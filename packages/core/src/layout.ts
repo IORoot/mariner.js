@@ -1,9 +1,8 @@
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
-import type { InfraMap, MapLink, MapNode, Size } from "./map.ts";
+import type { Registry } from "./entities.ts";
+import type { InfraMap, MapLink, MapNode } from "./map.ts";
 import { route } from "./route.ts";
 import type { Document, LinkOperator, NodeStatement } from "./syntax.ts";
-
-const FOOTPRINT: Size = { width: 4, depth: 4, height: 3 };
 
 /** A container's platform is this thick, and reaches this far beyond its children. */
 const PLATFORM = { height: 1, padding: 1 };
@@ -57,7 +56,9 @@ const platform = (children: readonly Box[], z: number): Box => {
  * Where elkjs puts each entity (a node with nothing in it), snapped to whole
  * units. Containers are then sized from their contents rather than taken from elk.
  */
-const place = async ({ nodes, links }: Document): Promise<MapNode[]> => {
+const place = async ({ nodes, links }: Document, registry: Registry): Promise<MapNode[]> => {
+  // The parser has already rejected types that aren't registered.
+  const sizeOf = new Map(nodes.map(({ id, type }) => [id.text, registry.type(type.text)!.size]));
   const childrenOf = new Map<string | undefined, NodeStatement[]>();
   for (const node of nodes) childrenOf.set(node.parent, [...(childrenOf.get(node.parent) ?? []), node]);
 
@@ -65,7 +66,7 @@ const place = async ({ nodes, links }: Document): Promise<MapNode[]> => {
     const children = childrenOf.get(id.text);
     return children
       ? { id: id.text, layoutOptions: CONTAINER_OPTIONS, children: children.map(elkNode) }
-      : { id: id.text, width: FOOTPRINT.width, height: FOOTPRINT.depth };
+      : { id: id.text, width: sizeOf.get(id.text)!.width, height: sizeOf.get(id.text)!.depth };
   };
   const graph = await new ELK().layout({
     id: "root",
@@ -97,7 +98,7 @@ const place = async ({ nodes, links }: Document): Promise<MapNode[]> => {
       id.text,
       children
         ? platform(children.map((child) => boxes.get(child.id.text)!), z)
-        : { position: { ...corners.get(id.text)!, z }, size: FOOTPRINT },
+        : { position: { ...corners.get(id.text)!, z }, size: sizeOf.get(id.text)! },
     );
   }
 
@@ -111,11 +112,15 @@ const place = async ({ nodes, links }: Document): Promise<MapNode[]> => {
 };
 
 /** Places the nodes, then routes the links between them. */
-export const layout = async (document: Document): Promise<InfraMap> => {
-  const nodes = await place(document);
+export const layout = async (document: Document, registry: Registry): Promise<InfraMap> => {
+  const nodes = await place(document, registry);
 
   // elk's own edge routes don't survive snapping (or later manual placement), so ours replace them.
-  const paths = route(nodes, document.links.map(({ from, to }) => ({ from: from.text, to: to.text })));
+  const paths = route(
+    nodes,
+    document.links.map(({ from, to }) => ({ from: from.text, to: to.text })),
+    (type) => registry.type(type)?.anchors,
+  );
   const seen = new Map<string, number>();
   const links = document.links.map(({ from, operator, to, label, color }, index): MapLink => {
     const pair = `${from.text}>${to.text}`;

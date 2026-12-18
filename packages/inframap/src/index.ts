@@ -1,10 +1,22 @@
 /** The public bundle. Plain TypeScript and Promises. */
-import { createView, parse, type Renderer, type View } from "@infrastructuremap/core";
-import { isoPixelSkins } from "@infrastructuremap/entities-basic";
+import { createView, parse, registerEntities, type Renderer, type View } from "@infrastructuremap/core";
+import { basicEntities } from "@infrastructuremap/entities-basic";
 import { createIsoPixelRenderer, pico8 } from "@infrastructuremap/renderer-iso-pixel";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
 
-export { type InfraMap, parse, ParseError, type View } from "@infrastructuremap/core";
+export {
+  type EntityPack,
+  type EntityType,
+  type InfraMap,
+  parse,
+  ParseError,
+  registerEntities,
+  UnknownEntityError,
+  type View,
+} from "@infrastructuremap/core";
+export { type VoxelSkin, voxSkin } from "@infrastructuremap/renderer-iso-pixel";
+
+registerEntities(basicEntities);
 
 /**
  * Draws Source into `element`, which needs a size. Never rejects: if the diagram
@@ -16,7 +28,7 @@ export const render = async (source: string, element: HTMLElement): Promise<View
   try {
     const map = await parse(source);
     removeErrorBox(element);
-    renderer = createIsoPixelRenderer({ skins: isoPixelSkins });
+    renderer = createIsoPixelRenderer();
     return createView({ element, renderer, theme: pico8, map });
   } catch (error) {
     try {

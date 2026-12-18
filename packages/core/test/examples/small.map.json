@@ -27,7 +27,7 @@
       "label": "Web",
       "parent": "main",
       "position": { "x": 18, "y": 6, "z": 2 },
-      "size": { "width": 4, "depth": 4, "height": 3 }
+      "size": { "width": 4, "depth": 4, "height": 6 }
     },
     {
       "id": "data",
@@ -57,7 +57,7 @@
       "label": "API",
       "parent": "main",
       "position": { "x": 30, "y": 6, "z": 2 },
-      "size": { "width": 4, "depth": 4, "height": 3 }
+      "size": { "width": 4, "depth": 4, "height": 6 }
     }
   ],
   "links": [

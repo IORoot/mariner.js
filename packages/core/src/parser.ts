@@ -1,5 +1,6 @@
 import { Effect } from "effect";
-import { ParseError } from "./errors.ts";
+import { EntityRegistry, type Registry } from "./entities.ts";
+import { ParseError, UnknownEntityError } from "./errors.ts";
 import type { Document, LinkOperator, LinkStatement, NodeStatement, Token } from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
@@ -81,7 +82,7 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
   };
 };
 
-const parseStatements = (source: string): Document => {
+const parseStatements = (source: string, registry: Registry): Document => {
   const nodes: NodeStatement[] = [];
   const links: LinkStatement[] = [];
   const ids = new Set<string>();
@@ -110,6 +111,7 @@ const parseStatements = (source: string): Document => {
       if (type.kind !== "word") fail("Expected an entity type", type.start);
       if (!id || id.kind !== "word") fail(`Expected an id after "${type.text}"`, id?.start ?? type.end);
       else {
+        if (!registry.type(type.text)) throw new UnknownEntityError(type.text, index + 1, type.start - start + 1);
         if (ids.has(id.text)) fail(`Duplicate id "${id.text}"`, id.start);
         ids.add(id.text);
 
@@ -140,10 +142,11 @@ const parseStatements = (source: string): Document => {
 };
 
 export const parseDocument = (source: string): Effect.Effect<Document, ParseError> =>
-  Effect.suspend(() => {
+  Effect.gen(function* () {
+    const registry = yield* EntityRegistry;
     try {
-      return Effect.succeed(parseStatements(source));
+      return parseStatements(source, registry);
     } catch (error) {
-      return error instanceof ParseError ? Effect.fail(error) : Effect.die(error);
+      return yield* error instanceof ParseError ? Effect.fail(error) : Effect.die(error);
     }
   });

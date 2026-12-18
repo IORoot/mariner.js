@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editSource, parse, registerEntities } from "../src/index.ts";
+import { type Edit, editSource, parse, registerEntities } from "../src/index.ts";
 
 const entity = { size: { width: 4, depth: 4, height: 3 }, colourRoles: ["body"] };
 registerEntities({ types: Object.fromEntries(["server", "database", "cache", "queue", "vpc"].map((name) => [name, entity])) });
@@ -63,5 +63,90 @@ server c [below: a, gap: 3, color: red]
       // Parsing the same text again moves nothing.
       expect((await parse(source, { previous: before })).nodes).toEqual(before.nodes);
     }
+  });
+});
+
+/** Makes `edit` to the laid-out `source`; gives back the new text. */
+const edited = async (source: string, edit: Edit) => editSource(source, await parse(source), edit);
+
+describe("adding", () => {
+  it("inserts a statement in the right container, with an unused id", async () => {
+    const source = `vpc v {
+    server server1   %% first
+}
+
+server1 --> v
+`;
+    const add = (parent?: string) => edited(source, { type: "add", entity: "server", ...(parent && { parent }) });
+
+    expect(await add()).toBe(source.replace("}\n", "}\nserver server2\n"));
+    expect(await add("v")).toBe(source.replace("first\n", "first\n    server server2\n"));
+    // A leaf gets braces, ahead of its comment.
+    expect(await add("server1")).toBe(source.replace("server server1   %% first", "server server1 {   %% first\n      server server2\n    }"));
+    expect(await edited("", { type: "add", entity: "cache", at: { x: -2, y: 3 } })).toBe("cache cache1 [at: -2,3]\n");
+    expect(await edited("cache c", { type: "add", entity: "cache" })).toBe("cache c\ncache cache1");
+  });
+
+  it("writes `at` so that the node lands where it was dropped", async () => {
+    const source = "vpc v {\n  server a [at: 1,1]\n}\nserver b [at: 20,0]\n";
+    const before = await parse(source);
+    for (const parent of ["v", "b"]) {
+      const { x, y } = before.nodes.find((n) => n.id === parent)!.position;
+      const at = { x: x + 8, y: y + 2 };
+      const after = await parse(editSource(source, before, { type: "add", entity: "cache", parent, at }), { previous: before });
+      expect(after.nodes.find((n) => n.id === "cache1")).toMatchObject({ parent, position: at });
+    }
+  });
+});
+
+describe("linking", () => {
+  it("writes a link of the chosen type after the others", async () => {
+    const source = "server a\nserver b\n\na --> b : x  %% first\n\n%% end\n";
+    expect(await edited(source, { type: "link", from: "b", to: "a", operator: "-.->" })).toBe(
+      source.replace("%% first\n", "%% first\nb -.-> a\n"),
+    );
+    expect(await edited("server a\nserver b", { type: "link", from: "a", to: "b", operator: "==>" })).toBe(
+      "server a\nserver b\na ==> b",
+    );
+  });
+});
+
+describe("deleting", () => {
+  const source = `%% the estate
+vpc v {
+  server a [at: 0,0]   %% going
+  server b [right-of: a, color: red]
+  cache c [below: b]
+}
+database db
+
+a --> b
+b --> db : 1
+b --> db : 2   %% second
+db --> c
+`;
+
+  it("removes a node with its links, pinning what was placed beside it", async () => {
+    const next = await edited(source, { type: "delete", kind: "node", id: "a" });
+    const { position } = (await parse(source)).nodes.find((n) => n.id === "b")!;
+    expect(position).toMatchObject({ x: expect.any(Number) });
+    expect(next).toBe(
+      source
+        .replace("  server a [at: 0,0]   %% going\n", "")
+        .replace("right-of: a", "at: 6,0")
+        .replace("a --> b\n", ""),
+    );
+  });
+
+  it("removes a container with its contents, keeping unrelated links written inside it", async () => {
+    const nested = "server x\nserver y\nvpc v {\n  server a\n  x --> y\n  a --> x\n}\ny --> a\n";
+    expect(await edited(nested, { type: "delete", kind: "node", id: "v" })).toBe("server x\nserver y\nx --> y\n");
+    expect(await edited(source, { type: "delete", kind: "node", id: "v" })).toBe("%% the estate\ndatabase db\n\n");
+  });
+
+  it("removes just the chosen link", async () => {
+    expect(await edited(source, { type: "delete", kind: "link", id: "b>db#2" })).toBe(
+      source.replace("b --> db : 2   %% second\n", ""),
+    );
   });
 });

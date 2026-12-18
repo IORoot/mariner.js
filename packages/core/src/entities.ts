@@ -100,5 +100,8 @@ export const registerEntities = (pack: EntityPack): void => {
 /** The registered entity type of this name, if any. */
 export const getEntityType = (name: string): EntityType | undefined => registry.type(name);
 
+/** Every registered type's name, in the order they arrived. */
+export const entityTypeNames = (): string[] => [...types.keys()];
+
 /** The renderer's skin for an entity type, if any pack gave one. */
 export const getSkin = (renderer: string, type: string): unknown => registry.skin(renderer, type);

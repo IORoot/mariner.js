@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Parse errors carry the line, column and a readable message, and are returned as typed errors
 - [x] The playground underlines the error and keeps the last working render on screen

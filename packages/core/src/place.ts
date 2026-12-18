@@ -1,7 +1,8 @@
 /**
  * Manual placement: lays the hand-written overrides over elk's automatic
  * positions, one container at a time from the deepest up, so that each
- * container's size is known before it is placed itself.
+ * container's size is known before it is placed itself. Given where nodes were
+ * last time, they stay there and only new ones take automatic layout's word.
  */
 import type { MapNode, Position, Size } from "./map.ts";
 import type { NodeStatement, Offset, Placement } from "./syntax.ts";
@@ -55,9 +56,19 @@ interface Child {
   readonly id: string;
   readonly placement: Placement;
   readonly size: Size;
-  /** Where automatic layout put it, from the parent's corner. */
+  /** Where automatic layout put it, or where it was last time, from the parent's corner. */
   readonly auto: Offset;
+  /** When to settle it if `auto` is in the way of others: lower goes first, so moves less. */
+  readonly rank: number;
 }
+
+/** Where a node was in the previous layout, before any nudge, from its parent's corner. */
+export interface Resting extends Offset {
+  readonly parent?: string;
+}
+
+/** Nodes that were already there hold their ground, containers (which may have grown) first. */
+const RANK = { keptContainer: 0, keptEntity: 1, new: 2 };
 
 /**
  * Final positions of one container's children, from its corner. `at` and sides
@@ -97,7 +108,7 @@ const arrange = (children: readonly Child[], least: number): Map<string, Rect> =
     if (target && !target.placement.beside) settle(target.id);
   }
   for (const { id, placement } of children) if (placement.beside) settle(id);
-  for (const { id } of children) settle(id);
+  for (const { id } of [...children].sort((a, b) => a.rank - b.rank)) settle(id);
   return rects;
 };
 
@@ -117,12 +128,14 @@ const autoCorner = (corners: readonly Offset[]): Offset => ({
 
 /**
  * Turns automatic positions (`corners`, in diagram coordinates, of every
- * entity) into final boxes. `footprint` is an entity's size.
+ * entity) into final boxes. `footprint` is an entity's size. A node found in
+ * `previous` (in the same container) starts from there instead.
  */
 export const place = (
   nodes: readonly NodeStatement[],
   corners: ReadonlyMap<string, Offset>,
   footprint: Size,
+  previous?: ReadonlyMap<string, Resting>,
 ): Map<string, Pick<MapNode, "position" | "size">> => {
   const childrenOf = new Map<string | undefined, NodeStatement[]>();
   for (const node of nodes) childrenOf.set(node.parent, [...(childrenOf.get(node.parent) ?? []), node]);
@@ -140,20 +153,43 @@ export const place = (
   const contents = new Map<string, Contents>();
 
   /** Arranges a container's children (the diagram's, for `undefined`). */
-  const fill = (id: string | undefined) => {
+  const fill = (id: string | undefined): Contents => {
     const origin = id === undefined ? { x: 0, y: 0 } : auto(id);
-    const children = (childrenOf.get(id) ?? []).map(({ id: { text }, placement }): Child => {
+    const drafts = (childrenOf.get(id) ?? []).map(({ id: { text }, parent, placement }) => {
       const inner = childrenOf.has(text) ? fill(text) : undefined;
       const corner = auto(text);
+      const was = previous?.get(text);
       return {
         id: text,
         placement,
-        size: inner?.size ?? footprint,
-        auto: { x: corner.x - origin.x + (inner?.shift.x ?? 0), y: corner.y - origin.y + (inner?.shift.y ?? 0) },
+        inner,
+        fresh: { x: corner.x - origin.x, y: corner.y - origin.y },
+        was: was && was.parent === parent ? was : undefined,
       };
     });
+    const kept = drafts.filter((draft) => draft.was);
     // Positions inside a container start at its padding; the diagram has no edge.
-    const rects = arrange(children, id === undefined ? -Infinity : PLATFORM.padding);
+    const least = id === undefined ? -Infinity : PLATFORM.padding;
+    const children = drafts.map(({ id: child, placement, inner, fresh, was }, index): Child => {
+      let spot: Offset = was ?? fresh;
+      // A new node goes where automatic layout had it relative to a node that
+      // was already there: the nearest one before it in the Source, if any.
+      // Inside a container it stays right of and below the corner, so that the
+      // platform grows away from it and the children already there don't shift.
+      const anchor = drafts.slice(0, index).findLast((draft) => draft.was) ?? kept[0];
+      if (!was && anchor) {
+        const beside = (axis: "x" | "y") => Math.max(least, anchor.was![axis] + fresh[axis] - anchor.fresh[axis]);
+        spot = { x: beside("x"), y: beside("y") };
+      }
+      return {
+        id: child,
+        placement,
+        size: inner?.size ?? footprint,
+        auto: { x: spot.x + (inner?.shift.x ?? 0), y: spot.y + (inner?.shift.y ?? 0) },
+        rank: !was ? RANK.new : inner ? RANK.keptContainer : RANK.keptEntity,
+      };
+    });
+    const rects = arrange(children, least);
     if (id === undefined) {
       const none = { x: 0, y: 0 };
       contents.set("", { size: footprint, shift: none, rects });

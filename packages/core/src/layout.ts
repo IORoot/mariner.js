@@ -1,8 +1,8 @@
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { InfraMap, MapLink, MapNode, Size } from "./map.ts";
-import { place } from "./place.ts";
+import { place, type Resting } from "./place.ts";
 import { route } from "./route.ts";
-import type { Document, LinkOperator, NodeStatement } from "./syntax.ts";
+import type { Document, LinkOperator, NodeStatement, Offset } from "./syntax.ts";
 
 const FOOTPRINT: Size = { width: 4, depth: 4, height: 3 };
 
@@ -35,12 +35,30 @@ const FLAT_OPTIONS = { ...OPTIONS, "elk.layered.considerModelOrder.strategy": "N
 /** elk doesn't hand spacing down to a container's contents, so each one gets it all again. */
 const CONTAINER_OPTIONS = { ...OPTIONS, "elk.padding": "[top=1,left=1,bottom=1,right=1]" };
 
+/** The layout to stay close to: its Map, and the nudges that Map includes. */
+export interface Previous {
+  readonly map: InfraMap;
+  readonly nudges: ReadonlyMap<string, Offset>;
+}
+
+const restingPlaces = ({ map, nudges }: Previous): Map<string, Resting> => {
+  const positions = new Map(map.nodes.map((node) => [node.id, node.position]));
+  return new Map(
+    map.nodes.map(({ id, parent, position }) => {
+      const origin = parent === undefined ? { x: 0, y: 0 } : positions.get(parent)!;
+      const nudge = nudges.get(id) ?? { x: 0, y: 0 };
+      const spot = { x: position.x - origin.x - nudge.x, y: position.y - origin.y - nudge.y };
+      return [id, { ...spot, ...(parent !== undefined && { parent }) }];
+    }),
+  );
+};
+
 /**
  * Where elkjs puts each entity (a node with nothing in it), snapped to whole
  * units, then moved as the Source says. Containers are sized from their contents
  * rather than taken from elk.
  */
-const placeNodes = async ({ nodes, links }: Document): Promise<MapNode[]> => {
+const placeNodes = async ({ nodes, links }: Document, previous?: Previous): Promise<MapNode[]> => {
   const childrenOf = new Map<string | undefined, NodeStatement[]>();
   for (const node of nodes) childrenOf.set(node.parent, [...(childrenOf.get(node.parent) ?? []), node]);
 
@@ -70,7 +88,7 @@ const placeNodes = async ({ nodes, links }: Document): Promise<MapNode[]> => {
   };
   visit(graph, 0, 0);
 
-  const boxes = place(nodes, corners, FOOTPRINT);
+  const boxes = place(nodes, corners, FOOTPRINT, previous && restingPlaces(previous));
 
   return nodes.map(({ id, type, label, parent }) => ({
     id: id.text,
@@ -82,8 +100,8 @@ const placeNodes = async ({ nodes, links }: Document): Promise<MapNode[]> => {
 };
 
 /** Places the nodes, then routes the links between them. */
-export const layout = async (document: Document): Promise<InfraMap> => {
-  const nodes = await placeNodes(document);
+export const layout = async (document: Document, previous?: Previous): Promise<InfraMap> => {
+  const nodes = await placeNodes(document, previous);
 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(nodes, document.links.map(({ from, to }) => ({ from: from.text, to: to.text })));

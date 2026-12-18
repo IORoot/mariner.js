@@ -5,15 +5,16 @@
 import { Effect } from "effect";
 import { unshifted } from "./layout.ts";
 import type { InfraMap } from "./map.ts";
-import { memoryOf } from "./parse.ts";
+import { memoryOf, remember } from "./parse.ts";
 import { DEFAULT_GAP, parseDocument } from "./parser.ts";
+import { type PropertyEdit, propertyChanges } from "./properties.ts";
 import type { NodeMove } from "./renderer.ts";
 import type { Attribute, NodeStatement, Offset, Placement, Side } from "./syntax.ts";
 
-export type Edit = { readonly type: "move" } & NodeMove;
+export type Edit = ({ readonly type: "move" } & NodeMove) | PropertyEdit;
 
 /** Replaces `start` to `end` of the Source with `text`. */
-interface Change {
+export interface Change {
   readonly start: number;
   readonly end: number;
   readonly text: string;
@@ -81,7 +82,7 @@ const SIDES: Record<Side, { readonly axis: "x" | "y"; readonly sign: 1 | -1 }> =
  * the rest. `undefined` if the node no longer is where the side says: past its
  * anchor, out of line with it, or clearly away.
  */
-const follow = (map: InfraMap, node: NodeStatement, { dx, dy }: Edit): Change[] | undefined => {
+const follow = (map: InfraMap, node: NodeStatement, { dx, dy }: NodeMove): Change[] | undefined => {
   const { side, target, gap } = node.placement.beside!;
   const { axis, sign } = SIDES[side];
   const cross = axis === "x" ? "y" : "x";
@@ -115,7 +116,7 @@ const follow = (map: InfraMap, node: NodeStatement, { dx, dy }: Edit): Change[] 
   return changes;
 };
 
-const move = (map: InfraMap, node: NodeStatement, edit: Edit): Change[] => {
+const move = (map: InfraMap, node: NodeStatement, edit: NodeMove): Change[] => {
   const { dx, dy } = edit;
   const { at, beside }: Placement = node.placement;
   // `at` can't be negative inside a container.
@@ -137,12 +138,42 @@ const move = (map: InfraMap, node: NodeStatement, edit: Edit): Change[] => {
 
 /**
  * The Source with `edit` made to it. `map` is the Map on screen, laid out from
- * this `source`; the edit is in its terms. Throws a `ParseError` if the Source
- * doesn't parse, and returns it unchanged if there is nothing to do.
+ * this `source`; the edit is in its terms. Returns the Source unchanged if there
+ * is nothing to do. Throws a `ParseError` if the Source doesn't parse, or if the
+ * edited one wouldn't, and an `EditError` for an edit that can't be made.
  */
 export const editSource = (source: string, map: InfraMap, edit: Edit): string => {
-  const { nodes } = Effect.runSync(parseDocument(source));
-  const node = nodes.find(({ id }) => id.text === edit.id);
-  if (!node || (edit.dx === 0 && edit.dy === 0)) return source;
-  return apply(source, move(map, node, edit));
+  const document = Effect.runSync(parseDocument(source));
+  const node = document.nodes.find(({ id }) => id.text === edit.id);
+  if (!node) return source;
+  if (edit.type === "move") {
+    if (edit.dx === 0 && edit.dy === 0) return source;
+    return apply(source, move(map, node, edit));
+  }
+  const next = apply(source, propertyChanges(source, document, node, edit));
+  // E.g. an icon slot or colour role the type doesn't have.
+  Effect.runSync(parseDocument(next));
+  return next;
+};
+
+/**
+ * What to give `parse` as `previous` for the text `edit` made: `map`, but with a
+ * renamed node under its new id, so that it stays where it was.
+ */
+export const previousFor = (map: InfraMap, edit: Edit): InfraMap => {
+  if (edit.type !== "rename") return map;
+  const renamed = (id: string) => (id === edit.id ? edit.to : id);
+  const next: InfraMap = {
+    ...map,
+    nodes: map.nodes.map((node) => ({
+      ...node,
+      id: renamed(node.id),
+      ...(node.parent !== undefined && { parent: renamed(node.parent) }),
+    })),
+    links: map.links.map((link) => ({ ...link, from: renamed(link.from), to: renamed(link.to) })),
+  };
+  const { nudges, shifts } = memoryOf(map);
+  const rekey = <T>(entries: ReadonlyMap<string, T>) => new Map([...entries].map(([id, value]) => [renamed(id), value]));
+  remember(next, { nudges: rekey(nudges), shifts: rekey(shifts) });
+  return next;
 };

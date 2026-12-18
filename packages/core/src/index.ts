@@ -9,8 +9,8 @@ export {
   registerEntities,
   type Side,
 } from "./entities.ts";
-export { type Edit, editSource } from "./edit.ts";
-export { ParseError, UnknownEntityError } from "./errors.ts";
+export { type Edit, editSource, previousFor } from "./edit.ts";
+export { EditError, ParseError, UnknownEntityError } from "./errors.ts";
 export { highlighted, type Highlight } from "./highlight.ts";
 export { registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";
 export type { InfraMap, MapHeader, MapIcon, MapLink, MapNode, Position, Size } from "./map.ts";

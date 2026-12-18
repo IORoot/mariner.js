@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { editSource, parse, registerEntities } from "../src/index.ts";
+import { type Edit, editSource, parse, previousFor, registerEntities } from "../src/index.ts";
 
-const entity = { size: { width: 4, depth: 4, height: 3 }, colourRoles: ["body"] };
+const entity = { size: { width: 4, depth: 4, height: 3 }, colourRoles: ["body", "light"] };
 registerEntities({ types: Object.fromEntries(["server", "database", "cache", "queue", "vpc"].map((name) => [name, entity])) });
 
 /** Drags a node in the laid-out `source`; gives back the new text. */
@@ -63,5 +63,100 @@ server c [below: a, gap: 3, color: red]
       // Parsing the same text again moves nothing.
       expect((await parse(source, { previous: before })).nodes).toEqual(before.nodes);
     }
+  });
+});
+
+describe("editing properties", () => {
+  /** Makes the edits to node `a` in turn, parsing afresh before each. */
+  const after = async (source: string, ...edits: Record<string, unknown>[]) => {
+    for (const edit of edits) source = editSource(source, await parse(source), { id: "a", ...edit } as Edit);
+    return source;
+  };
+  const read = async (source: string) => (await parse(source)).nodes[0]!;
+
+  it("writes the label", async () => {
+    const source = "server a [color: red]  %% main\n";
+    const labelled = await after(source, { type: "label", label: "Web, front" });
+    expect(labelled).toBe('server a "Web, front" [color: red]  %% main\n');
+    expect((await read(labelled)).label).toBe("Web, front");
+    expect(await after(labelled, { type: "label", label: "API" })).toBe(labelled.replace("Web, front", "API"));
+    expect(await after(labelled, { type: "label", label: "" })).toBe(source);
+    await expect(after(source, { type: "label", label: 'say "hi"' })).rejects.toThrow("quotes");
+  });
+
+  it("writes a colour for each role", async () => {
+    const source = 'server a "A" [at: 1,2]  %% main\n';
+    const color = (role: string, color: string) => ({ type: "color", role, color });
+    const coloured = await after(source, color("body", "#f00"), color("light", "green"));
+    expect(coloured).toBe(source.replace("at: 1,2", "at: 1,2, color.body: #f00, color.light: green"));
+    expect((await read(coloured)).colors).toEqual({ body: "#f00", light: "green" });
+    // What is written is changed, and `color` is the first role.
+    expect(await after("server a [color: red]", color("body", "blue"))).toBe("server a [color: blue]");
+    expect(await after(coloured, color("body", ""), color("light", ""))).toBe(source);
+    expect(await after("server a [color: red]", color("body", ""))).toBe("server a");
+    await expect(after(source, color("body", "not a colour"))).rejects.toThrow("Invalid color");
+    await expect(after(source, color("roof", "red"))).rejects.toThrow('no colour role "roof"');
+  });
+
+  it("adds, changes and takes away icons", async () => {
+    const source = 'server a "A"  %% main\n';
+    const icon = (index: number | undefined, source?: string, on = "top") => ({
+      type: "icon",
+      ...(index !== undefined && { index }),
+      ...(source !== undefined && { icon: { source, on } }),
+    });
+    const two = await after(source, icon(undefined, "nginx", "front"), icon(undefined, "./db.svg"));
+    expect(two).toBe(source.replace('"A"', '"A" [icon: nginx on front, icon: ./db.svg on top]'));
+    const crisp = await after(two, { type: "flag", flag: "crisp", set: true });
+    expect((await read(crisp)).icons).toEqual([
+      { source: "nginx", on: "front", crisp: true },
+      { source: "./db.svg", on: "top", crisp: true },
+    ]);
+    expect(await after(crisp, { type: "flag", flag: "crisp", set: false })).toBe(two);
+    expect(await after(two, icon(1, "redis", "left"))).toBe(two.replace("./db.svg on top", "redis on left"));
+    expect(await after(two, icon(0))).toBe(source.replace('"A"', '"A" [icon: ./db.svg on top]'));
+    // `crisp` goes with the last icon.
+    expect(await after(two, icon(1), icon(0))).toBe(source);
+    expect(await after(crisp, icon(0), icon(0))).toBe(source);
+    await expect(after(source, icon(undefined, "a]b"))).rejects.toThrow("as an icon");
+    await expect(after(source, icon(undefined, "nginx", "roof"))).rejects.toThrow('no icon slot "roof"');
+  });
+});
+
+describe("renaming", () => {
+  const source = `%% web is the front end
+vpc web-vpc {
+  server web "web" [color: red]   %% web
+  server api [right-of: web]
+}
+database db
+web-->db : web
+db <--> web [color: blue]
+api --> db
+`;
+  const rename = async (id: string, to: string) => editSource(source, await parse(source), { type: "rename", id, to });
+
+  it("changes the id and everything that refers to it, leaving the rest", async () => {
+    expect(await rename("web", "front")).toBe(
+      source
+        .replace('server web "web"', 'server front "web"')
+        .replace("right-of: web", "right-of: front")
+        .replace("web-->db", "front-->db")
+        .replace("db <--> web", "db <--> front"),
+    );
+    expect(await rename("web-vpc", "main")).toBe(source.replace("vpc web-vpc", "vpc main"));
+    expect(await rename("web", "web")).toBe(source);
+  });
+
+  it("rejects an id that is taken or can't be written", async () => {
+    await expect(rename("web", "db")).rejects.toThrow('There is already a node "db"');
+    for (const to of ["", "two words", "1st", "a--b", "a-"]) await expect(rename("web", to)).rejects.toThrow("Invalid id");
+  });
+
+  it("leaves the node where it was", async () => {
+    const before = await parse(source);
+    const edit = { type: "rename", id: "web-vpc", to: "main" } as const;
+    const after = await parse(editSource(source, before, edit), { previous: previousFor(before, edit) });
+    expect(after.nodes.map((n) => n.position)).toEqual(before.nodes.map((n) => n.position));
   });
 });

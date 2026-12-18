@@ -1,19 +1,23 @@
 /** The public bundle. Plain TypeScript and Promises. */
 import {
   createView,
+  type Edit,
   type InfraMap,
   parse,
   registerEntities,
   type Renderer,
+  type RendererEvents,
   type Theme,
   type View as CoreView,
 } from "@infrastructuremap/core";
 import { basicEntities } from "@infrastructuremap/entities-basic";
 import { createIsoPixelRenderer, gameboy, pico8 } from "@infrastructuremap/renderer-iso-pixel";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
+import { createPropertiesPanel, type PropertiesPanel } from "./properties-panel.ts";
 
 export {
   type Edit,
+  EditError,
   editSource,
   type EntityPack,
   type EntityType,
@@ -22,6 +26,7 @@ export {
   type NodeMove,
   parse,
   ParseError,
+  previousFor,
   registerEntities,
   registerIcons,
   setIconUrlLoading,
@@ -55,13 +60,26 @@ export interface RenderOptions {
   /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
   readonly meter?: boolean;
   /**
-   * Lets the user edit in the view (default false), fixed when the view is made.
-   * Listen for `move` and apply it to the Source with `editSource`.
+   * Lets the user edit in the view (default false), fixed when the view is made:
+   * nodes can be dragged, and a selected node has a properties panel. Listen for
+   * `move` and `edit`, apply them to the Source with `editSource`, and `setMap`
+   * what it parses to, giving `parse` `previousFor` as `previous`.
    */
   readonly editable?: boolean;
 }
 
-export interface View extends Omit<CoreView, "setMap" | "setRenderer"> {
+export type ViewEvents = RendererEvents & {
+  /**
+   * The properties panel asks for a change (only when editable). A listener that
+   * throws, as `editSource` does for an id that is taken, has its message shown
+   * in the panel.
+   */
+  edit: Edit;
+};
+
+export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
+  /** Returns a function that removes the listener. */
+  on<E extends keyof ViewEvents>(event: E, listener: (payload: ViewEvents[E]) => void): () => void;
   /**
    * `options` replace those the view was drawn with; camera and collapse state
    * stay. Throws, changing nothing, if there is no such renderer or theme.
@@ -105,8 +123,45 @@ export const render = async (
     const meter = options.meter ?? false;
     renderer = initial.create({ meter });
     const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable: options.editable ?? false });
+
+    let shown = map;
+    const edits = new Set<(edit: Edit) => void>();
+    /** So that a renamed node stays selected. */
+    let renaming: { readonly id: string; readonly to: string } | undefined;
+    let panel: PropertiesPanel | undefined;
+    const showPanel = () => {
+      const { selection } = view.getViewState();
+      panel?.show(shown, themeFor(shown, settings), selection?.kind === "node" ? selection.id : undefined);
+    };
+    if (options.editable) {
+      panel = createPropertiesPanel(element, (edit) => {
+        if (edit.type === "rename") renaming = edit;
+        try {
+          for (const listener of edits) listener(edit);
+        } catch (error) {
+          renaming = undefined;
+          throw error;
+        }
+      });
+      view.on("click", showPanel);
+    }
+
     return {
       ...view,
+      on(event, listener) {
+        if (event !== "edit") return view.on(event as keyof RendererEvents, listener as (payload: unknown) => void);
+        const added = listener as (edit: Edit) => void;
+        edits.add(added);
+        return () => void edits.delete(added);
+      },
+      setSelection(selection) {
+        view.setSelection(selection);
+        showPanel();
+      },
+      dispose() {
+        panel?.dispose();
+        view.dispose();
+      },
       setMap(next, nextSettings = settings) {
         // Both are looked up before anything changes, so a throw leaves the view as it was.
         themeFor(next, nextSettings);
@@ -117,6 +172,13 @@ export const render = async (
           name = wanted.name;
         }
         view.setMap(next);
+        shown = next;
+        const has = (id: string) => next.nodes.some((node) => node.id === id);
+        if (renaming && has(renaming.to) && !has(renaming.id)) {
+          view.setSelection({ kind: "node", id: renaming.to });
+          renaming = undefined;
+        }
+        showPanel();
       },
     };
   } catch (error) {

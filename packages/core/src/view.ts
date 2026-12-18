@@ -26,6 +26,8 @@ export interface View {
   setRenderer(renderer: Renderer): void;
   getViewState(): ViewState;
   setCamera(camera: Camera): void;
+  /** Selects as a click would; an element that isn't there selects nothing. Fires no event. */
+  setSelection(selection: ElementRef | null): void;
   exportPng(): Promise<Blob>;
   on<E extends keyof RendererEvents>(event: E, listener: (payload: RendererEvents[E]) => void): () => void;
   dispose(): void;
@@ -75,6 +77,10 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     setCamera(camera) {
       viewState = { ...viewState, camera };
       renderer.setCamera(camera);
+    },
+    setSelection(selection) {
+      viewState = { ...viewState, selection: exists(map, selection) ? selection : null };
+      renderer.setSelection(viewState.selection);
     },
     exportPng: () => renderer.exportPng(),
     on(event, listener) {

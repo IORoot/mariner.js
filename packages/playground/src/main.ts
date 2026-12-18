@@ -1,7 +1,7 @@
 import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { editSource, type InfraMap, type NodeMove, parse, ParseError, render, type View } from "inframap";
+import { type Edit, editSource, type InfraMap, parse, ParseError, previousFor, render, type View } from "inframap";
 import { generateSource } from "./generate.ts";
 import allEntities from "../../entities-basic/examples/all-entities.inframap?raw";
 import { createAutoRelayout } from "./relayout.ts";
@@ -97,7 +97,8 @@ const refresh = async (source: string, { fresh = false } = {}) => {
     if (view) view.setMap(map, toolbar.settings());
     else {
       view = await render(source, element("view"), { ...toolbar.settings(), meter: true, editable: true });
-      view?.on("move", move);
+      view?.on("move", (dragged) => move({ type: "move", ...dragged }));
+      view?.on("edit", change);
     }
     shown = map;
     shownText = source;
@@ -110,26 +111,38 @@ const refresh = async (source: string, { fresh = false } = {}) => {
   }
 };
 
-/** Writes a node dragged in the view into the text, as one step of the editor's history. */
-const move = (dragged: NodeMove) => {
-  const text = editor.state.doc.toString();
-  // Text that has moved on from what is on screen is left alone.
-  const next = shown && text === shownText ? editSource(text, shown, { type: "move", ...dragged }) : text;
-  if (next === text) {
-    if (shown) view?.setMap(shown);
-    return;
-  }
+/** Writes an edit made in the view into the text, as one step of the editor's history. */
+const write = (text: string, next: string, userEvent: string) => {
   // Only the part that differs, so the cursor and the scroll position stay.
   let from = 0;
   while (text[from] === next[from] && from < text.length) from++;
   let to = text.length;
   let end = next.length;
   while (to > from && end > from && text[to - 1] === next[end - 1]) to--, end--;
-  editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent: "move.drag" });
+  editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent });
   // No need to wait for more typing.
   clearTimeout(timer);
   void publish(next);
   void refresh(next);
+};
+
+const move = (edit: Edit) => {
+  const text = editor.state.doc.toString();
+  // Text that has moved on from what is on screen is left alone.
+  const next = shown && text === shownText ? editSource(text, shown, edit) : text;
+  if (next !== text) write(text, next, "move.drag");
+  else if (shown) view?.setMap(shown);
+};
+
+/** An edit from the properties panel, which shows why if this throws. */
+const change = (edit: Edit) => {
+  const text = editor.state.doc.toString();
+  if (!shown || text !== shownText) throw new Error("The diagram is behind the text: fix or finish the text first");
+  const next = editSource(text, shown, edit);
+  if (next === text) return;
+  // A renamed node is a new one to the layout unless it is told.
+  if (!layouts.has(next)) layouts.set(next, previousFor(shown, edit));
+  write(text, next, "input.properties");
 };
 
 /** Keeps the address a share link to the text. */
@@ -177,7 +190,7 @@ window.addEventListener("hashchange", () => {
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (!(event.metaKey || event.ctrlKey) || (key !== "z" && key !== "y")) return;
-  if ((event.target as Element).closest("#editor, input, textarea")) return;
+  if ((event.target as Element).closest("#editor, input:not([type=checkbox]), textarea")) return;
   event.preventDefault();
   (key === "y" || event.shiftKey ? redo : undo)(editor);
 });

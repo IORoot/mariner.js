@@ -124,6 +124,9 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
     devDependencies:
+      '@infrastructuremap/entities-basic':
+        specifier: workspace:*
+        version: link:../entities-basic
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0

@@ -74,6 +74,8 @@ export const createLowpolyIcons = () => {
     add(model: Object3D, node: MapNode, isPlatform: boolean, theme: Theme, redraw: () => void) {
       if (!node.icons?.length) return;
       model.updateWorldMatrix(true, true);
+      // A part that moves the whole body of a model takes its icons with it.
+      const carrier = model.children.find((child) => child.userData.carriesIcons) ?? model;
       const decal = (icon: MapIcon) =>
         painter.mesh(node, icon, isPlatform, theme, redraw, (rect) => {
           const { size } = node;
@@ -83,11 +85,11 @@ export const createLowpolyIcons = () => {
           // Built in units from the node's corner, then taken into the model's own space, which may be scaled.
           return faceGeometry(rect, size, [square])
             .translate(model.position.x, model.position.y, model.position.z)
-            .applyMatrix4(model.matrixWorld.clone().invert());
+            .applyMatrix4(carrier.matrixWorld.clone().invert());
         });
       // Added only once all are made, so that no icon is taken for the model's surface.
       const decals = node.icons.map(decal).filter((made) => made !== undefined);
-      if (decals.length) model.add(...decals);
+      if (decals.length) carrier.add(...decals);
     },
   };
 };

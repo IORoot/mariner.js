@@ -10,6 +10,12 @@ import type { MapNode, Position } from "./map.ts";
 /** How far outside the outermost nodes a cable may run. */
 const MARGIN = 2;
 const TURN_COST = 2;
+/**
+ * Extra cost for turning this close to an end. A jog has to go somewhere, and
+ * against a node it reads as a zigzag past the arrowhead.
+ */
+const END_CLEARANCE = 4;
+const CRAMPED_TURN_COST = 3;
 /** Extra cost for running along another cable, so parallel links separate. */
 const SHARED_COST = 3;
 /** Extra cost for running along a platform's edge, half hanging off it. */
@@ -221,7 +227,14 @@ export const route = (
     const estimate = (x: number, y: number) =>
       Math.min(...goals.map((end) => Math.abs(end.x - x) + Math.abs(end.y - y)));
 
-    // A search state is a cell plus the direction it was entered from.
+    const turnCost = (x: number, y: number) =>
+      TURN_COST +
+      ([...starts, ...goals].some((end) => Math.abs(end.x - x) + Math.abs(end.y - y) < END_CLEARANCE)
+        ? CRAMPED_TURN_COST
+        : 0);
+
+    // A search state is a cell plus the direction it was entered from. Queued as
+    // `~state`, it is a path ready to turn into its goal.
     const cost = new Float64Array(columns * rows * 4).fill(Infinity);
     const previous = new Int32Array(columns * rows * 4).fill(-1);
     const queue = createQueue();
@@ -236,12 +249,18 @@ export const route = (
       queue.push(1 + estimate(x, y), state);
     }
 
-    for (let state = queue.pop(); state !== undefined; state = queue.pop()) {
+    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+      const turned = next < 0;
+      const state = turned ? ~next : next;
       const cell = state >> 2;
       const heading = state & 3;
       const goal = goalAt.get(cell);
       // Arriving must not mean doubling back into the node.
-      if (goal && goal.out !== heading) {
+      const [x, y] = [(cell % columns) + left, Math.floor(cell / columns) + top];
+      // The turn into the node is a turn too, so such a path waits its turn.
+      if (goal && !turned && goal.out !== heading && heading !== (goal.out ^ 2)) {
+        queue.push(cost[state]! + turnCost(x, y) + estimate(x, y), ~state);
+      } else if (goal && goal.out !== heading) {
         const cells = [cell];
         let first = state;
         for (; previous[first]! >= 0; first = previous[first]!) cells.push(previous[first]! >> 2);
@@ -252,25 +271,25 @@ export const route = (
         return reach(drape([start, ...between, goal], platforms), source, target);
       }
 
-      const [x, y] = [(cell % columns) + left, Math.floor(cell / columns) + top];
+      if (turned) continue;
       STEPS.forEach(([dx, dy], direction) => {
         const [nextX, nextY] = [x + dx, y + dy];
         if (direction === (heading ^ 2)) return;
         if (nextX < left || nextY < top || nextX >= left + columns || nextY >= top + rows) return;
-        const next = cellAt(nextX, nextY);
-        if (blocked[next]) return;
-        const step = segment(cell, next);
+        const beside = cellAt(nextX, nextY);
+        if (blocked[beside]) return;
+        const step = segment(cell, beside);
         const total =
           cost[state]! +
           1 +
-          (direction === heading ? 0 : TURN_COST) +
+          (direction === heading ? 0 : turnCost(x, y)) +
           (used.has(step) ? SHARED_COST : 0) +
           (edges.has(step) ? EDGE_COST : 0) +
-          (trespass[next] ? TRESPASS_COST : 0);
-        if (total >= cost[next * 4 + direction]!) return;
-        cost[next * 4 + direction] = total;
-        previous[next * 4 + direction] = state;
-        queue.push(total + estimate(nextX, nextY), next * 4 + direction);
+          (trespass[beside] ? TRESPASS_COST : 0);
+        if (total >= cost[beside * 4 + direction]!) return;
+        cost[beside * 4 + direction] = total;
+        previous[beside * 4 + direction] = state;
+        queue.push(total + estimate(nextX, nextY), beside * 4 + direction);
       });
     }
 

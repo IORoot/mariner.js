@@ -11,6 +11,7 @@ import {
 import {
   BoxGeometry,
   type BufferGeometry,
+  Color,
   Group,
   InstancedMesh,
   Matrix4,
@@ -43,6 +44,12 @@ const INSET = 0.1;
 const TILE = { size: 3, gap: 0.15, height: 0.3, radius: 0.15, segments: 1 };
 
 const material = (color: string) => new MeshStandardMaterial({ color, roughness: 0.85, metalness: 0 });
+
+/** Blue pulses on a pale cable, white ones on any other, so that traffic always shows. */
+const pulseOn = (theme: Theme, colour: string) => {
+  const { r, g, b } = new Color(colour);
+  return hexFor(theme, undefined, 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "blue" : "white");
+};
 
 const shadowed = <M extends Mesh>(mesh: M): M => {
   mesh.castShadow = mesh.receiveShadow = true;
@@ -177,7 +184,10 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
         icons.add(mesh, node, isContainer, theme, redraw);
         group.add(mesh);
       }
-      for (const link of map.links) group.add(cable(link, hexFor(theme, link.color, theme.roles.link!)));
+      for (const link of map.links) {
+        const colour = hexFor(theme, link.color, theme.roles.link!);
+        group.add(cable(link, colour, pulseOn(theme, colour)));
+      }
       group.add(...lighting(map));
       return group;
     },

@@ -1,5 +1,7 @@
-import { Group, Object3D } from "three";
+import type { MapLink } from "@infrastructuremap/core";
+import { Group, type Mesh, Object3D } from "three";
 import { expect, test } from "vitest";
+import { cable } from "../src/cables.ts";
 import { createClock } from "../src/clock.ts";
 
 test("one clock drives every animated part, and stops while paused or switched off", () => {
@@ -46,4 +48,36 @@ test("one clock drives every animated part, and stops while paused or switched o
   const posed = seen.length;
   off.show(content);
   expect([next, seen.length]).toEqual([undefined, posed]);
+});
+
+test("pulses travel along a cable the way its arrows point, lying flat like it", () => {
+  const path = [{ x: 0, y: 0, z: 0 }, { x: 24, y: 0, z: 0 }];
+  /** Where each pulse is along the path at a moment, and how high it reaches. */
+  const pulses = (arrows: MapLink["arrows"], seconds: number) => {
+    const drawn = cable({ id: "a>b", from: "a", to: "b", style: "solid", arrows, path }, "#ffffff", "#0000ff");
+    const moving = drawn.children.find((child) => child.userData.animate) as Mesh | undefined;
+    if (!moving) return { along: [], height: 0 };
+    (moving.userData.animate as (seconds: number) => void)(seconds);
+    const corners = moving.geometry.getAttribute("position");
+    const along: number[] = [];
+    let height = 0;
+    for (let first = 0; first < corners.count; first += 6) {
+      let sum = 0;
+      for (let i = first; i < first + 6; i++) {
+        sum += corners.getX(i);
+        height = Math.max(height, Math.abs(corners.getY(i)));
+      }
+      along.push(sum / 6);
+    }
+    return { along, height };
+  };
+  const moved = (arrows: MapLink["arrows"]) => {
+    const before = pulses(arrows, 1).along;
+    return pulses(arrows, 1.1).along.map((x, i) => Math.sign(x - before[i]!));
+  };
+
+  expect(new Set(moved("forward"))).toEqual(new Set([1]));
+  expect(new Set(moved("both"))).toEqual(new Set([1, -1]));
+  expect(moved("none")).toEqual([]);
+  expect(pulses("both", 1).height).toBe(0);
 });

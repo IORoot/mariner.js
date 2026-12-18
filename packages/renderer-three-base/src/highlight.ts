@@ -56,7 +56,8 @@ export const showHighlight = (
     const mesh = object as Mesh;
     // A group with an outline of its own, such as a model, is traced by that.
     const ref = mesh.isMesh || mesh.userData.outline ? refOf(mesh) : null;
-    if (ref?.kind === "link" && links.has(ref.id)) lit.push([mesh, new Mesh(mesh.geometry, fill)]);
+    // Traffic keeps its own colour, so it still shows on a lit cable.
+    if (ref?.kind === "link" && links.has(ref.id) && !mesh.userData.pulse) lit.push([mesh, new Mesh(mesh.geometry, fill)]);
     // Not what is mounted on a node, such as its icons.
     if (ref?.kind === "node" && nodes.has(ref.id) && !covered(mesh) && !mesh.userData.decal) lit.push([mesh, trace(mesh)]);
   });

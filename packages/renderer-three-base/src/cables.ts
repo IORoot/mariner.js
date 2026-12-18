@@ -5,6 +5,7 @@
  */
 import type { MapLink, Position } from "@infrastructuremap/core";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Object3D } from "three";
+import type { Animate } from "./clock.ts";
 
 /** Ribbon widths, in units. Dashed matches solid; thick is twice solid. */
 const WIDTHS = { solid: 0.25, dashed: 0.25, thick: 0.5 };
@@ -19,6 +20,8 @@ const ARROW = { scale: 1.6, least: 1.5 };
  * hides an arrow arriving at whichever of its faces points away from the camera.
  */
 const ARROW_SETBACK = 2.5;
+/** Traffic: each pulse's size, the gap from one to the next, and how fast they go, in units (and per second). */
+const PULSE = { length: 1, widen: 2, least: 0.6, spacing: 12, speed: 8 };
 
 interface Leg {
   readonly from: Position;
@@ -65,8 +68,45 @@ const locate = (path: Leg[], distance: number) => {
   return { leg, along: left };
 };
 
-/** `colour` is CSS hex. */
-export const cable = ({ id, style, arrows, label, path }: MapLink, colour: string): Object3D => {
+/**
+ * Short flat pieces of cable that run along it the way its arrows point. Hidden
+ * until the clock first moves them, so a still diagram has none.
+ */
+const traffic = (route: Leg[], total: number, both: boolean, width: number, material: MeshBasicMaterial) => {
+  const each = Math.max(1, Math.round(total / PULSE.spacing));
+  const gap = total / each;
+  const streams = both ? [1, -1] : [1];
+  const half = Math.max(PULSE.least, width * PULSE.widen) / 2;
+
+  const corners = new Float32BufferAttribute(streams.length * each * 6 * 3, 3);
+  const geometry = new BufferGeometry().setAttribute("position", corners);
+  const mesh = new Mesh(geometry, material);
+  mesh.userData.pulse = true;
+  mesh.visible = false;
+  const move = (seconds: number) => {
+    mesh.visible = true;
+    let next = 0;
+    for (const way of streams) {
+      for (let i = 0; i < each; i++) {
+        const gone = (i * gap + seconds * PULSE.speed) % total;
+        const { leg, along } = locate(route, way === 1 ? gone : total - gone);
+        const at = (end: number, side: number) => {
+          const { x, y, z } = plot(leg.from, leg.dir, along + (end * PULSE.length) / 2, leg.across, side * half);
+          corners.setXYZ(next++, x, z, y);
+        };
+        for (const [end, side] of [[-1, 1], [1, 1], [1, -1], [-1, 1], [1, -1], [-1, -1]] as const) at(end, side);
+      }
+    }
+    corners.needsUpdate = true;
+  };
+  move(0);
+  mesh.visible = false;
+  mesh.userData.animate = move satisfies Animate;
+  return mesh;
+};
+
+/** `colour` is CSS hex. With a `pulse` colour, a link with arrows carries traffic. */
+export const cable = ({ id, style, arrows, label, path }: MapLink, colour: string, pulse?: string): Object3D => {
   const group = new Group();
   group.userData.ref = { kind: "link", id };
   const material = new MeshBasicMaterial({
@@ -125,6 +165,18 @@ export const cable = ({ id, style, arrows, label, path }: MapLink, colour: strin
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(corners, 3));
   group.add(new Mesh(geometry, material));
+
+  if (pulse !== undefined && arrows !== "none" && total > 0) {
+    // Above the cable it runs on, and above the repaint of a selected one.
+    const above = new MeshBasicMaterial({ color: pulse, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const moving = traffic(route, total, arrows === "both", width, above);
+    moving.renderOrder = 2;
+    // Its corners move, but never off the cable: cull it by the cable's bounds, widened.
+    geometry.computeBoundingSphere();
+    moving.geometry.boundingSphere = geometry.boundingSphere!.clone();
+    moving.geometry.boundingSphere.radius += PULSE.length;
+    group.add(moving);
+  }
 
   if (label) {
     // The three-base overlay writes the text where this anchor lands on screen.

@@ -100,6 +100,7 @@ const refresh = async (source: string, { fresh = false } = {}) => {
       view?.on("edit", apply);
     }
     shown = map;
+    toolbar.textRenderer(map.header?.renderer);
     shownText = source;
     layouts.delete(source);
     layouts.set(source, map);

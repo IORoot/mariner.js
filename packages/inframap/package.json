@@ -15,6 +15,7 @@
   "dependencies": {
     "@infrastructuremap/core": "workspace:*",
     "@infrastructuremap/entities-basic": "workspace:*",
+    "@infrastructuremap/renderer-iso-lowpoly": "workspace:*",
     "@infrastructuremap/renderer-iso-pixel": "workspace:*"
   },
   "devDependencies": {

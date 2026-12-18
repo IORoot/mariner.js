@@ -1,10 +1,10 @@
 /**
  * Links as flat cables: ribbons lying on the ground and on platform tops, with
  * vertical legs as ribbons in a plane facing the camera. Cables have no depth.
+ * Unlit, so every renderer shows exactly the colour it asks for.
  */
-import type { MapLink, Position, Theme } from "@infrastructuremap/core";
+import type { MapLink, Position } from "@infrastructuremap/core";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Object3D } from "three";
-import { hexOf, pick } from "./themes.ts";
 
 /** Ribbon widths, in units. Dashed matches solid; thick is twice solid. */
 const WIDTHS = { solid: 0.25, dashed: 0.25, thick: 0.5 };
@@ -65,11 +65,12 @@ const locate = (path: Leg[], distance: number) => {
   return { leg, along: left };
 };
 
-export const cable = ({ id, style, arrows, color, label, path }: MapLink, theme: Theme): Object3D => {
+/** `colour` is CSS hex. */
+export const cable = ({ id, style, arrows, label, path }: MapLink, colour: string): Object3D => {
   const group = new Group();
   group.userData.ref = { kind: "link", id };
   const material = new MeshBasicMaterial({
-    color: hexOf(theme, pick(theme, color, theme.roles.link!)),
+    color: colour,
     // Pull the flat cable toward the camera so it never z-fights the floor it lies on.
     polygonOffset: true,
     polygonOffsetFactor: -1,

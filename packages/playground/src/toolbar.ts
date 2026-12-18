@@ -28,13 +28,30 @@ export interface ToolbarOptions {
 }
 
 export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) => {
-  const renderer = picker("renderer", rendererNames(), onPick);
+  const renderer = picker("renderer", rendererNames(), () => {
+    offer();
+    onPick();
+  });
   const theme = picker("theme", themeNames(), onPick);
+  /** The renderer the text asks for, used while the picker says "from text". */
+  let fromText: string | undefined;
+  /** Lists the themes of the renderer in use, unpicking one it doesn't have. */
+  const offer = () => {
+    const names = themeNames(renderer.value || fromText);
+    const picked = theme.value;
+    theme.replaceChildren(theme.options[0]!, ...names.map((name) => new Option(name)));
+    theme.value = names.includes(picked) ? picked : "";
+  };
   element("export").addEventListener("click", () => {
     exportPng().then((blob) => download(blob, "diagram.png"), onError);
   });
 
   return {
+    /** Call with the renderer named by the diagram's header. */
+    textRenderer(name: string | undefined) {
+      fromText = name;
+      offer();
+    },
     /** What is picked, to override the text's header with. */
     settings: (): RenderOptions => ({
       ...(renderer.value && { renderer: renderer.value }),

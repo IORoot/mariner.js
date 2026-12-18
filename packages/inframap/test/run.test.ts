@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vitest";
 import type { Renderer, RendererEvents } from "@infrastructuremap/core";
-import { registerRenderer, run } from "../src/index.ts";
+import { extendTheme, pico8, registerRenderer, run } from "../src/index.ts";
 
 /** Draws nothing and remembers what it was told; `run` can't tell, and Node has no WebGL. */
 const drawn: { theme?: string; editable?: boolean; move?: (move: RendererEvents["move"]) => void }[] = [];
-registerRenderer("fake", () => {
+const fake = () => {
   const seen: (typeof drawn)[number] = {};
   drawn.push(seen);
   return {
@@ -18,7 +18,9 @@ registerRenderer("fake", () => {
       return () => {};
     },
   } as Partial<Renderer> as Renderer;
-});
+};
+registerRenderer("fake", fake);
+registerRenderer("themed", fake, [extendTheme(pico8, { name: "own" })]);
 
 test("draws every inframap block, read-only, with embed settings over the header", async () => {
   document.body.innerHTML = `
@@ -36,6 +38,13 @@ server a</pre>
   ]);
   expect(document.querySelectorAll("pre")).toHaveLength(1);
   await expect(run({ renderer: "fake" })).resolves.toEqual([]);
+
+  // A renderer offers only its own themes: another's gives way to its default.
+  document.body.innerHTML = `<pre class="inframap">%%{ theme: gameboy }%%
+server a</pre>`;
+  drawn.length = 0;
+  await run({ renderer: "themed" });
+  expect(drawn).toMatchObject([{ theme: "own" }]);
 });
 
 test("applies edits in an editable diagram to its own text", async () => {

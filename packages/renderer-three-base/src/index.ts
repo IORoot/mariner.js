@@ -3,6 +3,8 @@
  * and its controls, labels, performance meter, moving nodes, render-on-demand, resizing, picking and events. A concrete renderer only
  * says how to draw a Map.
  *
+ * Also shared: cables (`cables.ts`) and theme colour roles (`colours.ts`).
+ *
  * World axes: Map x → three x, Map y → three z, Map z (elevation) → three y.
  */
 import {
@@ -25,6 +27,9 @@ import { createMotion } from "./motion.ts";
 import { locatePoint, pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
+export { cable } from "./cables.ts";
+export { boxName, roleName } from "./colours.ts";
+
 export interface ThreeDrawing {
   /**
    * Builds the objects for a Map. To make an object pickable, set
@@ -41,6 +46,13 @@ export interface ThreeDrawing {
    * canvas is scaled up with no smoothing.
    */
   readonly pixelSize?: number;
+  /**
+   * Set to draw antialiased at the device's resolution instead, but with no more
+   * than this many rendered pixels per CSS px each way. `pixelSize` is ignored.
+   */
+  readonly maxPixelRatio?: number;
+  /** Width of the selection outline, in rendered pixels (default 1). */
+  readonly highlightWidth?: number;
   /** Replaces the plain `renderer.render(scene, camera)`, e.g. to post-process. */
   render?(renderer: WebGLRenderer, scene: Scene, camera: OrthographicCamera, frame: Frame): void;
   /** Frees whatever `render` allocated. */
@@ -62,6 +74,9 @@ const CAMERA_DISTANCE = 1000;
 
 const disposeTree = (root: Object3D) => {
   root.traverse((object) => {
+    // Instance buffers and shadow maps belong to their object.
+    const owner = object as { isInstancedMesh?: boolean; isLight?: boolean; dispose?(): void };
+    if (owner.isInstancedMesh || owner.isLight) owner.dispose?.();
     const { geometry, material } = object as { geometry?: { dispose(): void }; material?: unknown };
     geometry?.dispose();
     for (const one of [material].flat()) (one as { dispose?(): void } | undefined)?.dispose?.();
@@ -96,6 +111,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     for (const listener of listeners[event]) listener(payload);
   };
 
+  /** Device pixels per rendered pixel. */
+  const scaleFor = (ratio: number) =>
+    drawing.maxPixelRatio === undefined
+      ? Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio))
+      : Math.max(1, ratio / drawing.maxPixelRatio);
+
   /** Returns the device pixels per rendered pixel, or nothing if there is nowhere to draw. */
   const draw = (): number | undefined => {
     const host = gl?.domElement.parentElement;
@@ -104,10 +125,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     if (width === 0 || height === 0) return;
     meter?.begin();
 
-    // Every rendered pixel covers the same whole number of device pixels, so the
-    // canvas may overhang its host by part of one.
+    // Pixel art needs every rendered pixel to cover the same whole number of
+    // device pixels. Either way the canvas may overhang its host by part of one.
     const ratio = window.devicePixelRatio;
-    const scale = Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio));
+    const scale = scaleFor(ratio);
     const columns = Math.ceil((width * ratio) / scale);
     const rows = Math.ceil((height * ratio) / scale);
     const cssWidth = (columns * scale) / ratio;
@@ -221,14 +242,15 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   const highlight = () => {
     clearHighlight();
     const colour = theme?.palette[theme.roles.highlight ?? ""];
-    clearHighlight = shown ? showHighlight(content, highlighted(shown, selection), colour) : () => {};
+    clearHighlight = shown ? showHighlight(content, highlighted(shown, selection), colour, drawing.highlightWidth) : () => {};
   };
 
   return {
     mount(element) {
-      gl = new WebGLRenderer({ antialias: false });
+      const smooth = drawing.maxPixelRatio !== undefined;
+      gl = new WebGLRenderer({ antialias: smooth });
       const canvas = gl.domElement;
-      canvas.style.cssText = "position:absolute;top:0;left:0;image-rendering:pixelated;user-select:none";
+      canvas.style.cssText = `position:absolute;top:0;left:0;user-select:none${smooth ? "" : ";image-rendering:pixelated"}`;
       const controls = createControls({
         canvas,
         grab,

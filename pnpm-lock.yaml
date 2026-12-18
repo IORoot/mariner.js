@@ -62,6 +62,9 @@ importers:
       '@infrastructuremap/entities-basic':
         specifier: workspace:*
         version: link:../entities-basic
+      '@infrastructuremap/renderer-iso-lowpoly':
+        specifier: workspace:*
+        version: link:../renderer-iso-lowpoly
       '@infrastructuremap/renderer-iso-pixel':
         specifier: workspace:*
         version: link:../renderer-iso-pixel
@@ -109,6 +112,22 @@ importers:
         specifier: workspace:*
         version: link:../inframap
 
+  packages/renderer-iso-lowpoly:
+    dependencies:
+      '@infrastructuremap/core':
+        specifier: workspace:*
+        version: link:../core
+      '@infrastructuremap/renderer-three-base':
+        specifier: workspace:*
+        version: link:../renderer-three-base
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
+    devDependencies:
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
+
   packages/renderer-iso-pixel:
     dependencies:
       '@infrastructuremap/core':
@@ -121,6 +140,9 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
     devDependencies:
+      '@infrastructuremap/renderer-iso-lowpoly':
+        specifier: workspace:*
+        version: link:../renderer-iso-lowpoly
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0

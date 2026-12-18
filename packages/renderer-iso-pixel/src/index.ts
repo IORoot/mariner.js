@@ -1,8 +1,14 @@
 /** The `iso-pixel` renderer: voxel models, palette colours, big outlined pixels, and cables. */
 import { getSkin, type MapNode, type Renderer, type Theme } from "@infrastructuremap/core";
-import { createThreeRenderer, type ThreeDrawing, type ThreeRendererOptions } from "@infrastructuremap/renderer-three-base";
+import {
+  boxName,
+  cable,
+  createThreeRenderer,
+  roleName,
+  type ThreeDrawing,
+  type ThreeRendererOptions,
+} from "@infrastructuremap/renderer-three-base";
 import { Group, Mesh, MeshBasicMaterial } from "three";
-import { cable } from "./cables.ts";
 import { createIconPainter } from "./icons.ts";
 import { createOutlinePass } from "./outline.ts";
 import { darker, hexOf, pick } from "./themes.ts";
@@ -16,20 +22,16 @@ export type { Skin, VoxelSkin } from "./voxels.ts";
 const PIXEL_SIZE = 2;
 
 /** The palette name a role of a node is drawn in. */
-const roleColour = (theme: Theme, { type, colors }: MapNode, role: string): string => {
-  const { roles } = theme;
-  return pick(theme, colors?.[role], roles[`${type}.${role}`] ?? roles[role] ?? roles[`${type}.body`] ?? roles.body!);
-};
+const roleColour = (theme: Theme, { type, colors }: MapNode, role: string): string =>
+  pick(theme, colors?.[role], roleName(theme, type, role));
 
-/** A solid box of the node's size; without a theme colour for its type, one that is stable per type. */
-const boxSkin = ({ type, size }: MapNode, { roles, boxes }: Theme): { model: VoxelSkin; fallback: string } => {
-  let hash = 0;
-  for (const char of type) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+/** A solid box of the node's size, for a type without a voxel skin. */
+const boxSkin = ({ type, size }: MapNode, theme: Theme): { model: VoxelSkin; fallback: string } => {
   const row = "b".repeat(size.width);
   const layer = Array.from({ length: size.depth }, () => row);
   return {
     model: { colours: { b: "body" }, layers: Array.from({ length: size.height }, () => layer) },
-    fallback: roles[`${type}.body`] ?? boxes[hash % boxes.length]!,
+    fallback: boxName(theme, type),
   };
 };
 
@@ -81,7 +83,9 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
         }
         group.add(mesh);
       }
-      for (const link of map.links) group.add(cable(link, theme));
+      for (const link of map.links) {
+        group.add(cable(link, hexOf(theme, pick(theme, link.color, theme.roles.link!))));
+      }
       return group;
     },
 

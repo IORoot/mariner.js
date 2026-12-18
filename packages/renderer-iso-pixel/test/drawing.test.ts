@@ -8,7 +8,8 @@ import {
   type Size,
   type Theme,
 } from "@infrastructuremap/core";
-import { Color, type Mesh, type MeshBasicMaterial } from "three";
+import { createIsoLowpolyDrawing, navy } from "@infrastructuremap/renderer-iso-lowpoly";
+import { Box3, Color, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D } from "three";
 import { expect, test, vi } from "vitest";
 import { pixelate } from "../src/icons.ts";
 import { createIsoPixelDrawing, gameboy, pico8, voxSkin } from "../src/index.ts";
@@ -74,6 +75,35 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
   // Collapsed, it is a solid block in the same pattern.
   const block = { ...platform, size: { width: 4, depth: 4, height: 3 }, childCount: 1 };
   expect(extent(createIsoPixelDrawing().build({ ...nested, nodes: [block] }, pico8).children[0] as Mesh)).toEqual([3, 3, 1]);
+
+  // iso-lowpoly draws the same Maps: same places, same pickable refs, colours as written, cables flat.
+  const lowpoly = (shown: InfraMap) =>
+    createIsoLowpolyDrawing()
+      .build(shown, navy)
+      .children.filter((object) => object.userData.ref);
+  const bounds = (object: Object3D) => {
+    const { min, max } = new Box3().setFromObject(object);
+    return [...min.toArray(), ...max.toArray()].map((n) => Math.round(n * 1000) / 1000 + 0);
+  };
+  const painted = (object: Object3D) => `#${(object as Mesh<never, MeshStandardMaterial>).material.color.getHexString()}`;
+  const written = { ...map, nodes: [{ ...node("a", "server"), colors: { body: "#123456" } }, node("b", "mystery")] };
+  const [a, b, link] = lowpoly(written);
+  expect([a, b, link].map((object) => object!.userData.ref.id)).toEqual(["a", "b", "a-b"]);
+  expect(painted(a!)).toBe("#123456");
+  expect(painted(link!.children[0]!)).toBe("#fe0150");
+  const [left, floor, back, right, top, front] = bounds(a!);
+  expect([floor, top]).toEqual([0, 2]);
+  expect(Math.min(left!, back!)).toBeGreaterThanOrEqual(0);
+  expect(Math.max(right!, front!)).toBeLessThanOrEqual(2);
+  expect([bounds(link!)[1], bounds(link!)[4]]).toEqual([0, 0]);
+  // A platform, open or collapsed, fills its own footprint and height.
+  for (const shown of [platform, block]) {
+    const [drawnPlatform] = lowpoly({ ...nested, nodes: [shown] });
+    const [x0, y0, z0, x1, y1, z1] = bounds(drawnPlatform!);
+    expect([y0, y1]).toEqual([0, shown.size.height]);
+    expect(Math.min(x0!, z0!)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(x1!, z1!)).toBeLessThanOrEqual(shown.size.width);
+  }
 });
 
 test("paints icons on the model's surface at a slot or face, skipping blocked URLs with a warning", () => {

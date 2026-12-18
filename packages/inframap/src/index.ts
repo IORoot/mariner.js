@@ -11,6 +11,7 @@ import {
   type View as CoreView,
 } from "@infrastructuremap/core";
 import { basicEntities } from "@infrastructuremap/entities-basic";
+import { createIsoLowpolyRenderer, navy } from "@infrastructuremap/renderer-iso-lowpoly";
 import { createIsoPixelRenderer, gameboy, pico8 } from "@infrastructuremap/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
@@ -36,31 +37,55 @@ export {
   type Theme,
   UnknownEntityError,
 } from "@infrastructuremap/core";
+export { navy } from "@infrastructuremap/renderer-iso-lowpoly";
 export { gameboy, pico8, type VoxelSkin, voxSkin } from "@infrastructuremap/renderer-iso-pixel";
 
 export { run, type RunOptions } from "./run.ts";
 
 registerEntities(basicEntities);
 
-const themes = new Map([pico8, gameboy].map((theme) => [theme.name, theme]));
-
-/** Adds an iso-pixel theme, which the Source's header can then name. */
-export const registerTheme = (theme: Theme): void => void themes.set(theme.name, theme);
-export const themeNames = (): string[] => [...themes.keys()];
-
 /** A renderer without a performance meter can ignore `meter`. */
 type CreateRenderer = (options?: { readonly meter?: boolean }) => Renderer;
 
-const renderers = new Map<string, CreateRenderer>([["iso-pixel", createIsoPixelRenderer]]);
+interface Registered {
+  readonly create: CreateRenderer;
+  /** By name; the first is the renderer's default. */
+  readonly themes: Map<string, Theme>;
+}
 
-/** Adds a renderer, which the Source's header can then name. */
-export const registerRenderer = (name: string, create: CreateRenderer): void => void renderers.set(name, create);
+const byName = (themes: readonly Theme[]) => new Map(themes.map((theme) => [theme.name, theme]));
+
+const pixelThemes = byName([pico8, gameboy]);
+
+const renderers = new Map<string, Registered>([
+  ["iso-pixel", { create: createIsoPixelRenderer, themes: pixelThemes }],
+  ["iso-lowpoly", { create: createIsoLowpolyRenderer, themes: byName([navy]) }],
+]);
+
+/**
+ * Adds a renderer, which the Source's header can then name. `themes` are those
+ * it offers, its default first; without any it shares iso-pixel's.
+ */
+export const registerRenderer = (name: string, create: CreateRenderer, themes?: readonly Theme[]): void =>
+  void renderers.set(name, { create, themes: themes?.length ? byName(themes) : pixelThemes });
 export const rendererNames = (): string[] => [...renderers.keys()];
+
+/** Adds a theme to a renderer, which the Source's header can then name. */
+export const registerTheme = (theme: Theme, renderer = "iso-pixel"): void => {
+  const registered = renderers.get(renderer);
+  if (!registered) throw new Error(`Unknown renderer "${renderer}"`);
+  registered.themes.set(theme.name, theme);
+};
+/** The themes a renderer offers, its default first. */
+export const themeNames = (renderer = "iso-pixel"): string[] => [...(renderers.get(renderer)?.themes.keys() ?? [])];
 
 export interface RenderOptions {
   /** A registered renderer's name. Wins over the Source's header. */
   readonly renderer?: string;
-  /** A theme, or a registered theme's name. Wins over the Source's header. */
+  /**
+   * A theme, or a registered theme's name. Wins over the Source's header. One
+   * belonging to another renderer gives that renderer's default.
+   */
   readonly theme?: Theme | string;
   /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
   readonly meter?: boolean;
@@ -93,20 +118,31 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
   setMap(map: InfraMap, options?: RenderOptions): void;
 }
 
-/** Throws if the setting, or the header, asks for a theme there isn't. */
-const themeFor = ({ header }: InfraMap, { theme: setting }: RenderOptions): Theme => {
-  const wanted = setting ?? header?.theme ?? pico8.name;
-  const theme = typeof wanted === "string" ? themes.get(wanted) : wanted;
-  if (!theme) throw new Error(`Unknown theme "${wanted}"`);
-  return theme;
-};
-
-/** Throws likewise for the renderer. */
+/** Throws if the setting, or the header, asks for a renderer there isn't. */
 const rendererFor = ({ header }: InfraMap, { renderer: setting }: RenderOptions) => {
   const name = setting ?? header?.renderer ?? "iso-pixel";
-  const create = renderers.get(name);
-  if (!create) throw new Error(`Unknown renderer "${name}"`);
-  return { name, create };
+  const registered = renderers.get(name);
+  if (!registered) throw new Error(`Unknown renderer "${name}"`);
+  return { name, ...registered };
+};
+
+/**
+ * The renderer's theme that was asked for. Another renderer's theme gives way to
+ * this one's default; a name no renderer has throws. A theme object that was
+ * never registered is used as it is.
+ */
+const themeFor = (map: InfraMap, settings: RenderOptions): Theme => {
+  const { themes } = rendererFor(map, settings);
+  const fallback = themes.values().next().value!;
+  const wanted = settings.theme ?? map.header?.theme;
+  if (wanted === undefined) return fallback;
+  const others = [...renderers.values()].flatMap((registered) => [...registered.themes.values()]);
+  if (typeof wanted !== "string") {
+    return others.includes(wanted) && ![...themes.values()].includes(wanted) ? fallback : wanted;
+  }
+  const theme = themes.get(wanted) ?? (others.some(({ name }) => name === wanted) ? fallback : undefined);
+  if (!theme) throw new Error(`Unknown theme "${wanted}"`);
+  return theme;
 };
 
 /**

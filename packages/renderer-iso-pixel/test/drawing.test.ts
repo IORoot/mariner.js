@@ -1,7 +1,16 @@
-import type { InfraMap, MapNode } from "@infrastructuremap/core";
+import {
+  extendTheme,
+  type InfraMap,
+  type MapNode,
+  registerEntities,
+  registerIcons,
+  setIconUrlLoading,
+  type Theme,
+} from "@infrastructuremap/core";
 import { Color, type Mesh, type MeshBasicMaterial } from "three";
-import { expect, test } from "vitest";
-import { createIsoPixelDrawing, pico8 } from "../src/index.ts";
+import { expect, test, vi } from "vitest";
+import { pixelate } from "../src/icons.ts";
+import { createIsoPixelDrawing, gameboy, pico8, voxSkin } from "../src/index.ts";
 
 const node = (id: string, type: string): MapNode => ({
   id,
@@ -11,7 +20,7 @@ const node = (id: string, type: string): MapNode => ({
 });
 
 test("draws a node from its voxel skin, or as a box without one, using only palette colours", () => {
-  const skin = { colours: { r: "light" }, layers: [["r"]] };
+  registerEntities({ skins: { "iso-pixel": { server: { colours: { r: "light" }, layers: [["r"]] } } } });
   const map: InfraMap = {
     version: 1,
     nodes: [node("a", "server"), node("b", "mystery")],
@@ -31,7 +40,7 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
     ],
   };
 
-  const drawn = createIsoPixelDrawing({ skins: { server: skin } }).build(map, pico8).children;
+  const drawn = createIsoPixelDrawing().build(map, pico8).children;
   const meshes = drawn.slice(0, 2) as Mesh[];
   const cable = drawn[2]!.children[0] as Mesh<never, MeshBasicMaterial>;
   // A link's hex colour snaps to the palette.
@@ -54,4 +63,138 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
     }
   }
   expect(Object.values(pico8.palette)).toContain(pico8.background);
+});
+
+test("paints icons on the model's surface at a slot or face, skipping blocked URLs with a warning", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  registerIcons({ logo: "<svg/>" });
+  setIconUrlLoading(false);
+  registerEntities({
+    types: {
+      kiosk: {
+        size: { width: 4, depth: 2, height: 2 },
+        colourRoles: ["body"],
+        iconSlots: [{ name: "screen", face: "front", u: 1, v: 0, width: 2, height: 1 }],
+      },
+    },
+    // The front row has a gap at x = 1, so the screen is set back there.
+    skins: { "iso-pixel": { kiosk: { colours: { b: "body" }, layers: [["bbbb", "b.bb"], ["bbbb", "bbbb"]] } } },
+  });
+  const kiosk: MapNode = {
+    ...node("k", "kiosk"),
+    position: { x: 10, y: 20, z: 0 },
+    size: { width: 4, depth: 2, height: 2 },
+    icons: [
+      { source: "logo", on: "screen" },
+      { source: "logo", on: "left", crisp: true },
+      { source: "https://example.com/x.svg", on: "top" },
+    ],
+  };
+
+  const [model] = createIsoPixelDrawing().build({ version: 1, nodes: [kiosk], links: [] }, pico8).children;
+
+  // Children of the model, so they turn and move with it; positions are from its corner, in three.js axes.
+  const extents = (model!.children as Mesh[]).map(({ geometry }) => {
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox!;
+    return [...min.toArray(), ...max.toArray()].map((n) => Math.round(n * 10) / 10 + 0);
+  });
+  expect(extents).toEqual([
+    [1, 0, 1, 3, 1, 2],
+    [0, 0, 0, 0, 2, 2],
+  ]);
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining("turned off"));
+  setIconUrlLoading(true);
+  warn.mockRestore();
+});
+
+test("pixelates an icon to one palette colour per voxel, leaving mostly empty voxels clear", () => {
+  // Two texels of 2x2 samples each: the first mostly near-red, the second mostly transparent.
+  const samples = [
+    [250, 10, 70, 255], [250, 10, 70, 255], [0, 0, 0, 0], [0, 0, 0, 0],
+    [0, 0, 0, 255], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0],
+  ];
+  const rgba = Uint8ClampedArray.from(samples.flat());
+
+  expect([...pixelate(rgba, 2, 1, 2, ["#000000", "#ff004d"])]).toEqual([255, 0, 77, 255, 0, 0, 0, 0]);
+});
+
+/** The colour of each node's top face, and of the first link. */
+const colours = (map: InfraMap, theme: Theme) => {
+  const drawn = createIsoPixelDrawing().build(map, theme).children;
+  return drawn.map((object) => {
+    if (object.userData.ref.kind === "link") {
+      return `#${(object.children[0] as Mesh<never, MeshBasicMaterial>).material.color.getHexString()}`;
+    }
+    const { geometry } = object as Mesh;
+    const normals = geometry.getAttribute("position");
+    const colour = geometry.getAttribute("color");
+    // The highest vertex belongs to a top face, which is listed last for each voxel.
+    let top = 0;
+    for (let i = 0; i < normals.count; i++) if (normals.getY(i) >= normals.getY(top)) top = i;
+    return `#${new Color(colour.getX(top), colour.getY(top), colour.getZ(top)).getHexString()}`;
+  });
+};
+
+test("colours come from the theme's palette and role mappings, unless the node says otherwise", () => {
+  registerEntities({ skins: { "iso-pixel": { database: { colours: { b: "body" }, layers: [["b"]] } } } });
+  const map = (color: string, colors?: MapNode["colors"]): InfraMap => ({
+    version: 1,
+    nodes: [{ ...node("db", "database"), ...(colors && { colors }) }, node("v", "vpc"), node("r", "region")],
+    links: [{ id: "a", from: "db", to: "v", style: "solid", arrows: "none", color, path: [{ x: 0, y: 0, z: 0 }, { x: 4, y: 0, z: 0 }] }],
+  });
+  const { blue, red, green, white } = pico8.palette;
+
+  // Types are told apart by the theme: `database.body`, and each kind of container.
+  const [db, vpc, region] = colours(map("red"), pico8);
+  expect(db).toBe(blue);
+  expect(vpc).not.toBe(region);
+
+  // Per node: a palette name, or a hex value snapped to the nearest entry, as for links.
+  expect(colours(map("#fe0150", { body: "green" }), pico8)).toEqual([green, vpc, region, red]);
+  expect(colours(map("nonsense", { body: "#fe0150" }), pico8)).toEqual([red, vpc, region, white]);
+  expect(colours(map("#123456", { body: "#fe0150" }), extendTheme(pico8, { name: "free", anyColour: true }))).toEqual(
+    ["#fe0150", vpc, region, "#123456"],
+  );
+
+  // A theme of one's own overrides single palette entries and role mappings.
+  const mine = extendTheme(pico8, { name: "mine", palette: { blue: "#0000ff", teal: "#008080" }, roles: { "vpc.body": "teal" } });
+  expect(colours(map("blue"), mine)).toEqual(["#0000ff", "#008080", region, "#0000ff"]);
+
+  const four = new Set(Object.values(gameboy.palette));
+  expect(four.size).toBe(4);
+  // Names from another palette fall back to the theme's own defaults.
+  for (const colour of colours(map("red", { body: "#fe0150" }), gameboy)) expect(four).toContain(colour);
+});
+
+/** A MagicaVoxel file holding one model. Its axes: x right, y away from the front, z up. */
+const vox = (size: readonly [number, number, number], voxels: readonly (readonly [number, number, number, number])[]) => {
+  const int = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+  const text = (s: string) => [...s].map((c) => c.charCodeAt(0));
+  const chunk = (id: string, content: number[], children: number[] = []) =>
+    [...text(id), ...int(content.length), ...int(children.length), ...content, ...children];
+  const body = [...chunk("SIZE", size.flatMap(int)), ...chunk("XYZI", [...int(voxels.length), ...voxels.flat()])];
+  return new Uint8Array([...text("VOX "), ...int(150), ...chunk("MAIN", [], body)]);
+};
+
+test("reads a .vox file as a skin, its palette slots becoming colour roles", () => {
+  // Front left in slot 1; back right in slot 7; on top of the front left, slot 7.
+  const file = vox([2, 3, 2], [[0, 0, 0, 1], [1, 2, 0, 7], [0, 0, 1, 7]]);
+
+  const { colours, layers } = voxSkin(file, { 1: "body", 7: "light" });
+
+  expect(layers.map((layer) => layer.map((row) => [...row].map((key) => colours[key] ?? key)))).toEqual([
+    [
+      [".", "light"],
+      [".", "."],
+      ["body", "."],
+    ],
+    [
+      [".", "."],
+      [".", "."],
+      ["light", "."],
+    ],
+  ]);
+  expect(() => voxSkin(file, { 1: "body" })).toThrow("palette slot 7");
+  expect(() => voxSkin(new Uint8Array([1, 2, 3, 4]), {})).toThrow("Not a .vox file");
 });

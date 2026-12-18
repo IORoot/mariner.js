@@ -1,29 +1,75 @@
 import { expect, test } from "vitest";
-import { createView, type ElementRef, highlighted, parse, type Renderer, type RendererEvents } from "../src/index.ts";
+import { createView, type Camera, type ElementRef, highlighted, parse, registerEntities, type Renderer, type Theme, type ViewState } from "../src/index.ts";
 
-/** A renderer that only records the selection it is told to show, and lets the test click. */
+registerEntities({ types: { server: { size: { width: 4, depth: 4, height: 4 }, colourRoles: ["body"] } } });
+
+/** A renderer that only remembers what it was told. */
 const fakeRenderer = () => {
-  let click: (ref: RendererEvents["click"]) => void = () => {};
-  const shown: (ElementRef | null)[] = [];
-  const renderer: Renderer = {
-    mount() {},
-    update: (_map, viewState) => void shown.push(viewState.selection),
-    setSelection: (selection) => void shown.push(selection),
-    getCamera: () => ({ panX: 0, panY: 0, zoom: 1, yaw: 0 }),
-    setCamera() {},
-    on(event, listener) {
-      if (event === "click") click = listener as typeof click;
-      return () => {};
+  const listeners = new Map<string, Set<(payload: never) => void>>();
+  const renderer = {
+    drawn: undefined as ViewState | undefined,
+    disposed: false,
+    /** Every selection it has been told to show. */
+    shown: [] as (ElementRef | null)[],
+    emit(event: string, payload: unknown) {
+      for (const listener of listeners.get(event) ?? []) listener(payload as never);
     },
-    dispose() {},
+    mount() {},
+    update(_map: unknown, viewState: ViewState) {
+      renderer.drawn = viewState;
+      renderer.shown.push(viewState.selection);
+    },
+    setSelection: (selection: ElementRef | null) => void renderer.shown.push(selection),
+    getCamera: () => renderer.drawn!.camera,
+    setCamera() {},
+    exportPng: async () => new Blob(),
+    on(event: string, listener: (payload: never) => void) {
+      const set = listeners.get(event) ?? new Set();
+      listeners.set(event, set.add(listener));
+      return () => void set.delete(listener);
+    },
+    dispose() {
+      renderer.disposed = true;
+    },
   };
-  return { renderer, shown, click: (ref: ElementRef | null) => click(ref) };
+  return renderer;
 };
+
+test("switching renderer keeps the view state and the listeners", async () => {
+  const [first, second] = [fakeRenderer(), fakeRenderer()];
+  const view = createView({
+    element: {} as HTMLElement,
+    renderer: first as Renderer,
+    theme: {} as Theme,
+    map: await parse(""),
+  });
+  const clicks: (ElementRef | null)[] = [];
+  const hovers: (ElementRef | null)[] = [];
+  view.on("click", (ref) => clicks.push(ref));
+  view.on("hover", (ref) => hovers.push(ref))();
+  const camera: Camera = { panX: 3, panY: -2, zoom: 2, yaw: 90 };
+  first.emit("camera", camera);
+  const before = view.getViewState();
+
+  view.setRenderer(second as Renderer);
+
+  expect(first.disposed).toBe(true);
+  expect(second.drawn).toEqual(before);
+  expect(second.drawn!.camera).toEqual(camera);
+  second.emit("click", null);
+  second.emit("hover", null);
+  second.emit("camera", { ...camera, yaw: 0 });
+  expect(clicks).toEqual([null]);
+  expect(hovers).toEqual([]);
+  expect(view.getViewState().camera.yaw).toBe(0);
+});
 
 test("clicking selects, empty space clears, and a selection dies with its element", async () => {
   const map = await parse("server a\nserver b\nserver c\na --> b\nc --> a\nb --- c");
-  const { renderer, shown, click } = fakeRenderer();
-  const view = createView({ element: {} as HTMLElement, renderer, theme: { name: "t", background: "#000", outline: "#000", palette: {}, shades: {} }, map });
+  const renderer = fakeRenderer();
+  const shown = renderer.shown;
+  const click = (ref: ElementRef | null) => renderer.emit("click", ref);
+  const view = createView({ element: {} as HTMLElement, renderer: renderer as Renderer, theme: {} as Theme, map });
   const a: ElementRef = { kind: "node", id: "a" };
 
   click(a);

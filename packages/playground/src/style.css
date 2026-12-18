@@ -1,6 +1,7 @@
 body { margin: 0; font-family: system-ui, sans-serif; }
 main { display: grid; grid-template-columns: minmax(280px, 1fr) 2fr; height: 100vh; }
 #source { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #ccc; }
+#toolbar { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 4px 8px; border-bottom: 1px solid #ccc; font-size: 13px; }
 #editor { flex: 1; min-height: 0; }
 #editor .cm-editor { height: 100%; }
 #status { padding: 4px 8px; color: #b00020; min-height: 1.4em; }

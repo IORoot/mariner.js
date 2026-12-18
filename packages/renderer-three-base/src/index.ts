@@ -1,6 +1,6 @@
 /**
  * Shared machinery for Three.js renderers: an isometric orthographic camera
- * and its controls, labels, render-on-demand, resizing, picking and events. A concrete renderer only
+ * and its controls, labels, moving nodes, render-on-demand, resizing, picking and events. A concrete renderer only
  * says how to draw a Map.
  *
  * World axes: Map x → three x, Map y → three z, Map z (elevation) → three y.
@@ -17,8 +17,10 @@ import {
 } from "@infrastructuremap/core";
 import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { createControls, DEFAULT_YAW, TILT, UNIT_PX } from "./controls.ts";
+import { exportPng } from "./export.ts";
 import { showHighlight } from "./highlight.ts";
 import { createLabelOverlay } from "./labels.ts";
+import { createMotion } from "./motion.ts";
 import { pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
@@ -27,9 +29,12 @@ export interface ThreeDrawing {
    * Builds the objects for a Map. To make an object pickable, set
    * `userData.ref` (an `ElementRef`) on it or on an ancestor. Geometries and
    * materials in the result are disposed when it is replaced. Nodes are labelled
-   * already; `userData.label` (a string) labels any other object.
+   * already; `userData.label` (a string) labels any other object. Call
+   * `redraw` if the objects change later, e.g. when an image arrives.
    */
-  build(map: InfraMap, theme: Theme): Object3D;
+  build(map: InfraMap, theme: Theme, redraw?: () => void): Object3D;
+  /** Resolves once nothing in the last `build` is still loading. */
+  settled?(): Promise<void>;
   /**
    * CSS px per rendered pixel (default 1), rounded to whole device pixels. The
    * canvas is scaled up with no smoothing.
@@ -76,12 +81,14 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
   let labels: ReturnType<typeof createLabelOverlay> | undefined;
   let hovered: ElementRef | null = null;
   let theme: Theme | undefined;
+  let shown: InfraMap | undefined;
 
   const emit = <E extends keyof RendererEvents>(event: E, payload: RendererEvents[E]) => {
     for (const listener of listeners[event]) listener(payload);
   };
 
-  const draw = () => {
+  /** Returns the device pixels per rendered pixel, or nothing if there is nowhere to draw. */
+  const draw = (): number | undefined => {
     const host = gl?.domElement.parentElement;
     if (!gl || !host || !theme) return;
     const { clientWidth: width, clientHeight: height } = host;
@@ -118,9 +125,16 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     if (drawing.render) drawing.render(gl, scene, camera, { theme, unitsPerPixel: (2 * halfWidth) / columns });
     else gl.render(scene, camera);
     labels?.draw(camera, gl.domElement);
+    return scale;
   };
 
-  let map: InfraMap | undefined;
+  const motion = createMotion(() => {
+    draw();
+    point();
+  });
+
+  const positionsOf = ({ nodes }: InfraMap) => new Map(nodes.map(({ id, position }) => [id, position]));
+
   let tooltip: ReturnType<typeof createTooltip> | undefined;
   let selection: ElementRef | null = null;
   let clearHighlight = () => {};
@@ -147,14 +161,15 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     const host = gl?.domElement.parentElement;
     if (!host) return;
     hover(pointer ? pick(pointer.x, pointer.y) : null);
-    const lines = map && hovered?.kind === "node" ? tooltipLines(map, hovered.id) : [];
+    const lines = shown && hovered?.kind === "node" ? tooltipLines(shown, hovered.id) : [];
     const bounds = host.getBoundingClientRect();
     tooltip?.show(lines, (pointer?.x ?? 0) - bounds.left, (pointer?.y ?? 0) - bounds.top);
   };
 
   const highlight = () => {
     clearHighlight();
-    clearHighlight = map ? showHighlight(content, highlighted(map, selection), theme?.palette.red) : () => {};
+    const colour = theme?.palette[theme.roles.highlight ?? ""];
+    clearHighlight = shown ? showHighlight(content, highlighted(shown, selection), colour) : () => {};
   };
 
   return {
@@ -196,31 +211,66 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       resizeObserver.observe(element);
     },
 
-    update(next, viewState, nextTheme) {
-      map = next;
+    update(map, viewState, nextTheme) {
       theme = nextTheme;
       clearHighlight();
       clearHighlight = () => {};
       disposeTree(content);
       content.clear();
-      content.add(drawing.build(map, theme));
+      content.add(drawing.build(map, theme, draw));
       scene.background = new Color(theme.background);
 
-      const max = (values: number[]) => Math.max(0, ...values);
+      // Positions can be negative once nodes have been kept in place across edits.
+      const middle = (starts: number[], ends: number[]) =>
+        starts.length ? (Math.min(...starts) + Math.max(...ends)) / 2 : 0;
+      const before = centre.clone();
       centre.set(
-        max(map.nodes.map((n) => n.position.x + n.size.width)) / 2,
+        middle(map.nodes.map((n) => n.position.x), map.nodes.map((n) => n.position.x + n.size.width)),
         0,
-        max(map.nodes.map((n) => n.position.y + n.size.depth)) / 2,
+        middle(map.nodes.map((n) => n.position.y), map.nodes.map((n) => n.position.y + n.size.depth)),
       );
       view = viewState.camera;
+
+      const from = shown && positionsOf(shown);
+      const to = positionsOf(map);
+      // An edit leaves most nodes where they were, so the screen shouldn't slide
+      // just because the diagram's centre did: pan by the difference.
+      const stayed = [...to].some(([id, position]) => {
+        const was = from?.get(id);
+        return was && was.x === position.x && was.y === position.y;
+      });
+      if (stayed && !centre.equals(before)) {
+        view = { ...view, panX: view.panX + before.x - centre.x, panY: view.panY + before.z - centre.z };
+        emit("camera", view);
+      }
+      shown = map;
       selection = viewState.selection;
       highlight();
-      labels?.update(map, content);
+
+      const anchors = labels?.update(map, content, theme);
+      const points = new Map<string, Vector3[]>(map.nodes.map(({ id }) => [id, anchors?.get(id) ? [anchors.get(id)!] : []]));
+      content.traverse((object) => {
+        const ref = object.userData.ref as ElementRef | undefined;
+        if (ref?.kind === "node") points.get(ref.id)?.push(object.position);
+      });
+      if (from) motion.start(from, to, points);
+      if (resetButton) {
+        const { text, textBackground } = theme;
+        Object.assign(resetButton.style, { color: text, background: textBackground, border: `1px solid ${text}` });
+      }
       draw();
       point();
     },
 
     getCamera: () => view,
+
+    async exportPng() {
+      await Promise.all([labels?.ready, drawing.settled?.()]);
+      // Drawn and copied in one task: the WebGL canvas is cleared once it reaches the screen.
+      const scale = draw();
+      if (!gl || !labels || !scale) throw new Error("exportPng: the renderer has nothing on screen");
+      return exportPng(gl.domElement, scale, labels);
+    },
 
     setCamera(next) {
       view = next;
@@ -240,6 +290,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     },
 
     dispose() {
+      motion.stop();
+      shown = undefined;
       resizeObserver?.disconnect();
       clearHighlight();
       disposeTree(content);

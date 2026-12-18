@@ -41,4 +41,8 @@ test("shows an error box for bad text instead of throwing", async () => {
     "Diagram error",
     '1:7: Expected an id after "server"',
   ]);
+
+  // The header picks the theme.
+  await render("%%{ theme: nope }%%\nserver a", element as unknown as HTMLElement);
+  expect(element.children[0]!.children[1]!.textContent).toBe('Unknown theme "nope"');
 });

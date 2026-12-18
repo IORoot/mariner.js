@@ -10,8 +10,7 @@ import { refOf } from "./picking.ts";
 export const showHighlight = (
   content: Object3D,
   { nodes, links }: Highlight,
-  // The theme's red, or PICO-8's for a palette without one. Neither platforms
-  // nor cables are red unless the Source asks.
+  // The theme's `highlight` role; PICO-8's red for a theme without one.
   colour = "#ff004d",
 ): (() => void) => {
   const fill = new MeshBasicMaterial({ color: colour });
@@ -21,7 +20,8 @@ export const showHighlight = (
     const mesh = object as Mesh;
     const ref = mesh.isMesh ? refOf(mesh) : null;
     if (ref?.kind === "link" && links.has(ref.id)) lit.push([mesh, new Mesh(mesh.geometry, fill)]);
-    if (ref?.kind === "node" && nodes.has(ref.id)) lit.push([mesh, new LineSegments(new EdgesGeometry(mesh.geometry), line)]);
+    // Not what is mounted on a node, such as its icons.
+    if (ref?.kind === "node" && nodes.has(ref.id) && !(mesh.parent as Mesh).isMesh) lit.push([mesh, new LineSegments(new EdgesGeometry(mesh.geometry), line)]);
   });
   for (const [mesh, overlay] of lit) {
     // Drawn after what it covers, so it wins at equal depth.

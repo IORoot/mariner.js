@@ -1,8 +1,11 @@
-import { parse } from "@infrastructuremap/core";
+import { parse, registerEntities } from "@infrastructuremap/core";
 import { BoxGeometry, EdgesGeometry, Group, LineSegments, Mesh, OrthographicCamera, Vector2, Vector3 } from "three";
 import { expect, test } from "vitest";
 import { pickRef } from "../src/picking.ts";
 import { tooltipLines } from "../src/tooltip.ts";
+
+const entity = { size: { width: 4, depth: 4, height: 4 }, colourRoles: ["body"] };
+registerEntities({ types: { server: entity, database: entity } });
 
 const box = (id: string, x: number, z: number) => {
   const geometry = new BoxGeometry(2, 2, 2);

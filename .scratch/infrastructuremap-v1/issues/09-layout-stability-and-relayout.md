@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] A one-line edit doesn't reshuffle unrelated nodes
 - [ ] Moved nodes animate instead of jumping

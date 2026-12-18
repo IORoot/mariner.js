@@ -20,6 +20,8 @@ export {
   parse,
   ParseError,
   registerEntities,
+  registerIcons,
+  setIconUrlLoading,
   type Theme,
   UnknownEntityError,
 } from "@infrastructuremap/core";

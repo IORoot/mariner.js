@@ -13,6 +13,9 @@ const MapNode = Schema.Struct({
   colors: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   position: Position,
   size: Size,
+  icons: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ source: Schema.String, on: Schema.String, crisp: Schema.optionalKey(Schema.Boolean) })),
+  ),
 });
 
 const MapLink = Schema.Struct({

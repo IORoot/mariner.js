@@ -32,6 +32,16 @@ export interface MapNode {
   readonly colors?: Readonly<Record<string, string>>;
   readonly position: Position;
   readonly size: Size;
+  readonly icons?: readonly MapIcon[];
+}
+
+export interface MapIcon {
+  /** A registered icon's name, or a path or URL, as written in the Source. */
+  readonly source: string;
+  /** One of the entity type's icon slots, or the face `top`, `front`, `left` or `right`. */
+  readonly on: string;
+  /** Kept sharp and in its own colours, rather than pixelated. */
+  readonly crisp?: boolean;
 }
 
 export interface MapLink {

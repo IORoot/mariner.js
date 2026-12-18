@@ -28,6 +28,8 @@ export interface NodeStatement {
   readonly colors?: Readonly<Record<string, Token>>;
   /** The `icon` attributes, checked. */
   readonly icons: readonly Icon[];
+  /** Where the node's `{` and `}` are, when it has them. */
+  readonly braces?: { readonly open: number; readonly close: number };
 }
 
 export interface Icon {

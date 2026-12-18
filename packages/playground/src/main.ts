@@ -97,8 +97,7 @@ const refresh = async (source: string, { fresh = false } = {}) => {
     if (view) view.setMap(map, toolbar.settings());
     else {
       view = await render(source, element("view"), { ...toolbar.settings(), meter: true, editable: true });
-      view?.on("move", (dragged) => move({ type: "move", ...dragged }));
-      view?.on("edit", change);
+      view?.on("edit", apply);
     }
     shown = map;
     shownText = source;
@@ -111,38 +110,35 @@ const refresh = async (source: string, { fresh = false } = {}) => {
   }
 };
 
+/** Those the properties panel asks for, which shows why one can't be made. */
+const PROPERTY_EDITS: readonly Edit["type"][] = ["rename", "label", "color", "icon", "flag"];
+
 /** Writes an edit made in the view into the text, as one step of the editor's history. */
-const write = (text: string, next: string, userEvent: string) => {
+const apply = (edit: Edit) => {
+  const text = editor.state.doc.toString();
+  // Text that has moved on from what is on screen is left alone.
+  const stale = !shown || text !== shownText;
+  const next = stale ? text : editSource(text, shown!, edit);
+  if (next === text) {
+    if (stale && PROPERTY_EDITS.includes(edit.type)) {
+      throw new Error("The diagram is behind the text: fix or finish the text first");
+    }
+    if (shown) view?.setMap(shown);
+    return;
+  }
+  // A renamed node is a new one to the layout unless it is told.
+  if (!layouts.has(next)) layouts.set(next, previousFor(shown!, edit));
   // Only the part that differs, so the cursor and the scroll position stay.
   let from = 0;
   while (text[from] === next[from] && from < text.length) from++;
   let to = text.length;
   let end = next.length;
   while (to > from && end > from && text[to - 1] === next[end - 1]) to--, end--;
-  editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent });
+  editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent: "view.edit" });
   // No need to wait for more typing.
   clearTimeout(timer);
   void publish(next);
   void refresh(next);
-};
-
-const move = (edit: Edit) => {
-  const text = editor.state.doc.toString();
-  // Text that has moved on from what is on screen is left alone.
-  const next = shown && text === shownText ? editSource(text, shown, edit) : text;
-  if (next !== text) write(text, next, "move.drag");
-  else if (shown) view?.setMap(shown);
-};
-
-/** An edit from the properties panel, which shows why if this throws. */
-const change = (edit: Edit) => {
-  const text = editor.state.doc.toString();
-  if (!shown || text !== shownText) throw new Error("The diagram is behind the text: fix or finish the text first");
-  const next = editSource(text, shown, edit);
-  if (next === text) return;
-  // A renamed node is a new one to the layout unless it is told.
-  if (!layouts.has(next)) layouts.set(next, previousFor(shown, edit));
-  write(text, next, "input.properties");
 };
 
 /** Keeps the address a share link to the text. */
@@ -186,7 +182,7 @@ window.addEventListener("hashchange", () => {
   }, unreadableLink);
 });
 
-// Undo straight after a drag, when the editor doesn't have the keyboard.
+// Undo straight after an edit in the view, when the editor doesn't have the keyboard.
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (!(event.metaKey || event.ctrlKey) || (key !== "z" && key !== "y")) return;

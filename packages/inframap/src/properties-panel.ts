@@ -26,7 +26,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
 
   const panel = create(
     "aside",
-    "position:absolute;z-index:2;top:44px;right:8px;width:220px;max-height:calc(100% - 52px);overflow:auto;" +
+    "position:absolute;z-index:2;top:44px;right:8px;width:220px;max-height:calc(100% - 92px);overflow:auto;" +
       "box-sizing:border-box;display:none;padding:8px;font:12px/16px monospace;text-align:left",
   );
   panel.setAttribute("aria-label", "Properties");

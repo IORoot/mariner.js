@@ -3,6 +3,7 @@ export {
   type EntityPack,
   type EntityType,
   type Face,
+  entityTypeNames,
   getEntityType,
   getSkin,
   type IconSlot,
@@ -15,6 +16,8 @@ export { highlighted, type Highlight } from "./highlight.ts";
 export { registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";
 export type { InfraMap, MapHeader, MapIcon, MapLink, MapNode, Position, Size } from "./map.ts";
 export { parse, type ParseOptions, type ParseTimings, parseTimings } from "./parse.ts";
+export type { LinkOperator } from "./syntax.ts";
+export type { Location } from "./renderer.ts";
 export type { Camera, ElementRef, NodeMove, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
 export { extendTheme, type ThemeChanges } from "./theme.ts";
 export { createView, DEFAULT_CAMERA, type View, type ViewOptions } from "./view.ts";

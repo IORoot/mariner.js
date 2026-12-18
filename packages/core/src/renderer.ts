@@ -1,0 +1,53 @@
+/**
+ * The renderer contract. Every renderer (iso-pixel, and later ones) implements
+ * `Renderer`; the shared view layer (`view.ts`) is what drives it.
+ */
+import type { InfraMap } from "./map.ts";
+
+/** Plain numbers, so it can be saved and handed from one renderer to another. */
+export interface Camera {
+  /** Ground-plane offset of the view target from the diagram's centre, in units. */
+  readonly panX: number;
+  readonly panY: number;
+  /** 1 is the default scale (1 unit = 8 screen px in iso-pixel). */
+  readonly zoom: number;
+  /** Degrees of spin around the vertical axis from the default 45° view. */
+  readonly yaw: number;
+}
+
+export interface ViewState {
+  readonly camera: Camera;
+  /** Ids of collapsed containers. */
+  readonly collapsed: readonly string[];
+}
+
+export interface Theme {
+  readonly name: string;
+  /** CSS hex colour behind the diagram. */
+  readonly background: string;
+}
+
+export interface ElementRef {
+  readonly kind: "node" | "link";
+  readonly id: string;
+}
+
+export interface RendererEvents {
+  /** `null` when the empty background is clicked. */
+  click: ElementRef | null;
+  /** Fires when the hovered element changes; `null` when nothing is. */
+  hover: ElementRef | null;
+  /** The user moved the camera through the renderer's own controls. */
+  camera: Camera;
+}
+
+export interface Renderer {
+  /** Call once, before anything else. */
+  mount(element: HTMLElement): void;
+  update(map: InfraMap, viewState: ViewState, theme: Theme): void;
+  getCamera(): Camera;
+  setCamera(camera: Camera): void;
+  /** Returns a function that removes the listener. */
+  on<E extends keyof RendererEvents>(event: E, listener: (payload: RendererEvents[E]) => void): () => void;
+  dispose(): void;
+}

@@ -1,0 +1,23 @@
+import { Schema } from "effect";
+import type { InfraMap } from "./map.ts";
+
+const Position = Schema.Struct({ x: Schema.Int, y: Schema.Int, z: Schema.Int });
+
+const Size = Schema.Struct({ width: Schema.Int, depth: Schema.Int, height: Schema.Int });
+
+const MapNode = Schema.Struct({
+  id: Schema.String,
+  type: Schema.String,
+  label: Schema.optionalKey(Schema.String),
+  parent: Schema.optionalKey(Schema.String),
+  position: Position,
+  size: Size,
+});
+
+const MapLink = Schema.Struct({ id: Schema.String, from: Schema.String, to: Schema.String });
+
+export const MapSchema: Schema.Codec<InfraMap> = Schema.Struct({
+  version: Schema.Literal(1),
+  nodes: Schema.Array(MapNode),
+  links: Schema.Array(MapLink),
+});

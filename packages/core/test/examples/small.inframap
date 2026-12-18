@@ -1,0 +1,5 @@
+%% A small web stack
+server web1 "Web"
+server api "API"
+database db "Postgres" %% labels are optional
+cache redis

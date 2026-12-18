@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 16, 13
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Adding a node inserts a statement in the right container with a unique ID
 - [ ] Dragging between nodes creates a link of the chosen type

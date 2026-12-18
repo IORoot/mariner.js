@@ -138,15 +138,17 @@ test("routes cables at right angles, node to node, around entities and over plat
   const byId = new Map(map.nodes.map((node) => [node.id, node]));
   const platforms = map.nodes.filter((node) => map.nodes.some((child) => child.parent === node.id));
   expect(platforms.map((node) => node.id)).toEqual(["zone", "vpc", "rack", "other"]);
-  // A platform is 1 thick, fits its children plus 1 unit all round, and they stand on it.
+  // A platform is 1 thick, fits its children plus 4 units all round, and they stand on it.
   for (const { id, position, size } of platforms) {
     const children = map.nodes.filter((node) => node.parent === id);
     expect(size.height).toBe(1);
     expect(children.map((child) => child.position.z)).toEqual(children.map(() => position.z + 1));
-    expect(position.x).toBe(Math.min(...children.map((c) => c.position.x)) - 1);
-    expect(position.y).toBe(Math.min(...children.map((c) => c.position.y)) - 1);
-    expect(position.x + size.width).toBe(Math.max(...children.map((c) => c.position.x + c.size.width)) + 1);
-    expect(position.y + size.depth).toBe(Math.max(...children.map((c) => c.position.y + c.size.depth)) + 1);
+    // `other` holds n9, pinned with `at`, which counts from the corner rather than from the padding.
+    if (id === "other") continue;
+    expect(position.x).toBe(Math.min(...children.map((c) => c.position.x)) - 4);
+    expect(position.y).toBe(Math.min(...children.map((c) => c.position.y)) - 4);
+    expect(position.x + size.width).toBe(Math.max(...children.map((c) => c.position.x + c.size.width)) + 4);
+    expect(position.y + size.depth).toBe(Math.max(...children.map((c) => c.position.y + c.size.depth)) + 4);
   }
 
   const entities = map.nodes.filter((node) => !platforms.includes(node));
@@ -195,16 +197,16 @@ test("places nodes by hand: at, beside another node, nudged and raised", async (
   const at = (id: string) => nodes.get(id)!.position;
 
   expect(at("a")).toEqual({ x: 20, y: 30, z: 0 });
-  // Footprints are 4x4 and the default gap is 2. +x is "right" and +y "below" in the default view.
-  expect(at("right")).toEqual({ x: 26, y: 30, z: 0 });
+  // Footprints are 4x4 and the default gap is 4. +x is "right" and +y "below" in the default view.
+  expect(at("right")).toEqual({ x: 28, y: 30, z: 0 });
   expect(at("left")).toEqual({ x: 13, y: 30, z: 0 });
-  expect(at("below")).toEqual({ x: 26, y: 34, z: 0 });
-  expect(at("above")).toEqual({ x: 20, y: 24, z: 2 });
+  expect(at("below")).toEqual({ x: 28, y: 34, z: 0 });
+  expect(at("above")).toEqual({ x: 20, y: 22, z: 2 });
   // `at` counts from the parent's corner, and the parent grows to hold its contents.
   expect(at("r")).toEqual({ x: 50, y: 0, z: 0 });
   expect(at("p")).toEqual({ x: 51, y: 1, z: 1 });
   expect(at("q")).toEqual({ x: 59, y: 1, z: 1 });
-  expect(nodes.get("r")!.size.width).toBe(14);
+  expect(nodes.get("r")!.size.width).toBe(17);
 
   // Nudge and z shift a node from wherever automatic layout had put it.
   const plain = "region r {\n  server a\n}\nserver b";

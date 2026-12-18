@@ -85,7 +85,7 @@ Coordinates are `x,y` on the ground plane, measured from the parent's corner. `z
 | Attribute | Meaning |
 |---|---|
 | `at: x,y` | Absolute within the parent. Pins the node; auto-layout works around it. |
-| `right-of / left-of / above / below: id` | Relative placement, with an optional `gap: n` (a default gap applies if omitted). |
+| `right-of / left-of / above / below: id` | Relative placement, with an optional `gap: n`. The default gap is 4 units, which leaves room for a cable. |
 | `nudge: dx,dy` | Shift from the auto-layout position. |
 | `z: n` | Raise off the floor. |
 
@@ -118,7 +118,7 @@ Placing a node relative to a node in a **different container** is an error.
 3. Manual overrides are applied: `at`, relative placement, `nudge`, `z`.
 4. Affected links are re-routed.
 
-**Containers** grow to fit their children plus 1 unit of padding. A container is a 1-unit-thick slab, and each nesting level sits 1 unit higher.
+**Containers** grow to fit their children plus 4 units of padding. A container is a 1-unit-thick slab, and each nesting level sits 1 unit higher.
 
 **Collapsed containers** become a single block about the size of an entity, with a label and a child-count badge. Links into them attach to the block's edge. Links that are entirely internal are hidden.
 
@@ -154,6 +154,7 @@ Collapse and expand state lives in the shared view state, so every renderer beha
   - One rendered pixel is **2 CSS px** (rounded to a whole number of device pixels), so the internal resolution is half the view's CSS size and 1 unit is 4 rendered px at default zoom. Zooming changes what a pixel covers, never its size.
   - The **1px outline** is a post-process: the scene is drawn into a low-resolution target with a depth texture, and any pixel lying at least 0.75 units (or 3 pixels' worth, if more) behind one of its four neighbours is painted the theme's outline colour. It falls just outside each silhouette. Faces that only touch in depth, such as a model's base on a platform, get no line.
   - Flat shading stays inside the palette: each theme lists the next darker colour of each entry (`shades`), used for the two visible side directions.
+- **Cables are flat lines with no depth.** Each is a flat ribbon lying on the ground or a platform top, unlit, with no side faces. A vertical leg is a flat ribbon in a plane facing the camera, so the climb still shows. Arrowheads are flat triangles. Solid, dashed and thick differ only in width and dash pattern: solid and dashed are 0.25 units wide with dashes separated by clear gaps, and thick is twice that.
 - Colours are limited to the theme palette, with flat lighting and a 1-pixel dark outline.
 - Default theme: **PICO-8 16-colour palette** on a dark background. Other themes are swappable (`gameboy`, custom).
 

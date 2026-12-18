@@ -17,6 +17,8 @@ export interface ViewOptions {
 
 export interface View {
   setMap(map: InfraMap): void;
+  /** Disposes the current renderer and draws with this one; view state and listeners carry over. */
+  setRenderer(renderer: Renderer): void;
   getViewState(): ViewState;
   setCamera(camera: Camera): void;
   exportPng(): Promise<Blob>;
@@ -24,23 +26,35 @@ export interface View {
   dispose(): void;
 }
 
-export const createView = ({ element, renderer, theme, map: initialMap }: ViewOptions): View => {
+export const createView = ({ element, theme, map: initialMap, ...options }: ViewOptions): View => {
   let map = initialMap;
   const themeFor = typeof theme === "function" ? theme : () => theme;
-  const initialTheme = themeFor(map);
+  let currentTheme = themeFor(map);
   let viewState: ViewState = { camera: DEFAULT_CAMERA, collapsed: [] };
+  let renderer: Renderer;
+  /** Each puts a caller's listener on a renderer; its value takes it off again. */
+  const listeners = new Map<(to: Renderer) => () => void, () => void>();
 
-  renderer.mount(element);
-  renderer.update(map, viewState, initialTheme);
-  renderer.on("camera", (camera) => {
-    viewState = { ...viewState, camera };
-  });
+  const use = (next: Renderer) => {
+    renderer = next;
+    renderer.mount(element);
+    renderer.update(map, viewState, currentTheme);
+    renderer.on("camera", (camera) => {
+      viewState = { ...viewState, camera };
+    });
+    for (const attach of listeners.keys()) listeners.set(attach, attach(renderer));
+  };
+  use(options.renderer);
 
   return {
     setMap(next) {
-      const nextTheme = themeFor(next);
+      currentTheme = themeFor(next);
       map = next;
-      renderer.update(map, viewState, nextTheme);
+      renderer.update(map, viewState, currentTheme);
+    },
+    setRenderer(next) {
+      renderer.dispose();
+      use(next);
     },
     getViewState: () => viewState,
     setCamera(camera) {
@@ -48,7 +62,14 @@ export const createView = ({ element, renderer, theme, map: initialMap }: ViewOp
       renderer.setCamera(camera);
     },
     exportPng: () => renderer.exportPng(),
-    on: (event, listener) => renderer.on(event, listener),
+    on(event, listener) {
+      const attach = (to: Renderer) => to.on(event, listener);
+      listeners.set(attach, attach(renderer));
+      return () => {
+        listeners.get(attach)?.();
+        listeners.delete(attach);
+      };
+    },
     dispose: () => renderer.dispose(),
   };
 };

@@ -6,7 +6,7 @@ import {
   registerEntities,
   type Renderer,
   type Theme,
-  type View,
+  type View as CoreView,
 } from "@infrastructuremap/core";
 import { basicEntities } from "@infrastructuremap/entities-basic";
 import { createIsoPixelRenderer, gameboy, pico8 } from "@infrastructuremap/renderer-iso-pixel";
@@ -22,7 +22,6 @@ export {
   registerEntities,
   type Theme,
   UnknownEntityError,
-  type View,
 } from "@infrastructuremap/core";
 export { gameboy, pico8, type VoxelSkin, voxSkin } from "@infrastructuremap/renderer-iso-pixel";
 
@@ -32,20 +31,43 @@ const themes = new Map([pico8, gameboy].map((theme) => [theme.name, theme]));
 
 /** Adds an iso-pixel theme, which the Source's header can then name. */
 export const registerTheme = (theme: Theme): void => void themes.set(theme.name, theme);
+export const themeNames = (): string[] => [...themes.keys()];
+
+const renderers = new Map<string, () => Renderer>([["iso-pixel", createIsoPixelRenderer]]);
+
+/** Adds a renderer, which the Source's header can then name. */
+export const registerRenderer = (name: string, create: () => Renderer): void => void renderers.set(name, create);
+export const rendererNames = (): string[] => [...renderers.keys()];
 
 export interface RenderOptions {
+  /** A registered renderer's name. Wins over the Source's header. */
+  readonly renderer?: string;
   /** A theme, or a registered theme's name. Wins over the Source's header. */
   readonly theme?: Theme | string;
 }
 
-/** Throws if the header, or the setting, asks for something there isn't. */
-const themeFor = ({ header }: InfraMap, setting: Theme | string | undefined): Theme => {
-  const renderer = header?.renderer;
-  if (renderer !== undefined && renderer !== "iso-pixel") throw new Error(`Unknown renderer "${renderer}"`);
+export interface View extends Omit<CoreView, "setMap" | "setRenderer"> {
+  /**
+   * `options` replace those the view was drawn with; camera and collapse state
+   * stay. Throws, changing nothing, if there is no such renderer or theme.
+   */
+  setMap(map: InfraMap, options?: RenderOptions): void;
+}
+
+/** Throws if the setting, or the header, asks for a theme there isn't. */
+const themeFor = ({ header }: InfraMap, { theme: setting }: RenderOptions): Theme => {
   const wanted = setting ?? header?.theme ?? pico8.name;
   const theme = typeof wanted === "string" ? themes.get(wanted) : wanted;
   if (!theme) throw new Error(`Unknown theme "${wanted}"`);
   return theme;
+};
+
+/** Throws likewise for the renderer. */
+const rendererFor = ({ header }: InfraMap, { renderer: setting }: RenderOptions) => {
+  const name = setting ?? header?.renderer ?? "iso-pixel";
+  const create = renderers.get(name);
+  if (!create) throw new Error(`Unknown renderer "${name}"`);
+  return { name, create };
 };
 
 /**
@@ -62,8 +84,25 @@ export const render = async (
   try {
     const map = await parse(source);
     removeErrorBox(element);
-    renderer = createIsoPixelRenderer();
-    return createView({ element, renderer, theme: (next) => themeFor(next, options.theme), map });
+    let settings = options;
+    const initial = rendererFor(map, settings);
+    let { name } = initial;
+    renderer = initial.create();
+    const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map });
+    return {
+      ...view,
+      setMap(next, nextSettings = settings) {
+        // Both are looked up before anything changes, so a throw leaves the view as it was.
+        themeFor(next, nextSettings);
+        const wanted = rendererFor(next, nextSettings);
+        settings = nextSettings;
+        if (wanted.name !== name) {
+          view.setRenderer(wanted.create());
+          name = wanted.name;
+        }
+        view.setMap(next);
+      },
+    };
   } catch (error) {
     try {
       renderer?.dispose();

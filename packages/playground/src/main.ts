@@ -2,6 +2,8 @@ import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
 import { type InfraMap, parse, ParseError, render, type View } from "inframap";
 import { createAutoRelayout } from "./relayout.ts";
+import { shareHash, sharedText } from "./share.ts";
+import { createToolbar } from "./toolbar.ts";
 import "./style.css";
 
 /** Quiet time after the last keystroke before re-parsing. */
@@ -72,8 +74,8 @@ const refresh = async (source: string, { fresh = false } = {}) => {
   try {
     const map = await parse(source, shown && !fresh ? { previous: shown } : {});
     if (stale()) return;
-    if (view) view.setMap(map);
-    else view = await render(source, element("view"));
+    if (view) view.setMap(map, toolbar.settings());
+    else view = await render(source, element("view"), toolbar.settings());
     shown = map;
     report();
   } catch (error) {
@@ -81,8 +83,20 @@ const refresh = async (source: string, { fresh = false } = {}) => {
   }
 };
 
+/** Keeps the address a share link to the text. */
+let published = 0;
+const publish = async (text: string) => {
+  const run = ++published;
+  const hash = await shareHash(text);
+  if (run === published) history.replaceState(history.state, "", hash);
+};
+
+const unreadableLink = () => report(new Error("Couldn't read the shared link"));
+let linkIsBad = false;
+const shared = await sharedText(location.hash).catch(() => void (linkIsBad = true));
+
 const editor = new EditorView({
-  doc: EXAMPLE,
+  doc: shared ?? EXAMPLE,
   parent: element("editor"),
   extensions: [
     basicSetup,
@@ -90,9 +104,41 @@ const editor = new EditorView({
       if (!update.docChanged) return;
       lastKeystroke = performance.now();
       clearTimeout(timer);
-      timer = setTimeout(() => void refresh(update.state.doc.toString()), DELAY_MS);
+      timer = setTimeout(() => {
+        const text = update.state.doc.toString();
+        void publish(text);
+        void refresh(text);
+      }, DELAY_MS);
     }),
   ],
+});
+
+/** A share link opened in this tab changes only the fragment, so nothing reloads. */
+window.addEventListener("hashchange", () => {
+  sharedText(location.hash).then((text) => {
+    if (text === undefined || text === editor.state.doc.toString()) return;
+    // Another diagram, not an edit: lay it out from scratch.
+    shown = undefined;
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } });
+  }, unreadableLink);
+});
+
+const toolbar = createToolbar({
+  onPick() {
+    // Restyle what is on screen even if the text is currently broken.
+    try {
+      if (view && shown) view.setMap(shown, toolbar.settings());
+    } catch {
+      // The refresh below reports it.
+    }
+    clearTimeout(timer);
+    void refresh(editor.state.doc.toString());
+  },
+  async exportPng() {
+    if (!view) throw new Error("There is no diagram to export");
+    return view.exportPng();
+  },
+  onError: report,
 });
 
 const relayout = () => {
@@ -116,4 +162,6 @@ interval.addEventListener("change", () => auto.every(Number(interval.value) * 10
 // The browser may restore the choice on reload.
 auto.every(Number(interval.value) * 1000);
 
-void refresh(EXAMPLE);
+void refresh(editor.state.doc.toString()).then(() => {
+  if (linkIsBad) unreadableLink();
+});

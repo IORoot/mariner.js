@@ -1,5 +1,5 @@
 /** Draws the diagrams already on a web page, as Mermaid's `run()` does. */
-import { editSource, parse } from "@infrastructuremap/core";
+import { type Edit, editSource, parse, previousFor } from "@infrastructuremap/core";
 import { render, type RenderOptions, type View } from "./index.ts";
 
 /** What the Markdown plugins emit, and what a plain Markdown renderer makes of a fence. */
@@ -21,24 +21,40 @@ export interface RunOptions extends RenderOptions {
 const follow = async (view: View, source: string, element: HTMLElement, onChange: RunOptions["onChange"]) => {
   let text = source;
   let map = await parse(source);
-  // One at a time, so that each edit is made to the text the one before it left.
-  let queue = Promise.resolve();
-  view.on("edit", (edit) => {
-    queue = queue
-      .then(async () => {
-        const next = editSource(text, map, edit);
-        if (next !== text) {
-          map = await parse(next, { previous: map });
-          text = next;
-        }
-        // Also when nothing changed: it puts a dropped node back.
+  let busy = false;
+  /** Edits made while the one before was being laid out. */
+  const waiting: Edit[] = [];
+  /** Throws if the edit can't be made, which the properties panel shows. */
+  const apply = (edit: Edit) => {
+    const next = editSource(text, map, edit);
+    // Nothing to change: this puts a dropped node back.
+    if (next === text) return view.setMap(map);
+    busy = true;
+    void parse(next, { previous: previousFor(map, edit) })
+      .then((laidOut) => {
+        map = laidOut;
+        text = next;
         view.setMap(map);
         onChange?.(text, element);
       })
       // The diagram stays as it was.
-      .catch((error: unknown) => console.error(error));
-  });
+      .catch(report)
+      .finally(() => {
+        busy = false;
+        while (!busy && waiting.length) {
+          try {
+            apply(waiting.shift()!);
+          } catch (error) {
+            report(error);
+          }
+        }
+      });
+  };
+  // One at a time, so that each edit is made to the text the one before it left.
+  view.on("edit", (edit) => (busy ? void waiting.push(edit) : apply(edit)));
 };
+
+const report = (error: unknown) => console.error(error);
 
 /**
  * Replaces every ```` ```inframap ```` block under `root` with its diagram, and

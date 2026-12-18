@@ -110,7 +110,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     icons.append("Icons");
     const iconRow = (name: string, source: string, on: string, index?: number) => {
       const select = create("select", `${control};flex:1;min-width:0`, { name: `${name}.on` });
-      select.append(...places.map((place) => new Option(place)));
+      select.append(...places.map((place) => create("option", "", { value: place, textContent: place })));
       select.value = on;
       const from = input(name, source, () => write(), "name, path or URL");
       const write = () => {

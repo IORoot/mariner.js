@@ -4,8 +4,8 @@ editable: true
 
 # An editable diagram
 
-Drag nodes, add them, link them and delete them. Edits change the diagram's own
-text in this page only; pass `onChange` to `run()` to save it.
+Drag nodes, add, link and delete them, change their properties and save the view.
+Edits change the diagram's own text in this page only; pass `onChange` to `run()` to save it.
 
 ```inframap
 server web "Web"

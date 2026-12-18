@@ -12,6 +12,7 @@ registerRenderer("fake", () => {
     mount() {},
     update: (_map, _state, theme) => void (seen.theme = theme.name),
     setEditable: (editable) => void (seen.editable = editable),
+    setSelection() {},
     on(event, listener) {
       if (event === "move") seen.move = listener as never;
       return () => {};
@@ -42,7 +43,7 @@ test("applies edits in an editable diagram to its own text", async () => {
 server b</pre>`;
   drawn.length = 0;
   const changes: string[] = [];
-  await run({ renderer: "fake", editable: true, onChange: (source) => changes.push(source) });
+  const views = await run({ renderer: "fake", editable: true, onChange: (source) => changes.push(source) });
 
   // The second edit arrives before the first is laid out, and builds on it.
   drawn[0]!.move!({ id: "a", dx: 1, dy: 0 });
@@ -50,4 +51,12 @@ server b</pre>`;
 
   await expect.poll(() => changes).toHaveLength(2);
   expect(changes[1]).toMatch(/^server a \[at: -?\d+,-?\d+\]\nserver b \[at: -?\d+,-?\d+\]$/);
+
+  // An edit that can't be made is explained where it was asked for.
+  views[0]!.setSelection({ kind: "node", id: "a" });
+  const id = document.querySelector<HTMLInputElement>('input[name="id"]')!;
+  id.value = "b";
+  id.dispatchEvent(new Event("change"));
+  expect(document.querySelector('aside [role="alert"]')!.textContent).toContain("b");
+  expect(changes).toHaveLength(2);
 });

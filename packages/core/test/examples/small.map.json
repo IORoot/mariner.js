@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "header": { "renderer": "iso-pixel", "theme": "gameboy" },
   "nodes": [
     {
       "id": "internet",
@@ -25,6 +26,7 @@
       "id": "web1",
       "type": "server",
       "label": "Web",
+      "colors": { "body": "#ff004d", "accent": "blue" },
       "parent": "main",
       "position": { "x": 18, "y": 6, "z": 2 },
       "size": { "width": 4, "depth": 4, "height": 6 }

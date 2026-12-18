@@ -209,13 +209,17 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       }
       shown = map;
 
-      const anchors = labels?.update(map, content);
+      const anchors = labels?.update(map, content, theme);
       const points = new Map<string, Vector3[]>(map.nodes.map(({ id }) => [id, anchors?.get(id) ? [anchors.get(id)!] : []]));
       content.traverse((object) => {
         const ref = object.userData.ref as ElementRef | undefined;
         if (ref?.kind === "node") points.get(ref.id)?.push(object.position);
       });
       if (from) motion.start(from, to, points);
+      if (resetButton) {
+        const { text, textBackground } = theme;
+        Object.assign(resetButton.style, { color: text, background: textBackground, border: `1px solid ${text}` });
+      }
       draw();
     },
 

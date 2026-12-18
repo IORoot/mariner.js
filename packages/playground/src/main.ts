@@ -1,6 +1,7 @@
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
 import { type InfraMap, parse, ParseError, render, type View } from "inframap";
+import allEntities from "../../entities-basic/examples/all-entities.inframap?raw";
 import { createAutoRelayout } from "./relayout.ts";
 import { shareHash, sharedText } from "./share.ts";
 import { createToolbar } from "./toolbar.ts";
@@ -33,6 +34,9 @@ api ==> db : 5432
 api -.-> redis
 db --- redis : replica [color: red]
 `;
+
+/** `?example=entities` opens the visual reference of every starter entity instead. */
+const initial = new URLSearchParams(location.search).get("example") === "entities" ? allEntities : EXAMPLE;
 
 const element = (id: string) => document.getElementById(id)!;
 const status = element("status");
@@ -96,7 +100,7 @@ let linkIsBad = false;
 const shared = await sharedText(location.hash).catch(() => void (linkIsBad = true));
 
 const editor = new EditorView({
-  doc: shared ?? EXAMPLE,
+  doc: shared ?? initial,
   parent: element("editor"),
   extensions: [
     basicSetup,

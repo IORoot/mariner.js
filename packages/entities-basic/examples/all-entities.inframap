@@ -1,5 +1,7 @@
 %% Every entity of the starter pack, labelled with its type name.
 %% The platforms are entities too: zone, region, vpc, subnet, cluster and rack.
+%% Nodes: <type> <id> ["label"]        { } nests nodes to any depth
+%% Links: <id> --> <id> [: label] [[color: red]]   also <-->  ---  -.->  ==>
 zone zone "zone" {
   cloud cloud
   user user [right-of: cloud, gap: 6]

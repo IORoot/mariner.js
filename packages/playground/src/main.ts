@@ -14,36 +14,10 @@ const DELAY_MS = 150;
 /** Automatic re-layout counts the user as typing until the keys are quiet this long. */
 const TYPING_MS = 1000;
 
-const EXAMPLE = `%% Nodes: <type> <id> ["label"]
-%% Links: <id> --> <id> [: label] [[color: red]]
-%%        also <-->  ---  -.->  ==>
-%%        { } nests nodes to any depth
-cloud internet "Internet"
-region eu "EU West" {
-  vpc main {
-    server web1 "Web"
-    server api "API"
-    subnet data {
-      database db "Postgres"
-      cache redis
-    }
-  }
-}
-
-internet --> web1 : HTTPS
-web1 <--> api
-api ==> db : 5432
-api -.-> redis
-db --- redis : replica [color: red]
-`;
-
-/**
- * `?example=entities` opens the visual reference of every starter entity instead,
- * and `?nodes=300` a generated diagram that size, to check performance.
- */
+/** The demo has one of every entity; `?nodes=300` generates a diagram that size instead, to check performance. */
 const params = new URLSearchParams(location.search);
 const generated = Number(params.get("nodes"));
-const initial = generated > 0 ? generateSource(generated) : params.get("example") === "entities" ? allEntities : EXAMPLE;
+const initial = generated > 0 ? generateSource(generated) : allEntities;
 
 const element = (id: string) => document.getElementById(id)!;
 const status = element("status");

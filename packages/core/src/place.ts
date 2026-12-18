@@ -8,7 +8,7 @@ import type { MapNode, Position, Size } from "./map.ts";
 import type { NodeStatement, Offset, Placement } from "./syntax.ts";
 
 /** A container's platform is this thick, and reaches this far beyond its children. */
-const PLATFORM = { height: 1, padding: 1 };
+const PLATFORM = { height: 1, padding: 4 };
 /** How close automatic layout lets a node come to one placed by hand. */
 const CLEARANCE = 2;
 

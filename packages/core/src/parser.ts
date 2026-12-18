@@ -98,7 +98,7 @@ const parseColours = (attributes: readonly Attribute[], type: string, { colourRo
 
 const SIDES: readonly string[] = ["right-of", "left-of", "above", "below"] satisfies Side[];
 /** Units between two nodes placed beside each other: room for a cable. */
-export const DEFAULT_GAP = 2;
+export const DEFAULT_GAP = 4;
 
 const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement => {
   const placement: { -readonly [K in keyof Placement]: Placement[K] } = {};

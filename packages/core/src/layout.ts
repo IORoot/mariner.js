@@ -32,7 +32,7 @@ const OPTIONS = {
 const FLAT_OPTIONS = { ...OPTIONS, "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES" };
 
 /** elk doesn't hand spacing down to a container's contents, so each one gets it all again. */
-const CONTAINER_OPTIONS = { ...OPTIONS, "elk.padding": "[top=1,left=1,bottom=1,right=1]" };
+const CONTAINER_OPTIONS = { ...OPTIONS, "elk.padding": "[top=4,left=4,bottom=4,right=4]" };
 
 /** What went into a Map's positions that the Map itself doesn't say. */
 export interface Memory {

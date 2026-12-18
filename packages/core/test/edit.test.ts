@@ -33,17 +33,17 @@ server c [below: a, gap: 3, color: red]
     const b = (dx: number, dy: number) => drag(source, "b", dx, dy);
     const written = (attributes: string) => source.replace("right-of: a", attributes);
 
-    expect(await b(1, 0)).toBe(written("right-of: a, gap: 3"));
+    expect(await b(1, 0)).toBe(written("right-of: a, gap: 5"));
     expect(await b(0, 1)).toBe(written("right-of: a, nudge: 0,1"));
-    expect(await b(-2, -1)).toBe(written("right-of: a, gap: 0, nudge: 0,-1"));
+    expect(await b(-2, -1)).toBe(written("right-of: a, gap: 2, nudge: 0,-1"));
     // A nudge changes, and goes when it comes to nothing.
     expect(await drag(written("right-of: a, nudge: 0,1"), "b", 0, 1)).toBe(written("right-of: a, nudge: 0,2"));
     expect(await drag(written("right-of: a, nudge: 0,1"), "b", 0, -1)).toBe(source);
     expect(await drag(source, "c", -1, -1)).toBe(source.replace("gap: 3, color: red", "gap: 2, color: red, nudge: -1,0"));
 
     // Clearly away: past the anchor, far off, or out of line with it.
-    for (const [dx, dy] of [[-3, 0], [20, 0], [0, 4]] as const) {
-      expect(await b(dx, dy)).toBe(written(`at: ${6 + dx},${dy}`));
+    for (const [dx, dy] of [[-5, 0], [20, 0], [0, 4]] as const) {
+      expect(await b(dx, dy)).toBe(written(`at: ${8 + dx},${dy}`));
     }
     expect(await drag(source, "c", 9, 0)).toBe(source.replace("below: a, gap: 3", "at: 9,7"));
   });
@@ -239,7 +239,7 @@ db --> c
     expect(next).toBe(
       source
         .replace("  server a [at: 0,0]   %% going\n", "")
-        .replace("right-of: a", "at: 6,0")
+        .replace("right-of: a", "at: 8,0")
         .replace("a --> b\n", ""),
     );
   });

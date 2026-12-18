@@ -24,9 +24,12 @@ export interface ThreeDrawing {
    * Builds the objects for a Map. To make an object pickable, set
    * `userData.ref` (an `ElementRef`) on it or on an ancestor. Geometries and
    * materials in the result are disposed when it is replaced. Nodes are labelled
-   * already; `userData.label` (a string) labels any other object.
+   * already; `userData.label` (a string) labels any other object. Call
+   * `redraw` if the objects change later, e.g. when an image arrives.
    */
-  build(map: InfraMap, theme: Theme): Object3D;
+  build(map: InfraMap, theme: Theme, redraw?: () => void): Object3D;
+  /** Resolves once nothing in the last `build` is still loading. */
+  settled?(): Promise<void>;
   /**
    * CSS px per rendered pixel (default 1), rounded to whole device pixels. The
    * canvas is scaled up with no smoothing.
@@ -175,7 +178,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       theme = nextTheme;
       disposeTree(content);
       content.clear();
-      content.add(drawing.build(map, theme));
+      content.add(drawing.build(map, theme, draw));
       scene.background = new Color(theme.background);
 
       const max = (values: number[]) => Math.max(0, ...values);
@@ -192,7 +195,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     getCamera: () => view,
 
     async exportPng() {
-      await labels?.ready;
+      await Promise.all([labels?.ready, drawing.settled?.()]);
       // Drawn and copied in one task: the WebGL canvas is cleared once it reaches the screen.
       const scale = draw();
       if (!gl || !labels || !scale) throw new Error("exportPng: the renderer has nothing on screen");

@@ -11,6 +11,8 @@ export {
   parse,
   ParseError,
   registerEntities,
+  registerIcons,
+  setIconUrlLoading,
   UnknownEntityError,
   type View,
 } from "@infrastructuremap/core";

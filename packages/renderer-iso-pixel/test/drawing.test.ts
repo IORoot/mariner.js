@@ -1,6 +1,7 @@
-import { type InfraMap, type MapNode, registerEntities } from "@infrastructuremap/core";
+import { type InfraMap, type MapNode, registerEntities, registerIcons, setIconUrlLoading } from "@infrastructuremap/core";
 import { Color, type Mesh, type MeshBasicMaterial } from "three";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { pixelate } from "../src/icons.ts";
 import { createIsoPixelDrawing, pico8, voxSkin } from "../src/index.ts";
 
 const node = (id: string, type: string): MapNode => ({
@@ -54,6 +55,60 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
     }
   }
   expect(Object.values(pico8.palette)).toContain(pico8.background);
+});
+
+test("paints icons on the model's surface at a slot or face, skipping blocked URLs with a warning", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  registerIcons({ logo: "<svg/>" });
+  setIconUrlLoading(false);
+  registerEntities({
+    types: {
+      kiosk: {
+        size: { width: 4, depth: 2, height: 2 },
+        colourRoles: ["body"],
+        iconSlots: [{ name: "screen", face: "front", u: 1, v: 0, width: 2, height: 1 }],
+      },
+    },
+    // The front row has a gap at x = 1, so the screen is set back there.
+    skins: { "iso-pixel": { kiosk: { colours: { b: "body" }, layers: [["bbbb", "b.bb"], ["bbbb", "bbbb"]] } } },
+  });
+  const kiosk: MapNode = {
+    ...node("k", "kiosk"),
+    position: { x: 10, y: 20, z: 0 },
+    size: { width: 4, depth: 2, height: 2 },
+    icons: [
+      { source: "logo", on: "screen" },
+      { source: "logo", on: "left", crisp: true },
+      { source: "https://example.com/x.svg", on: "top" },
+    ],
+  };
+
+  const [model] = createIsoPixelDrawing().build({ version: 1, nodes: [kiosk], links: [] }, pico8).children;
+
+  // Children of the model, so they turn and move with it; positions are from its corner, in three.js axes.
+  const extents = (model!.children as Mesh[]).map(({ geometry }) => {
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox!;
+    return [...min.toArray(), ...max.toArray()].map((n) => Math.round(n * 10) / 10 + 0);
+  });
+  expect(extents).toEqual([
+    [1, 0, 1, 3, 1, 2],
+    [0, 0, 0, 0, 2, 2],
+  ]);
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining("turned off"));
+  setIconUrlLoading(true);
+  warn.mockRestore();
+});
+
+test("pixelates an icon to one palette colour per voxel, leaving mostly empty voxels clear", () => {
+  // Two texels of 2x2 samples each: the first mostly near-red, the second mostly transparent.
+  const samples = [
+    [250, 10, 70, 255], [250, 10, 70, 255], [0, 0, 0, 0], [0, 0, 0, 0],
+    [0, 0, 0, 255], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0],
+  ];
+  const rgba = Uint8ClampedArray.from(samples.flat());
+
+  expect([...pixelate(rgba, 2, 1, 2, ["#000000", "#ff004d"])]).toEqual([255, 0, 77, 255, 0, 0, 0, 0]);
 });
 
 /** A MagicaVoxel file holding one model. Its axes: x right, y away from the front, z up. */

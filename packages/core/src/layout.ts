@@ -73,12 +73,13 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry): Promi
 
   const boxes = place(nodes, corners, sizeOf);
 
-  return nodes.map(({ id, type, label, parent }) => ({
+  return nodes.map(({ id, type, label, parent, attributes, icons }) => ({
     id: id.text,
     type: type.text,
     ...(label && { label: label.text }),
     ...(parent !== undefined && { parent }),
     ...boxes.get(id.text)!,
+    ...(icons.length && { icons: icons.map((icon) => ({ ...icon, ...(attributes.some((a) => a.key.text === "crisp") && { crisp: true }) })) }),
   }));
 };
 

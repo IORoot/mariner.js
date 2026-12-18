@@ -15,6 +15,13 @@ export interface NodeStatement {
   readonly attributes: readonly Attribute[];
   /** The hand-placement attributes' values, checked. */
   readonly placement: Placement;
+  /** The `icon` attributes, checked. */
+  readonly icons: readonly Icon[];
+}
+
+export interface Icon {
+  readonly source: string;
+  readonly on: string;
 }
 
 /** `key: value`, or a bare `key` flag. The value is the Source text up to the next attribute. */

@@ -6,6 +6,9 @@ import {
   ParseError,
   type Position,
   registerEntities,
+  registerIcons,
+  resolveIcon,
+  setIconUrlLoading,
   UnknownEntityError,
 } from "../src/index.ts";
 import expected from "./examples/small.map.json";
@@ -44,6 +47,30 @@ test("takes each node's size from its entity type and attaches links at the type
   for (const [end, node] of [[path[0]!, nodes[0]!], [path.at(-1)!, nodes[1]!]] as const) {
     expect(end).toEqual({ x: node.position.x, y: node.position.y + 6, z: 0 });
   }
+});
+
+test("puts icons on a node's slots and faces, from registered names or URLs", async () => {
+  registerEntities({
+    types: { screen: { ...entity(4, 4, 3), iconSlots: [{ name: "display", face: "front", u: 1, v: 0, width: 2, height: 2 }] } },
+  });
+  const { nodes } = await parse(
+    "screen a [icon: nginx on display, icon: ./my logos/x.svg on top]\n" +
+      "screen b [icon: https://example.com/i.svg?on=1 on left, crisp]",
+  );
+  expect(nodes.map((node) => node.icons)).toEqual([
+    [{ source: "nginx", on: "display" }, { source: "./my logos/x.svg", on: "top" }],
+    [{ source: "https://example.com/i.svg?on=1", on: "left", crisp: true }],
+  ]);
+
+  // Only ever a URL for an image to load, never markup.
+  registerIcons({ nginx: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+  expect(resolveIcon("nginx")).toEqual({ url: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E" });
+  expect(resolveIcon("./x.svg")).toEqual({ url: "./x.svg" });
+  expect(resolveIcon("ngnix")).toEqual({ problem: 'No icon is registered as "ngnix"' });
+  setIconUrlLoading(false);
+  expect(resolveIcon("./x.svg")).toEqual({ problem: 'Loading icons from URLs is turned off, so "./x.svg" is not shown' });
+  expect(resolveIcon("nginx")).toHaveProperty("url");
+  setIconUrlLoading(true);
 });
 
 test("parses a small diagram into a laid-out Map", async () => {
@@ -202,6 +229,9 @@ test.each([
   ["server a [right-of: nope]", 1, 21, 'Unknown placement target "nope"'],
   ["server a [at: 1,2, nudge: 1,0]", 1, 20, '"nudge" cannot be combined with "at"'],
   ["server a [at: 1]", 1, 15, 'Expected "at: x,y" in whole units'],
+  ["server a [icon: nginx]", 1, 17, 'Expected "icon: <name, path or URL> on <slot or face>"'],
+  ["server a [icon: nginx on back]", 1, 26, '"server" has no icon slot "back": use top, front, left or right'],
+  ["server a [crisp: yes]", 1, 18, '"crisp" takes no value'],
 ])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);

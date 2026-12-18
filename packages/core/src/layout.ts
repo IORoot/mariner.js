@@ -130,6 +130,7 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     ...boxes.get(id.text)!,
     ...(icons.length && { icons: icons.map((icon) => ({ ...icon, ...(has(attributes, "crisp") && { crisp: true }) })) }),
     ...(has(attributes, "collapsed") && { collapsed: true }),
+    ...(has(attributes, "walls") && { walls: true }),
   }));
   return { nodes: placed, shifts };
 };

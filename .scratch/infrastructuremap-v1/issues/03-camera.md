@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Spin is free (not snapped) and the tilt stays fixed
 - [ ] Pan and zoom work with mouse, trackpad and touch

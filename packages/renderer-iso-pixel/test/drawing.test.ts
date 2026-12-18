@@ -1,7 +1,7 @@
-import { type InfraMap, type MapNode, registerEntities } from "@infrastructuremap/core";
+import { extendTheme, type InfraMap, type MapNode, registerEntities, type Theme } from "@infrastructuremap/core";
 import { Color, type Mesh, type MeshBasicMaterial } from "three";
 import { expect, test } from "vitest";
-import { createIsoPixelDrawing, pico8, voxSkin } from "../src/index.ts";
+import { createIsoPixelDrawing, gameboy, pico8, voxSkin } from "../src/index.ts";
 
 const node = (id: string, type: string): MapNode => ({
   id,
@@ -54,6 +54,54 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
     }
   }
   expect(Object.values(pico8.palette)).toContain(pico8.background);
+});
+
+/** The colour of each node's top face, and of the first link. */
+const colours = (map: InfraMap, theme: Theme) => {
+  const drawn = createIsoPixelDrawing().build(map, theme).children;
+  return drawn.map((object) => {
+    if (object.userData.ref.kind === "link") {
+      return `#${(object.children[0] as Mesh<never, MeshBasicMaterial>).material.color.getHexString()}`;
+    }
+    const { geometry } = object as Mesh;
+    const normals = geometry.getAttribute("position");
+    const colour = geometry.getAttribute("color");
+    // The highest vertex belongs to a top face, which is listed last for each voxel.
+    let top = 0;
+    for (let i = 0; i < normals.count; i++) if (normals.getY(i) >= normals.getY(top)) top = i;
+    return `#${new Color(colour.getX(top), colour.getY(top), colour.getZ(top)).getHexString()}`;
+  });
+};
+
+test("colours come from the theme's palette and role mappings, unless the node says otherwise", () => {
+  registerEntities({ skins: { "iso-pixel": { database: { colours: { b: "body" }, layers: [["b"]] } } } });
+  const map = (color: string, colors?: MapNode["colors"]): InfraMap => ({
+    version: 1,
+    nodes: [{ ...node("db", "database"), ...(colors && { colors }) }, node("v", "vpc"), node("r", "region")],
+    links: [{ id: "a", from: "db", to: "v", style: "solid", arrows: "none", color, path: [{ x: 0, y: 0, z: 0 }, { x: 4, y: 0, z: 0 }] }],
+  });
+  const { blue, red, green, white } = pico8.palette;
+
+  // Types are told apart by the theme: `database.body`, and each kind of container.
+  const [db, vpc, region] = colours(map("red"), pico8);
+  expect(db).toBe(blue);
+  expect(vpc).not.toBe(region);
+
+  // Per node: a palette name, or a hex value snapped to the nearest entry, as for links.
+  expect(colours(map("#fe0150", { body: "green" }), pico8)).toEqual([green, vpc, region, red]);
+  expect(colours(map("nonsense", { body: "#fe0150" }), pico8)).toEqual([red, vpc, region, white]);
+  expect(colours(map("#123456", { body: "#fe0150" }), extendTheme(pico8, { name: "free", anyColour: true }))).toEqual(
+    ["#fe0150", vpc, region, "#123456"],
+  );
+
+  // A theme of one's own overrides single palette entries and role mappings.
+  const mine = extendTheme(pico8, { name: "mine", palette: { blue: "#0000ff", teal: "#008080" }, roles: { "vpc.body": "teal" } });
+  expect(colours(map("blue"), mine)).toEqual(["#0000ff", "#008080", region, "#0000ff"]);
+
+  const four = new Set(Object.values(gameboy.palette));
+  expect(four.size).toBe(4);
+  // Names from another palette fall back to the theme's own defaults.
+  for (const colour of colours(map("red", { body: "#fe0150" }), gameboy)) expect(four).toContain(colour);
 });
 
 /** A MagicaVoxel file holding one model. Its axes: x right, y away from the front, z up. */

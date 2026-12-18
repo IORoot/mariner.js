@@ -31,6 +31,18 @@ export interface Theme {
   readonly background: string;
   /** CSS hex colour of model outlines. */
   readonly outline: string;
+  /** CSS hex colours of text drawn over the diagram (labels, buttons) and of the box behind it. */
+  readonly text: string;
+  readonly textBackground: string;
+  /**
+   * Palette name for each colour role, e.g. `body`; `database.body` sets it for
+   * one entity type only. `link` is the colour of links.
+   */
+  readonly roles: Readonly<Record<string, string>>;
+  /** Body colours for types drawn as plain boxes that `roles` doesn't name: palette names. */
+  readonly boxes: readonly string[];
+  /** Draw hex values as written instead of snapping them to the palette. */
+  readonly anyColour?: boolean;
 }
 
 export interface ElementRef {

@@ -8,9 +8,16 @@
  */
 export interface InfraMap {
   readonly version: 1;
+  /** The Source's `%%{ ... }%%` settings, as written. */
+  readonly header?: MapHeader;
   /** Flat list; containment is expressed by `MapNode.parent`. */
   readonly nodes: readonly MapNode[];
   readonly links: readonly MapLink[];
+}
+
+export interface MapHeader {
+  readonly renderer?: string;
+  readonly theme?: string;
 }
 
 export interface MapNode {
@@ -21,6 +28,8 @@ export interface MapNode {
   readonly label?: string;
   /** Id of the containing node. Absent at the top level. */
   readonly parent?: string;
+  /** Colour role to a colour name or hex value, as written in the Source. */
+  readonly colors?: Readonly<Record<string, string>>;
   readonly position: Position;
   readonly size: Size;
 }

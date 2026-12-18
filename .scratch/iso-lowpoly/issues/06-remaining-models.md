@@ -4,7 +4,7 @@
 
 Spec: `docs/superpowers/specs/2026-12-18-iso-lowpoly-renderer-design.md`
 
-**Blocked by:** 02 (approved by the user)
+**Blocked by:** 02
 
 **Status:** ready-for-agent
 

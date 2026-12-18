@@ -49,7 +49,7 @@ A second renderer, `iso-lowpoly`. It draws the same Map from the same isometric 
 
 ## 7. Approval gate
 
-Server, database, router, firewall and cloud are built first, animated, and approved by the user before the other 21 are made.
+Server, database, router, firewall and cloud are built first, to set the style. **The user pre-approved all models (2026-12-18)**, so the other 21 follow without stopping.
 
 ## 8. Performance
 
@@ -66,7 +66,7 @@ Follows the project testing rules in CLAUDE.md. There are no screenshot or brows
 
 ## 10. Open decisions (need your answer)
 
-- **Lighting ratio:** shadow strength is set by eye in the sample models. Confirm you're happy to judge this at the approval gate.
+- **Lighting ratio:** shadow strength is set by eye in the sample models.
 - **Walls default:** `[walls]` defaults to off. Say if you'd rather it default to on for `room`-type containers.
 
 ## 11. Out of scope

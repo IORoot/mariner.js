@@ -53,6 +53,8 @@ export interface Renderer {
   update(map: InfraMap, viewState: ViewState, theme: Theme): void;
   getCamera(): Camera;
   setCamera(camera: Camera): void;
+  /** The current view as a PNG, labels included, at device resolution. */
+  exportPng(): Promise<Blob>;
   /** Returns a function that removes the listener. */
   on<E extends keyof RendererEvents>(event: E, listener: (payload: RendererEvents[E]) => void): () => void;
   dispose(): void;

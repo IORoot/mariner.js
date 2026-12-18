@@ -18,6 +18,7 @@ export interface View {
   setMap(map: InfraMap): void;
   getViewState(): ViewState;
   setCamera(camera: Camera): void;
+  exportPng(): Promise<Blob>;
   on<E extends keyof RendererEvents>(event: E, listener: (payload: RendererEvents[E]) => void): () => void;
   dispose(): void;
 }
@@ -42,6 +43,7 @@ export const createView = ({ element, renderer, theme, map: initialMap }: ViewOp
       viewState = { ...viewState, camera };
       renderer.setCamera(camera);
     },
+    exportPng: () => renderer.exportPng(),
     on: (event, listener) => renderer.on(event, listener),
     dispose: () => renderer.dispose(),
   };

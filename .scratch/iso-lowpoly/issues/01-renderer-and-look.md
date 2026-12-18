@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-18-iso-lowpoly-renderer-design.md`
 
 **Blocked by:** infrastructuremap v1 reviewed and merged
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Switching renderers keeps positions, camera, collapse state and selection
 - [ ] Picking, highlighting, dragging, labels and PNG export work as in iso-pixel

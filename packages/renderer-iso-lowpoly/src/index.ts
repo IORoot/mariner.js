@@ -22,6 +22,7 @@ import { animateParts } from "./animate.ts";
 import type { LowpolySkin } from "./glb.ts";
 import { createLowpolyIcons } from "./icons.ts";
 import { lighting } from "./lighting.ts";
+import { platformTrim } from "./models/platforms.ts";
 import { hexFor } from "./themes.ts";
 import { placeWalls, WALL, walls } from "./walls.ts";
 
@@ -106,6 +107,15 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     // The slab casts the platform's shadow; the tiles only need to catch them.
     tiles.receiveShadow = true;
     slab.add(tiles);
+    const trim = platformTrim(type)?.(
+      { width, depth, height },
+      { body: colour("body"), accent: colour("accent"), light: colour("light") },
+    );
+    if (trim) {
+      // Low enough to cast nothing worth drawing.
+      trim.traverse((part) => void (part.receiveShadow = true));
+      slab.add(trim);
+    }
     return slab;
   };
 
@@ -153,7 +163,9 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
       const group = new Group();
       const platforms = new Set(map.nodes.map((node) => node.parent));
       for (const [index, node] of map.nodes.entries()) {
-        const isContainer = node.childCount !== undefined || platforms.has(node.id);
+        // An empty zone or rack is still a floor, not a box.
+        const isContainer =
+          node.childCount !== undefined || platforms.has(node.id) || (!!platformTrim(node.type) && !getSkin("iso-lowpoly", node.type));
         const mesh = isContainer
           ? shadowed(platform(node, theme))
           : (skinned(node, theme) ?? shadowed(box(node, theme)));

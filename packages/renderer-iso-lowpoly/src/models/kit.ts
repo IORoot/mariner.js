@@ -9,6 +9,7 @@ import {
   type BufferGeometry,
   Color,
   DataTexture,
+  ExtrudeGeometry,
   Group,
   IcosahedronGeometry,
   LatheGeometry,
@@ -17,6 +18,7 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
   RepeatWrapping,
+  Shape,
   SRGBColorSpace,
   TorusGeometry,
   Vector2,
@@ -50,12 +52,30 @@ export interface Kit {
     centre: Point,
     radius: number,
     length: number,
-    style?: Style & { axis?: Axis; bevel?: number; sides?: number },
+    style?: Style & { axis?: Axis; bevel?: number; sides?: number; scale?: Point },
+  ): void;
+  /** A faceted solid of revolution about the upright axis: `profile` is `[radius, height]` pairs from `centre`. */
+  lathe(
+    colour: string,
+    centre: Point,
+    profile: readonly (readonly [number, number])[],
+    style?: Style & { sides?: number; scale?: Point },
+  ): void;
+  /**
+   * A flat outline pushed out from `from` to `to`, its edges bevelled. About `z`
+   * the points are `[x, y]`; about `y` they are `[x, z]`, lying on the floor.
+   */
+  prism(
+    colour: string,
+    points: readonly (readonly [number, number])[],
+    from: number,
+    to: number,
+    style?: Style & { axis?: "y" | "z"; bevel?: number },
   ): void;
   /** A low-poly ball, squashed by `scale`. */
   ball(colour: string, centre: Point, radius: number, style?: Style & { scale?: Point }): void;
-  /** A hoop about `axis`. */
-  ring(colour: string, centre: Point, radius: number, tube: number, style?: Style & { axis?: Axis }): void;
+  /** A hoop about `axis`, or `arc` radians of one. */
+  ring(colour: string, centre: Point, radius: number, tube: number, style?: Style & { axis?: Axis; arc?: number }): void;
   /** A scrolling readout, `width` by `height`, facing out of the front. `name` is its part name, `screen:<name>`. */
   screen(name: string, colour: string, centre: Point, width: number, height: number): void;
   /**
@@ -112,6 +132,14 @@ const turned = (geometry: BufferGeometry, axis: Axis) => {
   return geometry;
 };
 
+const faceted = (profile: readonly (readonly [number, number])[], sides: number) => {
+  const lathe = new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)), sides);
+  const flat = lathe.toNonIndexed();
+  flat.computeVertexNormals();
+  lathe.dispose();
+  return flat;
+};
+
 /** Fills `into`, whose origin is at `pivot`, stretching model units by `scale`. */
 const assemble = (into: Group, pivot: Point, scale: Point, draw: (kit: Kit) => void) => {
   const lit: BufferGeometry[] = [];
@@ -125,7 +153,26 @@ const assemble = (into: Group, pivot: Point, scale: Point, draw: (kit: Kit) => v
   const place = (object: Group | Mesh, at: Point) =>
     object.position.set((at[0] - pivot[0]) * scale[0], (at[1] - pivot[1]) * scale[1], (at[2] - pivot[2]) * scale[2]);
 
+  const lathe: Kit["lathe"] = (colour, centre, profile, { sides = 16, scale: squash = [1, 1, 1] as Point, ...style } = {}) =>
+    add(faceted(profile, sides).scale(...squash), colour, centre, style);
+
   draw({
+    lathe,
+    prism(colour, points, from, to, { axis = "z", bevel = 0.12, ...style } = {}) {
+      // About y the outline is drawn upside down, then tipped forwards onto the floor.
+      const flip = axis === "y" ? -1 : 1;
+      const rim = Math.min(bevel, (to - from) / 2.5);
+      const geometry = new ExtrudeGeometry(new Shape(points.map(([x, y]) => new Vector2(x, y * flip))), {
+        depth: to - from - 2 * rim,
+        bevelEnabled: rim > 0,
+        bevelThickness: rim,
+        bevelSize: rim,
+        bevelOffset: -rim,
+        bevelSegments: 1,
+      }).translate(0, 0, from + rim);
+      if (axis === "y") geometry.rotateX(-Math.PI / 2);
+      add(geometry, colour, [0, 0, 0], style);
+    },
     box(colour, min, max, { bevel = 0.12, ...style } = {}) {
       const [w, h, d] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
       const radius = Math.min(bevel, w / 2.5, h / 2.5, d / 2.5);
@@ -133,22 +180,20 @@ const assemble = (into: Group, pivot: Point, scale: Point, draw: (kit: Kit) => v
       const geometry = bevel ? new RoundedBoxGeometry(w, h, d, radius > 0.25 ? 2 : 1, radius) : new BoxGeometry(w, h, d);
       add(geometry, colour, [min[0] + w / 2, min[1] + h / 2, min[2] + d / 2], style);
     },
-    cylinder(colour, centre, radius, length, { axis = "y", bevel = 0.15, sides = 16, ...style } = {}) {
+    cylinder(colour, centre, radius, length, { axis = "y", bevel = 0.15, sides = 16, scale: squash, ...style } = {}) {
       const rim = Math.min(bevel, radius / 2, length / 2.5);
       const half = length / 2;
       const profile = [[0, -half], [radius - rim, -half], [radius, rim - half], [radius, half - rim], [radius - rim, half], [0, half]];
-      const lathe = new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)), sides);
-      const faceted = lathe.toNonIndexed();
-      faceted.computeVertexNormals();
-      lathe.dispose();
-      add(turned(faceted, axis), colour, centre, style);
+      const geometry = turned(faceted(profile as [number, number][], sides), axis);
+      if (squash) geometry.scale(...squash);
+      add(geometry, colour, centre, style);
     },
     ball(colour, centre, radius, { scale: squash = [1, 1, 1] as Point, ...style } = {}) {
       add(new IcosahedronGeometry(radius, 2).scale(...squash), colour, centre, style);
     },
-    ring(colour, centre, radius, tube, { axis = "y", ...style } = {}) {
+    ring(colour, centre, radius, tube, { axis = "y", arc = 2 * Math.PI, ...style } = {}) {
       // A torus faces +z to begin with.
-      const hoop = new TorusGeometry(radius, tube, 6, 20);
+      const hoop = new TorusGeometry(radius, tube, 6, Math.ceil((20 * arc) / (2 * Math.PI)), arc);
       if (axis === "y") hoop.rotateX(Math.PI / 2);
       if (axis === "x") hoop.rotateY(Math.PI / 2);
       add(hoop, colour, centre, style);

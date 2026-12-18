@@ -21,7 +21,8 @@ export interface ThreeDrawing {
   /**
    * Builds the objects for a Map. To make an object pickable, set
    * `userData.ref` (an `ElementRef`) on it or on an ancestor. Geometries and
-   * materials in the result are disposed when it is replaced.
+   * materials in the result are disposed when it is replaced. An object with
+   * `userData.label` (a string) has that text shown over its position.
    */
   build(map: InfraMap, theme: Theme): Object3D;
 }
@@ -48,6 +49,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     camera: new Set(),
   };
   scene.add(content);
+  // Plain text over the canvas at full resolution. Just enough for link labels.
+  const overlay = document.createElement("div");
+  overlay.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
+  let labels: { anchor: Object3D; element: HTMLElement }[] = [];
 
   let view: Camera = DEFAULT_CAMERA;
   let gl: WebGLRenderer | undefined;
@@ -84,6 +89,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
     gl.setPixelRatio(window.devicePixelRatio);
     gl.setSize(width, height, false);
     gl.render(scene, camera);
+
+    for (const { anchor, element } of labels) {
+      const { x, y } = anchor.getWorldPosition(new Vector3()).project(camera);
+      element.style.left = `${Math.round(((x + 1) * width) / 2)}px`;
+      element.style.top = `${Math.round(((1 - y) * height) / 2)}px`;
+    }
   };
 
   const pick = (event: MouseEvent): ElementRef | null => {
@@ -128,7 +139,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       canvas.addEventListener("pointerleave", () => hover(null));
       resetButton = controls.resetButton;
       if (getComputedStyle(element).position === "static") element.style.position = "relative";
-      element.append(canvas, resetButton);
+      element.append(canvas, overlay, resetButton);
       resizeObserver = new ResizeObserver(draw);
       resizeObserver.observe(element);
     },
@@ -138,6 +149,17 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       content.clear();
       content.add(drawing.build(map, theme));
       scene.background = new Color(theme.background);
+      labels = [];
+      content.traverse((anchor) => {
+        if (typeof anchor.userData.label !== "string") return;
+        const element = document.createElement("span");
+        element.textContent = anchor.userData.label;
+        element.style.cssText =
+          "position:absolute;transform:translate(4px,-100%);white-space:nowrap;padding:0 3px;" +
+          "font:12px monospace;color:#fff1e8;background:#000";
+        labels.push({ anchor, element });
+      });
+      overlay.replaceChildren(...labels.map((label) => label.element));
 
       const max = (values: number[]) => Math.max(0, ...values);
       centre.set(
@@ -166,6 +188,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing): Renderer => {
       disposeTree(content);
       content.clear();
       gl?.domElement.remove();
+      overlay.remove();
       resetButton?.remove();
       gl?.dispose();
       gl?.forceContextLoss();

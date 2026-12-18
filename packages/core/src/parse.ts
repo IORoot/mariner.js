@@ -6,7 +6,7 @@ import { MapSchema } from "./schema.ts";
 
 const pipeline = (source: string) =>
   parseDocument(source).pipe(
-    Effect.map(layout),
+    Effect.flatMap((document) => Effect.promise(() => layout(document))),
     // A Map that fails its own schema is a bug in the library, not in the Source.
     Effect.flatMap((map) => Effect.orDie(Schema.decodeUnknownEffect(MapSchema)(map))),
   );

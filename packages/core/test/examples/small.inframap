@@ -3,3 +3,10 @@ server web1 "Web"
 server api "API"
 database db "Postgres" %% labels are optional
 cache redis
+cloud internet
+
+internet --> web1 : HTTPS
+web1 <--> api
+api ==> db : 5432 [color: red]
+api -.-> redis
+db --- redis : "replica [a]" %% quoted labels may hold anything

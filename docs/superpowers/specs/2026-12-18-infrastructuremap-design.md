@@ -151,6 +151,9 @@ Collapse and expand state lives in the shared view state, so every renderer beha
 ### 6.3 `iso-pixel` (first renderer)
 - Entities are **voxel models**.
 - The scene renders at a **low internal resolution** and is scaled up with **nearest-neighbour** filtering (no smoothing).
+  - One rendered pixel is **2 CSS px** (rounded to a whole number of device pixels), so the internal resolution is half the view's CSS size and 1 unit is 4 rendered px at default zoom. Zooming changes what a pixel covers, never its size.
+  - The **1px outline** is a post-process: the scene is drawn into a low-resolution target with a depth texture, and any pixel lying at least 0.75 units (or 3 pixels' worth, if more) behind one of its four neighbours is painted the theme's outline colour. It falls just outside each silhouette. Faces that only touch in depth, such as a model's base on a platform, get no line.
+  - Flat shading stays inside the palette: each theme lists the next darker colour of each entry (`shades`), used for the two visible side directions.
 - Colours are limited to the theme palette, with flat lighting and a 1-pixel dark outline.
 - Default theme: **PICO-8 16-colour palette** on a dark background. Other themes are swappable (`gameboy`, custom).
 
@@ -279,7 +282,6 @@ A toggleable overlay (key `P`) in `renderer-three-base`. It is on by default in 
 
 - **Distribution:** npm and ESM output, the CDN script tag, and loading Three.js and elkjs only when needed. Deferred ("not yet").
 - Default spacing between nodes, and default `gap` values.
-- The exact low internal resolution and outline technique for `iso-pixel`. Prototype these before settling.
 
 ## 17. Next Steps
 

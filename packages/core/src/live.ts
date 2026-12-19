@@ -2,7 +2,7 @@
  * The live values: the latest value of each metric on each Object, kept in
  * memory and never as history. The Map carries them, so a renderer just draws them.
  */
-import type { LiveValue, MarinerMap } from "./map.ts";
+import type { LiveValue, MapBandwidth, MarinerMap } from "./map.ts";
 import { LiveBatchSchema } from "./schema.ts";
 import { Schema } from "effect";
 
@@ -39,6 +39,9 @@ export const bandFor = (bands: readonly Band[], value: number): string | undefin
 
 /** The metric that drives an Object's dot. It is always drawn, so it is never listed. */
 const DOT = "up";
+
+/** The metrics that give a Link its bandwidth: the percentage in use each way. */
+const BANDWIDTH = ["bw-up", "bw-down"];
 
 /** How often the poller sends values, by default; the stale timeout is twice this. */
 export const DEFAULT_POLL_INTERVAL = 30_000;
@@ -94,6 +97,21 @@ export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => 
     const colour = bandFor(bands, live.value);
     return colour === undefined ? live : { ...live, colour };
   };
+  /** A Link's bandwidth, from its percentages. Shown or not, its line is drawn from them. */
+  const bandwidthOf = (id: string): MapBandwidth | undefined => {
+    const all = values.get(id) ?? {};
+    const sent = BANDWIDTH.filter((metric) => typeof all[metric]?.value === "number");
+    if (sent.length === 0) return undefined;
+    const numberOf = (metric: string) => (typeof all[metric]?.value === "number" ? all[metric].value : undefined);
+    const higher = sent.reduce((top, metric) => (numberOf(metric)! > numberOf(top)! ? metric : top));
+    const [up, down, colour] = [numberOf("bw-up"), numberOf("bw-down"), coloured(id, higher, all[higher]!).colour];
+    return {
+      ...(up !== undefined && { up }),
+      ...(down !== undefined && { down }),
+      ...(colour !== undefined && { colour }),
+      shown: sent.some((metric) => isShown(id, metric)),
+    };
+  };
   return {
     apply(batch) {
       for (const [id, metrics] of Object.entries(batch)) {
@@ -105,6 +123,10 @@ export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => 
       if (values.size === 0) return map;
       return {
         ...map,
+        links: map.links.map((link) => {
+          const bandwidth = bandwidthOf(link.id);
+          return bandwidth ? { ...link, bandwidth } : link;
+        }),
         nodes: map.nodes.map((node) => {
           const all = values.get(node.id);
           if (all === undefined) return node;

@@ -202,6 +202,23 @@ server b</pre>`;
   }
 });
 
+test("a Link's bandwidth carries its bw-up and bw-down percentages, coloured by the higher one, and is shown when either metric is shown", async () => {
+  document.body.innerHTML = `<pre class="mariner"></pre>`;
+  document.querySelector("pre")!.textContent = "server a\nserver b\na --> b [id: wan1]";
+  drawn.length = 0;
+  const [view] = await run({ renderer: "fake" });
+  const link = () => drawn[0]!.map!.links[0]!;
+
+  expect(link().bandwidth).toBeUndefined();
+  view!.update({ wan1: { "bw-up": { value: 30, unit: "%" }, "bw-down": { value: 80, unit: "%" } } });
+  // 80 is in the amber band from 70, and the line takes the colour of the higher value.
+  expect(link().bandwidth).toEqual({ up: 30, down: 80, colour: "#f59f00", shown: false });
+  view!.setMetricShown("wan1", "bw-down", true);
+  expect(link().bandwidth).toMatchObject({ up: 30, down: 80, shown: true });
+  view!.setMetricShown("wan1", "bw-down", false);
+  expect(link().bandwidth).toMatchObject({ shown: false });
+});
+
 test("applies edits in an editable diagram to its own text", async () => {
   document.body.innerHTML = `<pre class="mariner">server a
 server b</pre>`;

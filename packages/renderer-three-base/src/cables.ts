@@ -65,9 +65,17 @@ const locate = (path: Leg[], distance: number) => {
   return { leg, along: left };
 };
 
+/** The label of a link's live bandwidth, e.g. `up 30 % · down 80 %`, from whichever percentages have arrived. */
+const bandwidthText = ({ up, down }: NonNullable<MapLink["bandwidth"]>): string =>
+  [up !== undefined && `up ${up} %`, down !== undefined && `down ${down} %`].filter(Boolean).join(" · ");
+
 /** `colour` is CSS hex. With a `pulse` colour, a link with arrows carries traffic. */
-export const cable = (link: MapLink, colour: string, pulse?: string): Object3D => {
-  const { id, style, arrows, label, path, to } = link;
+export const cable = (link: MapLink, sourceColour: string, pulse?: string): Object3D => {
+  const { id, style, arrows, to, path } = link;
+  const bandwidth = link.bandwidth;
+  // A line's colour says how busy it is, once its bandwidth has arrived.
+  const colour = bandwidth?.colour ?? sourceColour;
+  const label = [link.label, bandwidth?.shown && bandwidthText(bandwidth)].filter(Boolean).join("\n") || undefined;
   const group = new Group();
   group.userData.ref = { kind: "link", id };
   const material = new MeshBasicMaterial({
@@ -78,7 +86,9 @@ export const cable = (link: MapLink, colour: string, pulse?: string): Object3D =
     polygonOffsetUnits: -1,
     side: DoubleSide,
   });
-  const width = WIDTHS[style];
+  // The busier way is the thicker: twice the width at 100 %.
+  const busiest = Math.max(bandwidth?.up ?? 0, bandwidth?.down ?? 0, 0);
+  const width = WIDTHS[style] * (1 + Math.min(busiest, 100) / 100);
   const half = width / 2;
   const route = legs(path);
   const total = route.reduce((sum, leg) => sum + leg.length, 0);

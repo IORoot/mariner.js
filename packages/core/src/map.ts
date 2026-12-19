@@ -85,6 +85,18 @@ export interface TrafficStyle {
   readonly opacity?: number;
 }
 
+/** A Link's bandwidth: the percentages in use each way, from its `bw-up` and `bw-down` metrics. Absent until one arrives. */
+export interface MapBandwidth {
+  /** The `bw-up` percentage, if it has arrived. */
+  readonly up?: number;
+  /** The `bw-down` percentage, if it has arrived. */
+  readonly down?: number;
+  /** The colour of the band the higher percentage falls in. */
+  readonly colour?: string;
+  /** Whether the Link's label shows: when either metric is shown. */
+  readonly shown: boolean;
+}
+
 export interface MapLink {
   readonly id: string;
   readonly from: string;
@@ -106,6 +118,8 @@ export interface MapLink {
   readonly look?: LabelLook;
   /** A colour name or hex value, as written in the Source. */
   readonly color?: string;
+  /** Live bandwidth, if any has arrived. Not in a parsed Map. */
+  readonly bandwidth?: MapBandwidth;
   /** What moves along it, if the text says; else the renderer chooses. */
   readonly traffic?: Traffic;
   /** How what moves along it looks, where the Source says. */

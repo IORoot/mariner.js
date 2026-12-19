@@ -63,6 +63,14 @@ const MapLink = Schema.Struct({
   label: Schema.optionalKey(Schema.String),
   look: Schema.optionalKey(Look),
   color: Schema.optionalKey(Schema.String),
+  bandwidth: Schema.optionalKey(
+    Schema.Struct({
+      up: Schema.optionalKey(Schema.Number),
+      down: Schema.optionalKey(Schema.Number),
+      colour: Schema.optionalKey(Schema.String),
+      shown: Schema.Boolean,
+    }),
+  ),
   traffic: Schema.optionalKey(Schema.Literals(TRAFFIC)),
   trafficStyle: Schema.optionalKey(TrafficStyle),
   path: Schema.Array(Position),

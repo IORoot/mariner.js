@@ -138,3 +138,51 @@ test("a failed scrape sends up false, and the next successful one sends up true 
   expect(posted[0]!.batch).toEqual({ web01: { up: { value: false } } });
   expect(posted[1]!.batch).toMatchObject({ web01: { up: { value: true } } });
 });
+
+test("a reloaded config adds a new target without restart, and existing targets keep their CPU history", async () => {
+  const withWeb02 = parseConfig(`
+endpoint: http://mariner.test/update
+token: s3cret
+targets:
+  - id: web01
+    host: web01.lan
+    port: 9100
+  - id: web02
+    host: web02.lan
+    port: 9100
+`);
+  const { fetch, posted } = fakeNetwork([firstScrape, secondScrape, firstScrape]);
+  const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch });
+
+  await poller.pollOnce();
+  poller.reload(withWeb02);
+  await poller.pollOnce();
+
+  expect(posted[1]!.batch).toEqual({
+    web01: {
+      up: { value: true },
+      cpu: { value: 70, unit: "%" },
+      ram: { value: 75, unit: "%" },
+      "disk./": { value: 50, unit: "%" },
+      "disk./data": { value: 25, unit: "%" },
+    },
+    web02: {
+      up: { value: true },
+      ram: { value: 60, unit: "%" },
+      "disk./": { value: 75, unit: "%" },
+      "disk./data": { value: 25, unit: "%" },
+    },
+  });
+});
+
+test("a malformed config names the line at fault, for a YAML syntax error and for a target missing a field", () => {
+  expect(() => parseConfig("endpoint: http://mariner.test/update\ntoken: s3cret\ntargets: [\n")).toThrow(/line 4/);
+  expect(() =>
+    parseConfig(`endpoint: http://mariner.test/update
+token: s3cret
+targets:
+  - id: web01
+    host: web01.lan
+`),
+  ).toThrow(/line 4/);
+});

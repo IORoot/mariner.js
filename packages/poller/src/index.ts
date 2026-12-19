@@ -3,7 +3,7 @@
  * per cycle to Mariner's update endpoint. It is the only thing that knows about machines.
  */
 import type { LiveBatch } from "@mariner/core";
-import YAML from "yaml";
+import { isMap, isSeq, parseDocument, type Node } from "yaml";
 
 /** The header that carries the shared token; it must match the one Mariner's update server reads. */
 const TOKEN_HEADER = "x-mariner-token";
@@ -24,13 +24,33 @@ export interface PollerConfig {
   readonly targets: readonly Target[];
 }
 
-/** Reads the YAML config. Shape errors throw; the line-numbered reporting comes later. */
+/** A config that cannot be used. Its message starts with the line at fault. */
+export class ConfigError extends Error {}
+
+/** Reads the YAML config, or throws a ConfigError naming the line of the first problem. */
 export const parseConfig = (text: string): PollerConfig => {
-  const config = YAML.parse(text) as PollerConfig;
-  if (typeof config?.endpoint !== "string" || typeof config.token !== "string" || !Array.isArray(config.targets)) {
-    throw new Error("config needs endpoint, token and targets");
+  const doc = parseDocument(text);
+  const syntax = doc.errors[0];
+  if (syntax) throw new ConfigError(`line ${syntax.linePos?.[0].line ?? 1}: ${syntax.message}`);
+  const root = doc.contents;
+  if (!isMap(root)) throw new ConfigError("line 1: config needs endpoint, token and targets");
+  const lineOf = (node: Node | null | undefined): number => {
+    const offset = node?.range?.[0] ?? 0;
+    return text.slice(0, offset).split("\n").length;
+  };
+  const config = doc.toJS() as Partial<PollerConfig>;
+  if (typeof config.endpoint !== "string" || typeof config.token !== "string") {
+    throw new ConfigError(`line ${lineOf(root)}: config needs endpoint and token`);
   }
-  return config;
+  const targets = doc.get("targets", true);
+  if (!isSeq(targets)) throw new ConfigError(`line ${lineOf(root)}: config needs a targets list`);
+  (config.targets ?? []).forEach((target, index) => {
+    const fields = target as Partial<Target> | null;
+    if (typeof fields?.id !== "string" || typeof fields.host !== "string" || typeof fields.port !== "number") {
+      throw new ConfigError(`line ${lineOf(targets.items[index] as Node)}: a target needs id, host and port`);
+    }
+  });
+  return config as PollerConfig;
 };
 
 /** One line of a Prometheus-format scrape: a metric name, its labels, and its value. */
@@ -142,9 +162,12 @@ export interface PollerOptions {
 export interface Poller {
   /** Scrapes every target, then posts one batch to the update endpoint. Resolves to the config errors found, each naming its target. */
   pollOnce(): Promise<string[]>;
+  /** Replaces the config. Targets are read from it on the next poll; each target's state is kept. */
+  reload(config: PollerConfig): void;
 }
 
-export const createPoller = ({ config, fetch, now = () => Date.now() }: PollerOptions): Poller => {
+export const createPoller = ({ config: initial, fetch, now = () => Date.now() }: PollerOptions): Poller => {
+  let config = initial;
   /** Each target's counters from its last good scrape, to turn into a percentage with the next. */
   const previous = new Map<string, CpuCounters>();
   /** Each Link's interface counters from its last good scrape. */
@@ -160,6 +183,9 @@ export const createPoller = ({ config, fetch, now = () => Date.now() }: PollerOp
   };
 
   return {
+    reload(next) {
+      config = next;
+    },
     async pollOnce() {
       const batch: Record<string, Record<string, LiveBatch[string][string]>> = {};
       const configErrors: string[] = [];

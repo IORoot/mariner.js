@@ -2,7 +2,7 @@
  * The tab's end of the bridge to the dev server: does what it is asked, and
  * shows that it can be asked. Only the dev server's page has it.
  */
-import type { Camera, MarinerMap, View } from "mariner";
+import type { Camera, View } from "mariner";
 import { viewedAs } from "../viewpoint.ts";
 import { type SourceHolder, writeSource } from "./source.ts";
 import { type FromTab, TAB_PATH, type TabCommands, type ToTab } from "./tab-protocol.ts";
@@ -22,13 +22,13 @@ export type TabHandlers = {
 /** Reading and writing the Source in `editor`. Its `read` must not be a promise: see `writeSource`. */
 export const sourceCommands = (editor: Pick<SourceHolder, "write"> & { read(): string }): Pick<TabHandlers, "read" | "write"> => ({
   read: () => ({ source: editor.read() }),
-  async write({ revision, change }, changed) {
+  async write({ revision, rewrite }, changed) {
     // The editor keeps `\n` only, and the revision given back must be of what it holds.
     const lines = (text: string) => text.replace(/\r\n?/g, "\n");
     const normal =
-      "source" in change
-        ? { source: lines(change.source) }
-        : { passage: lines(change.passage), replacement: lines(change.replacement) };
+      "source" in rewrite
+        ? { source: lines(rewrite.source) }
+        : { passage: lines(rewrite.passage), replacement: lines(rewrite.replacement) };
     const written = await writeSource(editor, revision, normal);
     changed();
     return { revision: written };
@@ -40,8 +40,6 @@ export interface Diagram {
   /** Draws any Source not yet on screen; says why if it can't be. */
   settle(): Promise<string | undefined>;
   view(): View | undefined;
-  /** The Map the view has. */
-  map(): MarinerMap | undefined;
   /** Call after changing the view's state, which it doesn't announce. */
   viewed(): void;
   look(camera: Camera): void;
@@ -72,11 +70,11 @@ export const diagramCommands = (
       const { view, problem } = await drawn();
       return { png: await base64(await view.exportPng()), ...(problem !== undefined && { problem }) };
     },
-    async camera({ view: from, ...set }, changed) {
+    async camera({ angle, ...set }, changed) {
       const { view } = await drawn();
       const now = view.getViewState().camera;
-      if (from || Object.keys(set).length) {
-        diagram.look({ ...(from ? viewedAs(from, now) : now), ...set });
+      if (angle || Object.keys(set).length) {
+        diagram.look({ ...(angle ? viewedAs(angle, now) : now), ...set });
         changed();
       }
       return { camera: view.getViewState().camera };
@@ -97,17 +95,7 @@ export const diagramCommands = (
     },
     async select({ id }, changed) {
       const { view } = await drawn();
-      const { nodes, links } = diagram.map()!;
-      const kind = nodes.some((node) => node.id === id) ? "node" : links.some((link) => link.id === id) ? "link" : undefined;
-      if (id && !kind) throw new Error(`There is no Node or Link "${id}"`);
-      const { selection, group } = view.getViewState();
-      view.setSelection(kind ? { kind, id } : null);
-      // What a Collapsed Platform hides can't be selected: put back what was.
-      if (kind && view.getViewState().selection?.id !== id) {
-        if (group) view.setGroup(group);
-        else view.setSelection(selection);
-        throw new Error(`"${id}" is hidden inside a Collapsed Platform: open it first`);
-      }
+      view.select(id || undefined);
       diagram.viewed();
       changed();
       return {};

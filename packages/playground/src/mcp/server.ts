@@ -13,9 +13,9 @@ const PATH = "/mcp";
 const DEFAULT_PORT = "5180";
 
 export interface McpOptions {
-  /** The repo's root: where the token file and, by default, the diagrams folder are. */
+  /** The repo's root: where, by default, the diagrams folder is. */
   readonly root: string;
-  /** The `MARINER_MCP_*` settings. */
+  /** The `MARINER_MCP_*` settings, and `XDG_CONFIG_HOME`. */
   readonly env: Readonly<Record<string, string | undefined>>;
   /** The connected tabs. */
   readonly tabs: TabBridge;
@@ -30,7 +30,7 @@ export interface McpServing {
 
 /** Starts serving. Rejects, with a message for the person, if the port can't be had. */
 export const startMcpServer = async ({ root, env, tabs }: McpOptions): Promise<McpServing> => {
-  const token = env.MARINER_MCP_TOKEN || (await savedToken(root));
+  const token = env.MARINER_MCP_TOKEN || (await savedToken(env));
   const host = env.MARINER_MCP_HOST || undefined;
   const port = Number(env.MARINER_MCP_PORT || DEFAULT_PORT);
 

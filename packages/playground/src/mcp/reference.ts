@@ -1,5 +1,11 @@
 /** What an AI is told so that what it writes is valid. The lists are what the library has registered when asked. */
-import { entityTypeNames, FONTS, getEntityType, iconNames, NODE_SIDES, POSITIONS, rendererNames, TRAFFIC } from "mariner";
+import { entityTypeNames, FONTS, getEntityType, iconNames, type LinkOperator, NODE_SIDES, POSITIONS, rendererNames, TRAFFIC } from "mariner";
+
+/** By operator, so that the type checker asks for a new one. */
+const OPERATORS: Record<LinkOperator, string> = { "-->": "", "<-->": "", "---": "no direction", "-.->": "dotted", "==>": "thick" };
+const operators = Object.entries(OPERATORS)
+  .map(([operator, means]) => `\`${operator}\`${means && ` (${means})`}`)
+  .join(", ");
 
 const SYNTAX = `# Source syntax
 
@@ -41,7 +47,7 @@ Nodes are placed automatically. Only say where one goes when it matters.
 ## Links
 
 \`<id> <operator> <id or x,y> [: label] [[attribute, ...]]\`
-Operators: \`-->\`, \`<-->\`, \`---\` (no direction), \`-.->\` (dotted), \`==>\` (thick). \`x,y\` leaves a loose end at that spot.
+Operators: ${operators}. \`x,y\` leaves a loose end at that spot.
 
 - \`id: name\`: unique across the diagram
 - \`color: <name or #hex>\`

@@ -2,6 +2,7 @@
  * The shared view layer. It owns view state (camera, collapsed containers) so
  * that every renderer behaves the same and switching renderer keeps it.
  */
+import { DEFAULT_YAW, diagramMiddle, TILT, UNIT_PX } from "./camera.ts";
 import { collapse } from "./collapse.ts";
 import { getEntityType } from "./entities.ts";
 import type { MarinerMap, MapNode } from "./map.ts";
@@ -30,6 +31,12 @@ export interface View {
   setCamera(camera: Camera): void;
   /** Selects as a click would; an element that isn't there selects nothing. Fires no event. */
   setSelection(selection: ElementRef | null): void;
+  /**
+   * Selects the Node or Link with this id, or nothing without one. Unlike
+   * `setSelection`, throws, changing nothing, for an id that is neither, or one
+   * hidden in a Collapsed Platform. Fires no event.
+   */
+  select(id?: string): void;
   /** Selects several nodes together; one alone is an ordinary selection. Fires no event. */
   setGroup(ids: readonly string[]): void;
   /**
@@ -61,20 +68,18 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180;
  * so what is aimed at is where the line of sight through the Node's middle meets it.
  */
 const focusedOn = (map: MarinerMap, node: MapNode, camera: Camera, { clientWidth, clientHeight }: HTMLElement): Camera => {
-  /** The middle of the diagram, which pan counts from, as renderers have it. */
-  const centre = (from: "x" | "y", size: "width" | "depth") =>
-    (Math.min(...map.nodes.map((n) => n.position[from])) + Math.max(...map.nodes.map((n) => n.position[from] + n.size[size]))) / 2;
+  const middle = diagramMiddle(map.nodes);
   const { position, size } = node;
-  // Absent yaw and pitch of zero are the isometric view: 45 degrees round, and this far up.
-  const azimuth = radians(45 + camera.yaw);
-  const elevation = camera.pitch === undefined ? Math.atan(Math.SQRT1_2) : radians(camera.pitch);
+  // Absent pitch is the isometric view's.
+  const azimuth = DEFAULT_YAW + radians(camera.yaw);
+  const elevation = camera.pitch === undefined ? TILT : radians(camera.pitch);
   const behind = (position.z + size.height / 2) / Math.tan(elevation);
-  // Room to spare round it, at 8 px to the unit at zoom 1.
-  const fits = Math.min(clientWidth, clientHeight) / (8 * 1.25 * Math.hypot(size.width, size.depth, size.height));
+  // Room to spare round it.
+  const fits = Math.min(clientWidth, clientHeight) / (UNIT_PX * 1.25 * Math.hypot(size.width, size.depth, size.height));
   return {
     ...camera,
-    panX: position.x + size.width / 2 - behind * Math.sin(azimuth) - centre("x", "width"),
-    panY: position.y + size.depth / 2 - behind * Math.cos(azimuth) - centre("y", "depth"),
+    panX: position.x + size.width / 2 - behind * Math.sin(azimuth) - middle.x,
+    panY: position.y + size.depth / 2 - behind * Math.cos(azimuth) - middle.y,
     // Also when the view has no size to fit into.
     zoom: fits > 0 ? Math.min(FOCUS_ZOOM, fits) : FOCUS_ZOOM,
   };
@@ -151,6 +156,16 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     redraw();
   };
 
+  /** The Node as drawn. Throws if there is none, or a Collapsed Platform hides it. */
+  const onShow = (id: string): MapNode => {
+    const drawn = visible.nodes.find((node) => node.id === id);
+    if (drawn) return drawn;
+    // The outermost one that is closed is the block on screen.
+    let around = nodeCalled(id).parent;
+    while (around !== undefined && !visible.nodes.some((node) => node.id === around)) around = nodeCalled(around).parent;
+    throw new Error(`"${id}" is hidden inside Collapsed "${around}": open it first`);
+  };
+
   const setCamera = (camera: Camera) => {
     viewState = { ...viewState, camera };
     renderer.setCamera(camera);
@@ -201,16 +216,16 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     setSelection: (selection) => select(selection),
     setGroup: (ids) => select(null, ids),
     setCollapsed,
+    select(id) {
+      if (id === undefined) return select(null);
+      const kind = map.nodes.some((node) => node.id === id) ? "node" : map.links.some((link) => link.id === id) ? "link" : undefined;
+      if (!kind) throw new Error(`There is no Node or Link "${id}"`);
+      if (kind === "node") onShow(id);
+      else if (!exists(visible, { kind, id })) throw new Error(`"${id}" is hidden inside a Collapsed Platform: open it first`);
+      select({ kind, id });
+    },
     focus(id) {
-      nodeCalled(id);
-      const node = visible.nodes.find((node) => node.id === id);
-      if (!node) {
-        // The outermost one that is closed is the block on screen.
-        let around = nodeCalled(id).parent;
-        while (around !== undefined && !visible.nodes.some((node) => node.id === around)) around = nodeCalled(around).parent;
-        throw new Error(`"${id}" is hidden inside Collapsed "${around}": open it first`);
-      }
-      setCamera(focusedOn(visible, node, viewState.camera, element));
+      setCamera(focusedOn(visible, onShow(id), viewState.camera, element));
     },
     exportPng: () => renderer.exportPng(),
     locate: (clientX, clientY) => renderer.locate(clientX, clientY),

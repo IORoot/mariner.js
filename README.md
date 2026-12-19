@@ -33,12 +33,12 @@ A connected AI can list, read, create and edit `.mariner` files in `diagrams/` a
 
 | Variable | Sets | Default |
 |---|---|---|
-| `MARINER_MCP_TOKEN` | The token a client must send | Made on first run, kept in `.mariner-mcp-token` (git-ignored, readable by you only) |
+| `MARINER_MCP_TOKEN` | The token a client must send | Made on first run, kept in `~/.config/mariner/mcp-token` (or under `XDG_CONFIG_HOME`), readable by you only |
 | `MARINER_MCP_PORT` | The port | `5180` |
 | `MARINER_MCP_HOST` | The address listened on; `127.0.0.1` keeps it to this machine | All addresses |
 | `MARINER_MCP_DIR` | The diagrams folder; a relative path starts at the repo root | `diagrams` |
 
-The port serves only MCP, and refuses requests from web pages (those with an `Origin`). Tabs connect by themselves, without the token, to the playground's own server, which only lets its own page in. The playground page stays on this machine, and a built playground has no MCP.
+The port serves only MCP, and refuses requests from web pages (those with an `Origin`). Tabs connect by themselves, without the token, to the playground's own server, which only lets in its own page, opened on this machine. A tunnel or reverse proxy to the playground's port (not the MCP port) makes whoever uses it look as if they are on this machine, so don't put one there. The playground page stays on this machine, and a built playground has no MCP.
 
 To connect from another machine, use this one's address in place of `localhost`. The server speaks plain HTTP, so **the token travels unencrypted** unless you put your own HTTPS tunnel in front of it. Anyone who has the token can read, add and change diagrams.
 

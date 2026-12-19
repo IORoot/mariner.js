@@ -1,7 +1,7 @@
 /**
  * The dev server's end of the tabs: each connects a WebSocket on the
- * playground's own origin, so it needs no token, and only a page of that origin
- * is let in.
+ * playground's own origin, so it needs no token, and only a page of that origin,
+ * on this machine, is let in.
  */
 import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
@@ -46,6 +46,13 @@ export const tabBridge = ({ address, timeout = 10_000, allowedHosts = [] }: TabB
     isIP(name.replace(/^\[|\]$/g, "")) !== 0 ||
     allowedHosts.some((allowed) => (allowed.startsWith(".") ? `.${name}`.endsWith(allowed) : name === allowed));
 
+  /**
+   * Anything but a browser can say it is any page, so where it connects from is
+   * checked too: a loopback address, or the very one it connected to.
+   */
+  const thisMachine = ({ socket: { remoteAddress, localAddress } }: IncomingMessage) =>
+    remoteAddress !== undefined && (/^(::1$|(::ffff:)?127\.)/.test(remoteAddress) || remoteAddress === localAddress);
+
   /** A browser always says which page opens a WebSocket, so none saying is refused too. */
   const ownPage = ({ headers: { origin, host } }: IncomingMessage) => {
     const from = origin && URL.canParse(origin) ? new URL(origin) : undefined;
@@ -62,6 +69,7 @@ export const tabBridge = ({ address, timeout = 10_000, allowedHosts = [] }: TabB
       } catch {
         return;
       }
+      if (typeof message !== "object" || message === null) return;
       if ("focused" in message) tab.focused = message.focused;
       else tab.waiting.get(message.id)?.(message);
     });
@@ -76,7 +84,7 @@ export const tabBridge = ({ address, timeout = 10_000, allowedHosts = [] }: TabB
   return {
     upgrade(request, socket, head) {
       if (request.url !== TAB_PATH) return;
-      if (!ownPage(request)) return void socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      if (!thisMachine(request) || !ownPage(request)) return void socket.on("error", () => {}).end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       sockets.handleUpgrade(request, socket, head, connected);
     },
 

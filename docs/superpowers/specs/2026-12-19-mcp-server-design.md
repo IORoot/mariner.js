@@ -22,7 +22,7 @@ Anyone holding the token can connect, from this machine or across the network. T
 2. As a playground user, I want `pnpm dev` to print the command that adds the server to Claude Code, so that connecting is one paste.
 3. As a playground user, I want a token generated on first run and reused afterwards, so that my AI tool stays connected across restarts.
 4. As a playground user, I want to set the token with `MARINER_MCP_TOKEN`, so that I can choose or rotate it.
-5. As a playground user, I want the generated token kept out of git, so that I do not commit it.
+5. As a playground user, I want the generated token kept out of the repo, so that I do not commit it and the dev server cannot serve it.
 6. As a remote AI user, I want to connect over the network with the token, so that I need not be on the machine running the playground.
 7. As the owner of the machine, I want a request without the right token refused, so that strangers cannot touch my diagrams.
 8. As the owner of the machine, I want the network port to serve only MCP, so that opening it does not expose the project's files.
@@ -88,11 +88,11 @@ Anyone holding the token can connect, from this machine or across the network. T
 
 **Access**
 - One token with full access, sent as a bearer token and compared in constant time.
-- Without `MARINER_MCP_TOKEN`, a random token is generated, saved to a git-ignored file readable only by its owner, and reused.
+- Without `MARINER_MCP_TOKEN`, a random token is generated, saved to a file readable only by its owner, in the owner's configuration folder and so outside what the dev server serves, and reused.
 - The MCP port refuses any request with a foreign `Origin`.
 
 **The bridge to the tab**
-- The server pushes commands to the tab and the tab posts back results, on the dev server's own origin, so the tab needs no token. Both directions refuse other origins.
+- The server pushes commands to the tab and the tab posts back results, on the dev server's own origin, so the tab needs no token. Both directions refuse other origins, and a tab on another machine.
 - The tab reports when it gains focus. Commands go to the connected tab focused most recently, and fail if the tab does not answer within a set time.
 
 **Tools**

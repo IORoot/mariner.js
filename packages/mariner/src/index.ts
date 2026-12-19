@@ -299,6 +299,10 @@ export const render = async (
         view.setSelection(selection);
         showPanel();
       },
+      select(id) {
+        view.select(id);
+        showPanel();
+      },
       setGroup(ids) {
         view.setGroup(ids);
         showPanel();

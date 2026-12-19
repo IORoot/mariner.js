@@ -198,7 +198,14 @@ test("collapsing by double-click hides a container's contents and re-attaches it
   expect(view.getViewState().collapsed).toEqual([]);
   expect(map).toEqual(before);
 
+  view.select("r");
+  expect(view.getViewState().selection).toEqual({ kind: "node", id: "r" });
   view.setCollapsed(["v"], true);
+  expect(() => view.select("a")).toThrow('"a" is hidden inside Collapsed "v"');
+  expect(() => view.select("nope")).toThrow('There is no Node or Link "nope"');
+  expect(view.getViewState().selection).toEqual({ kind: "node", id: "r" });
+  view.select();
+  expect(view.getViewState().selection).toBeNull();
   expect(() => view.focus("a")).toThrow('"a" is hidden inside Collapsed "v"');
   expect(() => view.focus("nope")).toThrow('There is no Node "nope"');
 });

@@ -435,7 +435,6 @@ if (import.meta.env.DEV) {
       ...diagramCommands({
         settle,
         view: () => view,
-        map: () => shown,
         viewed() {
           if (view) showCamera(view.getViewState().camera);
           showSelected();

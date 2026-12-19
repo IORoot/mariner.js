@@ -1,14 +1,22 @@
 /** Who may use the MCP port: whoever holds the token. */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { chmod, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join } from "node:path";
 
-/** Where a generated token is kept, at the repo root. Git ignores it. */
-export const TOKEN_FILE = ".mariner-mcp-token";
+/**
+ * Where a generated token is kept: in the person's own configuration, since the
+ * dev server serves the repo's files, and no list of refused names is sure
+ * against a disk that takes other spellings of one.
+ */
+const tokenFile = ({ XDG_CONFIG_HOME: config }: Readonly<Record<string, string | undefined>>) =>
+  // A relative one is to be ignored, and would be in the repo.
+  join(config && isAbsolute(config) ? config : join(homedir(), ".config"), "mariner", "mcp-token");
 
-/** The token in `root`'s token file, which is made, readable by its owner only, if there is none. */
-export const savedToken = async (root: string): Promise<string> => {
-  const path = join(root, TOKEN_FILE);
+/** The token in the token file, which is made, readable by its owner only, if there is none. */
+export const savedToken = async (env: Readonly<Record<string, string | undefined>>): Promise<string> => {
+  const path = tokenFile(env);
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   try {
     await writeFile(path, `${randomBytes(32).toString("base64url")}\n`, { flag: "wx", mode: 0o600 });
   } catch (error) {

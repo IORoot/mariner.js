@@ -9,13 +9,8 @@
  * Trackpad: two-finger scroll pans, pinch zooms, twist spins (Safari only).
  * Touch: one finger pans; two fingers pan, pinch-zoom and twist to spin.
  */
-import { type Camera, DEFAULT_CAMERA } from "@mariner/core";
+import { type Camera, DEFAULT_CAMERA, DEFAULT_YAW, TILT, UNIT_PX } from "@mariner/core";
 
-/** Screen px per unit at zoom 1. */
-export const UNIT_PX = 8;
-/** Elevation of the true isometric view (about 35.26°), where the view starts. */
-export const TILT = Math.atan(Math.SQRT1_2);
-export const DEFAULT_YAW = Math.PI / 4;
 const DEFAULT_PITCH = (TILT * 180) / Math.PI;
 /** Lower than this and the ground, with its flat cables, is seen edge on. */
 const MIN_PITCH = 10;

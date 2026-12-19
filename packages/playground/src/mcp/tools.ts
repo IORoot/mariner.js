@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { TabBridge } from "./bridge.ts";
 import type { DiagramFolder } from "./files.ts";
 import { reference } from "./reference.ts";
-import { type Change, checkSource, revisionOf, writeSource } from "./source.ts";
+import { checkSource, type Rewrite, revisionOf, writeSource } from "./source.ts";
 import type { CameraChange } from "./tab-protocol.ts";
 
 const reply = (text: string) => ({ content: [{ type: "text" as const, text }] });
@@ -33,27 +33,28 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
     { description: "Reads the Source (the text) of a diagram file, and its revision.", inputSchema: z.object({ path }) },
     async ({ path }) => sourceReply(await folder.read(path)),
   );
+  const create = async (path: string, source: string) => {
+    await checkSource(source);
+    await folder.create(path, source);
+    return reply(`Created ${path}. Revision: ${revisionOf(source)}`);
+  };
   server.registerTool(
     "create_file",
     {
       description: "Creates a new diagram file. Source that does not parse is refused; an existing file is not written over.",
       inputSchema: z.object({ path, source: z.string().describe("The diagram's text") }),
     },
-    async ({ path, source }) => {
-      await checkSource(source);
-      await folder.create(path, source);
-      return reply(`Created ${path}. Revision: ${revisionOf(source)}`);
-    },
+    async ({ path, source }) => create(path, source),
   );
-  const write = async (path: string, revision: string, change: Change) =>
-    reply(`Written ${path}. Revision: ${await folder.change(path, (file) => writeSource(file, revision, change))}`);
+  const write = async (path: string, revision: string, rewrite: Rewrite) =>
+    reply(`Written ${path}. Revision: ${await folder.change(path, (file) => writeSource(file, revision, rewrite))}`);
   server.registerTool(
     "replace_in_file",
     {
       description: "Replaces one passage of a diagram file. A result that does not parse is refused.",
       inputSchema: z.object({ path, passage, replacement, revision }),
     },
-    async ({ path, revision, ...change }) => write(path, revision, change),
+    async ({ path, revision, ...rewrite }) => write(path, revision, rewrite),
   );
   server.registerTool(
     "replace_file",
@@ -69,15 +70,15 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
     { description: "Reads the Source in the playground tab the person focused last, and its revision. What they are looking at." },
     async () => sourceReply((await tabs.ask("read", {})).source),
   );
-  const writeTab = async (revision: string, change: Change) =>
-    reply(`Written in the tab. Revision: ${(await tabs.ask("write", { revision, change })).revision}`);
+  const writeTab = async (revision: string, rewrite: Rewrite) =>
+    reply(`Written in the tab. Revision: ${(await tabs.ask("write", { revision, rewrite })).revision}`);
   server.registerTool(
     "replace_in_tab",
     {
       description: "Replaces one passage of the Source in the tab, which the person sees at once. A result that does not parse is refused.",
       inputSchema: z.object({ passage, replacement, revision }),
     },
-    async ({ revision, ...change }) => writeTab(revision, change),
+    async ({ revision, ...rewrite }) => writeTab(revision, rewrite),
   );
   server.registerTool(
     "replace_tab",
@@ -105,10 +106,7 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
     },
     async ({ path, revision }) => {
       const { source } = await tabs.ask("read", {});
-      if (revision !== undefined) return write(path, revision, { source });
-      await checkSource(source);
-      await folder.create(path, source);
-      return reply(`Created ${path}. Revision: ${revisionOf(source)}`);
+      return revision === undefined ? create(path, source) : write(path, revision, { source });
     },
   );
   server.registerTool(
@@ -127,15 +125,15 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
       description:
         "Sets how the diagram in the tab is looked at. What is not given stays as it is; with nothing given, only says where the Camera is. The Source is not changed.",
       inputSchema: z.object({
-        view: z.enum(["iso", "top"]).describe("The isometric or the top view").optional(),
+        angle: z.enum(["iso", "top"]).describe("The isometric or the top one").optional(),
         panX: z.number().describe("Units right (Map x) of the diagram's centre that the view is centred on").optional(),
         panY: z.number().describe("The same, along Map y").optional(),
         zoom: z.number().min(0.1).max(16).describe("1 is the normal size").optional(),
-        yaw: z.number().describe("Degrees of turn. The isometric view is 0; the top view is square-on at -45").optional(),
+        yaw: z.number().describe("Degrees of turn. The isometric angle is 0; the top one is square-on at -45").optional(),
       }),
     },
     // What was not given is left out, not undefined, which the schema's type can't say.
-    async (change) => reply(`Camera: ${JSON.stringify((await tabs.ask("camera", change as CameraChange)).camera)}`),
+    async (given) => reply(`Camera: ${JSON.stringify((await tabs.ask("camera", given as CameraChange)).camera)}`),
   );
   server.registerTool(
     "set_renderer",

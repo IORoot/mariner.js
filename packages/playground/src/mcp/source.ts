@@ -10,8 +10,8 @@ export interface SourceHolder {
   write(source: string): void | Promise<void>;
 }
 
-/** What a write changes: all of the Source, or one passage of it. */
-export type Change = { readonly source: string } | { readonly passage: string; readonly replacement: string };
+/** What a write replaces: all of the Source, or one passage of it. */
+export type Rewrite = { readonly source: string } | { readonly passage: string; readonly replacement: string };
 
 /** Names a Source's exact text, so that a write can say which one it was made from. */
 export const revisionOf = (source: string): string => {
@@ -38,9 +38,9 @@ const checkRevision = (current: string, revision: string): void => {
   }
 };
 
-const changed = (current: string, change: Change): string => {
-  if ("source" in change) return change.source;
-  const { passage, replacement } = change;
+const rewritten = (current: string, rewrite: Rewrite): string => {
+  if ("source" in rewrite) return rewrite.source;
+  const { passage, replacement } = rewrite;
   let times = 0;
   // Overlapping occurrences count too: either could be the one meant.
   for (let at = current.indexOf(passage); passage && at >= 0; at = current.indexOf(passage, at + 1)) times++;
@@ -53,14 +53,14 @@ const changed = (current: string, change: Change): string => {
 };
 
 /**
- * Makes `change` to the Source that had `revision`, and returns the new one's.
+ * Makes `rewrite` to the Source that had `revision`, and returns the new one's.
  * Throws, writing nothing, if the Source has moved on, the passage is not there
  * exactly once, or the result does not parse.
  */
-export const writeSource = async (holder: SourceHolder, revision: string, change: Change): Promise<string> => {
+export const writeSource = async (holder: SourceHolder, revision: string, rewrite: Rewrite): Promise<string> => {
   const current = await holder.read();
   checkRevision(current, revision);
-  const next = changed(current, change);
+  const next = rewritten(current, rewrite);
   await checkSource(next);
   // It may have been typed in while that was parsed. A `read` that is not a promise lets nothing in before the write.
   checkRevision(await holder.read(), revision);

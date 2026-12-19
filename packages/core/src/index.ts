@@ -1,3 +1,4 @@
+export { DEFAULT_YAW, diagramMiddle, TILT, UNIT_PX } from "./camera.ts";
 export {
   type Anchor,
   type EntityPack,

@@ -7,8 +7,10 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { entityTypeNames, registerIcons, rendererNames } from "mariner";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import WebSocket from "ws";
+import { HEADER_SETTINGS, LINK_ATTRIBUTES, NODE_ATTRIBUTES } from "../../core/src/attributes.ts";
 import { type TabBridge, tabBridge } from "../src/mcp/bridge.ts";
 import { type McpServing, startMcpServer } from "../src/mcp/server.ts";
+import { revisionOf } from "../src/mcp/source.ts";
 import { TAB_PATH, type ToTab } from "../src/mcp/tab-protocol.ts";
 
 let root: string;
@@ -31,7 +33,8 @@ afterEach(async () => {
 });
 
 const start = async (env: Record<string, string> = {}, tabs: TabBridge = bridge()) => {
-  const server = await startMcpServer({ root, tabs, env: { MARINER_MCP_PORT: "0", MARINER_MCP_HOST: "127.0.0.1", ...env } });
+  const defaults = { MARINER_MCP_PORT: "0", MARINER_MCP_HOST: "127.0.0.1", XDG_CONFIG_HOME: join(root, "config") };
+  const server = await startMcpServer({ root, tabs, env: { ...defaults, ...env } });
   running.push(server);
   return server;
 };
@@ -49,7 +52,8 @@ const status = async (url: string, headers: Record<string, string>) =>
 test("only the token gets in: generated once into an owner-only file and reused, or set by the environment", async () => {
   const first = await start();
   expect(first.token).toMatch(/^[\w-]{32,}$/);
-  expect((await stat(join(root, ".mariner-mcp-token"))).mode & 0o777).toBe(0o600);
+  // Not in the repo, whose files the dev server serves.
+  expect((await stat(join(root, "config/mariner/mcp-token"))).mode & 0o777).toBe(0o600);
   expect((await start()).token).toBe(first.token);
   await connect(first.url, first.token);
 
@@ -145,6 +149,10 @@ test("the reference gives the syntax, with an example that parses, and what is r
   for (const name of entityTypeNames()) expect(text).toContain(`\n- ${name}: `);
   for (const name of rendererNames()) expect(text).toContain(name);
   expect(text).toContain("test-icon");
+  // Every attribute and Header setting the parser defines is named, as `name` or `name: value`.
+  for (const { name } of [...NODE_ATTRIBUTES, ...LINK_ATTRIBUTES, ...HEADER_SETTINGS]) {
+    expect(text, name).toMatch(new RegExp(`\`${name}[\`:]`));
+  }
 });
 
 test("only .mariner paths inside the folder are accepted", async () => {
@@ -158,12 +166,13 @@ test("only .mariner paths inside the folder are accepted", async () => {
   await symlink(join(root, "outside/secret.mariner"), join(folder, "link.mariner"));
   await symlink(join(root, "outside/not-yet.mariner"), join(folder, "dangling.mariner"));
   await symlink(join(folder, "sub/ok.mariner"), join(folder, "alias.mariner"));
+  await symlink(join(folder, "notes.txt"), join(folder, "text.mariner"));
   const call = await files();
 
   expect((await call("list_files")).text).toBe("alias.mariner\nsub/ok.mariner");
   expect((await call("read_file", { path: "alias.mariner" })).text).toBe("server ok");
 
-  const outside = [join(root, "outside/secret.mariner"), "../outside/secret.mariner", "sub/../../outside/secret.mariner", "out/secret.mariner", "link.mariner", "notes.txt"];
+  const outside = [join(root, "outside/secret.mariner"), "../outside/secret.mariner", "sub/../../outside/secret.mariner", "out/secret.mariner", "link.mariner", "notes.txt", "text.mariner"];
   for (const path of outside) {
     const read = await call("read_file", { path });
     expect(read.refused, path).toBe(true);
@@ -172,6 +181,9 @@ test("only .mariner paths inside the folder are accepted", async () => {
   for (const path of ["../escaped.mariner", "out/escaped.mariner", "out/deeper/escaped.mariner", "dangling.mariner", "escaped.txt"]) {
     expect((await call("create_file", { path, source: "server a" })).refused, path).toBe(true);
   }
+  const notes = revisionOf("not a diagram");
+  expect((await call("replace_file", { path: "text.mariner", source: "server a", revision: notes })).text).toContain("not allowed");
+  expect(await readFile(join(folder, "notes.txt"), "utf8")).toBe("not a diagram");
   for (const path of ["escaped.mariner", "outside/escaped.mariner", "outside/not-yet.mariner", "outside/deeper", "diagrams/escaped.txt"]) {
     await expect(stat(join(root, path)), path).rejects.toThrow("ENOENT");
   }
@@ -183,8 +195,11 @@ test("a taken port is named, with what to do about it", async () => {
 });
 
 /** A dev server that takes tabs through `tabs`, and where they connect. */
-const devServer = async (tabs: TabBridge) => {
-  const server = createServer().on("upgrade", tabs.upgrade);
+const devServer = async (tabs: TabBridge, from?: string) => {
+  const server = createServer().on("upgrade", (request, socket, head) => {
+    if (from) Object.defineProperty(socket, "remoteAddress", { value: from });
+    tabs.upgrade(request, socket, head);
+  });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   closing.push(() => {
     tabs.close();
@@ -212,6 +227,8 @@ const tab = async ({ url, origin }: { url: string; origin: string }, focused: nu
     socket.ping();
     await new Promise((resolve) => socket.once("pong", resolve));
   };
+  // Valid JSON that is no message is passed over.
+  for (const nonsense of ["null", "7", '"focused"']) socket.send(nonsense);
   await focus(focused);
   closing.push(() => socket.terminate());
   return { asked, focus, socket };
@@ -234,8 +251,8 @@ test("the tab focused most recently is read and written", async () => {
   expect((await call("replace_in_tab", { passage: "second", replacement: "2nd", revision: "r1" })).revision).toBe("abc123");
   await call("replace_tab", { source: "server new", revision: "r2" });
   expect(second.asked.slice(1)).toEqual([
-    { command: "write", args: { revision: "r1", change: { passage: "second", replacement: "2nd" } } },
-    { command: "write", args: { revision: "r2", change: { source: "server new" } } },
+    { command: "write", args: { revision: "r1", rewrite: { passage: "second", replacement: "2nd" } } },
+    { command: "write", args: { revision: "r2", rewrite: { source: "server new" } } },
   ]);
   expect(first.asked).toHaveLength(1);
 
@@ -253,7 +270,7 @@ test("a file is opened in the tab, as a write based on the tab's revision", asyn
 
   expect((await call("open_in_tab", { path: "a.mariner", revision: "r1" })).revision).toBe("r2");
   expect((await call("open_in_tab", { path: "../a.mariner", revision: "r1" })).text).toContain("not allowed");
-  expect(asked).toEqual([{ command: "write", args: { revision: "r1", change: { source: "server filed" } } }]);
+  expect(asked).toEqual([{ command: "write", args: { revision: "r1", rewrite: { source: "server filed" } } }]);
 });
 
 test("the tab is saved to a file: a new one freely, an existing one only by its revision", async () => {
@@ -310,16 +327,16 @@ test("the tab's camera, renderer and layout are set; an unknown renderer or an i
   const { asked } = await tab(dev, 1, ({ command }) => ({ result: command === "camera" ? { camera } : {} }));
   const name = rendererNames()[0]!;
 
-  expect((await call("set_camera", { view: "top", zoom: 2, yaw: 90, panX: 2 })).text).toContain(JSON.stringify(camera));
+  expect((await call("set_camera", { angle: "top", zoom: 2, yaw: 90, panX: 2 })).text).toContain(JSON.stringify(camera));
   expect((await call("set_renderer", { renderer: name })).refused).toBe(false);
   expect((await call("set_renderer", { renderer: "" })).refused).toBe(false);
   expect((await call("relayout")).refused).toBe(false);
 
   expect(await call("set_renderer", { renderer: "crayon" })).toMatchObject({ refused: true, text: expect.stringContaining(name) });
   expect((await call("set_camera", { zoom: 0 })).refused).toBe(true);
-  expect((await call("set_camera", { view: "side" })).refused).toBe(true);
+  expect((await call("set_camera", { angle: "side" })).refused).toBe(true);
   expect(asked).toEqual([
-    { command: "camera", args: { view: "top", zoom: 2, yaw: 90, panX: 2 } },
+    { command: "camera", args: { angle: "top", zoom: 2, yaw: 90, panX: 2 } },
     { command: "renderer", args: { renderer: name } },
     { command: "renderer", args: { renderer: "" } },
     { command: "relayout", args: {} },
@@ -367,12 +384,12 @@ test("a tab's refusal is passed on; with no tab, or no answer, the reply gives t
   expect(silent.text).toContain(PLAYGROUND);
 });
 
-test("only a page of the dev server's own can connect as a tab", async () => {
+test("only a page of the dev server's own, on this machine, can connect as a tab", async () => {
   const tabs = bridge();
   const { url, origin } = await devServer(tabs);
-  const connecting = (headers: Record<string, string>) =>
+  const connecting = (headers: Record<string, string>, to = url) =>
     new Promise<boolean>((resolve) => {
-      const socket = new WebSocket(url, { headers });
+      const socket = new WebSocket(to, { headers });
       closing.push(() => socket.terminate());
       socket.once("open", () => resolve(true)).once("error", () => resolve(false));
     });
@@ -383,4 +400,7 @@ test("only a page of the dev server's own can connect as a tab", async () => {
   expect(await connecting({ origin: "http://127.0.0.1:1" })).toBe(false);
   // A name another site has pointed at this machine.
   expect(await connecting({ origin: "http://evil.example", host: "evil.example" })).toBe(false);
+  // Another machine saying it is the page.
+  const remote = await devServer(tabs, "192.168.1.9");
+  expect(await connecting({ origin: remote.origin }, remote.url)).toBe(false);
 });

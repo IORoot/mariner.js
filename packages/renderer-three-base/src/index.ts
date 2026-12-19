@@ -10,6 +10,7 @@
 import {
   type Camera,
   DEFAULT_CAMERA,
+  diagramMiddle,
   type ElementRef,
   type Footprint,
   highlighted,
@@ -18,11 +19,12 @@ import {
   type Renderer,
   type RendererEvents,
   type Theme,
+  UNIT_PX,
   unfit,
 } from "@mariner/core";
 import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { createClock } from "./clock.ts";
-import { basis, createControls, type Grab, groundDrag, UNIT_PX } from "./controls.ts";
+import { basis, createControls, type Grab, groundDrag } from "./controls.ts";
 import { exportPng } from "./export.ts";
 import { finish, separateFinishes } from "./fade.ts";
 import { createHandles } from "./handles.ts";
@@ -479,14 +481,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       scene.background = new Color(theme.background);
 
       // Positions can be negative once nodes have been kept in place across edits.
-      const middle = (starts: number[], ends: number[]) =>
-        starts.length ? (Math.min(...starts) + Math.max(...ends)) / 2 : 0;
       const before = centre.clone();
-      centre.set(
-        middle(map.nodes.map((n) => n.position.x), map.nodes.map((n) => n.position.x + n.size.width)),
-        0,
-        middle(map.nodes.map((n) => n.position.y), map.nodes.map((n) => n.position.y + n.size.depth)),
-      );
+      const middle = diagramMiddle(map.nodes);
+      centre.set(middle.x, 0, middle.y);
       // A camera other than the one on screen has just been chosen: leave it as it is.
       const chosen = viewState.camera !== view;
       view = viewState.camera;

@@ -1,12 +1,12 @@
 /** What the dev server and a tab say to each other. Used by both, so nothing here may need Node or the DOM. */
 import type { Camera } from "mariner";
-import type { Change } from "./source.ts";
+import type { Rewrite } from "./source.ts";
 
 export const TAB_PATH = "/__mariner/tab";
 
-/** `view` is applied first, so the others can adjust it. */
+/** `angle` is applied first, so the others can adjust it. */
 export interface CameraChange {
-  readonly view?: "iso" | "top";
+  readonly angle?: "iso" | "top";
   readonly panX?: number;
   readonly panY?: number;
   readonly zoom?: number;
@@ -19,7 +19,7 @@ export interface CameraChange {
  */
 export interface TabCommands {
   read(args: Record<string, never>): { source: string };
-  write(args: { revision: string; change: Change }): { revision: string };
+  write(args: { revision: string; rewrite: Rewrite }): { revision: string };
   /** The diagram on screen as a base64 PNG; `problem` is why it isn't of the Source as it now is. */
   picture(args: Record<string, never>): { png: string; problem?: string };
   /** Sets what is given and leaves the rest; says where the Camera then is. */

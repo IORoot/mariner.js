@@ -26,10 +26,15 @@ export interface DiagramFolder {
 export const diagramFolder = (folder: string): DiagramFolder => {
   const root = resolve(folder);
 
-  /** Whether an existing entry, with every symbolic link followed, is still in the folder. A link to nothing is not. */
-  const leadsInside = async (full: string): Promise<boolean> => {
+  /**
+   * Whether an existing entry, with every symbolic link followed, is still in the
+   * folder, and, where it stands for a diagram, is still a `.mariner` one. A link
+   * to nothing is neither.
+   */
+  const leadsInside = async (full: string, diagram: boolean): Promise<boolean> => {
     try {
-      return !climbsOut(await realpath(root), await realpath(full));
+      const target = await realpath(full);
+      return !climbsOut(await realpath(root), target) && (!diagram || target.endsWith(EXTENSION));
     } catch (error) {
       if (code(error) === "ENOENT") return false;
       throw error;
@@ -50,7 +55,9 @@ export const diagramFolder = (folder: string): DiagramFolder => {
         if (code(error) === "ENOENT") continue;
         throw error;
       }
-      if (!(await leadsInside(part))) throw new Error(`"${path}" is not allowed: it leads out of the diagrams folder`);
+      if (!(await leadsInside(part, part === full))) {
+        throw new Error(`"${path}" is not allowed: it leads out of the diagrams folder, or to what is not a ${EXTENSION} file`);
+      }
       break;
     }
     return full;
@@ -69,7 +76,7 @@ export const diagramFolder = (folder: string): DiagramFolder => {
       entries.map(async (entry) => {
         const full = join(directory, entry.name);
         if (entry.isDirectory()) return walk(full);
-        const isFile = entry.isFile() || (entry.isSymbolicLink() && (await leadsInside(full)) && (await stat(full)).isFile());
+        const isFile = entry.isFile() || (entry.isSymbolicLink() && (await leadsInside(full, true)) && (await stat(full)).isFile());
         return isFile && entry.name.endsWith(EXTENSION) ? [relative(root, full).split(sep).join("/")] : [];
       }),
     );

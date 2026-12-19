@@ -4,11 +4,12 @@
  * writes it or takes it away. Also the one way to add, change and remove an
  * item in a comma-separated list.
  */
-import type { Change } from "./edit.ts";
+import type { Change, Edit } from "./edit.ts";
 import { type EntityType, getEntityType, type Registry } from "./entities.ts";
 import { EditError } from "./errors.ts";
-import { LOOK_ATTRIBUTES, lookKey, lookOf, lookProblem, type LookKey } from "./look.ts";
-import type { MapNode } from "./map.ts";
+import { COLOUR, LOOK_ATTRIBUTES, lookKey, lookOf, lookProblem, type LookKey } from "./look.ts";
+import type { MapLink, MapNode } from "./map.ts";
+import { type Camera, NODE_SIDES, type NodeSide, TRAFFIC, type Traffic } from "./renderer.ts";
 import type { PropertyEdit } from "./properties.ts";
 import type { Attribute, Icon, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
@@ -133,7 +134,10 @@ export interface NodeAttribute {
   readonly example: Example;
 }
 
-const define = (name: string, rest: Omit<NodeAttribute, "name" | "places" | "claims"> & { claims?: NodeAttribute["claims"] }): NodeAttribute => ({
+const define = (
+  name: string,
+  rest: Omit<NodeAttribute, "name" | "places" | "claims"> & { claims?: NodeAttribute["claims"]; places?: readonly Place[] },
+): NodeAttribute => ({
   name,
   places: ["node"],
   claims: (key) => key === name,
@@ -216,8 +220,14 @@ const LOOK_EXAMPLES: Readonly<Record<LookKey, { text: string; expect: NonNullabl
   href: { text: "href: https://example.dev", expect: { href: "https://example.dev" } },
 };
 
-const looks = (Object.keys(LOOK_ATTRIBUTES) as LookKey[]).map((key) =>
+const LOOK_KEYS = Object.keys(LOOK_ATTRIBUTES) as LookKey[];
+
+/** Where a label attribute may be written: all but where a label leads can be set for every label in the Header. */
+const lookPlaces = (key: LookKey): readonly Place[] => (key === "href" ? ["node", "link"] : ["node", "link", "header"]);
+
+const looks = LOOK_KEYS.map((key) =>
   define(LOOK_ATTRIBUTES[key], {
+    places: lookPlaces(key),
     check: (attribute, { fail }) => void lookValue(attribute, fail),
     toMap: (node) => {
       const written = node.attributes.find((a) => a.key.text === LOOK_ATTRIBUTES[key]);
@@ -470,4 +480,266 @@ export const paintChanges = (node: NodeStatement, colors: Readonly<Record<string
     else if (!token && next < 1) added.push(`opacity: ${value}`);
   }
   return added.length ? [...changes, ...add(node, added.join(", "))] : changes;
+};
+
+// --- Links ---
+
+/** Where a link's end meets a node: a side, and how far along it. */
+const SIDE_VALUE = /^(\w+)(?:\s+(\d+))?$/;
+const POINTS = /^-?\d+\s*,\s*-?\d+(\s+-?\d+\s*,\s*-?\d+)*$/;
+
+/** What reading a link's attributes collects. */
+interface LinkReading {
+  readonly fail: Fail;
+  /** Where a loose end is: it has no side. */
+  readonly loose: boolean;
+  color?: Token;
+  readonly look: Record<string, Token>;
+  traffic?: Traffic;
+  trafficColor?: Token;
+  trafficOpacity?: Token;
+  readonly sides: { from?: NodeSide; to?: NodeSide };
+  readonly offsets: { from?: number; to?: number };
+  via?: { x: number; y: number }[];
+}
+
+/** What a link's attributes say, as the Source writes them. */
+export interface LinkValues {
+  readonly color?: string | undefined;
+  readonly look?: Readonly<Record<string, string>> | undefined;
+  readonly traffic?: Traffic | undefined;
+  readonly trafficColor?: string | undefined;
+  readonly trafficOpacity?: string | undefined;
+  readonly fromSide?: NodeSide | undefined;
+  readonly toSide?: NodeSide | undefined;
+  readonly fromAt?: number | undefined;
+  readonly toAt?: number | undefined;
+  readonly via?: readonly { readonly x: number; readonly y: number }[] | undefined;
+}
+
+/** An Edit of one link, without its id. */
+type LinkRemoval = Edit extends infer E ? (E extends { type: "restyle" | "look"; id: string } ? Omit<E, "id"> : never) : never;
+
+export interface LinkAttribute {
+  readonly name: string;
+  readonly places: readonly Place[];
+  readonly claims: (key: string) => boolean;
+  readonly check: (attribute: Attribute, reading: LinkReading) => void;
+  /** How it is written, in the order a link writes its attributes; `loose` if the link ends at a point. */
+  readonly write: (values: LinkValues, loose: boolean) => string[];
+  readonly example: {
+    /** What goes between the `[ ]`. */
+    readonly text: string;
+    /** What the Map says of the link once it is read. */
+    readonly expect: Partial<MapLink>;
+    /** An Edit that takes it away again, when there is one; the link's id is filled in. */
+    readonly remove?: LinkRemoval;
+  };
+}
+
+const linkSide = (name: "from" | "to", example: LinkAttribute["example"]): LinkAttribute => ({
+  name,
+  places: ["link"],
+  claims: (key) => key === name,
+  check: ({ key, value }, { fail, loose, sides, offsets }) => {
+    const [, written, at] = SIDE_VALUE.exec(value?.text ?? "") ?? [];
+    const side = NODE_SIDES.find((one) => one === written);
+    if (!side) fail(`Expected "${key.text}: left, top, right or bottom"`, value?.start ?? key.end);
+    if (at !== undefined) offsets[name] = Number(at);
+    if (name === "to" && loose) fail("A loose end has no side", key.start);
+    sides[name] = side!;
+  },
+  write: (values, loose) => {
+    const side = values[`${name}Side`];
+    const at = values[`${name}At`];
+    return side && (name === "from" || !loose) ? [`${name}: ${at === undefined ? side : `${side} ${at}`}`] : [];
+  },
+  example,
+});
+
+const linkColour = (name: "traffic-color" | "traffic-opacity", field: "trafficColor" | "trafficOpacity", example: LinkAttribute["example"]): LinkAttribute => ({
+  name,
+  places: ["link"],
+  claims: (key) => key === name,
+  // Only a line may have opacity in its colour: an object has its own attribute for it.
+  check: (attribute, reading) => {
+    reading[field] = name === "traffic-color" ? colourValue(attribute, reading.fail, COLOUR) : opacityValue(attribute, reading.fail);
+  },
+  write: (values) => (values[field] ? [`${name}: ${values[field]}`] : []),
+  example,
+});
+
+const linkLooks: LinkAttribute[] = LOOK_KEYS.map((key) => ({
+  name: LOOK_ATTRIBUTES[key],
+  places: lookPlaces(key),
+  claims: (written) => written === LOOK_ATTRIBUTES[key],
+  check: (attribute, { fail, look }) => void (look[attribute.key.text] = lookValue(attribute, fail)),
+  // All the look attributes a link has, in the order it has them.
+  write: (values) => (key === LOOK_KEYS[0] ? Object.entries(values.look ?? {}).map(([name, value]) => `${name}: ${value}`) : []),
+  example: {
+    text: LOOK_EXAMPLES[key].text,
+    expect: { look: LOOK_EXAMPLES[key].expect },
+    remove: { type: "look", kind: "link", key, value: "" },
+  },
+}));
+
+export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
+  {
+    name: "color",
+    places: ["link"],
+    claims: (key) => key === "color",
+    check: (attribute, reading) => void (reading.color = colourValue(attribute, reading.fail, COLOUR)),
+    write: ({ color }) => (color ? [`color: ${color}`] : []),
+    example: { text: "color: red", expect: { color: "red" }, remove: { type: "restyle", color: "" } },
+  },
+  ...linkLooks,
+  {
+    name: "traffic",
+    places: ["link"],
+    claims: (key) => key === "traffic",
+    check: ({ key, value }, reading) => {
+      const traffic = TRAFFIC.find((one) => one === value?.text);
+      if (!traffic) reading.fail(`Expected "traffic: ${TRAFFIC.join(", ")}"`, value?.start ?? key.end);
+      reading.traffic = traffic!;
+    },
+    write: ({ traffic }) => (traffic ? [`traffic: ${traffic}`] : []),
+    example: { text: "traffic: comet", expect: { traffic: "comet" }, remove: { type: "restyle", traffic: "" } },
+  },
+  linkColour("traffic-color", "trafficColor", {
+    text: "traffic-color: red",
+    expect: { trafficStyle: { color: "red" } },
+    remove: { type: "restyle", trafficColor: "" },
+  }),
+  linkColour("traffic-opacity", "trafficOpacity", {
+    text: "traffic-opacity: 0.5",
+    expect: { trafficStyle: { opacity: 0.5 } },
+    remove: { type: "restyle", trafficOpacity: "" },
+  }),
+  linkSide("from", { text: "from: top 2", expect: { fromSide: "top", fromAt: 2 } }),
+  linkSide("to", { text: "to: left", expect: { toSide: "left" } }),
+  {
+    name: "via",
+    places: ["link"],
+    claims: (key) => key === "via",
+    check: ({ key, value }, reading) => {
+      if (!POINTS.test(value?.text ?? "")) reading.fail('Expected "via: x,y x,y" in whole units', value?.start ?? key.end);
+      reading.via = [...value!.text.matchAll(/(-?\d+)\s*,\s*(-?\d+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
+    },
+    write: ({ via }) => (via?.length ? [`via: ${via.map(({ x, y }) => `${x},${y}`).join(" ")}`] : []),
+    example: { text: "via: 4,4 6,4", expect: { via: [{ x: 4, y: 4 }, { x: 6, y: 4 }] } },
+  },
+];
+
+/** What a link's attributes say; `loose` if it ends at a point. Fails at the first mistake. */
+export const readLinkAttributes = (attributes: readonly Attribute[], loose: boolean, fail: Fail) => {
+  const reading: LinkReading = { fail, loose, look: {}, sides: {}, offsets: {} };
+  for (const attribute of attributes) {
+    const definition = LINK_ATTRIBUTES.find((one) => one.claims(attribute.key.text));
+    if (!definition) fail(`Unknown link attribute "${attribute.key.text}"`, attribute.key.start);
+    definition!.check(attribute, reading);
+  }
+  const { color, look, traffic, trafficColor, trafficOpacity, sides, offsets, via } = reading;
+  return {
+    ...(Object.keys(look).length && { look }),
+    ...(color && { color }),
+    ...(traffic && { traffic }),
+    ...(trafficColor && { trafficColor }),
+    ...(trafficOpacity && { trafficOpacity }),
+    ...(sides.from && { fromSide: sides.from }),
+    ...(sides.to && { toSide: sides.to }),
+    ...(offsets.from !== undefined && { fromAt: offsets.from }),
+    ...(offsets.to !== undefined && { toAt: offsets.to }),
+    ...(via && { via }),
+  };
+};
+
+/** The attributes a link is written with, in their order, to go between `[ ]`; empty if it has none. */
+export const writeLinkAttributes = (values: LinkValues, loose: boolean): string => LINK_ATTRIBUTES.flatMap((one) => one.write(values, loose)).join(", ");
+
+// --- The Header ---
+
+/** The Header's camera setting. */
+export const CAMERA = "camera";
+
+const NUMBER = /^-?\d+(\.\d+)?$/;
+
+const cameraValue = ({ text, start }: Token, fail: Fail): Camera => {
+  const parts = text.split(",").map((part) => part.trim());
+  const [panX, panY, zoom, yaw] = parts.map(Number);
+  const [pitch, roll] = parts.slice(4).map(Number);
+  if ((parts.length !== 4 && parts.length !== 6) || !parts.every((part) => NUMBER.test(part)) || !(zoom! > 0)) {
+    fail('Expected "camera: panX,panY,zoom,yaw"', start);
+  }
+  return { panX: panX!, panY: panY!, zoom: zoom!, yaw: yaw!, ...(parts.length === 6 && { pitch: pitch!, roll: roll! }) };
+};
+
+export interface HeaderSetting {
+  readonly name: string;
+  readonly places: readonly Place[];
+  /** What the value is called when it is missing. */
+  readonly shape: string;
+  /** Its value runs on past commas, up to one that a name follows. Otherwise it is a single word. */
+  readonly runs: boolean;
+  /** Where it goes in the Map: with the label look of every label, or on its own. */
+  readonly look: boolean;
+  /** What is wrong with a written value, as its message and, for a camera, the camera it says. */
+  readonly check: (value: Token, fail: Fail) => Camera | undefined;
+  readonly example: {
+    /** What goes between the `%%{ }%%`. */
+    readonly text: string;
+    /** What the Map says of the header once it is read. */
+    readonly expect: Readonly<Record<string, unknown>>;
+  };
+}
+
+export const HEADER_SETTINGS: readonly HeaderSetting[] = [
+  {
+    name: "renderer",
+    places: ["header"],
+    shape: "name",
+    runs: false,
+    look: false,
+    check: () => undefined,
+    example: { text: "renderer: iso-lowpoly", expect: { renderer: "iso-lowpoly" } },
+  },
+  {
+    name: CAMERA,
+    places: ["header"],
+    shape: "panX,panY,zoom,yaw",
+    runs: true,
+    look: false,
+    check: cameraValue,
+    example: { text: `${CAMERA}: 1,2,3,45`, expect: { camera: { panX: 1, panY: 2, zoom: 3, yaw: 45 } } },
+  },
+  ...LOOK_KEYS.filter((key) => lookPlaces(key).includes("header")).map(
+    (key): HeaderSetting => ({
+      name: LOOK_ATTRIBUTES[key],
+      places: ["header"],
+      shape: "name",
+      runs: true,
+      look: true,
+      check: ({ text, start }, fail) => {
+        const problem = lookProblem(key, text);
+        if (problem) fail(problem, start);
+        return undefined;
+      },
+      example: { text: LOOK_EXAMPLES[key].text, expect: { look: LOOK_EXAMPLES[key].expect } },
+    }),
+  ),
+];
+
+export const headerSetting = (name: string): HeaderSetting | undefined => HEADER_SETTINGS.find((one) => one.name === name);
+
+/** The settings of every label's look, which an Edit can set or take away together. */
+export const LABEL_SETTINGS: readonly string[] = HEADER_SETTINGS.filter((one) => one.look).map((one) => one.name);
+
+/** A setting as the Header writes it. */
+export const settingText = (name: string, value: string): string => `${name}: ${value}`;
+
+/** A camera as the Header writes it: panX,panY,zoom,yaw, and the tip if there is one. */
+export const cameraText = ({ panX, panY, zoom, yaw, pitch, roll }: Camera): string => {
+  const rounded = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
+  // The isometric elevation, written when only the roll has changed.
+  const tipped = pitch === undefined && roll === undefined ? [] : [rounded(pitch ?? 35.3, 1), rounded(roll ?? 0, 1)];
+  return [rounded(panX, 2), rounded(panY, 2), rounded(zoom, 3), rounded(yaw, 1), ...tipped].join(",");
 };

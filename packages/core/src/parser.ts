@@ -1,10 +1,8 @@
-import { COLOUR, lookKey, lookProblem } from "./look.ts";
-import { colourValue, DEFAULT_GAP, type Fail, lookValue, opacityValue, readNodeAttributes } from "./attributes.ts";
-import { TRAFFIC, type Traffic } from "./renderer.ts";
+import { DEFAULT_GAP, type Fail, headerSetting, readLinkAttributes, readNodeAttributes } from "./attributes.ts";
 import { Effect } from "effect";
 import { EntityRegistry, type EntityType, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
-import { type Camera, NODE_SIDES, type NodeSide } from "./renderer.ts";
+import type { Camera } from "./renderer.ts";
 import type { Attribute, Document, Header, LinkOperator, LinkStatement, NodeStatement, Token } from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
@@ -115,7 +113,6 @@ const checkPlatforms = (nodes: readonly NodeStatement[], registry: Registry, fai
 };
 
 const POINT = /^(-?\d+)\s*,\s*(-?\d+)$/;
-const POINTS = /^-?\d+\s*,\s*-?\d+(\s+-?\d+\s*,\s*-?\d+)*$/;
 
 /** `<from> <operator> <to or x,y> [: label] [[color: value, from: side, to: side, via: x,y x,y]]` */
 const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): LinkStatement => {
@@ -150,40 +147,12 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
     }
   }
 
-  let color: Token | undefined;
-  const look: Record<string, Token> = {};
-  let traffic: Traffic | undefined;
-  let trafficColor: Token | undefined;
-  let trafficOpacity: Token | undefined;
-  const sides: { from?: NodeSide; to?: NodeSide } = {};
-  const offsets: { from?: number; to?: number } = {};
-  let via: { x: number; y: number }[] | undefined;
   let end = rest[next - 1]!.end;
   let left = rest.slice(next);
+  let attributes: ReturnType<typeof readLinkAttributes> = {};
   if (left[0]?.text === "[") {
     const parsed = parseAttributes(source, left, fail);
-    for (const attribute of parsed.attributes) {
-      const { key, value } = attribute;
-      // Only a line may have opacity in its colour: an object has its own attribute for it.
-      if (key.text === "color") color = colourValue(attribute, fail, COLOUR);
-      else if (lookKey(key.text)) look[key.text] = lookValue(attribute, fail);
-      else if (key.text === "traffic-color") trafficColor = colourValue(attribute, fail, COLOUR);
-      else if (key.text === "traffic-opacity") trafficOpacity = opacityValue(attribute, fail);
-      else if (key.text === "traffic") {
-        traffic = TRAFFIC.find((one) => one === value?.text);
-        if (!traffic) fail(`Expected "traffic: ${TRAFFIC.join(", ")}"`, value?.start ?? key.end);
-      } else if (key.text === "from" || key.text === "to") {
-        const [, name, at] = /^(\w+)(?:\s+(\d+))?$/.exec(value?.text ?? "") ?? [];
-        const side = NODE_SIDES.find((one) => one === name);
-        if (!side) fail(`Expected "${key.text}: left, top, right or bottom"`, value?.start ?? key.end);
-        if (at !== undefined) offsets[key.text] = Number(at);
-        if (key.text === "to" && point) fail('A loose end has no side', key.start);
-        sides[key.text] = side!;
-      } else if (key.text === "via") {
-        if (!POINTS.test(value?.text ?? "")) fail('Expected "via: x,y x,y" in whole units', value?.start ?? key.end);
-        via = [...value!.text.matchAll(/(-?\d+)\s*,\s*(-?\d+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
-      } else fail(`Unknown link attribute "${key.text}"`, key.start);
-    }
+    attributes = readLinkAttributes(parsed.attributes, point !== undefined, fail);
     end = parsed.brackets.end;
     left = parsed.rest;
   }
@@ -195,36 +164,12 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
     ...(to && { to: token(to) }),
     ...(point && { point }),
     ...(label && { label }),
-    ...(Object.keys(look).length && { look }),
-    ...(color && { color }),
-    ...(traffic && { traffic }),
-    ...(trafficColor && { trafficColor }),
-    ...(trafficOpacity && { trafficOpacity }),
-    ...(sides.from && { fromSide: sides.from }),
-    ...(sides.to && { toSide: sides.to }),
-    ...(offsets.from !== undefined && { fromAt: offsets.from }),
-    ...(offsets.to !== undefined && { toAt: offsets.to }),
-    ...(via && { via }),
+    ...attributes,
     end,
   };
 };
 
 const HEADER = /^(\s*%%\{)(.*)\}%%\s*(%%.*)?$/;
-const HEADER_SETTINGS: readonly string[] = ["renderer", "camera"] satisfies (keyof Header)[];
-/** The label attributes the header may set for all labels. */
-const isSharedLook = (name: string) => name !== "href" && lookKey(name) !== undefined;
-const NUMBER = /^-?\d+(\.\d+)?$/;
-
-const cameraValue = ({ text, start }: Token, fail: Fail): Camera => {
-  const parts = text.split(",").map((part) => part.trim());
-  const [panX, panY, zoom, yaw] = parts.map(Number);
-  const [pitch, roll] = parts.slice(4).map(Number);
-  if ((parts.length !== 4 && parts.length !== 6) || !parts.every((part) => NUMBER.test(part)) || !(zoom! > 0)) {
-    fail('Expected "camera: panX,panY,zoom,yaw"', start);
-  }
-  return { panX: panX!, panY: panY!, zoom: zoom!, yaw: yaw!, ...(parts.length === 6 && { pitch: pitch!, roll: roll! }) };
-};
-
 /** `%%{ key: value, ... }%%`, given what is between the braces. */
 const parseHeader = (inside: string, start: number, fail: Fail): Omit<Header, "span"> => {
   const lexemes = tokenizeLine(inside, start);
@@ -234,24 +179,21 @@ const parseHeader = (inside: string, start: number, fail: Fail): Omit<Header, "s
   let end = start;
   for (let at = 0; at < lexemes.length; ) {
     const [key, colon, first] = lexemes.slice(at, at + 3);
-    const shared = isSharedLook(key!.text);
-    if (!shared && !HEADER_SETTINGS.includes(key!.text)) fail(`Unknown header setting "${key!.text}"`, key!.start);
+    const setting = headerSetting(key!.text);
+    if (!setting) fail(`Unknown header setting "${key!.text}"`, key!.start);
     if (Object.hasOwn(header, key!.text) || Object.hasOwn(look, key!.text)) fail(`Duplicate header setting "${key!.text}"`, key!.start);
-    const camera = key!.text === "camera";
-    if (colon?.text !== ":" || !first || (!camera && !shared && first.kind !== "word")) {
-      fail(`Expected "${key!.text}: <${camera ? "panX,panY,zoom,yaw" : "name"}>"`, key!.end);
+    if (colon?.text !== ":" || !first || (!setting!.runs && first.kind !== "word")) {
+      fail(`Expected "${key!.text}: <${setting!.shape}>"`, key!.end);
     }
     let next = at + 3;
-    // The camera's numbers hold commas: only one followed by a word, or by nothing, ends them.
+    // A value that runs on holds commas: only one followed by a word, or by nothing, ends it.
     const ends = () => lexemes[next]!.text === "," && (lexemes[next + 1]?.kind ?? "word") === "word";
-    if (camera || shared) while (lexemes[next] && !ends()) next++;
+    if (setting!.runs) while (lexemes[next] && !ends()) next++;
     end = lexemes[next - 1]!.end;
     const value = { text: inside.slice(first!.start - start, end - start), start: first!.start, end };
-    if (shared) {
-      const problem = lookProblem(lookKey(key!.text)!, value.text);
-      if (problem) fail(problem, value.start);
-      look[key!.text] = value;
-    } else header[key!.text] = camera ? { ...value, value: cameraValue(value, fail) } : value;
+    const camera = setting!.check(value, fail);
+    if (setting!.look) look[key!.text] = value;
+    else header[key!.text] = camera ? { ...value, value: camera } : value;
     entries.push({ name: key!.text, start: key!.start, value });
     const comma = lexemes[next];
     if (comma && comma.text !== ",") fail(`Unexpected "${comma.text}"`, comma.start);

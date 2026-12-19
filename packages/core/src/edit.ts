@@ -10,7 +10,7 @@ import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
 import { type PropertyEdit, propertyChanges } from "./properties.ts";
-import { hundredths, isCollapsed, isPlacing, paintChanges, setFlag, unstyled, without } from "./attributes.ts";
+import { CAMERA, cameraText, hundredths, isCollapsed, isPlacing, LABEL_SETTINGS, type LinkValues, paintChanges, setFlag, settingText, unstyled, without, writeLinkAttributes } from "./attributes.ts";
 import { type Camera, type ElementRef, type LinkShape, type NewLink, NODE_SIDES, type NodeMove, type NodeResize, type NodeScale, type NodeSide, type NodeTurn } from "./renderer.ts";
 import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
@@ -114,23 +114,12 @@ const insert = (source: string, { nodes }: Document, parent: string | undefined,
 };
 
 /** The parts of a link statement, as `writeLink` puts them together. */
-interface Written {
+interface Written extends LinkValues {
   readonly from: string;
   readonly operator: LinkOperator;
   readonly to: string | Point;
   /** As the Source has it, quotes and all. */
   readonly label?: string;
-  /** Label attributes, by attribute name. */
-  readonly look?: Readonly<Record<string, string>>;
-  readonly color?: string;
-  readonly traffic?: Traffic | undefined;
-  readonly trafficColor?: string | undefined;
-  readonly trafficOpacity?: string | undefined;
-  readonly fromSide?: NodeSide | undefined;
-  readonly toSide?: NodeSide | undefined;
-  readonly fromAt?: number | undefined;
-  readonly toAt?: number | undefined;
-  readonly via?: readonly Point[] | undefined;
 }
 
 const writtenIn = (source: string, { from, operator, to, point, label, look, color, traffic, trafficColor, trafficOpacity, fromSide, toSide, fromAt, toAt, via }: LinkStatement): Written => ({
@@ -150,21 +139,10 @@ const writtenIn = (source: string, { from, operator, to, point, label, look, col
   via,
 });
 
-const writeLink = ({ from, operator, to, label, look, color, traffic, trafficColor, trafficOpacity, fromSide, toSide, fromAt, toAt, via }: Written): string => {
-  const spot = ({ x, y }: Point) => `${x},${y}`;
-  const side = (name: NodeSide, at: number | undefined) => (at === undefined ? name : `${name} ${at}`);
-  const attributes = [
-    color && `color: ${color}`,
-    ...Object.entries(look ?? {}).map(([key, value]) => `${key}: ${value}`),
-    traffic && `traffic: ${traffic}`,
-    trafficColor && `traffic-color: ${trafficColor}`,
-    trafficOpacity && `traffic-opacity: ${trafficOpacity}`,
-    fromSide && `from: ${side(fromSide, fromAt)}`,
-    toSide && typeof to === "string" && `to: ${side(toSide, toAt)}`,
-    via?.length && `via: ${via.map(spot).join(" ")}`,
-  ].filter(Boolean);
-  const target = typeof to === "string" ? to : spot(to);
-  return `${from} ${operator} ${target}${label ? ` : ${label}` : ""}${attributes.length ? ` [${attributes.join(", ")}]` : ""}`;
+const writeLink = ({ from, operator, to, label, ...values }: Written): string => {
+  const attributes = writeLinkAttributes(values, typeof to !== "string");
+  const target = typeof to === "string" ? to : `${to.x},${to.y}`;
+  return `${from} ${operator} ${target}${label ? ` : ${label}` : ""}${attributes ? ` [${attributes}]` : ""}`;
 };
 
 /** Replaces the statement of the Map's link `id` with what `change` makes of it. */
@@ -524,30 +502,25 @@ const deleteLink = (source: string, { links }: Document, map: MarinerMap, id: st
   return statement ? [cut(source, statement.from.start, statement.from.start)] : [];
 };
 
-/** The isometric elevation, written when only the roll has changed. */
-const DEFAULT_PITCH = 35.3;
-
-const rounded = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
-
-const saveCamera = (source: string, { header }: Document, { panX, panY, zoom, yaw, pitch, roll }: Camera): Change => {
-  const tipped = pitch === undefined && roll === undefined ? [] : [rounded(pitch ?? DEFAULT_PITCH, 1), rounded(roll ?? 0, 1)];
-  const value = [rounded(panX, 2), rounded(panY, 2), rounded(zoom, 3), rounded(yaw, 1), ...tipped].join(",");
+const saveCamera = (source: string, { header }: Document, camera: Camera): Change => {
+  const value = cameraText(camera);
   if (header?.camera) return { start: header.camera.start, end: header.camera.end, text: value };
   if (header) {
     const { end } = header;
     const empty = source[end - 1] === "{";
-    return { start: end, end, text: empty ? ` camera: ${value} ` : `, camera: ${value}` };
+    const entry = settingText(CAMERA, value);
+    return { start: end, end, text: empty ? ` ${entry} ` : `, ${entry}` };
   }
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  return { start: 0, end: 0, text: `%%{ camera: ${value} }%%${newline}` };
+  return { start: 0, end: 0, text: `%%{ ${settingText(CAMERA, value)} }%%${newline}` };
 };
 
 /** Changes only what is asked, so that the rest of the header stays as typed. */
 const labelDefaults = (source: string, { header }: Document, { key, value }: Edit & { type: "label-defaults" }): Change[] => {
   const problem = key && value && lookProblem(key, value);
   if (problem) throw new EditError(problem);
-  const names: readonly string[] = key ? [LOOK_ATTRIBUTES[key]] : Object.values(LOOK_ATTRIBUTES);
-  const added = key && value ? `${names[0]}: ${value}` : "";
+  const names: readonly string[] = key ? [LOOK_ATTRIBUTES[key]] : LABEL_SETTINGS;
+  const added = key && value ? settingText(names[0]!, value) : "";
   if (!header) return added ? [{ start: 0, end: 0, text: `%%{ ${added} }%%${source.includes("\r\n") ? "\r\n" : "\n"}` }] : [];
   const { entries, end, span } = header;
   if (added) {

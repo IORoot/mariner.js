@@ -11,7 +11,7 @@ test("an Object's up value is a green or red dot", () => {
   expect(statusDot({ cpu: { value: 42, unit: "%" } })).toBeUndefined();
 });
 
-test("an Object's metrics follow its label in their own colours, as written rather than as Markdown", () => {
+test("an Object's metrics go under its label in their own colours, as written rather than as Markdown", () => {
   vi.stubGlobal("FontFace", class { load = () => Promise.resolve(); });
   Object.defineProperty(document, "fonts", { value: { add() {}, delete() {} }, configurable: true });
   const overlay = createLabelOverlay(document, () => {});
@@ -23,8 +23,10 @@ test("an Object's metrics follow its label in their own colours, as written rath
 
   const label = overlay.element.querySelector('[data-mariner="label"]')!;
   // The label's own Markdown is read (its asterisks go); a value's is not. happy-dom drops the tags themselves.
-  expect(label.textContent).toBe("Web server · cpu 95 % · ver **2**_1_ <b>x</b>");
-  expect([...label.querySelectorAll("span")].map((span) => span.style.color)).toEqual([DOWN_COLOUR, ""]);
+  const under = label.querySelector('[data-mariner="values"]')!;
+  expect(under.textContent).toBe("cpu 95 % · ver **2**_1_ <b>x</b>");
+  expect(label.textContent).toBe(`Web server${under.textContent}`);
+  expect([...under.querySelectorAll("span")].map((span) => span.style.color)).toEqual([DOWN_COLOUR, ""]);
   overlay.dispose();
   vi.unstubAllGlobals();
 });

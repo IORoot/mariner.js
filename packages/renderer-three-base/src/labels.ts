@@ -230,15 +230,24 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
     if (rich) body.append(richText(document, text, Boolean(look.href)));
     else body.textContent = text;
     /** Where text that follows the label goes: on its last line. */
-    const end = () => body.querySelector("p:last-child") ?? body;
-    // Set as text after the label's own, so that a value reads as written and is never taken for Markdown.
-    parts.forEach(({ text: part, colour }, index) => {
-      if (index > 0 || text !== "") end().append(" · ");
-      const span = document.createElement("span");
-      span.textContent = part;
-      if (colour !== undefined) span.style.color = colour;
-      end().append(span);
-    });
+    const end = body.querySelector("p:last-child") ?? body;
+    if (parts.length) {
+      // Under the name if there is one, or else the whole label.
+      let values: Element = body;
+      if (text !== "") {
+        box.style.textAlign = "center";
+        values = body.appendChild(document.createElement("div"));
+        values.setAttribute("data-mariner", "values");
+      }
+      // Set as text, so that a value reads as written and is never taken for Markdown.
+      parts.forEach(({ text: part, colour }, index) => {
+        if (index > 0) values.append(" · ");
+        const span = document.createElement("span");
+        span.textContent = part;
+        if (colour !== undefined) span.style.color = colour;
+        values.append(span);
+      });
+    }
     if (dot !== undefined) {
       const mark = document.createElement("span");
       mark.textContent = "●";
@@ -255,7 +264,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
       mark.style.cssText =
         `display:inline-block;margin-left:${BADGE_GAP}px;padding:0 ${PADDING.x}px;` +
         `color:${theme.textBackground};background:${theme.text}`;
-      end().append(mark);
+      end.append(mark);
     }
     box.append(body);
     return { element: box, anchors, priority, position: look.position, offset: look.offset, pinned, spot: undefined };

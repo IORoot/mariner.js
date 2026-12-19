@@ -52,18 +52,26 @@ server a</pre>`;
   expect(drawn).toMatchObject([{ theme: "own" }]);
 });
 
-test("sets an Object's live values, each metric's latest replacing the last", async () => {
+test("lists a new metric on its Object hidden, shows and hides it without touching the Source, and keeps a hidden value", async () => {
   document.body.innerHTML = `<pre class="mariner">server a
 server b</pre>`;
   drawn.length = 0;
-  const [view] = await run({ renderer: "fake" });
-  const nodes = () => drawn[0]!.map!.nodes;
+  const changes: string[] = [];
+  const [view] = await run({ renderer: "fake", editable: true, onChange: (source) => changes.push(source) });
+  const node = () => drawn[0]!.map!.nodes[0]!;
 
   view!.update({ a: { cpu: { value: 42, unit: "%" } } });
-  expect(nodes()[0]!.live).toEqual({ cpu: { value: 42, unit: "%" } });
+  expect(node().live).toBeUndefined();
+  view!.setMetricShown("a", "cpu", true);
+  expect(node().live).toEqual({ cpu: { value: 42, unit: "%" } });
   view!.update({ a: { cpu: { value: 57, unit: "%" } } });
-  expect(nodes()[0]!.live).toEqual({ cpu: { value: 57, unit: "%" } });
-  expect(nodes()[1]).not.toHaveProperty("live");
+  expect(node().live).toEqual({ cpu: { value: 57, unit: "%" } });
+  view!.setMetricShown("a", "cpu", false);
+  expect(node().live).toBeUndefined();
+  view!.setMetricShown("a", "cpu", true);
+  expect(node().live).toEqual({ cpu: { value: 57, unit: "%" } });
+  expect(drawn[0]!.map!.nodes[1]).not.toHaveProperty("live");
+  expect(changes).toEqual([]);
 });
 
 test("an HTTP batch applies to the diagram, names unknown ids, and a missing or wrong token is refused the same way", async () => {
@@ -88,21 +96,21 @@ test("an HTTP batch applies to the diagram, names unknown ids, and a missing or 
       req.on("error", reject);
       req.end(body);
     });
-  const batch = JSON.stringify({ a: { cpu: { value: 42, unit: "%" } }, ghost: { up: { value: true } } });
+  const batch = JSON.stringify({ a: { up: { value: true }, cpu: { value: 42, unit: "%" } }, ghost: { up: { value: true } } });
 
   try {
     const ok = await post({ [TOKEN_HEADER]: "s3cret" }, batch);
     expect(ok.status).toBe(200);
     expect(JSON.parse(ok.text)).toEqual({ rejected: [{ id: "ghost", reason: "unknown id" }] });
     expect(view!.update(JSON.parse(batch))).toEqual({ rejected: [{ id: "ghost", reason: "unknown id" }] });
-    expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ cpu: { value: 42, unit: "%" } });
+    expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ up: { value: true } });
 
     const missing = await post({}, JSON.stringify({ a: { cpu: { value: 0 } } }));
     const wrong = await post({ [TOKEN_HEADER]: "guess" }, JSON.stringify({ a: { cpu: { value: 0 } } }));
     expect(missing.status).toBe(401);
     expect(wrong.status).toBe(401);
     expect(wrong.text).toBe(missing.text);
-    expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ cpu: { value: 42, unit: "%" } });
+    expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ up: { value: true } });
 
     expect((await post({ [TOKEN_HEADER]: "s3cret" }, '"not a batch"')).status).toBe(400);
   } finally {

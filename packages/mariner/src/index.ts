@@ -4,6 +4,7 @@ import {
   createView,
   type Edit,
   type LiveBatch,
+  type LiveMetric,
   type LiveReply,
   type ElementRef,
   type MarinerMap,
@@ -20,6 +21,7 @@ import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
 import { createIsoPixelRenderer, gameboy, pico8 } from "@mariner/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
+import { createMetricList } from "./metric-list.ts";
 import { createPropertiesPanel, type PropertiesPanel } from "./properties-panel.ts";
 
 export {
@@ -41,6 +43,7 @@ export {
   POSITIONS,
   type LabelLook,
   type LiveBatch,
+  type LiveMetric,
   type LiveReply,
   type LiveValue,
   type SharedLookKey,
@@ -150,6 +153,11 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
    * is not applied; the reply lists it, and the known ids in the batch still apply.
    */
   update(batch: LiveBatch): LiveReply;
+  /**
+   * Shows or hides one metric on an Object or Link. A new metric starts hidden,
+   * and a hidden one keeps its value. This changes the view, not the Source.
+   */
+  setMetricShown(id: string, metric: string, shown: boolean): void;
 }
 
 /** Throws if the setting, or the header, asks for a renderer there isn't. */
@@ -196,8 +204,18 @@ export const render = async (
     let renaming: { readonly id: string; readonly to: string } | undefined;
     let ui: ReturnType<typeof createEditUi> | undefined;
     let panel: PropertiesPanel | undefined;
+    const metricList = createMetricList(element, (id, metric, on) => {
+      live.setShown(id, metric, on);
+      setMap(unlived);
+    });
+    const showMetrics = () => {
+      const { selection } = view.getViewState();
+      const id = selection?.kind === "node" ? selection.id : undefined;
+      metricList.show(id, id === undefined ? [] : live.metrics(id));
+    };
     const showPanel = () => {
       panel?.show(shown, themeFor(shown, settings), view.getViewState().selection);
+      showMetrics();
     };
     if (editable) {
       view.on("move", (move) => emit({ type: "move", ...move }));
@@ -220,9 +238,9 @@ export const render = async (
           throw error;
         }
       });
-      view.on("click", showPanel);
-      view.on("toggle", showPanel);
     }
+    view.on("click", showPanel);
+    view.on("toggle", showPanel);
 
     const setMap = (next: MarinerMap, nextSettings: RenderOptions = settings): void => {
       unlived = next;
@@ -273,6 +291,7 @@ export const render = async (
       dispose() {
         ui?.dispose();
         panel?.dispose();
+        metricList.dispose();
         view.dispose();
       },
       setMap,
@@ -284,6 +303,10 @@ export const render = async (
         live.apply(Object.fromEntries(Object.entries(batch).filter(([id]) => known.has(id))));
         setMap(unlived);
         return { rejected };
+      },
+      setMetricShown(id, metric, on) {
+        live.setShown(id, metric, on);
+        setMap(unlived);
       },
     };
   } catch (error) {

@@ -7,6 +7,7 @@ test("an Object's up value is a green or red dot, and the other metrics are its 
   expect(statusDot({ up: { value: false } })).toBe(DOWN_COLOUR);
   expect(statusDot({ cpu: { value: 42, unit: "%" } })).toBeUndefined();
   expect(nodeText({ id: "web01", live: { up: { value: true }, cpu: { value: 42, unit: "%" } } })).toBe("web01 · cpu 42 %");
+  expect(nodeText({ id: "web01", live: { ver: { value: "1.2.3" }, ok: { value: false } } })).toBe("web01 · ver 1.2.3 · ok false");
 });
 
 const at = (left: number, top: number) => ({ left, top, width: 40, height: 12 });

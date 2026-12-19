@@ -18,7 +18,7 @@ export { EditError, ParseError, UnknownEntityError } from "./errors.ts";
 export { highlighted, type Highlight } from "./highlight.ts";
 export { registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";
 export type { LiveValue, MarinerMap, MapHeader, MapIcon, MapLink, MapNode, Position, Size, TrafficStyle } from "./map.ts";
-export { createLiveStore, DOWN_COLOUR, isLiveBatch, type LiveBatch, type LiveReply, type LiveStore } from "./live.ts";
+export { createLiveStore, DOWN_COLOUR, isLiveBatch, type LiveBatch, type LiveMetric, type LiveReply, type LiveStore } from "./live.ts";
 export { parse, type ParseOptions, type ParseTimings, parseTimings } from "./parse.ts";
 export type { LinkOperator } from "./syntax.ts";
 export type { Location } from "./renderer.ts";

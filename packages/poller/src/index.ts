@@ -31,31 +31,74 @@ export const parseConfig = (text: string): PollerConfig => {
   return config;
 };
 
+/** One line of a Prometheus-format scrape: a metric name, its labels, and its value. */
+interface Sample {
+  readonly name: string;
+  readonly labels: Readonly<Record<string, string>>;
+  readonly value: number;
+}
+
+const SAMPLE = /^(\w+)(?:\{([^}]*)\})?\s+(\S+)/;
+const LABEL = /(\w+)="([^"]*)"/g;
+
+const samplesOf = (exposition: string): Sample[] =>
+  exposition.split("\n").flatMap((line) => {
+    const match = SAMPLE.exec(line);
+    if (!match) return [];
+    const labels = Object.fromEntries([...(match[2] ?? "").matchAll(LABEL)].map(([, key, value]) => [key, value]));
+    return [{ name: match[1]!, labels, value: Number(match[3]) }];
+  });
+
 /** Seconds each CPU mode has accumulated, summed over every CPU. */
 type CpuCounters = Readonly<Record<string, number>>;
 
-const SAMPLE = /^node_cpu_seconds_total\{([^}]*)\}\s+(\S+)/;
-const LABEL = /(\w+)="([^"]*)"/g;
-
 /** The CPU counters in a node_exporter scrape; undefined if it has none. */
-const cpuCounters = (exposition: string): CpuCounters | undefined => {
+const cpuCounters = (samples: readonly Sample[]): CpuCounters | undefined => {
   const modes: Record<string, number> = {};
-  for (const line of exposition.split("\n")) {
-    const match = SAMPLE.exec(line);
-    if (!match) continue;
-    const labels = Object.fromEntries([...match[1]!.matchAll(LABEL)].map(([, key, value]) => [key, value]));
-    if (labels.mode === undefined) continue;
-    modes[labels.mode] = (modes[labels.mode] ?? 0) + Number(match[2]);
+  for (const { name, labels, value } of samples) {
+    if (name !== "node_cpu_seconds_total" || labels.mode === undefined) continue;
+    modes[labels.mode] = (modes[labels.mode] ?? 0) + value;
   }
   return Object.keys(modes).length > 0 ? modes : undefined;
 };
 
-/** The percentage of time busy between two readings, to one decimal place; undefined if the counters did not move forward. */
+/** A percentage to one decimal place. */
+const percent = (part: number, whole: number): number => Math.round((1000 * part) / whole) / 10;
+
+/** The percentage of time busy between two readings; undefined if the counters did not move forward. */
 const busyPercent = (before: CpuCounters, after: CpuCounters): number | undefined => {
   const idle = (after.idle ?? 0) - (before.idle ?? 0);
   const total = Object.keys(after).reduce((sum, mode) => sum + (after[mode]! - (before[mode] ?? 0)), 0);
   if (total <= 0 || idle < 0) return undefined;
-  return Math.round((1000 * (total - idle)) / total) / 10;
+  return percent(total - idle, total);
+};
+
+/** The value of an unlabelled metric, if the scrape has it. */
+const valueOf = (samples: readonly Sample[], name: string): number | undefined =>
+  samples.find((sample) => sample.name === name)?.value;
+
+/** The percentage of memory in use, from node_exporter's total and available bytes. */
+const ramPercent = (samples: readonly Sample[]): number | undefined => {
+  const total = valueOf(samples, "node_memory_MemTotal_bytes");
+  const available = valueOf(samples, "node_memory_MemAvailable_bytes");
+  return total && available !== undefined ? percent(total - available, total) : undefined;
+};
+
+/** The percentage used of each filesystem, keyed by its mount point; a mount point needs both size and free bytes. */
+const diskPercents = (samples: readonly Sample[]): Record<string, number> => {
+  const sizes = new Map<string, number>();
+  const frees = new Map<string, number>();
+  for (const { name, labels, value } of samples) {
+    if (labels.mountpoint === undefined) continue;
+    if (name === "node_filesystem_size_bytes") sizes.set(labels.mountpoint, value);
+    if (name === "node_filesystem_avail_bytes") frees.set(labels.mountpoint, value);
+  }
+  const disks: Record<string, number> = {};
+  for (const [mountpoint, size] of sizes) {
+    const free = frees.get(mountpoint);
+    if (free !== undefined && size > 0) disks[`disk.${mountpoint}`] = percent(size - free, size);
+  }
+  return disks;
 };
 
 export interface PollerOptions {
@@ -92,10 +135,20 @@ export const createPoller = ({ config, fetch }: PollerOptions): Poller => {
           batch[target.id] = { up: { value: false } };
           continue;
         }
-        const counters = cpuCounters(exposition);
+        const samples = samplesOf(exposition);
+        const counters = cpuCounters(samples);
         const before = previous.get(target.id);
         const busy = counters && before ? busyPercent(before, counters) : undefined;
-        batch[target.id] = { up: { value: true }, ...(busy !== undefined && { cpu: { value: busy, unit: "%" } }) };
+        const ram = ramPercent(samples);
+        const percents: Record<string, number> = {
+          ...(busy !== undefined && { cpu: busy }),
+          ...(ram !== undefined && { ram }),
+          ...diskPercents(samples),
+        };
+        batch[target.id] = {
+          up: { value: true },
+          ...Object.fromEntries(Object.entries(percents).map(([name, value]) => [name, { value, unit: "%" }])),
+        };
         if (counters) previous.set(target.id, counters);
       }
       await fetch(config.endpoint, {

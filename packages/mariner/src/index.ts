@@ -1,5 +1,6 @@
 /** The public bundle. Plain TypeScript and Promises. */
 import {
+  type Band,
   createLiveStore,
   createView,
   DEFAULT_STALE_AFTER,
@@ -43,6 +44,7 @@ export {
   moveOffset,
   POSITIONS,
   type LabelLook,
+  type Band,
   type LiveBatch,
   type LiveMetric,
   type LiveReply,
@@ -164,6 +166,12 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
    * and a hidden one keeps its value. This changes the view, not the Source.
    */
   setMetricShown(id: string, metric: string, shown: boolean): void;
+  /**
+   * Sets the colour bands of one percentage metric on an Object or Link, from the
+   * lowest `from` up, in place of the defaults (green, amber from 70, red from 90).
+   * Omit `bands` to go back to the defaults. This changes the view, not the Source.
+   */
+  setThresholds(id: string, metric: string, bands?: readonly Band[]): void;
   /**
    * Deletes one metric from an Object or Link: its value and its listing. Deleting
    * a metric it never had succeeds. An id that is in no Node or Link is not applied;
@@ -332,6 +340,10 @@ export const render = async (
         live.apply(Object.fromEntries(Object.entries(batch).filter(([id]) => knownIds.has(id))));
         setMap(unlived);
         return { rejected };
+      },
+      setThresholds(id, metric, bands) {
+        live.setThresholds(id, metric, bands);
+        setMap(unlived);
       },
       setMetricShown(id, metric, on) {
         live.setShown(id, metric, on);

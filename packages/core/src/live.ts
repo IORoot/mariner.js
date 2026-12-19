@@ -20,6 +20,23 @@ export const isLiveBatch = (input: unknown): input is LiveBatch => Schema.is(Liv
 /** What an Object's body, accent and light turn to while its `up` value is false. */
 export const DOWN_COLOUR = "#e03131";
 
+/** A colour for a percentage from `from` up to the next band's `from`. */
+export interface Band {
+  readonly from: number;
+  readonly colour: string;
+}
+
+/** The colour bands a percentage is drawn in by default: green, then amber from 70, then red from 90. */
+export const DEFAULT_BANDS: readonly Band[] = [
+  { from: 0, colour: "#2f9e44" },
+  { from: 70, colour: "#f59f00" },
+  { from: 90, colour: DOWN_COLOUR },
+];
+
+/** The colour of the band a value falls in, or undefined if no band covers it. `bands` are sorted by `from`. */
+export const bandFor = (bands: readonly Band[], value: number): string | undefined =>
+  bands.findLast((band) => value >= band.from)?.colour;
+
 /** The metric that drives an Object's dot. It is always drawn, so it is never listed. */
 const DOT = "up";
 
@@ -54,7 +71,9 @@ export interface LiveStore {
   metrics(id: string): readonly LiveMetric[];
   /** Shows or hides a metric the Object has had. Its value is kept either way. */
   setShown(id: string, metric: string, shown: boolean): void;
-  /** Deletes one metric's value and its listing on an Object. Deleting one that isn't there does nothing. */
+  /** Sets the colour bands for one metric on an Object or Link, or with none, goes back to the defaults. This is view state. */
+  setThresholds(id: string, metric: string, bands: readonly Band[] | undefined): void;
+  /** Deletes one metric's value, its listing and its bands on an Object. Deleting one that isn't there does nothing. */
   remove(id: string, metric: string): void;
 }
 
@@ -66,6 +85,15 @@ export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => 
   /** Which metrics are shown, by Object. A metric not in here is hidden, which is how a new one starts. */
   const shown = new Map<string, Set<string>>();
   const isShown = (id: string, metric: string) => metric === DOT || (shown.get(id)?.has(metric) ?? false);
+  /** Per-metric colour bands, by Object, for the metrics that have their own. */
+  const thresholds = new Map<string, Map<string, readonly Band[]>>();
+  /** A percentage gets its band's colour; any other value is never coloured, and any colour the batch sent is dropped. */
+  const coloured = (id: string, metric: string, { colour: _sent, ...live }: LiveValue): LiveValue => {
+    if (live.unit !== "%" || typeof live.value !== "number") return live;
+    const bands = thresholds.get(id)?.get(metric) ?? DEFAULT_BANDS;
+    const colour = bandFor(bands, live.value);
+    return colour === undefined ? live : { ...live, colour };
+  };
   return {
     apply(batch) {
       for (const [id, metrics] of Object.entries(batch)) {
@@ -80,7 +108,11 @@ export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => 
         nodes: map.nodes.map((node) => {
           const all = values.get(node.id);
           if (all === undefined) return node;
-          const live = Object.fromEntries(Object.entries(all).filter(([metric]) => isShown(node.id, metric)));
+          const live = Object.fromEntries(
+            Object.entries(all)
+              .filter(([metric]) => isShown(node.id, metric))
+              .map(([metric, value]) => [metric, coloured(node.id, metric, value)]),
+          );
           if (Object.keys(live).length === 0) return node;
           // Stale means the state is unknown, so an Object that was down is not drawn red until it says so again.
           const stale = live[DOT] !== undefined && isStale(node.id);
@@ -104,6 +136,12 @@ export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => 
         .filter(([metric]) => metric !== DOT)
         .map(([metric, { unit }]) => ({ name: metric, ...(unit !== undefined && { unit }), shown: isShown(id, metric) }));
     },
+    setThresholds(id, metric, bands) {
+      const byMetric = thresholds.get(id) ?? new Map<string, readonly Band[]>();
+      if (bands === undefined) byMetric.delete(metric);
+      else byMetric.set(metric, [...bands].sort((a, b) => a.from - b.from));
+      thresholds.set(id, byMetric);
+    },
     setShown(id, metric, on) {
       if (!values.get(id)?.[metric] || metric === DOT) return;
       const set = shown.get(id) ?? new Set<string>();
@@ -116,6 +154,7 @@ export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => 
       if (values.has(id)) values.set(id, rest);
       if (metric === DOT) upAt.delete(id);
       shown.get(id)?.delete(metric);
+      thresholds.get(id)?.delete(metric);
     },
   };
 };

@@ -30,6 +30,8 @@ export interface MapHeader {
 export interface LiveValue {
   readonly value: number | string | boolean;
   readonly unit?: string;
+  /** For a percentage: the colour of the band it falls in. Absent otherwise. */
+  readonly colour?: string;
 }
 
 export interface MapNode {

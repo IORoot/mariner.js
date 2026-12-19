@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { DOWN_COLOUR } from "@mariner/core";
-import { nodeText, platformSpots, STALE_COLOUR, statusDot, uncrowded, UP_COLOUR } from "../src/labels.ts";
+import { nodeParts, nodeText, platformSpots, STALE_COLOUR, statusDot, uncrowded, UP_COLOUR } from "../src/labels.ts";
 
 test("an Object's up value is a green or red dot, and the other metrics are its text", () => {
   expect(statusDot({ up: { value: true } })).toBe(UP_COLOUR);
@@ -9,6 +9,10 @@ test("an Object's up value is a green or red dot, and the other metrics are its 
   expect(statusDot({ cpu: { value: 42, unit: "%" } })).toBeUndefined();
   expect(nodeText({ id: "web01", live: { up: { value: true }, cpu: { value: 42, unit: "%" } } })).toBe("web01 · cpu 42 %");
   expect(nodeText({ id: "web01", live: { ver: { value: "1.2.3" }, ok: { value: false } } })).toBe("web01 · ver 1.2.3 · ok false");
+  expect(nodeParts({ id: "web01", live: { cpu: { value: 42, unit: "%", colour: UP_COLOUR } } })).toEqual([
+    { text: "web01" },
+    { text: "cpu 42 %", colour: UP_COLOUR },
+  ]);
 });
 
 const at = (left: number, top: number) => ({ left, top, width: 40, height: 12 });

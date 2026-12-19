@@ -25,6 +25,8 @@ const fake = () => {
     },
   } as Partial<Renderer> as Renderer;
 };
+/** The green of the lowest default band. */
+const OK = "#2f9e44";
 registerRenderer("fake", fake);
 registerRenderer("coloured", fake, extendTheme(pico8, { name: "own" }));
 
@@ -53,7 +55,7 @@ server a</pre>`;
   expect(drawn).toMatchObject([{ theme: "own" }]);
 });
 
-test("lists a new metric on its Object hidden, shows and hides it without touching the Source, and keeps a hidden value", async () => {
+test("lists a new metric on its Object hidden, shows and hides it without touching the Source, keeps a hidden value, and colours percentages by band", async () => {
   document.body.innerHTML = `<pre class="mariner">server a
 server b</pre>`;
   drawn.length = 0;
@@ -64,13 +66,13 @@ server b</pre>`;
   view!.update({ a: { cpu: { value: 42, unit: "%" } } });
   expect(node().live).toBeUndefined();
   view!.setMetricShown("a", "cpu", true);
-  expect(node().live).toEqual({ cpu: { value: 42, unit: "%" } });
+  expect(node().live).toEqual({ cpu: { value: 42, unit: "%", colour: OK } });
   view!.update({ a: { cpu: { value: 57, unit: "%" } } });
-  expect(node().live).toEqual({ cpu: { value: 57, unit: "%" } });
+  expect(node().live).toEqual({ cpu: { value: 57, unit: "%", colour: OK } });
   view!.setMetricShown("a", "cpu", false);
   expect(node().live).toBeUndefined();
   view!.setMetricShown("a", "cpu", true);
-  expect(node().live).toEqual({ cpu: { value: 57, unit: "%" } });
+  expect(node().live).toEqual({ cpu: { value: 57, unit: "%", colour: OK } });
   expect(drawn[0]!.map!.nodes[1]).not.toHaveProperty("live");
 
   // Removing a metric from the list clears its value and its listing, and the next update lists it again, hidden.
@@ -84,6 +86,19 @@ server b</pre>`;
   view!.update({ a: { cpu: { value: 9, unit: "%" } } });
   expect(list().querySelector<HTMLInputElement>("input")!.checked).toBe(false);
   expect(node().live).toBeUndefined();
+
+  // A percentage takes its default band's colour, other units never do, and an override changes that one metric only.
+  view!.update({ a: { cpu: { value: 95, unit: "%" }, ram: { value: 95, unit: "%" }, temp: { value: 95, unit: "C" } } });
+  view!.setMetricShown("a", "cpu", true);
+  view!.setMetricShown("a", "ram", true);
+  view!.setMetricShown("a", "temp", true);
+  expect(node().live).toEqual({
+    cpu: { value: 95, unit: "%", colour: DOWN_COLOUR },
+    ram: { value: 95, unit: "%", colour: DOWN_COLOUR },
+    temp: { value: 95, unit: "C" },
+  });
+  view!.setThresholds("a", "cpu", [{ from: 0, colour: "#123456" }]);
+  expect(node().live).toMatchObject({ cpu: { colour: "#123456" }, ram: { colour: DOWN_COLOUR } });
   expect(changes).toEqual([]);
 });
 
@@ -149,7 +164,7 @@ test("an HTTP batch applies to the diagram, names unknown ids, and a missing or 
     view!.update({ a: { cpu: { value: 7, unit: "%" } } });
     expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ up: { value: true } });
     view!.setMetricShown("a", "cpu", true);
-    expect(drawn[0]!.map!.nodes[0]!.live).toHaveProperty("cpu", { value: 7, unit: "%" });
+    expect(drawn[0]!.map!.nodes[0]!.live).toHaveProperty("cpu", { value: 7, unit: "%", colour: OK });
   } finally {
     server.close();
   }

@@ -22,6 +22,7 @@ const Look = Schema.Struct({
 const LiveValue = Schema.Struct({
   value: Schema.Union([Schema.Number, Schema.String, Schema.Boolean]),
   unit: Schema.optionalKey(Schema.String),
+  colour: Schema.optionalKey(Schema.String),
 });
 
 export const LiveBatchSchema = Schema.Record(Schema.String, Schema.Record(Schema.String, LiveValue));

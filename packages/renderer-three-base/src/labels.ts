@@ -130,9 +130,16 @@ export const UP_COLOUR = "#2f9e44";
 /** An Object's dot once its `up` value is too old to trust. */
 export const STALE_COLOUR = "#868e96";
 
+/** An Object's label as parts: its name, then each live metric's latest value with its unit, coloured if a band says so. `up` is the dot instead. */
+export const nodeParts = ({ id, label, live }: { readonly id: string; readonly label?: string | undefined; readonly live?: MapNode["live"] | undefined }): { readonly text: string; readonly colour?: string }[] => [
+  { text: label ?? id },
+  ...Object.entries(live ?? {})
+    .filter(([metric]) => metric !== "up")
+    .map(([metric, { value, unit, colour }]) => ({ text: `${metric} ${value}${unit === undefined ? "" : ` ${unit}`}`, ...(colour !== undefined && { colour }) })),
+];
+
 /** An Object's name, then each live metric's latest value with its unit: `web01 · cpu 42 %`. `up` is the dot instead. */
-export const nodeText = ({ id, label, live }: { readonly id: string; readonly label?: string | undefined; readonly live?: MapNode["live"] | undefined }): string =>
-  [label ?? id, ...Object.entries(live ?? {}).filter(([metric]) => metric !== "up").map(([metric, { value, unit }]) => `${metric} ${value}${unit === undefined ? "" : ` ${unit}`}`)].join(" · ");
+export const nodeText = (node: Parameters<typeof nodeParts>[0]): string => nodeParts(node).map(({ text }) => text).join(" · ");
 
 /** The dot an Object's `up` value draws: green when up, red when down, grey when stale, none without a boolean one. */
 export const statusDot = (live: MapNode["live"], stale = false): string | undefined => {
@@ -191,7 +198,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
     text: string,
     anchors: readonly Vector3[],
     priority: number,
-    { rich = false, look = {}, badge, dot }: { rich?: boolean; look?: LabelLook | undefined; badge?: string; dot?: string | undefined } = {},
+    { rich = false, look = {}, badge, dot, parts }: { rich?: boolean; look?: LabelLook | undefined; badge?: string; dot?: string | undefined; parts?: readonly { readonly text: string; readonly colour?: string }[] } = {},
   ): Label => {
     const pinned = look.position !== undefined || look.offset !== undefined;
     // What the label says for itself wins over what the diagram says for all.
@@ -213,7 +220,16 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
         ? `${PADDING.y}px ${PADDING.x}px`
         : look.padding.map((side) => `${side}px`).join(" ");
     if (rich) body.append(richText(document, text, Boolean(look.href)));
-    else body.textContent = text;
+    else if (parts?.some(({ colour }) => colour !== undefined)) {
+      // Each part in its own colour, joined as the plain text is.
+      parts.forEach(({ text: part, colour }, index) => {
+        if (index > 0) body.append(" · ");
+        const span = document.createElement("span");
+        span.textContent = part;
+        if (colour !== undefined) span.style.color = colour;
+        body.append(span);
+      });
+    } else body.textContent = text;
     if (dot !== undefined) {
       const mark = document.createElement("span");
       mark.textContent = "●";
@@ -257,7 +273,8 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
       });
       const platforms = new Set(map.nodes.map((node) => node.parent));
       labels = map.nodes.map(({ id, label, look, position, size, childCount, live, stale }) => {
-        const text = nodeText({ id, label, live });
+        const parts = nodeParts({ id, label, live });
+        const text = parts.map(({ text: part }) => part).join(" · ");
         const [x, y, z] = [position.x, position.z + size.height, position.y];
         const below = own?.below === true && !platforms.has(id);
         const floor = below ? position.z : y;
@@ -278,8 +295,8 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
         // A collapsed container's label says what it is hiding, so it outranks the
         // rest. A platform has other spots to go to, so it gives way to entities.
         const dot = statusDot(live, stale);
-        if (childCount !== undefined) return { ...create(text, anchors, 2, { rich: label !== undefined, look, badge: String(childCount), dot }), below };
-        return { ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot }), below };
+        if (childCount !== undefined) return { ...create(text, anchors, 2, { rich: label !== undefined, look, badge: String(childCount), dot, parts }), below };
+        return { ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot, parts }), below };
       });
       content.updateMatrixWorld();
       content.traverse((object) => {

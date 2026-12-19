@@ -1,13 +1,23 @@
 # mariner.js
 
-Mermaid-style library: ` ```mariner ` text → Map (renderer-agnostic JSON) → swappable renderers (first: iso-pixel, 8-bit voxel isometric, Three.js). Design spec: `docs/superpowers/specs/2026-12-18-mariner-design.md`.
+Mermaid-style library: ` ```mariner ` text → Map (renderer-agnostic JSON) → swappable Three.js renderers, each one look (there are no themes), registered in `packages/mariner/src/index.ts`. Design spec: `docs/superpowers/specs/2026-12-18-mariner-design.md`.
+
+The project was called inframap: ` ```inframap ` blocks and settings saved under that name are still read, on purpose.
+
+## Hidden dependencies
+
+A new entity type also needs: a voxel skin beside it in `entities-basic`, a place in `entities-basic/examples/all-entities.mariner`, and the lists in the `entities-basic` and `renderer-iso-lowpoly` tests. An object (not a platform) needs a model in `renderer-iso-lowpoly` and in every style of `renderer-iso-styles`, unless it is a plain shape built by `renderer-three-base/src/primitives.ts`.
+
+## Seeing it run
+
+`pnpm drive smoke` draws every renderer in headless Chrome and fails on console errors: run it after touching a renderer or a shader. `pnpm drive steps.json` clicks, types and screenshots (format at the top of `scripts/drive.mjs`).
 
 ## Testing rules (project-wide)
 
 - Few, fast, high-value tests. No screenshot/browser tests.
 - Test through public APIs: example diagrams as Map JSON snapshots, text-edit tests (text in → edit → text out), plus a few targeted tests for genuinely tricky logic.
 - Prune continuously: before adding a test, extend or rewrite an existing one. Delete tests that no longer earn their keep.
-- Run selectively: each package is its own Vitest project; during development run only what's affected (`vitest --changed` or the single package), never the full suite by default. Full suite runs only pre-release / in CI.
+- `pnpm test` runs everything, which is fine while it takes under 10 seconds; past that, run only what's affected (`vitest --changed` or the single package). The pre-commit hook and CI run it all.
 
 ## Agent skills
 

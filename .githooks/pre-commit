@@ -1,0 +1,5 @@
+#!/bin/sh
+# The same checks as CI, a few seconds' worth.
+set -e
+pnpm typecheck
+pnpm test

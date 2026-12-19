@@ -12,10 +12,10 @@ internet --> web : HTTPS
 web ==> db
 ```
 
-The header picks this one's theme:
+The header picks this one's renderer:
 
 ```mariner
-%%{ theme: gameboy }%%
+%%{ renderer: gameboy }%%
 client browser
 server api
 browser <--> api

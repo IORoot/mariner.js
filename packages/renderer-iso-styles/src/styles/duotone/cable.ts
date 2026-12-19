@@ -3,7 +3,7 @@
  * round bends and the odd carton. The plain cable gives the ref and the label's place.
  */
 import type { MapLink } from "@mariner/core";
-import { cable } from "@mariner/renderer-three-base";
+import { cable, drawnAs } from "@mariner/renderer-three-base";
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, Vector3 } from "three";
 
 /** Half the belt's width, in units. */
@@ -36,8 +36,9 @@ const rounded = (path: readonly Vector3[]) => {
   return out.filter((point, i) => i === 0 || point.distanceToSquared(out[i - 1]!) > 1e-6);
 };
 
-export const conveyor = (link: MapLink, colour: string, mark: string): Object3D => {
-  const group = cable(link, colour);
+export const conveyor = (link: MapLink, sourceColour: string, mark: string): Object3D => {
+  const group = cable(link, sourceColour);
+  const { colour, scale } = drawnAs(link, sourceColour);
   for (const mesh of group.children.filter((child): child is Mesh => (child as Mesh).isMesh)) {
     mesh.geometry.dispose();
     (mesh.material as MeshBasicMaterial).dispose();
@@ -45,7 +46,7 @@ export const conveyor = (link: MapLink, colour: string, mark: string): Object3D 
   }
   for (const anchor of group.children) anchor.position.y += 0.6;
 
-  const half = HALF[link.style];
+  const half = HALF[link.style] * scale;
   const points = rounded(link.path.map(({ x, y, z }) => new Vector3(x, z, y)));
   const starts = [0];
   for (let i = 1; i < points.length; i++) starts.push(starts[i - 1]! + points[i]!.distanceTo(points[i - 1]!));

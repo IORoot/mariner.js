@@ -3,8 +3,9 @@
  * state, or the selected line's type, label and colour. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
-import { type Edit, type ElementRef, fontChoices, getEntityType, moveOffset, POSITIONS, splitAlpha, type LabelLook, type LookKey, type MarinerMap, type LinkOperator, type MapLink, type MapNode, type Theme, TRAFFIC, type Traffic } from "@mariner/core";
+import { type Edit, type ElementRef, fontChoices, getEntityType, moveOffset, POSITIONS, resolveIcon, splitAlpha, type LabelLook, type LookKey, type MarinerMap, type LinkOperator, type MapLink, type MapNode, type Theme, TRAFFIC, type Traffic } from "@mariner/core";
 import { createColourPicker } from "./colour-picker.ts";
+import { openIconPicker, readSimpleIcon, simpleIconUrl } from "./icon-picker.ts";
 
 /** Faces that take an icon whether or not the entity type has slots. */
 const FACES = ["top", "front", "left", "right"];
@@ -46,6 +47,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
   element.append(panel);
   /** What the fields were last filled in from. */
   let filled: string | undefined;
+  let picking: HTMLDialogElement | undefined;
 
   const fill = (node: MapNode | undefined, link: MapLink | undefined, container: boolean, theme: Theme) => {
     const { text, textBackground } = theme;
@@ -254,6 +256,20 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         attempt({ type: "icon", id, ...(index !== undefined && { index }), ...(value && { icon: { source: value, on: select.value } }) });
       };
       select.addEventListener("change", write);
+      const use = (url: string) => {
+        from.value = url;
+        write();
+      };
+      const naming = create("div", "display:flex;gap:2px");
+      naming.append(from);
+      // Not offered where a page has turned off loading icons from URLs.
+      if ("url" in resolveIcon(simpleIconUrl("simpleicons"))) {
+        const browse = button("Pick…", "padding:0 6px", () => {
+          picking = openIconPicker(element, { text, background: textBackground }, use, readSimpleIcon(from.value.trim())?.colour);
+        });
+        browse.setAttribute("aria-label", source ? `Pick a replacement for icon ${source}` : "Pick an icon");
+        naming.append(browse);
+      }
       const line = create("div", "display:flex;gap:2px;margin-top:2px");
       line.append(select);
       if (index !== undefined) {
@@ -262,7 +278,21 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         line.append(remove);
       }
       const row = create("div", "margin-top:4px");
-      row.append(from, line);
+      row.append(naming, line);
+      // A Simple Icon already on the node can change colour where it is.
+      const simple = index === undefined ? undefined : readSimpleIcon(source);
+      if (simple) {
+        row.append(
+          createColourPicker(document, {
+            label: "Icon colour",
+            name: `${name}.colour`,
+            value: simple.colour,
+            swatches: [...new Set(["#ffffff", "#000000", ...Object.values(theme.palette)])].map((hex) => [hex, hex] as const),
+            clearable: true,
+            onPick: (colour) => use(simpleIconUrl(simple.slug, colour)),
+          }),
+        );
+      }
       icons.append(row);
     };
     node!.icons?.forEach(({ source, on }, index) => iconRow(`icon.${index}`, source, on, index));
@@ -300,6 +330,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       if (next !== filled) fill(node, link, container, theme);
       filled = next;
     },
-    dispose: () => panel.remove(),
+    dispose: () => {
+      picking?.remove();
+      panel.remove();
+    },
   };
 };

@@ -3,7 +3,7 @@
  * cable gives the ref and the label's place.
  */
 import type { MapLink, Position } from "@mariner/core";
-import { cable } from "@mariner/renderer-three-base";
+import { cable, drawnAs } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D } from "three";
 
 const WIDTHS = { solid: 0.4, dashed: 0.4, thick: 1 } as const;
@@ -14,8 +14,9 @@ const HEAD = { solid: 2.8, dashed: 2.8, thick: 3.6 } as const;
 /** Clear of the node an arrow arrives at. */
 const SETBACK = 4.2;
 
-export const line = (link: MapLink, colour: string, background: string): Object3D => {
-  const group = cable(link, colour);
+export const line = (link: MapLink, sourceColour: string, background: string): Object3D => {
+  const group = cable(link, sourceColour);
+  const { colour, scale } = drawnAs(link, sourceColour);
   for (const mesh of group.children.filter((child): child is Mesh => (child as Mesh).isMesh)) {
     mesh.geometry.dispose();
     (mesh.material as MeshBasicMaterial).dispose();
@@ -54,7 +55,7 @@ export const line = (link: MapLink, colour: string, background: string): Object3
     // Map y is three z, and map z is up.
     const vertex = ({ x, y, z }: Position) => corners.push(x, z + lift, y);
     const quad = (a: Position, b: Position, c: Position, d: Position) => [a, b, c, a, c, d].forEach(vertex);
-    const half = WIDTHS[link.style] / 2 + spread;
+    const half = (WIDTHS[link.style] * scale) / 2 + spread;
 
     let travelled = 0;
     for (const leg of legs) {

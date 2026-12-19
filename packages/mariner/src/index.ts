@@ -1,7 +1,11 @@
 /** The public bundle. Plain TypeScript and Promises. */
 import {
+  type Band,
   createView,
   type Edit,
+  type LiveBatch,
+  type LiveMetric,
+  type LiveReply,
   type ElementRef,
   type MarinerMap,
   parse,
@@ -17,6 +21,7 @@ import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
 import { createIsoPixelRenderer, gameboy, pico8 } from "@mariner/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
+import { createLiveView } from "./live-view.ts";
 import { createPropertiesPanel, type PropertiesPanel } from "./properties-panel.ts";
 
 export {
@@ -37,6 +42,11 @@ export {
   moveOffset,
   POSITIONS,
   type LabelLook,
+  type Band,
+  type LiveBatch,
+  type LiveMetric,
+  type LiveReply,
+  type LiveValue,
   type SharedLookKey,
   type MarinerMap,
   type LinkOperator,
@@ -58,6 +68,9 @@ export { gameboy, pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-p
 export { primitiveNames } from "@mariner/entities-basic";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
+export { connectUpdates } from "./update-stream.ts";
+export { createUpdateHandler, type UpdateHandlerOptions } from "./update-api.ts";
+export { TOKEN_HEADER } from "@mariner/core/protocol";
 
 registerEntities(basicEntities);
 registerEntities(lowpolyModels);
@@ -116,6 +129,13 @@ export interface RenderOptions {
    * `previousFor` as `previous`.
    */
   readonly editable?: boolean;
+  /**
+   * Milliseconds after a live value arrives before it is stale and shown grey,
+   * whatever the Header's `stale-after` says (default that setting, or twice the
+   * 30 s poll interval). Read when the view is rendered; changing it later needs
+   * a new view.
+   */
+  readonly staleAfter?: number;
 }
 
 export interface ViewEvents extends RendererEvents {
@@ -135,6 +155,30 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
    * stay. Throws, changing nothing, if there is no such renderer.
    */
   setMap(map: MarinerMap, options?: RenderOptions): void;
+  /**
+   * Sets live values on Objects and Links by their ids: a metric's new value
+   * replaces its last one and the others stay. Only the latest value is kept, and
+   * it is drawn with its unit beside the Object. An id that is in no Node or Link
+   * is not applied; the reply lists it, and the known ids in the batch still apply.
+   */
+  update(batch: LiveBatch): LiveReply;
+  /**
+   * Shows or hides one metric on an Object or Link. A new metric starts hidden,
+   * and a hidden one keeps its value. This changes the view, not the Source.
+   */
+  setMetricShown(id: string, metric: string, shown: boolean): void;
+  /**
+   * Sets the colour bands of one percentage metric on an Object or Link, from the
+   * lowest `from` up, in place of the defaults (green, amber from 70, red from 90).
+   * Omit `bands` to go back to the defaults. This changes the view, not the Source.
+   */
+  setThresholds(id: string, metric: string, bands?: readonly Band[]): void;
+  /**
+   * Deletes one metric from an Object or Link: its value and its listing. Deleting
+   * a metric it never had succeeds. An id that is in no Node or Link is not applied;
+   * the reply names it. The metric returns on its next update, hidden.
+   */
+  removeMetric(id: string, metric: string): LiveReply;
 }
 
 /** Throws if the setting, or the header, asks for a renderer there isn't. */
@@ -170,6 +214,7 @@ export const render = async (
     const editable = options.editable ?? false;
     const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable });
     let shown = map;
+    const live = createLiveView({ element, map, staleAfter: options.staleAfter, redraw: () => setMap(live.source) });
     const edits = new Set<(edit: Edit) => void>();
     const emit = (edit: Edit) => {
       for (const listener of edits) listener(edit);
@@ -179,7 +224,9 @@ export const render = async (
     let ui: ReturnType<typeof createEditUi> | undefined;
     let panel: PropertiesPanel | undefined;
     const showPanel = () => {
-      panel?.show(shown, themeFor(shown, settings), view.getViewState().selection);
+      // The Map without live values: the panel reports the Source's colours, not the red of an Object that is down.
+      panel?.show(live.source, themeFor(shown, settings), view.getViewState().selection);
+      live.showList(view.getViewState().selection);
     };
     if (editable) {
       view.on("move", (move) => emit({ type: "move", ...move }));
@@ -202,9 +249,40 @@ export const render = async (
           throw error;
         }
       });
-      view.on("click", showPanel);
-      view.on("toggle", showPanel);
     }
+    view.on("click", showPanel);
+    view.on("toggle", showPanel);
+
+    const setMap = (next: MarinerMap, nextSettings: RenderOptions = settings): void => {
+      const source = next;
+      // Live values outlive the Source: they are put back on whatever Map comes next.
+      next = live.withValues(next);
+      // Both are looked up before anything changes, so a throw leaves the view as it was.
+      themeFor(next, nextSettings);
+      const wanted = rendererFor(next, nextSettings);
+      const animationChanged = (nextSettings.animate ?? true) !== (settings.animate ?? true);
+      const meterChanged = (nextSettings.meter ?? false) !== (settings.meter ?? false);
+      settings = nextSettings;
+      // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
+      if (wanted.name !== name || animationChanged || meterChanged) {
+        view.setRenderer(make(wanted.create));
+        name = wanted.name;
+      }
+      // A line's id says what it joins, so moving an end renames it: it is still the same statement.
+      const { selection } = view.getViewState();
+      const index = selection?.kind === "link" ? shown.links.findIndex((link) => link.id === selection.id) : -1;
+      view.setMap(next);
+      const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;
+      if (moved !== undefined && moved !== selection!.id) view.setSelection({ kind: "link", id: moved });
+      shown = next;
+      live.drew(source);
+      const has = (id: string) => next.nodes.some((node) => node.id === id);
+      if (renaming && has(renaming.to) && !has(renaming.id)) {
+        view.setSelection({ kind: "node", id: renaming.to });
+        renaming = undefined;
+      }
+      showPanel();
+    };
 
     return {
       ...view,
@@ -223,36 +301,16 @@ export const render = async (
         showPanel();
       },
       dispose() {
+        live.dispose();
         ui?.dispose();
         panel?.dispose();
         view.dispose();
       },
-      setMap(next, nextSettings = settings) {
-        // Both are looked up before anything changes, so a throw leaves the view as it was.
-        themeFor(next, nextSettings);
-        const wanted = rendererFor(next, nextSettings);
-        const animationChanged = (nextSettings.animate ?? true) !== (settings.animate ?? true);
-        const meterChanged = (nextSettings.meter ?? false) !== (settings.meter ?? false);
-        settings = nextSettings;
-        // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
-        if (wanted.name !== name || animationChanged || meterChanged) {
-          view.setRenderer(make(wanted.create));
-          name = wanted.name;
-        }
-        // A line's id says what it joins, so moving an end renames it: it is still the same statement.
-        const { selection } = view.getViewState();
-        const index = selection?.kind === "link" ? shown.links.findIndex((link) => link.id === selection.id) : -1;
-        view.setMap(next);
-        const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;
-        if (moved !== undefined && moved !== selection!.id) view.setSelection({ kind: "link", id: moved });
-        shown = next;
-        const has = (id: string) => next.nodes.some((node) => node.id === id);
-        if (renaming && has(renaming.to) && !has(renaming.id)) {
-          view.setSelection({ kind: "node", id: renaming.to });
-          renaming = undefined;
-        }
-        showPanel();
-      },
+      setMap,
+      update: live.update,
+      setThresholds: live.setThresholds,
+      setMetricShown: live.setShown,
+      removeMetric: live.remove,
     };
   } catch (error) {
     try {

@@ -65,6 +65,15 @@ main { display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(
 #view [data-mariner="properties"] button[data-mariner="action"]:not(:disabled):hover { background: var(--color-base-300) !important; }
 #view [data-mariner="properties"] button[data-mariner="action"]:disabled { color: color-mix(in oklab, var(--color-base-content) 35%, transparent) !important; cursor: default !important; }
 
+/* The icon picker, a modal opened from the properties panel. */
+#view [data-mariner="icon-picker"] {
+  margin: auto; border: 1px solid var(--color-base-300) !important; border-radius: var(--radius-box); padding: 16px !important;
+  background: var(--color-base-100) !important; color: var(--color-base-content) !important; font-family: var(--font-sans) !important;
+}
+#view [data-mariner="icon-picker"]::backdrop { background: rgb(0 0 0 / 0.4); }
+#view [data-mariner="icon-picker"] :is(input, button) { border-color: var(--color-base-300) !important; border-radius: var(--radius-field); background: var(--color-base-100) !important; color: var(--color-base-content) !important; }
+#view [data-mariner="icon-picker"] button:hover { background: var(--color-base-200) !important; }
+
 /* The colour picker, in the properties panel and the colour themes. */
 [data-mariner="picker-button"] { @apply btn btn-sm w-full justify-start gap-2 font-normal; list-style: none; }
 [data-mariner="picker-button"]::-webkit-details-marker { display: none; }

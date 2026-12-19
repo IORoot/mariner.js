@@ -6,14 +6,16 @@ export class ParseError extends Error {
   readonly _tag: "ParseError" | "UnknownEntityError" = "ParseError";
   override readonly name: string = "ParseError";
 
-  constructor(
-    message: string,
-    /** 1-based. */
-    readonly line: number,
-    /** 1-based. */
-    readonly column: number,
-  ) {
+  /** 1-based. */
+  readonly line: number;
+  /** 1-based. */
+  readonly column: number;
+
+  // Fields, not parameter properties: Node runs the update server from this TypeScript and can't strip those.
+  constructor(message: string, line: number, column: number) {
     super(`${line}:${column}: ${message}`);
+    this.line = line;
+    this.column = column;
   }
 }
 
@@ -22,12 +24,11 @@ export class UnknownEntityError extends ParseError {
   override readonly _tag = "UnknownEntityError";
   override readonly name = "UnknownEntityError";
 
-  constructor(
-    readonly entityType: string,
-    line: number,
-    column: number,
-  ) {
+  readonly entityType: string;
+
+  constructor(entityType: string, line: number, column: number) {
     super(`Unknown entity type "${entityType}"`, line, column);
+    this.entityType = entityType;
   }
 }
 

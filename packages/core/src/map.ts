@@ -22,8 +22,20 @@ export interface MapHeader {
   readonly renderer?: string;
   /** How every label looks, unless it says otherwise itself. */
   readonly look?: LabelLook;
+  /** `stale-after`: seconds after which a live value is stale. Absent is the default. */
+  readonly staleAfter?: number;
   /** The saved view. */
   readonly camera?: Camera;
+}
+
+/** A metric's latest value, with the unit it is shown in. Never a history. */
+export interface LiveValue {
+  readonly value: number | string | boolean;
+  readonly unit?: string;
+  /** The colour it is shown in: a percentage's band, or grey once stale. Absent otherwise. */
+  readonly colour?: string;
+  /** Set once it is older than the stale timeout. Absent otherwise. */
+  readonly stale?: boolean;
 }
 
 export interface MapNode {
@@ -49,6 +61,10 @@ export interface MapNode {
   readonly collapsed?: boolean;
   /** `also-in`: the platforms an object stands on besides its `parent`'s. */
   readonly alsoIn?: readonly string[];
+  /** Each live metric's latest value, by metric name. Absent when none has arrived. Not in a parsed Map. */
+  readonly live?: Readonly<Record<string, LiveValue>>;
+  /** Set when its `up` value is older than the stale timeout: the state is unknown. Absent otherwise. */
+  readonly stale?: boolean;
   /**
    * Never in a parsed Map. The Map a renderer is given has it on the block that
    * stands in for a collapsed container: how many nodes that container holds
@@ -73,6 +89,18 @@ export interface TrafficStyle {
   readonly opacity?: number;
 }
 
+/** A Link's bandwidth: the percentages in use each way, from its `bw-up` and `bw-down` metrics. Absent until one arrives. */
+export interface MapBandwidth {
+  /** The `bw-up` percentage, if it has arrived and is not stale. */
+  readonly up?: number;
+  /** The `bw-down` percentage, if it has arrived and is not stale. */
+  readonly down?: number;
+  /** The colour of the band the higher percentage falls in, or grey once both are stale. */
+  readonly colour?: string;
+  /** Set once both are stale. */
+  readonly stale?: boolean;
+}
+
 export interface MapLink {
   readonly id: string;
   readonly from: string;
@@ -94,6 +122,10 @@ export interface MapLink {
   readonly look?: LabelLook;
   /** A colour name or hex value, as written in the Source. */
   readonly color?: string;
+  /** The values to show in its label, by metric name. Absent when none is shown. Not in a parsed Map. */
+  readonly live?: Readonly<Record<string, LiveValue>>;
+  /** Live bandwidth, if any has arrived. Not in a parsed Map. */
+  readonly bandwidth?: MapBandwidth;
   /** What moves along it, if the text says; else the renderer chooses. */
   readonly traffic?: Traffic;
   /** How what moves along it looks, where the Source says. */

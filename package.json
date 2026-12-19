@@ -5,7 +5,7 @@
   "license": "MIT",
   "packageManager": "pnpm@10.31.0",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "pnpm --filter playground dev",
@@ -14,9 +14,13 @@
     "test": "vitest run",
     "test:changed": "vitest run --changed",
     "drive": "node scripts/drive.mjs",
+    "update-server": "node packages/mariner/src/update-server-cli.ts",
+    "poller": "node packages/poller/src/cli.ts",
+    "fake-exporter": "node scripts/fake-exporter.mjs",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
+    "@types/node": "26.6.12",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"

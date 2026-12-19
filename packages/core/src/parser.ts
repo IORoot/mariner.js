@@ -207,13 +207,15 @@ const parseHeader = (inside: string, start: number, fail: Fail): Omit<Header, "s
     if (comma && comma.text !== ",") fail(`Unexpected "${comma.text}"`, comma.start);
     at = next + 1;
   }
-  return { ...(header as Pick<Header, "renderer" | "camera">), ...(Object.keys(look).length && { look }), entries, end };
+  return { ...(header as Pick<Header, "renderer" | "camera" | "stale-after">), ...(Object.keys(look).length && { look }), entries, end };
 };
 
 const parseStatements = (source: string, registry: Registry): Document => {
   const nodes: NodeStatement[] = [];
   const links: LinkStatement[] = [];
   const ids = new Set<string>();
+  // Link ids share the diagram's id space with node ids, but a link is never a target.
+  const linkIds = new Set<string>();
   // Links may name nodes declared further down, so targets are checked at the end.
   const targets: { id: Token; fail: Fail }[] = [];
   // The containers whose braces are still open, innermost last.
@@ -245,6 +247,10 @@ const parseStatements = (source: string, registry: Registry): Document => {
       nodes[closed!.index] = { ...nodes[closed!.index]!, braces: { open: closed!.brace, close: type.start } };
     } else if (id?.kind === "operator") {
       const link = parseLink(source, lexemes, fail);
+      if (link.id !== undefined) {
+        if (ids.has(link.id) || linkIds.has(link.id)) fail(`Duplicate id "${link.id}"`, link.attributes.find((attribute) => attribute.key.text === "id")!.value!.start);
+        linkIds.add(link.id);
+      }
       links.push(link);
       targets.push({ id: link.from, fail });
       if (link.to) targets.push({ id: link.to, fail });
@@ -254,7 +260,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
       else {
         const entityType = registry.type(type.text);
         if (!entityType) throw new UnknownEntityError(type.text, index + 1, type.start - start + 1);
-        if (ids.has(id.text)) fail(`Duplicate id "${id.text}"`, id.start);
+        if (ids.has(id.text) || linkIds.has(id.text)) fail(`Duplicate id "${id.text}"`, id.start);
         ids.add(id.text);
 
         const brace = lexemes.at(-1)!.text === "{" ? lexemes.at(-1) : undefined;

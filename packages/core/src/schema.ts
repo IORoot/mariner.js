@@ -19,6 +19,17 @@ const Look = Schema.Struct({
   href: Schema.optionalKey(Schema.String),
 });
 
+const Scalar = Schema.Union([Schema.Number, Schema.String, Schema.Boolean]);
+
+const LiveValue = Schema.Struct({
+  value: Scalar,
+  unit: Schema.optionalKey(Schema.String),
+  colour: Schema.optionalKey(Schema.String),
+  stale: Schema.optionalKey(Schema.Boolean),
+});
+
+export const LiveBatchSchema = Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Union([LiveValue, Scalar])));
+
 const MapNode = Schema.Struct({
   id: Schema.String,
   type: Schema.String,
@@ -35,6 +46,8 @@ const MapNode = Schema.Struct({
   ),
   collapsed: Schema.optionalKey(Schema.Boolean),
   alsoIn: Schema.optionalKey(Schema.Array(Schema.String)),
+  live: Schema.optionalKey(Schema.Record(Schema.String, LiveValue)),
+  stale: Schema.optionalKey(Schema.Boolean),
   childCount: Schema.optionalKey(Schema.Int),
 });
 
@@ -53,6 +66,15 @@ const MapLink = Schema.Struct({
   label: Schema.optionalKey(Schema.String),
   look: Schema.optionalKey(Look),
   color: Schema.optionalKey(Schema.String),
+  live: Schema.optionalKey(Schema.Record(Schema.String, LiveValue)),
+  bandwidth: Schema.optionalKey(
+    Schema.Struct({
+      up: Schema.optionalKey(Schema.Number),
+      down: Schema.optionalKey(Schema.Number),
+      colour: Schema.optionalKey(Schema.String),
+      stale: Schema.optionalKey(Schema.Boolean),
+    }),
+  ),
   traffic: Schema.optionalKey(Schema.Literals(TRAFFIC)),
   trafficStyle: Schema.optionalKey(TrafficStyle),
   path: Schema.Array(Position),
@@ -64,6 +86,7 @@ export const MapSchema: Schema.Codec<MarinerMap> = Schema.Struct({
     Schema.Struct({
       renderer: Schema.optionalKey(Schema.String),
       look: Schema.optionalKey(Look),
+      staleAfter: Schema.optionalKey(Schema.Number),
       camera: Schema.optionalKey(
         Schema.Struct({
           panX: Schema.Finite,

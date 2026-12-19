@@ -1,4 +1,4 @@
-import { nodeFields } from "./attributes.ts";
+import { nodeFields, STALE_AFTER } from "./attributes.ts";
 import { lookOf, readLabel } from "./look.ts";
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { Registry } from "./entities.ts";
@@ -81,10 +81,11 @@ const restingPlaces = ({ map, nudges, shifts, anchors }: Previous): Map<string, 
 const textsOf = (tokens: Readonly<Record<string, Token>>) =>
   Object.fromEntries(Object.entries(tokens).map(([key, token]) => [key, token.text]));
 
-const settingsOf = ({ renderer, camera, look }: NonNullable<Document["header"]>): MapHeader => ({
+const settingsOf = ({ renderer, camera, look, [STALE_AFTER]: staleAfter }: NonNullable<Document["header"]>): MapHeader => ({
   ...(look && looked(Object.entries(look).map(([key, token]) => [key, token.text] as const))),
   ...(renderer && { renderer: renderer.text }),
   ...(camera && { camera: camera.value }),
+  ...(staleAfter && { staleAfter: Number(staleAfter.text) }),
 });
 
 /**
@@ -180,12 +181,12 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     (type) => registry.type(type)?.anchors,
   );
   const seen = new Map<string, number>();
-  const links = document.links.map(({ from, operator, to, point, fromSide, toSide, fromAt, toAt, via, label, look, color, traffic, trafficColor, trafficOpacity }, index): MapLink => {
+  const links = document.links.map(({ id, from, operator, to, point, fromSide, toSide, fromAt, toAt, via, label, look, color, traffic, trafficColor, trafficOpacity }, index): MapLink => {
     const pair = `${from.text}>${to?.text ?? ""}`;
     const count = (seen.get(pair) ?? 0) + 1;
     seen.set(pair, count);
     return {
-      id: count === 1 ? pair : `${pair}#${count}`,
+      id: id ?? (count === 1 ? pair : `${pair}#${count}`),
       from: from.text,
       ...(to && { to: to.text }),
       ...(point && { toPoint: point }),

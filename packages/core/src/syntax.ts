@@ -11,6 +11,8 @@ export interface Document {
 /** The settings of `%%{ ... }%%`. */
 export interface Header {
   readonly renderer?: Token;
+  /** `stale-after: seconds`, checked. */
+  readonly "stale-after"?: Token;
   /** `camera: panX,panY,zoom,yaw`, checked. */
   readonly camera?: Token & { readonly value: Camera };
   /** Label attributes for every label, by attribute name. */
@@ -91,6 +93,8 @@ export interface LinkStatement {
   readonly attributes: readonly Attribute[];
   /** The span of the `[ ]` themselves, when there are any. */
   readonly brackets?: Token;
+  /** The link's own `id`, unique across the diagram, if it has one. */
+  readonly id?: string;
   /** Label attributes as written, by attribute name. */
   readonly look?: Readonly<Record<string, Token>>;
   readonly color?: Token;

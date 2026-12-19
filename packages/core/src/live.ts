@@ -6,8 +6,11 @@ import type { LiveValue, MapBandwidth, MarinerMap } from "./map.ts";
 import { LiveBatchSchema } from "./schema.ts";
 import { Schema } from "effect";
 
-/** One update: for each Object's id, its metrics' new values by name. */
-export type LiveBatch = Readonly<Record<string, Readonly<Record<string, LiveValue>>>>;
+/** A metric as an update sends it: with its unit, or as the plain value. */
+export type LiveInput = LiveValue | LiveValue["value"];
+
+/** One update: for each Object's or Link's id, its metrics' new values by name. */
+export type LiveBatch = Readonly<Record<string, Readonly<Record<string, LiveInput>>>>;
 
 /** The reply to an update: each id it could not apply, with why. The rest were applied. */
 export interface LiveReply {
@@ -16,6 +19,12 @@ export interface LiveReply {
 
 /** Whether untrusted input (e.g. a request body) is a batch. */
 export const isLiveBatch = (input: unknown): input is LiveBatch => Schema.is(LiveBatchSchema)(input);
+
+/** A batch split into the part for `ids`, which can be applied, and the reply naming the rest. */
+export const splitBatch = (ids: ReadonlySet<string>, batch: LiveBatch): { readonly known: LiveBatch; readonly reply: LiveReply } => ({
+  known: Object.fromEntries(Object.entries(batch).filter(([id]) => ids.has(id))),
+  reply: { rejected: Object.keys(batch).filter((id) => !ids.has(id)).map((id) => ({ id, reason: "unknown id" as const })) },
+});
 
 /** What an Object's body, accent and light turn to while its `up` value is false. */
 export const DOWN_COLOUR = "#e03131";
@@ -115,7 +124,8 @@ export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => 
   return {
     apply(batch) {
       for (const [id, metrics] of Object.entries(batch)) {
-        values.set(id, { ...values.get(id), ...metrics });
+        const sent = Object.entries(metrics).map(([metric, input]) => [metric, typeof input === "object" ? input : { value: input }]);
+        values.set(id, { ...values.get(id), ...Object.fromEntries(sent) });
         if (DOT in metrics) upAt.set(id, now());
       }
     },

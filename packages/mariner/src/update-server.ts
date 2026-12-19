@@ -4,8 +4,8 @@
  * values, so a page shows them from the next update after it connects.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { LiveReply } from "@mariner/core";
-import { createUpdateHandler, type UpdateHandlerOptions } from "./update-api.ts";
+import { type LiveReply, type MarinerMap, splitBatch } from "@mariner/core";
+import { authorised, createUpdateHandler, readBody, TOKEN_HEADER, type UpdateHandlerOptions } from "./update-api.ts";
 
 const UPDATE_PATH = "/update";
 const EVENTS_PATH = "/events";
@@ -17,10 +17,19 @@ export interface UpdateServerOptions extends Pick<UpdateHandlerOptions, "token">
 
 const acceptAll = (): LiveReply => ({ rejected: [] });
 
-const readBody = async (request: IncomingMessage): Promise<string> => {
-  let body = "";
-  for await (const chunk of request.setEncoding("utf8")) body += chunk;
-  return body;
+/**
+ * The `update` and `remove` of a server that knows its diagram but draws nothing:
+ * they name the ids it doesn't have. `map` may be a function, for a diagram that changes.
+ */
+export const diagramTargets = (map: MarinerMap | (() => MarinerMap)): Pick<UpdateHandlerOptions, "update" | "remove"> => {
+  const ids = () => {
+    const { nodes, links } = typeof map === "function" ? map() : map;
+    return new Set([...nodes, ...links].map(({ id }) => id));
+  };
+  return {
+    update: (batch) => splitBatch(ids(), batch).reply,
+    remove: (id) => splitBatch(ids(), { [id]: {} }).reply,
+  };
 };
 
 /**
@@ -64,7 +73,7 @@ export const createUpdateServer = ({ token, origins = [], update = acceptAll, re
     pages.add(outgoing);
     outgoing.on("close", () => pages.delete(outgoing));
   };
-  return createServer(async (incoming, outgoing) => {
+  const serve = async (incoming: IncomingMessage, outgoing: ServerResponse) => {
     const path = incoming.url ?? "";
     if (path === EVENTS_PATH && incoming.method === "GET") return stream(incoming, outgoing);
     const isBatch = path === UPDATE_PATH && incoming.method === "POST";
@@ -73,14 +82,31 @@ export const createUpdateServer = ({ token, origins = [], update = acceptAll, re
       if (path === UPDATE_PATH || path.startsWith(`${UPDATE_PATH}/`)) return void outgoing.writeHead(405, { allow: "POST, DELETE" }).end();
       return void outgoing.writeHead(404).end();
     }
+    /** Answers, and throws away what is left of the body: closing on a sender mid-write would lose it the answer. */
+    const refuse = (status: number, why: string) => {
+      outgoing.writeHead(status).end(why);
+      incoming.resume();
+    };
     const headers = new Headers();
     for (const [name, value] of Object.entries(incoming.headers)) {
       if (typeof value === "string") headers.set(name, value);
     }
-    const body = await readBody(incoming);
-    const method = isRemove ? "DELETE" : "POST";
-    const reply = await handle(new Request(`http://localhost${path}`, { method, headers, body }));
+    // Before a byte of the body is read, so that only a holder of the token can make the server hold anything.
+    if (!authorised(headers.get(TOKEN_HEADER), token)) return refuse(401, "unauthorised");
+    // `destroyOnReturn: false` leaves the socket to answer on when the body is over the limit.
+    const body = isRemove ? "" : await readBody(incoming.iterator({ destroyOnReturn: false }));
+    if (body === undefined) return refuse(413, "too large");
+    const init = isRemove ? { method: "DELETE", headers } : { method: "POST", headers, body };
+    const reply = await handle(new Request(`http://localhost${path}`, init));
     outgoing.writeHead(reply.status, Object.fromEntries(reply.headers));
     outgoing.end(await reply.text());
+  };
+  return createServer((incoming, outgoing) => {
+    // A client that goes away mid-request, or an update that throws, must not take the server down.
+    serve(incoming, outgoing).catch((error: unknown) => {
+      if (incoming.destroyed || outgoing.headersSent) return void outgoing.destroy();
+      console.error(error);
+      outgoing.writeHead(500).end();
+    });
   });
 };

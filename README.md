@@ -60,6 +60,8 @@ Open `http://localhost:5173/?updates=http://127.0.0.1:8787/events` and put `serv
 
 The server listens on `127.0.0.1:8787` and only lets the playground's pages read the stream; set `MARINER_HOST`, `MARINER_PORT` or `MARINER_ORIGINS` (comma-separated) to change that. The token is only for writing: it never goes to the browser.
 
+Given the diagram's file (`pnpm update-server diagram.mariner`), the server names each id an update sends that the diagram doesn't have, and the poller logs it; without it the server accepts every id. A batch is `{"web": {"up": true, "cpu": {"value": 42, "unit": "%"}}}`: a value needs no `{value}` around it unless it has a unit. A body over 1 MiB is refused.
+
 ## Develop
 
 | Command | Does |

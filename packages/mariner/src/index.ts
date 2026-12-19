@@ -12,6 +12,7 @@ import {
   type MarinerMap,
   parse,
   registerEntities,
+  splitBatch,
   type Renderer,
   type RendererEvents,
   type Theme,
@@ -334,13 +335,10 @@ export const render = async (
       },
       setMap,
       update(batch) {
-        const knownIds = new Set([...unlived.nodes, ...unlived.links].map((item) => item.id));
-        const rejected = Object.keys(batch)
-          .filter((id) => !knownIds.has(id))
-          .map((id) => ({ id, reason: "unknown id" as const }));
-        live.apply(Object.fromEntries(Object.entries(batch).filter(([id]) => knownIds.has(id))));
+        const { known: applied, reply } = splitBatch(new Set([...unlived.nodes, ...unlived.links].map((item) => item.id)), batch);
+        live.apply(applied);
         setMap(unlived);
-        return { rejected };
+        return reply;
       },
       setThresholds(id, metric, bands) {
         live.setThresholds(id, metric, bands);

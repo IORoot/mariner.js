@@ -93,12 +93,15 @@ targets:
     port: 9100
     interface: eth0
 `);
-const interfaceScrape = (received: number, transmitted: number, speed: string) => `node_network_receive_bytes_total{device="eth0"} ${received}
+// The host behind a Link has CPU, RAM and disks too, which are not the Link's.
+const interfaceScrape = (received: number, transmitted: number, speed: string) => `node_memory_MemTotal_bytes 1000
+node_memory_MemAvailable_bytes 400
+node_network_receive_bytes_total{device="eth0"} ${received}
 node_network_transmit_bytes_total{device="eth0"} ${transmitted}
 ${speed}
 `;
 
-test("a Link's bw-up and bw-down are percentages of its interface speed, over the time between scrapes", async () => {
+test("a Link sends only up, bw-up and bw-down: percentages of its interface speed, over the time between scrapes", async () => {
   // 1 Gbit/s is 125,000,000 bytes a second. In 10 seconds, 500,000,000 bytes came in (40%) and 125,000,000 went out (10%).
   const speed = 'node_network_speed_bytes{device="eth0"} 125000000';
   const { fetch, posted } = fakeNetwork([interfaceScrape(1000, 2000, speed), interfaceScrape(500_001_000, 125_002_000, speed)]);
@@ -126,6 +129,65 @@ test("a Link whose interface has no speed is a config error, and its bandwidth i
 
   expect(errors).toEqual(["wan1: interface eth0 has no speed in the scrape"]);
   expect(posted[1]!.batch).toEqual({ wan1: { up: { value: true } } });
+});
+
+test("a speed of zero or less is the missing-speed error for that Link alone", async () => {
+  const two = parseConfig(`
+endpoint: http://mariner.test/update
+token: s3cret
+targets:
+  - { id: wan1, host: web01.lan, port: 9100, interface: eth0 }
+  - { id: web01, host: web01.lan, port: 9100 }
+`);
+  for (const speed of ["0", "-125000"]) {
+    const sample = interfaceScrape(1000, 2000, `node_network_speed_bytes{device="eth0"} ${speed}`);
+    const { fetch, posted } = fakeNetwork([sample, firstScrape, sample, firstScrape]);
+    let time = 0;
+    const poller = createPoller({ config: two, fetch: fetch as typeof globalThis.fetch, now: () => time });
+    await poller.pollOnce();
+    time = 30_000;
+    expect(await poller.pollOnce()).toEqual(["wan1: interface eth0 has no speed in the scrape"]);
+    expect(posted[1]!.batch).toMatchObject({ wan1: { up: { value: true } }, web01: { ram: { value: 60 } } });
+    expect(Object.keys((posted[1]!.batch as Record<string, object>)["wan1"]!)).toEqual(["up"]);
+  }
+});
+
+test("a refused update and each unknown id in the reply are reported", async () => {
+  const answers = [new Response("unauthorised", { status: 401 }), Response.json({ rejected: [{ id: "web01", reason: "unknown id" }] })];
+  const fetch = async (url: string | URL) => (String(url) === config.endpoint ? answers.shift()! : new Response(firstScrape));
+  const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch });
+
+  expect(await poller.pollOnce()).toEqual(["update refused: 401 unauthorised"]);
+  expect(await poller.pollOnce()).toEqual(["web01: unknown id, so Mariner did not apply its values"]);
+});
+
+test("targets are scraped at once, a hung one times out as down, and it is never scraped twice at the same time", async () => {
+  const two = parseConfig(`
+endpoint: http://mariner.test/update
+token: s3cret
+timeout: 0.05
+targets:
+  - { id: slow, host: slow.lan, port: 9100 }
+  - { id: web01, host: web01.lan, port: 9100 }
+`);
+  const asked: string[] = [];
+  const posted: unknown[] = [];
+  const fetch = async (url: string | URL, init?: RequestInit): Promise<Response> => {
+    if (String(url) === two.endpoint) return posted.push(JSON.parse(String(init?.body))), Response.json({ rejected: [] });
+    asked.push(new URL(url).hostname);
+    if (new URL(url).hostname !== "slow.lan") return new Response("");
+    return new Promise((_, reject) => init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason)));
+  };
+  const poller = createPoller({ config: two, fetch: fetch as typeof globalThis.fetch });
+
+  const first = poller.pollOnce();
+  // Both were asked before either answered; a cycle that overlaps the first leaves the hung target alone.
+  expect(asked).toEqual(["slow.lan", "web01.lan"]);
+  await poller.pollOnce();
+  expect(asked.filter((host) => host === "slow.lan")).toHaveLength(1);
+  await first;
+
+  expect(posted.at(-1)).toEqual({ slow: { up: { value: false } }, web01: { up: { value: true } } });
 });
 
 test("a failed scrape sends up false, and the next successful one sends up true again", async () => {

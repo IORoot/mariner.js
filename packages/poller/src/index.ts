@@ -2,7 +2,7 @@
  * The poller: scrapes each target's exporter, turns the counters into values, and posts one batch
  * per cycle to Mariner's update endpoint. It is the only thing that knows about machines.
  */
-import type { LiveBatch } from "@mariner/core";
+import type { LiveBatch, LiveReply } from "@mariner/core";
 import { isMap, isSeq, parseDocument, type Node } from "yaml";
 
 /** The header that carries the shared token; it must match the one Mariner's update server reads. */
@@ -22,7 +22,11 @@ export interface PollerConfig {
   readonly endpoint: string;
   readonly token: string;
   readonly targets: readonly Target[];
+  /** Seconds to wait for a scrape or a post before giving up on it (default 10). */
+  readonly timeout?: number;
 }
+
+const DEFAULT_TIMEOUT_S = 10;
 
 /** A config that cannot be used. Its message starts with the line at fault. */
 export class ConfigError extends Error {}
@@ -41,6 +45,9 @@ export const parseConfig = (text: string): PollerConfig => {
   const config = doc.toJS() as Partial<PollerConfig>;
   if (typeof config.endpoint !== "string" || typeof config.token !== "string") {
     throw new ConfigError(`line ${lineOf(root)}: config needs endpoint and token`);
+  }
+  if (config.timeout !== undefined && !(typeof config.timeout === "number" && config.timeout > 0)) {
+    throw new ConfigError(`line ${lineOf(doc.get("timeout", true) as Node)}: timeout is a number of seconds`);
   }
   const targets = doc.get("targets", true);
   if (!isSeq(targets)) throw new ConfigError(`line ${lineOf(root)}: config needs a targets list`);
@@ -160,7 +167,10 @@ export interface PollerOptions {
 }
 
 export interface Poller {
-  /** Scrapes every target, then posts one batch to the update endpoint. Resolves to the config errors found, each naming its target. */
+  /**
+   * Scrapes every target at once, then posts one batch to the update endpoint. A target still being
+   * polled is left out. Resolves to what went wrong: config errors, a refused update and unknown ids.
+   */
   pollOnce(): Promise<string[]>;
   /** Replaces the config. Targets are read from it on the next poll; each target's state is kept. */
   reload(config: PollerConfig): void;
@@ -173,12 +183,73 @@ export const createPoller = ({ config: initial, fetch, now = () => Date.now() }:
   /** Each Link's interface counters from its last good scrape. */
   const previousInterface = new Map<string, InterfaceReading>();
 
+  /** The targets whose scrape, or its post, has not finished: they are not scraped again until it has. */
+  const busy = new Set<string>();
+  const signal = () => AbortSignal.timeout(1000 * (config.timeout ?? DEFAULT_TIMEOUT_S));
+
   const scrape = async (target: Target): Promise<string | undefined> => {
     try {
-      const response = await fetch(`http://${target.host}:${target.port}/metrics`);
+      const response = await fetch(`http://${target.host}:${target.port}/metrics`, { signal: signal() });
       return response.ok ? await response.text() : undefined;
     } catch {
       return undefined;
+    }
+  };
+
+  /** A Link's bandwidth percentages; a problem with its interface goes on `problems`. */
+  const linkPercents = (target: Target, device: string, samples: readonly Sample[], problems: string[]): Record<string, number> => {
+    const reading = interfaceOf(samples, device, now());
+    if (reading === undefined) {
+      problems.push(`${target.id}: interface ${device} is not in the scrape`);
+      return {};
+    }
+    const before = previousInterface.get(target.id);
+    previousInterface.set(target.id, reading);
+    // An exporter reports zero or less for a speed it doesn't know.
+    if (reading.speed === undefined || !(reading.speed > 0)) {
+      problems.push(`${target.id}: interface ${device} has no speed in the scrape`);
+      return {};
+    }
+    return (before && bandwidthPercents(before, reading, reading.speed)) ?? {};
+  };
+
+  const hostPercents = (target: Target, samples: readonly Sample[]): Record<string, number> => {
+    const counters = cpuCounters(samples);
+    const before = previous.get(target.id);
+    const cpu = counters && before ? busyPercent(before, counters) : undefined;
+    const ram = ramPercent(samples);
+    if (counters) previous.set(target.id, counters);
+    return { ...(cpu !== undefined && { cpu }), ...(ram !== undefined && { ram }), ...diskPercents(samples) };
+  };
+
+  const poll = async (target: Target, problems: string[]): Promise<LiveBatch[string]> => {
+    const exposition = await scrape(target);
+    if (exposition === undefined) {
+      previous.delete(target.id);
+      previousInterface.delete(target.id);
+      return { up: { value: false } };
+    }
+    const samples = samplesOf(exposition);
+    const percents = target.interface === undefined ? hostPercents(target, samples) : linkPercents(target, target.interface, samples, problems);
+    // A value that isn't a number would become `null` in JSON and get the whole batch refused.
+    const sent = Object.entries(percents).filter(([, value]) => Number.isFinite(value));
+    return { up: { value: true }, ...Object.fromEntries(sent.map(([name, value]) => [name, { value, unit: "%" }])) };
+  };
+
+  /** Posts the batch, and puts on `problems` what Mariner did not take. */
+  const post = async (batch: LiveBatch, problems: string[]) => {
+    try {
+      const response = await fetch(config.endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json", [TOKEN_HEADER]: config.token },
+        body: JSON.stringify(batch),
+        signal: signal(),
+      });
+      if (!response.ok) return void problems.push(`update refused: ${response.status} ${await response.text()}`);
+      const { rejected } = (await response.json()) as LiveReply;
+      for (const { id, reason } of rejected) problems.push(`${id}: ${reason}, so Mariner did not apply its values`);
+    } catch (error) {
+      problems.push(`could not send to ${config.endpoint}: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
 
@@ -187,50 +258,17 @@ export const createPoller = ({ config: initial, fetch, now = () => Date.now() }:
       config = next;
     },
     async pollOnce() {
-      const batch: Record<string, Record<string, LiveBatch[string][string]>> = {};
-      const configErrors: string[] = [];
-      for (const target of config.targets) {
-        const exposition = await scrape(target);
-        if (exposition === undefined) {
-          previous.delete(target.id);
-          previousInterface.delete(target.id);
-          batch[target.id] = { up: { value: false } };
-          continue;
-        }
-        const samples = samplesOf(exposition);
-        const counters = cpuCounters(samples);
-        const before = previous.get(target.id);
-        const busy = counters && before ? busyPercent(before, counters) : undefined;
-        const ram = ramPercent(samples);
-        const percents: Record<string, number> = {
-          ...(busy !== undefined && { cpu: busy }),
-          ...(ram !== undefined && { ram }),
-          ...diskPercents(samples),
-        };
-        if (target.interface !== undefined) {
-          const reading = interfaceOf(samples, target.interface, now());
-          const previousReading = previousInterface.get(target.id);
-          if (reading === undefined) {
-            configErrors.push(`${target.id}: interface ${target.interface} is not in the scrape`);
-          } else if (reading.speed === undefined) {
-            configErrors.push(`${target.id}: interface ${target.interface} has no speed in the scrape`);
-          } else if (previousReading) {
-            Object.assign(percents, bandwidthPercents(previousReading, reading, reading.speed));
-          }
-          if (reading) previousInterface.set(target.id, reading);
-        }
-        batch[target.id] = {
-          up: { value: true },
-          ...Object.fromEntries(Object.entries(percents).map(([name, value]) => [name, { value, unit: "%" }])),
-        };
-        if (counters) previous.set(target.id, counters);
+      const targets = config.targets.filter(({ id }) => !busy.has(id));
+      if (targets.length === 0) return [];
+      for (const { id } of targets) busy.add(id);
+      try {
+        const problems: string[] = [];
+        const polled = await Promise.all(targets.map(async (target) => [target.id, await poll(target, problems)] as const));
+        await post(Object.fromEntries(polled), problems);
+        return problems;
+      } finally {
+        for (const { id } of targets) busy.delete(id);
       }
-      await fetch(config.endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json", [TOKEN_HEADER]: config.token },
-        body: JSON.stringify(batch satisfies LiveBatch),
-      });
-      return configErrors;
     },
   };
 };

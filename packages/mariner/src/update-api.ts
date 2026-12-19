@@ -4,6 +4,25 @@ import { isLiveBatch, type LiveBatch, type LiveReply } from "@mariner/core";
 /** The request header that carries the shared token. */
 export const TOKEN_HEADER = "x-mariner-token";
 
+/** The most a batch's body may be, in bytes. */
+export const MAX_BODY_BYTES = 1024 * 1024;
+
+/** Whether `token`, as a request sent it, is the one that lets it write. */
+export const authorised = (sent: string | null | undefined, token: string): boolean => sent === token;
+
+/** A body's text, or undefined once it passes `MAX_BODY_BYTES`: no more of it is read. Throws if the sender goes away. */
+export const readBody = async (chunks: AsyncIterable<Uint8Array>): Promise<string | undefined> => {
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  for await (const chunk of chunks) {
+    size += chunk.byteLength;
+    if (size > MAX_BODY_BYTES) return undefined;
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
+};
+
 export interface UpdateHandlerOptions {
   /** The token a request must send in `TOKEN_HEADER`. */
   readonly token: string;
@@ -19,13 +38,14 @@ const REMOVE_PREFIX = "/update/";
 /**
  * A handler for a POST whose JSON body is a batch, and a DELETE of one metric at
  * `/update/<id>/<metric>`. A missing or wrong token gets the same 401, so the reply
- * reveals nothing about the token; a body that isn't a batch gets a 400. Otherwise
+ * reveals nothing about the token, and its body is not read; a body over
+ * `MAX_BODY_BYTES` gets a 413, and one that isn't a batch a 400. Otherwise
  * the reply is the update's reply, as JSON.
  */
 export const createUpdateHandler =
   ({ token, update, remove }: UpdateHandlerOptions) =>
   async (request: Request): Promise<Response> => {
-    if (request.headers.get(TOKEN_HEADER) !== token) return new Response("unauthorised", { status: 401 });
+    if (!authorised(request.headers.get(TOKEN_HEADER), token)) return new Response("unauthorised", { status: 401 });
     const { pathname } = new URL(request.url);
     if (request.method === "DELETE") {
       const [id, metric, extra] = pathname.startsWith(REMOVE_PREFIX) ? pathname.slice(REMOVE_PREFIX.length).split("/") : [];
@@ -38,7 +58,9 @@ export const createUpdateHandler =
     }
     let body: unknown;
     try {
-      body = await request.json();
+      const text = request.body ? await readBody(request.body as unknown as AsyncIterable<Uint8Array>) : "";
+      if (text === undefined) return new Response("too large", { status: 413 });
+      body = JSON.parse(text);
     } catch {
       body = undefined;
     }

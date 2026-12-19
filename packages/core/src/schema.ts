@@ -19,13 +19,15 @@ const Look = Schema.Struct({
   href: Schema.optionalKey(Schema.String),
 });
 
+const Scalar = Schema.Union([Schema.Number, Schema.String, Schema.Boolean]);
+
 const LiveValue = Schema.Struct({
-  value: Schema.Union([Schema.Number, Schema.String, Schema.Boolean]),
+  value: Scalar,
   unit: Schema.optionalKey(Schema.String),
   colour: Schema.optionalKey(Schema.String),
 });
 
-export const LiveBatchSchema = Schema.Record(Schema.String, Schema.Record(Schema.String, LiveValue));
+export const LiveBatchSchema = Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Union([LiveValue, Scalar])));
 
 const MapNode = Schema.Struct({
   id: Schema.String,

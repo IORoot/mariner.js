@@ -3,8 +3,8 @@ import { get, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, vi } from "vitest";
 import { DOWN_COLOUR, type MarinerMap, type Renderer, type RendererEvents } from "@mariner/core";
-import { connectUpdates, extendTheme, pico8, registerRenderer, run, TOKEN_HEADER } from "../src/index.ts";
-import { createUpdateServer } from "../src/update-server.ts";
+import { connectUpdates, extendTheme, parse, pico8, registerRenderer, run, TOKEN_HEADER } from "../src/index.ts";
+import { createUpdateServer, diagramTargets } from "../src/update-server.ts";
 
 /** Draws nothing and remembers what it was told; `run` can't tell, and Node has no WebGL. */
 const drawn: { theme?: string; editable?: boolean; map?: MarinerMap; move?: (move: RendererEvents["move"]) => void }[] = [];
@@ -100,6 +100,39 @@ server b</pre>`;
   view!.setThresholds("a", "cpu", [{ from: 0, colour: "#123456" }]);
   expect(node().live).toMatchObject({ cpu: { colour: "#123456" }, ram: { colour: DOWN_COLOUR } });
   expect(changes).toEqual([]);
+});
+
+test("the server, given the diagram, names unknown ids, reads no body without the token, limits it, and survives a client that hangs up", async () => {
+  const server = createUpdateServer({ token: "s3cret", ...diagramTargets(await parse("server a")) });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const port = (server.address() as AddressInfo).port;
+  const post = (token: string, body: string) =>
+    new Promise<{ status: number; text: string }>((resolve, reject) => {
+      const req = request({ host: "127.0.0.1", port, path: "/update", method: "POST", headers: { [TOKEN_HEADER]: token } }, (res) => {
+        let text = "";
+        res.setEncoding("utf8").on("data", (chunk: string) => (text += chunk));
+        res.on("end", () => resolve({ status: res.statusCode!, text }));
+      });
+      req.on("error", reject);
+      req.end(body);
+    });
+  try {
+    const huge = JSON.stringify({ a: { note: "x".repeat(2_000_000) } });
+    expect((await post("guess", huge)).status).toBe(401);
+    expect((await post("s3cret", huge)).status).toBe(413);
+
+    const half = request({ host: "127.0.0.1", port, path: "/update", method: "POST", headers: { [TOKEN_HEADER]: "s3cret", "content-length": "100" } });
+    half.on("error", () => {});
+    await new Promise<void>((done) => half.write('{"a":', () => done()));
+    await new Promise((done) => setTimeout(done, 20));
+    half.destroy();
+
+    const reply = await post("s3cret", JSON.stringify({ a: { up: true, ver: "1.2" }, ghost: { up: true } }));
+    expect(JSON.parse(reply.text)).toEqual({ rejected: [{ id: "ghost", reason: "unknown id" }] });
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });
 
 test("an HTTP batch applies to the diagram, names unknown ids, and a missing or wrong token is refused the same way", async () => {
@@ -252,7 +285,9 @@ server b</pre>`;
 
     view!.update({ a: { up: { value: false } }, b: { cpu: { value: 1, unit: "%" } } });
     expect(node().colors).toEqual({ body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR });
-    view!.update({ a: { up: { value: true } } });
+    // A plain value needs no `{ value }` around it.
+    view!.update({ a: { up: true } });
+    expect(node().live).toEqual({ up: { value: true } });
     expect(node().colors).toBeUndefined();
     expect(node().stale).toBeUndefined();
 

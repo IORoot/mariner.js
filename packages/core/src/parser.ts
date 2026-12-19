@@ -1,10 +1,11 @@
 import { COLOUR, lookKey, lookProblem } from "./look.ts";
+import { colourValue, DEFAULT_GAP, type Fail, lookValue, opacityValue, readNodeAttributes } from "./attributes.ts";
 import { TRAFFIC, type Traffic } from "./renderer.ts";
 import { Effect } from "effect";
 import { EntityRegistry, type EntityType, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
 import { type Camera, NODE_SIDES, type NodeSide } from "./renderer.ts";
-import type { Attribute, Document, Header, Icon, LinkOperator, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
+import type { Attribute, Document, Header, LinkOperator, LinkStatement, NodeStatement, Token } from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
 // A word stops before `--` and `-.`, so that `a-->b` needs no spaces.
@@ -30,7 +31,7 @@ const tokenizeLine = (line: string, lineStart: number): Lexeme[] => {
   return lexemes;
 };
 
-type Fail = (message: string, at: number) => never;
+export { DEFAULT_GAP };
 
 const token = ({ text, start, end }: Lexeme): Token => ({ text, start, end });
 
@@ -72,140 +73,6 @@ const parseAttributes = (source: string, lexemes: readonly Lexeme[], fail: Fail)
   });
   const [from, to] = [lexemes[0]!.start, lexemes[close]!.end];
   return { attributes, brackets: { text: source.slice(from, to), start: from, end: to }, rest: lexemes.slice(close + 1) };
-};
-
-const isColourKey = ({ key }: Attribute) => key.text === "color" || key.text.startsWith("color.");
-
-/** A palette name or a hex value. */
-const colourValue = ({ key, value }: Attribute, fail: Fail, valid = /^([\w-]+|#([\da-f]{3}){1,2})$/i): Token => {
-  if (!value) fail(`Expected "${key.text}: <name or hex>"`, key.end);
-  if (!valid.test(value!.text)) fail(`Invalid color "${value!.text}"`, value!.start);
-  return value!;
-};
-
-const opacityValue = ({ key, value }: Attribute, fail: Fail): Token => {
-  if (!value || !/^(0|1|0?\.\d+)$/.test(value.text)) fail(`"${key.text}" takes a number from 0 to 1`, value?.start ?? key.end);
-  return value!;
-};
-
-const lookValue = ({ key, value }: Attribute, fail: Fail): Token => {
-  const problem = lookProblem(lookKey(key.text)!, value?.text ?? "");
-  if (problem) fail(problem, value?.start ?? key.end);
-  return value!;
-};
-
-/** `color` sets the type's primary colour role, `color.<role>` any of its roles. */
-const parseColours = (attributes: readonly Attribute[], type: string, { colourRoles }: EntityType, fail: Fail) => {
-  const colours: Record<string, Token> = {};
-  for (const attribute of attributes.filter(isColourKey)) {
-    const { key } = attribute;
-    const role = key.text === "color" ? colourRoles[0] : key.text.slice("color.".length);
-    if (role === undefined || !colourRoles.includes(role)) {
-      fail(`Entity type "${type}" has no colour role${role === undefined ? "s" : ` "${role}"`}`, key.start);
-    }
-    if (Object.hasOwn(colours, role!)) fail(`Duplicate colour for role "${role}"`, key.start);
-    colours[role!] = colourValue(attribute, fail);
-  }
-  return Object.keys(colours).length ? colours : undefined;
-};
-
-const SIDES: readonly string[] = ["right-of", "left-of", "above", "below"] satisfies Side[];
-/** Units between two nodes placed beside each other: room for a cable. */
-export const DEFAULT_GAP = 4;
-
-const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement => {
-  const placement: { -readonly [K in keyof Placement]: Placement[K] } = {};
-  const seen = new Set<string>();
-  let gap: { key: Token; units: number } | undefined;
-
-  /** `count` whole numbers separated by commas. */
-  const units = ({ key, value }: Attribute, count: 1 | 2 | 4, shape: string): number[] => {
-    const parts = value?.text.split(",").map((part) => part.trim()) ?? [];
-    if (parts.length !== count || !parts.every((part) => /^-?\d+$/.test(part))) {
-      fail(`Expected "${key.text}: ${shape}" in whole units`, value?.start ?? key.end);
-    }
-    return parts.map(Number);
-  };
-  const distance = (attribute: Attribute) => {
-    const [n] = units(attribute, 1, "n");
-    if (n! < 0) fail(`"${attribute.key.text}" cannot be negative`, attribute.value!.start);
-    return n!;
-  };
-  /** A node's spot is decided by `at`, or by a side and `nudge`, either of which may be missing. */
-  const only = ({ text, start }: Token) => {
-    const others = [
-      placement.at && "at",
-      text !== "nudge" && placement.beside?.side,
-      (text === "at" || text === "nudge") && placement.nudge && "nudge",
-    ];
-    const other = others.find(Boolean);
-    if (other) fail(`"${text}" cannot be combined with "${other}"`, start);
-  };
-
-  for (const attribute of attributes) {
-    const { key, value } = attribute;
-    if (key.text === "icon") continue; // Repeatable: see parseIcons.
-    if (seen.has(key.text)) fail(`Duplicate attribute "${key.text}"`, key.start);
-    seen.add(key.text);
-
-    if (key.text === "at" || key.text === "nudge") {
-      only(key);
-      const [x, y] = units(attribute, 2, key.text === "at" ? "x,y" : "dx,dy");
-      placement[key.text] = { x: x!, y: y! };
-    } else if (SIDES.includes(key.text)) {
-      only(key);
-      if (!value || !/^[A-Za-z_][\w-]*$/.test(value.text)) fail(`Expected "${key.text}: <id>"`, value?.start ?? key.end);
-      placement.beside = { side: key.text as Side, target: value!, gap: DEFAULT_GAP };
-    } else if (key.text === "opacity") {
-      opacityValue(attribute, fail);
-    } else if (key.text === "rotate") {
-      const [degrees] = units(attribute, 1, "degrees");
-      if (![0, 90, 180, 270].includes(degrees!)) fail('"rotate" takes 0, 90, 180 or 270', value!.start);
-      placement.turns = degrees! / 90;
-    } else if (key.text === "size") {
-      const [, width, depth] = /^(\d+)\s*x\s*(\d+)$/.exec(value?.text ?? "") ?? [];
-      if (!(Number(width) > 0 && Number(depth) > 0)) fail('Expected "size: <width>x<depth>" in whole units', value?.start ?? key.end);
-      placement.size = { width: Number(width), depth: Number(depth) };
-    } else if (key.text === "also-in") {
-      if (!value || !/^[A-Za-z_][\w-]*(\s+[A-Za-z_][\w-]*)*$/.test(value.text)) {
-        fail('Expected "also-in: <id> <id>"', value?.start ?? key.end);
-      }
-    } else if (key.text === "gap") gap = { key, units: distance(attribute) };
-    else if (key.text === "z") placement.z = distance(attribute);
-    else if (key.text === "crisp") {
-      if (value) fail('"crisp" takes no value', value.start);
-    } else if (key.text === "collapsed") {
-      if (value) fail(`"${key.text}" takes no value`, value.start);
-    } else if (lookKey(key.text)) lookValue(attribute, fail);
-    else if (!isColourKey(attribute)) fail(`Unknown node attribute "${key.text}"`, key.start);
-  }
-
-  if (gap) {
-    if (!placement.beside) fail('"gap" needs "right-of", "left-of", "above" or "below"', gap.key.start);
-    placement.beside = { ...placement.beside!, gap: gap.units };
-  }
-  return placement;
-};
-
-/** Faces that take an icon whether or not the entity type has slots. */
-const FACES = ["top", "front", "left", "right"];
-
-/** `icon: <name, path or URL> on <slot or face>`, any number of times. */
-const parseIcons = (attributes: readonly Attribute[], type: string, registry: Registry, fail: Fail): Icon[] => {
-  const slots = registry.type(type)!.iconSlots?.map((slot) => slot.name) ?? [];
-  return attributes
-    .filter(({ key }) => key.text === "icon")
-    .map(({ key, value }) => {
-      const match = /^(.*\S)\s+on\s+([\w-]+)$/.exec(value?.text ?? "");
-      if (!match) fail('Expected "icon: <name, path or URL> on <slot or face>"', value?.start ?? key.end);
-      const [, source, on] = match as unknown as [string, string, string];
-      if (!FACES.includes(on) && !slots.includes(on)) {
-        const names = [...new Set([...slots, ...FACES])];
-        const list = `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
-        fail(`"${type}" has no icon slot "${on}": use ${list}`, value!.end - on.length);
-      }
-      return { source, on };
-    });
 };
 
 /** Relative placement must name a sibling, and the chain of them must end. */
@@ -450,13 +317,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
         if (left[0]) fail(`Unexpected "${left[0].text}"`, left[0].start);
 
         const parent = open.at(-1)?.id;
-        const placement = parsePlacement(attributes, fail);
-        const colors = parseColours(attributes, type.text, entityType, fail);
-        const also = attributes.find(({ key }) => key.text === "also-in")?.value;
-        const alsoIn = also
-          ? [...also.text.matchAll(/\S+/g)].map(({ 0: text, index: at }) => ({ text, start: also.start + at, end: also.start + at + text.length }))
-          : undefined;
-        const icons = parseIcons(attributes, type.text, registry, fail);
+        const { placement, colors, icons, alsoIn } = readNodeAttributes(attributes, type.text, entityType, registry, fail);
         fails.set(id.text, fail);
         nodes.push({
           type,

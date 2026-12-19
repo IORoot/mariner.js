@@ -1,4 +1,5 @@
-import { lookKey, lookOf, readLabel } from "./look.ts";
+import { nodeFields } from "./attributes.ts";
+import { lookOf, readLabel } from "./look.ts";
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { Registry } from "./entities.ts";
 import type { MarinerMap, MapHeader, MapLink, MapNode } from "./map.ts";
@@ -135,26 +136,15 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
 
   const { boxes, shifts, anchors } = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
 
-  const has = (attributes: NodeStatement["attributes"], flag: string) => attributes.some((a) => a.key.text === flag);
-  const placed: MapNode[] = nodes.map(({ id, type, label, parent, colors, attributes, icons, alsoIn }) => ({
-    id: id.text,
-    type: type.text,
-    ...(label && { label: readLabel(label.text) }),
-    ...looked(attributes.filter((a) => a.value && lookKey(a.key.text)).map((a) => [a.key.text, a.value!.text] as const)),
-    ...(parent !== undefined && { parent }),
-    ...(colors && { colors: textsOf(colors) }),
-    ...opacityOf(attributes),
-    ...boxes.get(id.text)!,
-    ...(icons.length && { icons: icons.map((icon) => ({ ...icon, ...(has(attributes, "crisp") && { crisp: true }) })) }),
-    ...(has(attributes, "collapsed") && { collapsed: true }),
-    ...(alsoIn && { alsoIn: alsoIn.map((token) => token.text) }),
+  const placed: MapNode[] = nodes.map((node) => ({
+    id: node.id.text,
+    type: node.type.text,
+    ...(node.label && { label: readLabel(node.label.text) }),
+    ...(node.parent !== undefined && { parent: node.parent }),
+    ...nodeFields(node),
+    ...boxes.get(node.id.text)!,
   }));
   return { nodes: placed, shifts, anchors };
-};
-
-const opacityOf = (attributes: NodeStatement["attributes"]) => {
-  const written = attributes.find((a) => a.key.text === "opacity")?.value;
-  return written && Number(written.text) < 1 ? { opacity: Number(written.text) } : undefined;
 };
 
 /** The `look` of a node or link, given its label attributes as written. */

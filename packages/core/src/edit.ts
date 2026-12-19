@@ -9,7 +9,8 @@ import type { MarinerMap } from "./map.ts";
 import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
-import { hundredths, type PropertyEdit, paintChanges, propertyChanges, unstyled, without } from "./properties.ts";
+import { type PropertyEdit, propertyChanges } from "./properties.ts";
+import { hundredths, isCollapsed, isPlacing, paintChanges, setFlag, unstyled, without } from "./attributes.ts";
 import { type Camera, type ElementRef, type LinkShape, type NewLink, NODE_SIDES, type NodeMove, type NodeResize, type NodeScale, type NodeSide, type NodeTurn } from "./renderer.ts";
 import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
@@ -56,26 +57,6 @@ const apply = (source: string, changes: readonly Change[]) => {
     done = end;
   }
   return result + source.slice(done);
-};
-
-/** Takes out one attribute along with its comma. */
-const remove = ({ attributes }: NodeStatement, attribute: Attribute): Change => {
-  const index = attributes.indexOf(attribute);
-  const end = (attribute.value ?? attribute.key).end;
-  const previous = attributes[index - 1];
-  if (previous) return { start: (previous.value ?? previous.key).end, end, text: "" };
-  return { start: attribute.key.start, end: attributes[index + 1]!.key.start, text: "" };
-};
-
-/** Adds an attribute after the others, giving the node `[ ]` if it has none. */
-const append = ({ id, label, attributes, brackets }: NodeStatement, text: string): Change => {
-  if (!brackets) {
-    const { end } = label ?? id;
-    return { start: end, end, text: ` [${text}]` };
-  }
-  const last = attributes.at(-1)!;
-  const { end } = last.value ?? last.key;
-  return { start: end, end, text: `, ${text}` };
 };
 
 const lineStart = (source: string, at: number) => source.lastIndexOf("\n", at - 1) + 1;
@@ -317,8 +298,6 @@ const rehome = (source: string, id: string, parent: string | undefined): string 
   return apply(source, [cut(source, from, to), ...insert(source, document, parent, lines)]);
 };
 
-const PLACING = ["at", "nudge", "gap", "right-of", "left-of", "above", "below"];
-
 /** The node's attributes with its place, size, turn and other platforms written as `values` says. */
 const restate = (source: string, node: NodeStatement, values: Readonly<Record<string, string | undefined>>): Change[] => {
   const left = new Map(Object.entries(values).filter(([, value]) => value !== undefined));
@@ -328,7 +307,7 @@ const restate = (source: string, node: NodeStatement, values: Readonly<Record<st
     return value === undefined ? [] : [`${name}: ${value}`];
   };
   const kept = node.attributes.flatMap(({ key, value }) => {
-    if (PLACING.includes(key.text)) return take("at");
+    if (isPlacing(key.text)) return take("at");
     if (Object.hasOwn(values, key.text)) return take(key.text);
     return [source.slice(key.start, (value ?? key).end)];
   });
@@ -600,12 +579,8 @@ const clearLabelStyles = (source: string, map: MarinerMap, { nodes }: Document):
 const saveView = (source: string, document: Document, { camera, collapsed }: Edit & { type: "save-view" }): Change[] => {
   const changes = [saveCamera(source, document, camera)];
   for (const node of document.nodes) {
-    const flag = node.attributes.find(({ key }) => key.text === "collapsed");
-    if (collapsed.includes(node.id.text) === Boolean(flag)) continue;
-    if (!flag) changes.push(append(node, "collapsed"));
-    else if (node.attributes.length > 1) changes.push(remove(node, flag));
-    // The last attribute takes its brackets with it.
-    else changes.push({ start: (node.label ?? node.id).end, end: node.brackets!.end, text: "" });
+    if (collapsed.includes(node.id.text) === isCollapsed(node)) continue;
+    changes.push(...setFlag(source, node, "collapsed", !isCollapsed(node)));
   }
   return changes;
 };

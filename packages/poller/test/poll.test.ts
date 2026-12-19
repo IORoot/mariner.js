@@ -334,3 +334,48 @@ targets:
   expect(target("metric: node_load1")).toThrow(/line 8: a metric needs a name/);
   expect(target("calculate: bandwidth")).toThrow(/line 8: bandwidth needs the target's interface/);
 });
+
+/** node_exporter on macOS: no MemAvailable and no interface speed, and a system volume and a network share among the filesystems. */
+const macScrape = (received: number) => `node_memory_total_bytes 1000
+node_memory_internal_bytes 500
+node_memory_purgeable_bytes 100
+node_memory_wired_bytes 200
+node_memory_compressed_bytes 100
+node_filesystem_size_bytes{fstype="apfs",mountpoint="/"} 200
+node_filesystem_avail_bytes{fstype="apfs",mountpoint="/"} 50
+node_filesystem_size_bytes{fstype="apfs",mountpoint="/System/Volumes/VM"} 200
+node_filesystem_avail_bytes{fstype="apfs",mountpoint="/System/Volumes/VM"} 50
+node_filesystem_size_bytes{fstype="smbfs",mountpoint="/Volumes/nas"} 200
+node_filesystem_avail_bytes{fstype="smbfs",mountpoint="/Volumes/nas"} 50
+node_network_receive_bytes_total{device="en0"} ${received}
+node_network_transmit_bytes_total{device="en0"} 0
+`;
+
+test("a Mac reports RAM and only its own drives, and takes a Link's speed from the config", async () => {
+  const mac = parseConfig(`
+endpoint: http://mariner.test/update
+token: s3cret
+interval: 10
+targets:
+  - { id: mac, host: mac.lan, port: 9100 }
+  - { id: lan, host: mac.lan, port: 9100, interface: en0, speed: 1000 }
+`);
+  // 1000 Mbit/s for 10 seconds is 1,250,000,000 bytes, so 125,000,000 is 10%.
+  let received = 0;
+  const posted: unknown[] = [];
+  const fetch = async (url: string | URL, init?: RequestInit) => {
+    if (String(url) !== mac.endpoint) return new Response(macScrape(received));
+    return posted.push(JSON.parse(String(init?.body))), Response.json({ rejected: [] });
+  };
+  let time = 0;
+  const poller = createPoller({ config: mac, fetch: fetch as typeof globalThis.fetch, now: () => time });
+
+  await poller.pollOnce();
+  [time, received] = [10_000, 125_000_000];
+  expect(await poller.pollOnce()).toEqual([]);
+
+  expect(posted[1]).toEqual({
+    mac: { up: { value: true }, ram: { value: 70, unit: "%" }, "disk./": { value: 75, unit: "%" } },
+    lan: { up: { value: true }, "bw-down": { value: 10, unit: "%" }, "bw-up": { value: 0, unit: "%" } },
+  });
+});

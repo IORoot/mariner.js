@@ -34,6 +34,8 @@ export interface Target {
   readonly port: number;
   /** For a Link: the network device whose traffic gives its `bw-up` and `bw-down`, as the exporter names it. */
   readonly interface?: string;
+  /** The interface's speed in Mbit/s, for an exporter that reports none, as `node_exporter` on macOS does. */
+  readonly speed?: number;
   /** Seconds between scrapes, in place of the default. */
   readonly interval?: number;
   /** What to send; by default CPU, RAM and every disk, or for a Link its bandwidth. */
@@ -98,6 +100,7 @@ export const parseConfig = (text: string): PollerConfig => {
     if (ids.has(fields!.id!)) fail(`there is already a target "${fields!.id}"`);
     ids.add(fields!.id!);
     seconds(node, fields as Record<string, unknown>, "interval");
+    if (fields!.speed !== undefined && !(typeof fields!.speed === "number" && fields!.speed > 0)) fail("speed is a number of Mbit/s");
     if (fields!.metrics === undefined) return;
     const list = node.get("metrics", true);
     if (!isSeq(list)) fail("metrics is a list", list);
@@ -183,10 +186,22 @@ const busyPercent = (before: CpuCounters, after: CpuCounters): number | undefine
 const ramPercent = (samples: readonly Sample[]): number | undefined => {
   const total = valueOf(samples, ["node_memory_MemTotal_bytes", "windows_memory_physical_total_bytes", "windows_cs_physical_memory_bytes", "windows_os_visible_memory_bytes"]);
   const available = valueOf(samples, ["node_memory_MemAvailable_bytes", "windows_memory_available_bytes", "windows_memory_physical_free_bytes", "windows_os_physical_memory_free_bytes"]);
-  return total && available !== undefined ? percent(total - available, total) : undefined;
+  if (total && available !== undefined) return percent(total - available, total);
+  // macOS has no "available": what is in use is what Activity Monitor counts, app memory, wired and compressed.
+  const [all, internal, purgeable, wired, compressed] = ["total", "internal", "purgeable", "wired", "compressed"].map((field) =>
+    valueOf(samples, [`node_memory_${field}_bytes`]),
+  );
+  if (!all || internal === undefined || purgeable === undefined || wired === undefined || compressed === undefined) return undefined;
+  return percent(internal - purgeable + wired + compressed, all);
 };
 
-/** The percentage used of each filesystem or drive, by mount point. Windows volumes without a drive letter are left out unless asked for. */
+/** Filesystems that are not a drive of the machine's own: network shares and automounts. */
+const NOT_A_DRIVE = new Set(["autofs", "smbfs", "cifs", "nfs", "nfs4", "afpfs", "webdav"]);
+
+/**
+ * The percentage used of each filesystem or drive, by mount point. Unless asked for by name, network shares,
+ * macOS's system volumes and Windows volumes without a drive letter are left out.
+ */
 const diskPercents = (samples: readonly Sample[], mount?: string): Record<string, number> => {
   const disks: Record<string, number> = {};
   for (const { name, labels, value: size } of samples) {
@@ -194,7 +209,8 @@ const diskPercents = (samples: readonly Sample[], mount?: string): Record<string
     if (!windows && name !== "node_filesystem_size_bytes") continue;
     const label = windows ? "volume" : "mountpoint";
     const at = labels[label];
-    if (at === undefined || (mount !== undefined ? at !== mount : windows && !/^[A-Z]:$/i.test(at))) continue;
+    const other = windows ? !/^[A-Z]:$/i.test(at ?? "") : NOT_A_DRIVE.has(labels.fstype ?? "") || at?.startsWith("/System/Volumes/");
+    if (at === undefined || (mount !== undefined ? at !== mount : other)) continue;
     const free = valueOf(samples, [windows ? "windows_logical_disk_free_bytes" : "node_filesystem_avail_bytes"], { [label]: at });
     if (free !== undefined && size > 0) disks[at] = percent(size - free, size);
   }
@@ -317,8 +333,9 @@ export const createPoller = ({ config: initial, fetch, now = () => Date.now() }:
         const before = state.interfaces.get(key);
         state.interfaces.set(key, reading);
         // An exporter reports zero or less for a speed it doesn't know.
-        if (reading.speed === undefined || !(reading.speed > 0)) return problem(`interface ${device} has no speed in the scrape`);
-        return percents((before && bandwidthPercents(before, reading, reading.speed)) ?? {});
+        const speed = target.speed === undefined ? reading.speed : (target.speed * 1_000_000) / 8;
+        if (speed === undefined || !(speed > 0)) return problem(`interface ${device} has no speed in the scrape`);
+        return percents((before && bandwidthPercents(before, reading, speed)) ?? {});
       }
       default: {
         const metric = mapping.metric!;

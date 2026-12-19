@@ -66,6 +66,8 @@ web ==> db [id: wan1]
 
 Green dots appear within a few seconds. Click the server or the link and tick a metric to see its value; `cpu` and bandwidth need two polls.
 
+To watch this machine instead of the fake, on a Mac: `brew install node_exporter`, run `node_exporter --web.listen-address=127.0.0.1:9101`, and use `pnpm poller examples/live/poller-mac.yaml`. It reports `web` and the Link `wan1`. macOS reports no interface speed, so a Link target there gives it as `speed`, in Mbit/s.
+
 The server listens on `127.0.0.1:8787` and only lets the playground's pages read the stream; set `MARINER_HOST`, `MARINER_PORT` or `MARINER_ORIGINS` (comma-separated) to change that. The token is only for writing: it never goes to the browser.
 
 Given the diagram's file (`pnpm update-server diagram.mariner`), the server names each id an update sends that the diagram doesn't have, and the poller logs it; without it the server accepts every id. A batch is `{"web": {"up": true, "cpu": {"value": 42, "unit": "%"}}}`: a value needs no `{value}` around it unless it has a unit. A body over 1 MiB is refused.

@@ -85,5 +85,29 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
     },
     async ({ revision, source }) => writeTab(revision, { source }),
   );
+  server.registerTool(
+    "open_in_tab",
+    {
+      description:
+        "Opens a diagram file in the tab, replacing its Source (the person can undo that). Give the revision of the tab, not of the file. A file that does not parse is refused.",
+      inputSchema: z.object({ path, revision }),
+    },
+    async ({ path, revision }) => writeTab(revision, { source: await folder.read(path) }),
+  );
+  server.registerTool(
+    "save_tab",
+    {
+      description:
+        "Saves the Source in the tab to a diagram file. A new file needs no revision; writing over an existing one needs that file's revision. Source that does not parse is refused.",
+      inputSchema: z.object({ path, revision: revision.describe("The file's revision, only when writing over one").optional() }),
+    },
+    async ({ path, revision }) => {
+      const { source } = await tabs.ask("read", {});
+      if (revision !== undefined) return write(path, revision, { source });
+      await checkSource(source);
+      await folder.create(path, source);
+      return reply(`Created ${path}. Revision: ${revisionOf(source)}`);
+    },
+  );
   return server;
 };

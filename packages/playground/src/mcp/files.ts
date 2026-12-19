@@ -109,7 +109,7 @@ export const diagramFolder = (folder: string): DiagramFolder => {
       try {
         await writeFile(full, source, { flag: "wx" });
       } catch (error) {
-        if (code(error) === "EEXIST") throw new Error(`"${path}" already exists`);
+        if (code(error) === "EEXIST") throw new Error(`"${path}" already exists: to write over it, read it and give its revision`);
         throw error;
       }
     },

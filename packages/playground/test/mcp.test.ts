@@ -244,6 +244,51 @@ test("the tab focused most recently is read and written", async () => {
   expect((await call("read_tab")).text).toBe("server first");
 });
 
+test("a file is opened in the tab, as a write based on the tab's revision", async () => {
+  const tabs = bridge();
+  const call = await files({}, tabs);
+  const dev = await devServer(tabs);
+  await call("create_file", { path: "a.mariner", source: "server filed" });
+  const { asked } = await tab(dev, 1, () => ({ result: { revision: "r2" } }));
+
+  expect((await call("open_in_tab", { path: "a.mariner", revision: "r1" })).revision).toBe("r2");
+  expect((await call("open_in_tab", { path: "../a.mariner", revision: "r1" })).text).toContain("not allowed");
+  expect(asked).toEqual([{ command: "write", args: { revision: "r1", change: { source: "server filed" } } }]);
+});
+
+test("the tab is saved to a file: a new one freely, an existing one only by its revision", async () => {
+  const tabs = bridge();
+  const call = await files({}, tabs);
+  const dev = await devServer(tabs);
+  let held = "server one";
+  await tab(dev, 1, () => ({ result: { source: held } }));
+  const onDisk = () => readFile(join(root, "diagrams/new/a.mariner"), "utf8");
+  const save = (revision?: string, path = "new/a.mariner") => call("save_tab", { path, ...(revision && { revision }) });
+
+  const saved = await save();
+  expect(saved.refused).toBe(false);
+  expect(await onDisk()).toBe("server one");
+
+  held = "server two";
+  expect(await save()).toMatchObject({ refused: true, text: expect.stringContaining("revision") });
+  expect(await save("0000000000000000")).toMatchObject({ refused: true, text: expect.stringContaining("Read it again") });
+  expect(await onDisk()).toBe("server one");
+  const over = await save(saved.revision);
+  expect(over.refused).toBe(false);
+  expect(await onDisk()).toBe("server two");
+
+  held = "nonsense x";
+  expect((await save(over.revision)).text).toContain("Line 1, column 1");
+  expect((await save(undefined, "broken.mariner")).refused).toBe(true);
+  expect(await onDisk()).toBe("server two");
+
+  held = "server out";
+  expect((await save(undefined, "../a.mariner")).text).toContain("not allowed");
+  expect((await save(over.revision, "../a.mariner")).text).toContain("not allowed");
+  await expect(stat(join(root, "a.mariner"))).rejects.toThrow("ENOENT");
+  await expect(stat(join(root, "diagrams/broken.mariner"))).rejects.toThrow("ENOENT");
+});
+
 test("a tab's refusal is passed on; with no tab, or no answer, the reply gives the address to open", async () => {
   const tabs = bridge(100);
   const call = await files({}, tabs);

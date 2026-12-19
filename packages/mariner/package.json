@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./markdown-it": "./src/markdown-it.ts",
-    "./remark": "./src/remark.ts"
+    "./remark": "./src/remark.ts",
+    "./update-server": "./src/update-server.ts"
   },
   "scripts": {
     "test": "vitest run --passWithNoTests"

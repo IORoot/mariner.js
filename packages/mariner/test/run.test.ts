@@ -3,7 +3,8 @@ import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, vi } from "vitest";
 import { DOWN_COLOUR, type MarinerMap, type Renderer, type RendererEvents } from "@mariner/core";
-import { createUpdateServer, extendTheme, pico8, registerRenderer, run, TOKEN_HEADER } from "../src/index.ts";
+import { extendTheme, pico8, registerRenderer, run, TOKEN_HEADER } from "../src/index.ts";
+import { createUpdateServer } from "../src/update-server.ts";
 
 /** Draws nothing and remembers what it was told; `run` can't tell, and Node has no WebGL. */
 const drawn: { theme?: string; editable?: boolean; map?: MarinerMap; move?: (move: RendererEvents["move"]) => void }[] = [];

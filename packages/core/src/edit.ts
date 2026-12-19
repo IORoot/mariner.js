@@ -9,43 +9,17 @@ import type { MarinerMap } from "./map.ts";
 import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
-import { hundredths, type PropertyEdit, paintChanges, propertyChanges, unstyled, without } from "./properties.ts";
+import type { Change, Edit } from "./edit-types.ts";
+import { propertyChanges } from "./properties.ts";
+
+export type { Change, Edit };
+import { spaceStart, CAMERA, cameraText, hundredths, isCollapsed, isPlacing, LABEL_SETTINGS, linkAttributeChanges, type LinkValues, paintChanges, replace, setFlag, settingText, unstyled, without, writeLinkAttributes } from "./attributes.ts";
 import { type Camera, type ElementRef, type LinkShape, type NewLink, NODE_SIDES, type NodeMove, type NodeResize, type NodeScale, type NodeSide, type NodeTurn } from "./renderer.ts";
 import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
 import { getEntityType } from "./entities.ts";
 import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Offset } from "./syntax.ts";
 import { clearShift, type Item, itemsOf, resized, settle, shifted, subtree, turnedBy } from "./world.ts";
-
-export type Edit =
-  | ({ readonly type: "move" } & NodeMove)
-  | ({ readonly type: "resize" } & NodeResize)
-  | ({ readonly type: "scale" } & NodeScale)
-  | ({ readonly type: "rotate" } & NodeTurn)
-  /** A new node of an entity type, inside `parent`. `at` is in the Map's coordinates, like a node's position. */
-  | { readonly type: "add"; readonly entity: string; readonly parent?: string; readonly at?: Offset }
-  | ({ readonly type: "link"; readonly operator: LinkOperator } & NewLink)
-  | ({ readonly type: "reshape" } & LinkShape)
-  /** A line's type, label and colour; an empty label or colour takes it away. */
-  | { readonly type: "restyle"; readonly id: string; readonly operator?: LinkOperator; readonly label?: string; readonly color?: string; readonly traffic?: Traffic | ""; readonly trafficColor?: string; readonly trafficOpacity?: number | "" }
-  /** The colours of several nodes at once: each takes those its type has a role for. Without `colors`, all of theirs go. */
-  | { readonly type: "paint"; readonly ids: readonly string[]; readonly colors?: Readonly<Record<string, string>>; readonly opacity?: number }
-  /** A node goes with its contents and every link to any of them. */
-  | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
-  /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */
-  | { readonly type: "label-defaults"; readonly key?: SharedLookKey; readonly value: string }
-  /** Takes each label's own look away, so that all look alike. Links stay. */
-  | { readonly type: "clear-label-styles" }
-  /** Writes the view state: the camera into the header, `[collapsed]` onto just these nodes. */
-  | { readonly type: "save-view"; readonly camera: Camera; readonly collapsed: readonly string[] }
-  | PropertyEdit;
-
-/** Replaces `start` to `end` of the Source with `text`. */
-export interface Change {
-  readonly start: number;
-  readonly end: number;
-  readonly text: string;
-}
 
 /** Changes mustn't overlap. Insertions at one spot go in the order given. */
 const apply = (source: string, changes: readonly Change[]) => {
@@ -56,26 +30,6 @@ const apply = (source: string, changes: readonly Change[]) => {
     done = end;
   }
   return result + source.slice(done);
-};
-
-/** Takes out one attribute along with its comma. */
-const remove = ({ attributes }: NodeStatement, attribute: Attribute): Change => {
-  const index = attributes.indexOf(attribute);
-  const end = (attribute.value ?? attribute.key).end;
-  const previous = attributes[index - 1];
-  if (previous) return { start: (previous.value ?? previous.key).end, end, text: "" };
-  return { start: attribute.key.start, end: attributes[index + 1]!.key.start, text: "" };
-};
-
-/** Adds an attribute after the others, giving the node `[ ]` if it has none. */
-const append = ({ id, label, attributes, brackets }: NodeStatement, text: string): Change => {
-  if (!brackets) {
-    const { end } = label ?? id;
-    return { start: end, end, text: ` [${text}]` };
-  }
-  const last = attributes.at(-1)!;
-  const { end } = last.value ?? last.key;
-  return { start: end, end, text: `, ${text}` };
 };
 
 const lineStart = (source: string, at: number) => source.lastIndexOf("\n", at - 1) + 1;
@@ -133,23 +87,12 @@ const insert = (source: string, { nodes }: Document, parent: string | undefined,
 };
 
 /** The parts of a link statement, as `writeLink` puts them together. */
-interface Written {
+interface Written extends LinkValues {
   readonly from: string;
   readonly operator: LinkOperator;
   readonly to: string | Point;
   /** As the Source has it, quotes and all. */
   readonly label?: string;
-  /** Label attributes, by attribute name. */
-  readonly look?: Readonly<Record<string, string>>;
-  readonly color?: string;
-  readonly traffic?: Traffic | undefined;
-  readonly trafficColor?: string | undefined;
-  readonly trafficOpacity?: string | undefined;
-  readonly fromSide?: NodeSide | undefined;
-  readonly toSide?: NodeSide | undefined;
-  readonly fromAt?: number | undefined;
-  readonly toAt?: number | undefined;
-  readonly via?: readonly Point[] | undefined;
 }
 
 const writtenIn = (source: string, { from, operator, to, point, label, look, color, traffic, trafficColor, trafficOpacity, fromSide, toSide, fromAt, toAt, via }: LinkStatement): Written => ({
@@ -169,29 +112,40 @@ const writtenIn = (source: string, { from, operator, to, point, label, look, col
   via,
 });
 
-const writeLink = ({ from, operator, to, label, look, color, traffic, trafficColor, trafficOpacity, fromSide, toSide, fromAt, toAt, via }: Written): string => {
-  const spot = ({ x, y }: Point) => `${x},${y}`;
-  const side = (name: NodeSide, at: number | undefined) => (at === undefined ? name : `${name} ${at}`);
-  const attributes = [
-    color && `color: ${color}`,
-    ...Object.entries(look ?? {}).map(([key, value]) => `${key}: ${value}`),
-    traffic && `traffic: ${traffic}`,
-    trafficColor && `traffic-color: ${trafficColor}`,
-    trafficOpacity && `traffic-opacity: ${trafficOpacity}`,
-    fromSide && `from: ${side(fromSide, fromAt)}`,
-    toSide && typeof to === "string" && `to: ${side(toSide, toAt)}`,
-    via?.length && `via: ${via.map(spot).join(" ")}`,
-  ].filter(Boolean);
-  const target = typeof to === "string" ? to : spot(to);
-  return `${from} ${operator} ${target}${label ? ` : ${label}` : ""}${attributes.length ? ` [${attributes.join(", ")}]` : ""}`;
+const writeLink = ({ from, operator, to, label, ...values }: Written): string => {
+  const attributes = writeLinkAttributes(values, typeof to !== "string");
+  const target = typeof to === "string" ? to : `${to.x},${to.y}`;
+  return `${from} ${operator} ${target}${label ? ` : ${label}` : ""}${attributes ? ` [${attributes}]` : ""}`;
 };
 
-/** Replaces the statement of the Map's link `id` with what `change` makes of it. */
+/** What a link statement says of itself, to compare with what an Edit makes of it. */
+const targetText = (to: string | Point) => (typeof to === "string" ? to : `${to.x},${to.y}`);
+
+/** The changes that take a link statement from `was` to `next`, each touching only its own part. */
+const linkChanges = (source: string, statement: LinkStatement, was: Written, next: Written): Change[] => {
+  const changes: Change[] = [];
+  if (next.from !== was.from) changes.push(replace(statement.from, next.from));
+  if (next.operator !== was.operator) changes.push(replace(statement.operator, next.operator));
+  const target = statement.to ?? statement.pointAt!;
+  if (targetText(next.to) !== targetText(was.to)) changes.push(replace(target, targetText(next.to)));
+  if (next.label !== was.label) {
+    const { label } = statement;
+    if (label && next.label) changes.push(replace(label, next.label));
+    else if (next.label) changes.push({ start: target.end, end: target.end, text: ` : ${next.label}` });
+    else if (label) {
+      const colon = source.lastIndexOf(":", label.start);
+      changes.push({ start: spaceStart(source, colon), end: label.end, text: "" });
+    }
+  }
+  return [...changes, ...linkAttributeChanges(source, statement, was, typeof was.to !== "string", next, typeof next.to !== "string")];
+};
+
+/** Changes the Map's link `id` to what `change` makes of it, leaving the rest of its line as typed. */
 const rewriteLink = (source: string, map: MarinerMap, id: string, change: (was: Written) => Written): string => {
   const statement = documentOf(source).links[map.links.findIndex((link) => link.id === id)];
   if (!statement) return source;
-  const next = writeLink(change(writtenIn(source, statement)));
-  return apply(source, [{ start: statement.from.start, end: statement.end, text: next }]);
+  const was = writtenIn(source, statement);
+  return apply(source, linkChanges(source, statement, was, change(was)));
 };
 
 /** A line placed by hand is in the diagram's coordinates, so everything has to stay put around it. */
@@ -317,8 +271,6 @@ const rehome = (source: string, id: string, parent: string | undefined): string 
   return apply(source, [cut(source, from, to), ...insert(source, document, parent, lines)]);
 };
 
-const PLACING = ["at", "nudge", "gap", "right-of", "left-of", "above", "below"];
-
 /** The node's attributes with its place, size, turn and other platforms written as `values` says. */
 const restate = (source: string, node: NodeStatement, values: Readonly<Record<string, string | undefined>>): Change[] => {
   const left = new Map(Object.entries(values).filter(([, value]) => value !== undefined));
@@ -328,7 +280,7 @@ const restate = (source: string, node: NodeStatement, values: Readonly<Record<st
     return value === undefined ? [] : [`${name}: ${value}`];
   };
   const kept = node.attributes.flatMap(({ key, value }) => {
-    if (PLACING.includes(key.text)) return take("at");
+    if (isPlacing(key.text)) return take("at");
     if (Object.hasOwn(values, key.text)) return take(key.text);
     return [source.slice(key.start, (value ?? key).end)];
   });
@@ -545,30 +497,25 @@ const deleteLink = (source: string, { links }: Document, map: MarinerMap, id: st
   return statement ? [cut(source, statement.from.start, statement.from.start)] : [];
 };
 
-/** The isometric elevation, written when only the roll has changed. */
-const DEFAULT_PITCH = 35.3;
-
-const rounded = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
-
-const saveCamera = (source: string, { header }: Document, { panX, panY, zoom, yaw, pitch, roll }: Camera): Change => {
-  const tipped = pitch === undefined && roll === undefined ? [] : [rounded(pitch ?? DEFAULT_PITCH, 1), rounded(roll ?? 0, 1)];
-  const value = [rounded(panX, 2), rounded(panY, 2), rounded(zoom, 3), rounded(yaw, 1), ...tipped].join(",");
+const saveCamera = (source: string, { header }: Document, camera: Camera): Change => {
+  const value = cameraText(camera);
   if (header?.camera) return { start: header.camera.start, end: header.camera.end, text: value };
   if (header) {
     const { end } = header;
     const empty = source[end - 1] === "{";
-    return { start: end, end, text: empty ? ` camera: ${value} ` : `, camera: ${value}` };
+    const entry = settingText(CAMERA, value);
+    return { start: end, end, text: empty ? ` ${entry} ` : `, ${entry}` };
   }
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  return { start: 0, end: 0, text: `%%{ camera: ${value} }%%${newline}` };
+  return { start: 0, end: 0, text: `%%{ ${settingText(CAMERA, value)} }%%${newline}` };
 };
 
 /** Changes only what is asked, so that the rest of the header stays as typed. */
 const labelDefaults = (source: string, { header }: Document, { key, value }: Edit & { type: "label-defaults" }): Change[] => {
   const problem = key && value && lookProblem(key, value);
   if (problem) throw new EditError(problem);
-  const names: readonly string[] = key ? [LOOK_ATTRIBUTES[key]] : Object.values(LOOK_ATTRIBUTES);
-  const added = key && value ? `${names[0]}: ${value}` : "";
+  const names: readonly string[] = key ? [LOOK_ATTRIBUTES[key]] : LABEL_SETTINGS;
+  const added = key && value ? settingText(names[0]!, value) : "";
   if (!header) return added ? [{ start: 0, end: 0, text: `%%{ ${added} }%%${source.includes("\r\n") ? "\r\n" : "\n"}` }] : [];
   const { entries, end, span } = header;
   if (added) {
@@ -600,12 +547,8 @@ const clearLabelStyles = (source: string, map: MarinerMap, { nodes }: Document):
 const saveView = (source: string, document: Document, { camera, collapsed }: Edit & { type: "save-view" }): Change[] => {
   const changes = [saveCamera(source, document, camera)];
   for (const node of document.nodes) {
-    const flag = node.attributes.find(({ key }) => key.text === "collapsed");
-    if (collapsed.includes(node.id.text) === Boolean(flag)) continue;
-    if (!flag) changes.push(append(node, "collapsed"));
-    else if (node.attributes.length > 1) changes.push(remove(node, flag));
-    // The last attribute takes its brackets with it.
-    else changes.push({ start: (node.label ?? node.id).end, end: node.brackets!.end, text: "" });
+    if (collapsed.includes(node.id.text) === isCollapsed(node)) continue;
+    changes.push(...setFlag(source, node, "collapsed", !isCollapsed(node)));
   }
   return changes;
 };

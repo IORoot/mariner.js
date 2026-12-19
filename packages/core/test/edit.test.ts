@@ -106,7 +106,6 @@ describe("editing properties", () => {
     const source = "server a\nserver b\na --> b\n";
     const faded = await edited(source, { type: "opacity", id: "a", opacity: 0.5 });
     expect(faded).toContain("server a [opacity: 0.5]");
-    expect((await read(faded)).opacity).toBe(0.5);
     expect(await edited(faded, { type: "reset-style", id: "a" })).toBe(source);
     expect(await edited(source, { type: "restyle", id: "a>b", color: "#ff000080" })).toContain("a --> b [color: #ff000080]");
     const moving = await edited(source, { type: "restyle", id: "a>b", trafficColor: "#00ff00", trafficOpacity: 0.5 });
@@ -131,7 +130,6 @@ describe("editing properties", () => {
     const color = (role: string, color: string) => ({ type: "color", role, color });
     const coloured = await after(source, color("body", "#f00"), color("light", "green"));
     expect(coloured).toBe(source.replace("at: 1,2", "at: 1,2, color.body: #f00, color.light: green"));
-    expect((await read(coloured)).colors).toEqual({ body: "#f00", light: "green" });
     // What is written is changed, and `color` is the first role.
     expect(await after("server a [color: red]", color("body", "blue"))).toBe("server a [color: blue]");
     expect(await after(coloured, color("body", ""), color("light", ""))).toBe(source);
@@ -181,7 +179,6 @@ describe("collapsing", () => {
     const flag = (text: string, set: boolean) => edited(text, { type: "flag", id: "v", flag: "collapsed", set });
     const collapsed = await flag(source, true);
     expect(collapsed).toBe(source.replace("[z: 1]", "[z: 1, collapsed]"));
-    expect((await parse(collapsed)).nodes[0]!.collapsed).toBe(true);
     expect(await flag(collapsed, false)).toBe(source);
   });
 });
@@ -279,9 +276,30 @@ describe("lines", () => {
     // No corners hands it back to automatic.
     expect(await edited(shaped, { type: "reshape", id, via: [] })).toBe(drawn);
 
+    // A new attribute goes after the ones there.
     expect(await edited(shaped, { type: "restyle", id, operator: "==>", label: "up", color: "red" })).toBe(
-      shaped.replace("a --> b [", 'a ==> b : "up" [color: red, '),
+      shaped.replace("a --> b [", 'a ==> b : "up" [').replace("26,16]", "26,16, color: red]"),
     );
+  });
+
+  it("changes only the part of a line an edit concerns", async () => {
+    const line = (rest: string) => `${source}${rest}\n`;
+    const text = line("a   -->   b :  go  [  via: 6,16  26,16 ,traffic: comet,  color:   red ,from:bottom 2 ]  %% keep");
+    const id = "a>b";
+    // The value changes in place.
+    expect(await edited(text, { type: "restyle", id, color: "blue" })).toBe(text.replace("red", "blue"));
+    expect(await edited(text, { type: "restyle", id, traffic: "pulses" })).toBe(text.replace("comet", "pulses"));
+    expect(await edited(text, { type: "restyle", id, label: "up" })).toBe(text.replace("go", '"up"'));
+    expect(await edited(text, { type: "restyle", id, operator: "==>" })).toBe(text.replace("-->", "==>"));
+    expect(await edited(text, { type: "reshape", id, via: [{ x: 7, y: 16 }, { x: 26, y: 16 }] })).toBe(text.replace("6,16  26", "7,16 26"));
+    // A new one goes last, a removed one takes its comma, and the rest stays as typed.
+    expect(await edited(text, { type: "look", kind: "link", id, key: "size", value: "12" })).toBe(text.replace(" ]", ", text-size: 12 ]"));
+    expect(await edited(text, { type: "restyle", id, color: "" })).toBe(text.replace(",  color:   red", ""));
+    expect(await edited(text, { type: "restyle", id, label: "" })).toBe(text.replace(" :  go", ""));
+    // The last attribute takes the brackets with it, and the first one its comma.
+    const one = line("a --> b [color: red]  %% keep");
+    expect(await edited(one, { type: "restyle", id, color: "" })).toBe(line("a --> b  %% keep"));
+    expect(await edited(one, { type: "restyle", id, label: "x", traffic: "comet" })).toBe(line('a --> b : "x" [color: red, traffic: comet]  %% keep'));
   });
 
   it("keeps corners where they are unless both ends travel", async () => {

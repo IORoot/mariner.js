@@ -83,8 +83,14 @@ export interface LinkStatement {
   /** The node at the far end; absent for a loose end, which `point` places. */
   readonly to?: Token;
   readonly point?: Offset;
+  /** Where the `x,y` of a loose end is written. */
+  readonly pointAt?: Token;
   /** As for `NodeStatement.label`; the quotes are optional on links. */
   readonly label?: Token;
+  /** Everything between the `[ ]`, as written. */
+  readonly attributes: readonly Attribute[];
+  /** The span of the `[ ]` themselves, when there are any. */
+  readonly brackets?: Token;
   /** Label attributes as written, by attribute name. */
   readonly look?: Readonly<Record<string, Token>>;
   readonly color?: Token;

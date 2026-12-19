@@ -1,0 +1,137 @@
+# mariner.js
+
+Isometric diagrams of infrastructure, written as text and drawn in a choice of looks.
+
+## Language
+
+### From text to picture
+
+**Source**:
+The text of one diagram. It is the only record of the diagram: whatever is changed on screen is written back into it.
+_Avoid_: code, DSL, markup
+
+**Map**:
+The **Source** read and laid out: every **Node** and **Link** with its position and size. It is the same whichever **Renderer** draws it.
+_Avoid_: model, graph, scene
+
+**Renderer**:
+One way of drawing a **Map**, with its own colours, **Skins** and **Traffic**. Choosing a different look means choosing a different Renderer.
+_Avoid_: style, theme, view type
+
+**Unit**:
+The measure of every position and size in a **Map**, always a whole number.
+_Avoid_: voxel, pixel, grid square
+
+### What is in a diagram
+
+**Node**:
+Anything a diagram names with an id: an **Object** or a **Platform**.
+_Avoid_: element, item, shape
+
+**Object**:
+A **Node** that stands on its own, such as a server or a database. No other Node stands on it.
+_Avoid_: entity, device, component
+
+**Platform**:
+A **Node** that others stand on, because its **Entity type** is one or because it holds other Nodes. A region, subnet or rack is a Platform.
+_Avoid_: container, zone, group, box
+
+**Home**:
+The **Platform** an **Object** belongs to most, when it stands on several. Its other Platforms share it.
+_Avoid_: parent, owner
+
+**Collapsed**:
+Said of a **Platform** shown closed, as a single block with a count of what it holds.
+_Avoid_: folded, minimised
+
+**Link**:
+A joining of one **Node** to another, or to a **Loose end**, with a direction or none.
+_Avoid_: line, connection, edge, cable
+
+**Loose end**:
+The end of a **Link** that is left at a spot on the ground, joined to nothing.
+_Avoid_: dangling link
+
+**Route**:
+The square-cornered path a **Link** takes. It is found automatically until someone shapes it by hand.
+_Avoid_: path, cable run
+
+**Traffic**:
+What moves along a **Link** to show which way it flows.
+_Avoid_: animation, pulses, moving parts
+
+**Label**:
+The words shown for a **Node** or **Link**. A Node without one shows its id.
+_Avoid_: name, caption, title
+
+**Icon**:
+A small picture placed on a face of a **Node**.
+_Avoid_: logo, decal
+
+### Kinds of thing
+
+**Entity type**:
+What a kind of **Node** is, such as `server`, whichever **Renderer** draws it: its size, **Icon slots** and **Colour roles**.
+_Avoid_: entity, node type, class
+
+**Skin**:
+How one **Renderer** draws one **Entity type**.
+_Avoid_: model, sprite
+
+**Pack**:
+A set of **Entity types** and **Skins** that is added together.
+_Avoid_: plugin, library, extension
+
+**Colour role**:
+A named part of an **Entity type** that takes a colour, such as its body or accent.
+_Avoid_: colour slot, material
+
+**Icon slot**:
+A named place on an **Entity type** where an **Icon** can go.
+
+**Theme**:
+The colours that belong to one **Renderer**. It is not something a user picks.
+_Avoid_: colour theme, skin
+
+**Colour theme**:
+A set of colours a person saves in the playground and applies to **Objects**.
+_Avoid_: theme, preset
+
+### What is written about a thing
+
+**Attribute**:
+One `key: value`, or bare flag, written in `[ ]` on a **Node** or **Link**.
+_Avoid_: property, option
+
+**Setting**:
+One `key: value` written in the **Header**, applying to the whole diagram.
+_Avoid_: header attribute, property
+
+**Header**:
+The `%%{ }%%` line at the top of a **Source**, holding its **Settings**.
+_Avoid_: directive, front matter
+
+**Look**:
+The **Attributes** or **Settings** that say how a **Label** is shown and where clicking it leads. A Label's own Look wins over the diagram's.
+_Avoid_: label style, style
+
+**Placement**:
+Where the **Source** puts a **Node**: at a spot, or beside another Node.
+_Avoid_: position, coordinates
+
+### Looking and changing
+
+**View state**:
+How a diagram is being looked at: the **Camera**, what is **Collapsed** and what is selected. It is not part of the **Source** until the view is saved.
+
+**Camera**:
+The pan, zoom and angle a diagram is seen from.
+_Avoid_: viewport, view
+
+**Edit**:
+A change asked for on screen and written into the **Source**, leaving the rest of the text as it was.
+_Avoid_: change, command, action
+
+**Re-layout**:
+Placing every **Node** afresh, forgetting where each one was last.
+_Avoid_: refresh, tidy

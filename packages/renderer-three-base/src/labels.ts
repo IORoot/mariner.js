@@ -10,7 +10,7 @@
  * sits beside the object's position.
  * Labels that would overlap fade out, node labels outlasting the others.
  */
-import { DOWN_COLOUR, type ElementRef, type LabelLook, type LabelPosition, type MapNode, type MarinerMap, STALE_COLOUR, type Theme } from "@mariner/core";
+import { BW_DOWN, BW_UP, DOWN_COLOUR, type ElementRef, type LabelLook, type LabelPosition, type MapNode, type MarinerMap, STALE_COLOUR, type Theme, UP } from "@mariner/core";
 import { type Camera, type Object3D, Vector3 } from "three";
 import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
@@ -136,13 +136,13 @@ export interface LabelPart {
 }
 
 /** In a Link's label its two percentages go by their direction, up before down. */
-const DIRECTIONS: Readonly<Record<string, string>> = { "bw-up": "up", "bw-down": "down" };
+const DIRECTIONS: Readonly<Record<string, string>> = { [BW_UP]: "up", [BW_DOWN]: "down" };
 const rank = (metric: string) => Object.keys(DIRECTIONS).indexOf(metric) >>> 0;
 
 /** Each live metric's latest value with its unit, such as `cpu 42 %`. `up` is the dot instead. */
 export const metricParts = (live: MapNode["live"]): LabelPart[] =>
   Object.entries(live ?? {})
-    .filter(([metric]) => metric !== "up")
+    .filter(([metric]) => metric !== UP)
     .sort(([a], [b]) => rank(a) - rank(b))
     .map(([metric, { value, unit, colour }]) => ({
       text: `${DIRECTIONS[metric] ?? metric} ${value}${unit === undefined ? "" : ` ${unit}`}`,
@@ -151,7 +151,7 @@ export const metricParts = (live: MapNode["live"]): LabelPart[] =>
 
 /** The dot an Object's `up` value draws: green when up, red when down, grey when stale, none without a boolean one. */
 export const statusDot = (live: MapNode["live"], stale = false): string | undefined => {
-  const up = live?.["up"]?.value;
+  const up = live?.[UP]?.value;
   if (typeof up !== "boolean") return undefined;
   return stale ? STALE_COLOUR : up ? UP_COLOUR : DOWN_COLOUR;
 };

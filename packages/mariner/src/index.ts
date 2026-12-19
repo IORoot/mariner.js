@@ -1,7 +1,6 @@
 /** The public bundle. Plain TypeScript and Promises. */
 import {
   type Band,
-  createLiveStore,
   createView,
   type Edit,
   type LiveBatch,
@@ -11,7 +10,6 @@ import {
   type MarinerMap,
   parse,
   registerEntities,
-  splitBatch,
   type Renderer,
   type RendererEvents,
   type Theme,
@@ -23,7 +21,7 @@ import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
 import { createIsoPixelRenderer, gameboy, pico8 } from "@mariner/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
-import { createMetricList } from "./metric-list.ts";
+import { createLiveView } from "./live-view.ts";
 import { createPropertiesPanel, type PropertiesPanel } from "./properties-panel.ts";
 
 export {
@@ -71,7 +69,8 @@ export { primitiveNames } from "@mariner/entities-basic";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
 export { connectUpdates } from "./update-stream.ts";
-export { createUpdateHandler, TOKEN_HEADER, type UpdateHandlerOptions } from "./update-api.ts";
+export { createUpdateHandler, type UpdateHandlerOptions } from "./update-api.ts";
+export { TOKEN_HEADER } from "@mariner/core/protocol";
 
 registerEntities(basicEntities);
 registerEntities(lowpolyModels);
@@ -215,16 +214,7 @@ export const render = async (
     const editable = options.editable ?? false;
     const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable });
     let shown = map;
-    /** The Map as last set, before live values are put on it. */
-    let unlived = map;
-    const live = createLiveStore({ staleAfter: options.staleAfter });
-    /** Puts the Map back on when the next value goes stale, so a silent poller still turns things grey. */
-    let staleTimer: ReturnType<typeof setTimeout> | undefined;
-    const scheduleStale = () => {
-      clearTimeout(staleTimer);
-      const due = live.nextStale();
-      if (due !== undefined) staleTimer = setTimeout(() => setMap(unlived), Math.max(0, due - Date.now()));
-    };
+    const live = createLiveView({ element, map, staleAfter: options.staleAfter, redraw: () => setMap(live.source) });
     const edits = new Set<(edit: Edit) => void>();
     const emit = (edit: Edit) => {
       for (const listener of edits) listener(edit);
@@ -233,30 +223,10 @@ export const render = async (
     let renaming: { readonly id: string; readonly to: string } | undefined;
     let ui: ReturnType<typeof createEditUi> | undefined;
     let panel: PropertiesPanel | undefined;
-    const known = (id: string) => [...unlived.nodes, ...unlived.links].some((item) => item.id === id);
-    const metricList = createMetricList(element, {
-      toggle: (id, metric, on) => {
-        live.setShown(id, metric, on);
-        setMap(unlived);
-      },
-      remove: (id, metric) => {
-        live.remove(id, metric);
-        setMap(unlived);
-      },
-      setThresholds: (id, metric, bands) => {
-        live.setThresholds(id, metric, bands);
-        setMap(unlived);
-      },
-    });
-    const showMetrics = () => {
-      const { selection } = view.getViewState();
-      const id = selection?.id;
-      metricList.show(id, id === undefined ? [] : live.metrics(id));
-    };
     const showPanel = () => {
       // The Map without live values: the panel reports the Source's colours, not the red of an Object that is down.
-      panel?.show(unlived, themeFor(shown, settings), view.getViewState().selection);
-      showMetrics();
+      panel?.show(live.source, themeFor(shown, settings), view.getViewState().selection);
+      live.showList(view.getViewState().selection);
     };
     if (editable) {
       view.on("move", (move) => emit({ type: "move", ...move }));
@@ -286,14 +256,13 @@ export const render = async (
     const setMap = (next: MarinerMap, nextSettings: RenderOptions = settings): void => {
       const source = next;
       // Live values outlive the Source: they are put back on whatever Map comes next.
-      next = live.applyTo(next);
+      next = live.withValues(next);
       // Both are looked up before anything changes, so a throw leaves the view as it was.
       themeFor(next, nextSettings);
       const wanted = rendererFor(next, nextSettings);
       const animationChanged = (nextSettings.animate ?? true) !== (settings.animate ?? true);
       const meterChanged = (nextSettings.meter ?? false) !== (settings.meter ?? false);
       settings = nextSettings;
-      unlived = source;
       // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
       if (wanted.name !== name || animationChanged || meterChanged) {
         view.setRenderer(make(wanted.create));
@@ -306,7 +275,7 @@ export const render = async (
       const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;
       if (moved !== undefined && moved !== selection!.id) view.setSelection({ kind: "link", id: moved });
       shown = next;
-      scheduleStale();
+      live.drew(source);
       const has = (id: string) => next.nodes.some((node) => node.id === id);
       if (renaming && has(renaming.to) && !has(renaming.id)) {
         view.setSelection({ kind: "node", id: renaming.to });
@@ -332,33 +301,16 @@ export const render = async (
         showPanel();
       },
       dispose() {
-        clearTimeout(staleTimer);
+        live.dispose();
         ui?.dispose();
         panel?.dispose();
-        metricList.dispose();
         view.dispose();
       },
       setMap,
-      update(batch) {
-        const { known: applied, reply } = splitBatch(new Set([...unlived.nodes, ...unlived.links].map((item) => item.id)), batch);
-        live.apply(applied);
-        setMap(unlived);
-        return reply;
-      },
-      setThresholds(id, metric, bands) {
-        live.setThresholds(id, metric, bands);
-        setMap(unlived);
-      },
-      setMetricShown(id, metric, on) {
-        live.setShown(id, metric, on);
-        setMap(unlived);
-      },
-      removeMetric(id, metric) {
-        if (!known(id)) return { rejected: [{ id, reason: "unknown id" as const }] };
-        live.remove(id, metric);
-        setMap(unlived);
-        return { rejected: [] };
-      },
+      update: live.update,
+      setThresholds: live.setThresholds,
+      setMetricShown: live.setShown,
+      removeMetric: live.remove,
     };
   } catch (error) {
     try {

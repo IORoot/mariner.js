@@ -5,6 +5,7 @@
 import type { LiveValue, MapBandwidth, MarinerMap } from "./map.ts";
 import { LiveBatchSchema } from "./schema.ts";
 import { Schema } from "effect";
+import { BW_DOWN, BW_UP, DEFAULT_POLL_INTERVAL, UP } from "./protocol.ts";
 
 /** A metric as an update sends it: with its unit, or as the plain value. */
 export type LiveInput = LiveValue | LiveValue["value"];
@@ -49,14 +50,8 @@ export const bandFor = (bands: readonly Band[], value: number): string | undefin
 /** What a value's text, or a Link's line, turns to once it is too old to trust. */
 export const STALE_COLOUR = "#868e96";
 
-/** The metric that drives an Object's dot. It is always drawn, so it can't be hidden. */
-const DOT = "up";
-
-/** The metrics that give a Link its bandwidth: the percentage in use each way. */
-const BANDWIDTH = ["bw-up", "bw-down"];
-
-/** How often the poller sends values, by default; the stale timeout is twice this. */
-export const DEFAULT_POLL_INTERVAL = 30_000;
+/** The metrics that give a Link its bandwidth. */
+const BANDWIDTH: readonly string[] = [BW_UP, BW_DOWN];
 
 /** How long a value may be old before it is stale, by default. */
 export const DEFAULT_STALE_AFTER = 2 * DEFAULT_POLL_INTERVAL;
@@ -115,7 +110,7 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
   const isStale = ({ at }: Held) => now() - at > staleAfter;
   /** Which metrics are shown, by id. A metric not in here is hidden, which is how a new one starts. */
   const shown = new Map<string, Set<string>>();
-  const isShown = (id: string, metric: string) => metric === DOT || (shown.get(id)?.has(metric) ?? false);
+  const isShown = (id: string, metric: string) => metric === UP || (shown.get(id)?.has(metric) ?? false);
   /** Per-metric colour bands, by id, for the metrics that have their own. */
   const thresholds = new Map<string, Map<string, readonly Band[]>>();
   const isPercent = ({ unit, value }: LiveValue) => unit === "%" && typeof value === "number";
@@ -175,8 +170,8 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
           const live = liveOf(node.id);
           if (live === undefined) return node;
           // Stale means the state is unknown, so an Object that was down is not drawn red until it says so again.
-          const stale = live[DOT]?.stale === true;
-          const down = live[DOT]?.value === false && !stale;
+          const stale = live[UP]?.stale === true;
+          const down = live[UP]?.value === false && !stale;
           // Derived from the Source's own colours each time, so an Object that comes back up gets them again.
           const colors = down ? { ...node.colors, body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR } : node.colors;
           return { ...node, live, ...(colors && { colors }), ...(stale && { stale: true }) };
@@ -214,7 +209,7 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
       thresholds.set(id, byMetric);
     },
     setShown(id, metric, on) {
-      if (!values.get(id)?.has(metric) || metric === DOT) return;
+      if (!values.get(id)?.has(metric) || metric === UP) return;
       const set = shown.get(id) ?? new Set<string>();
       if (on) set.add(metric);
       else set.delete(metric);

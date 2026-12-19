@@ -1,8 +1,6 @@
 /** The HTTP layer over a view's update: it checks the shared token, then hands the batch on. */
 import { isLiveBatch, type LiveBatch, type LiveReply } from "@mariner/core";
-
-/** The request header that carries the shared token. */
-export const TOKEN_HEADER = "x-mariner-token";
+import { TOKEN_HEADER } from "@mariner/core/protocol";
 
 /** The most a batch's body may be, in bytes. */
 export const MAX_BODY_BYTES = 1024 * 1024;

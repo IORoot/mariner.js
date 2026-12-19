@@ -2,11 +2,9 @@
  * The poller: scrapes each target's exporter, turns the counters into values, and posts one batch
  * per cycle to Mariner's update endpoint. It is the only thing that knows about machines.
  */
-import { DEFAULT_POLL_INTERVAL, type LiveBatch, type LiveReply, type LiveValue } from "@mariner/core";
+import type { LiveBatch, LiveReply, LiveValue } from "@mariner/core";
+import { BW_DOWN, BW_UP, DEFAULT_POLL_INTERVAL, TOKEN_HEADER, UP } from "@mariner/core/protocol";
 import { isMap, isSeq, parseDocument, type Node, type YAMLMap, type YAMLSeq } from "yaml";
-
-/** The header that carries the shared token; it must match the one Mariner's update server reads. */
-const TOKEN_HEADER = "x-mariner-token";
 
 /** The calculations built in, each from the metrics `node_exporter` or `windows_exporter` has for it. */
 const CALCULATIONS = ["cpu", "ram", "disk", "bandwidth"] as const;
@@ -57,7 +55,7 @@ const DEFAULT_TIMEOUT_S = 10;
 const HOST_METRICS: readonly MetricMapping[] = [{ calculate: "cpu" }, { calculate: "ram" }, { calculate: "disk" }];
 const LINK_METRICS: readonly MetricMapping[] = [{ calculate: "bandwidth" }];
 /** The names a mapping can't take: they drive the dot and a Link's line. */
-const RESERVED: readonly string[] = ["up", "bw-up", "bw-down"];
+const RESERVED: readonly string[] = [UP, BW_UP, BW_DOWN];
 
 /** A config that cannot be used. Its message starts with the line at fault. */
 export class ConfigError extends Error {}
@@ -114,7 +112,7 @@ export const parseConfig = (text: string): PollerConfig => {
       if (name !== undefined && RESERVED.includes(name)) wrong(`"${name}" is sent by the poller itself`);
       if (mount !== undefined && calculate !== "disk") wrong("mount is only for disk");
       if (calculate === "bandwidth" && fields!.interface === undefined) wrong("bandwidth needs the target's interface");
-      if (calculate === "bandwidth" && name !== undefined) wrong("bandwidth is always bw-up and bw-down");
+      if (calculate === "bandwidth" && name !== undefined) wrong(`bandwidth is always ${BW_UP} and ${BW_DOWN}`);
       if (calculate !== "bandwidth" && fields!.interface !== undefined) wrong("a Link target sends only bandwidth");
       seconds(item, mapping as Record<string, unknown>, "interval");
       const key = `${name ?? calculate}${mount ?? ""}`;
@@ -227,7 +225,7 @@ const bandwidthPercents = (before: InterfaceReading, after: InterfaceReading, sp
   const transmitted = after.transmitted - before.transmitted;
   if (seconds <= 0 || received < 0 || transmitted < 0) return undefined;
   const capacity = seconds * speed;
-  return { "bw-down": percent(received, capacity), "bw-up": percent(transmitted, capacity) };
+  return { [BW_DOWN]: percent(received, capacity), [BW_UP]: percent(transmitted, capacity) };
 };
 
 export interface PollerOptions {
@@ -351,13 +349,13 @@ export const createPoller = ({ config: initial, fetch, now = () => Date.now() }:
     if (exposition === undefined) {
       state.cpu.clear();
       state.interfaces.clear();
-      return { up: { value: false } };
+      return { [UP]: { value: false } };
     }
     const samples = samplesOf(exposition);
     const readings = mappings.flatMap((mapping) => read(target, mapping, samples, problems));
     // A value that isn't a number would become `null` in JSON and get the whole batch refused.
     const sent = readings.filter(([, { value }]) => typeof value !== "number" || Number.isFinite(value));
-    return { up: { value: true }, ...Object.fromEntries(sent) };
+    return { [UP]: { value: true }, ...Object.fromEntries(sent) };
   };
 
   /** Posts the batch, and puts on `problems` what Mariner did not take. */

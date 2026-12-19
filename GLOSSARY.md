@@ -119,6 +119,20 @@ _Avoid_: label style, style
 Where the **Source** puts a **Node**: at a spot, or beside another Node.
 _Avoid_: position, coordinates
 
+### Live data
+
+**Metric**:
+A named live value on a **Node** or **Link**, such as `cpu`. Only its latest value is kept, and it is never written into the **Source**.
+_Avoid_: reading, stat, measurement
+
+**Stale**:
+Said of a **Metric** whose value is older than the stale timeout: what it says can no longer be trusted.
+_Avoid_: expired, old, offline
+
+**Poller**:
+The service that fetches machine metrics and sends them to Mariner as **Metrics**. Mariner itself fetches nothing.
+_Avoid_: agent, collector, scraper
+
 ### Looking and changing
 
 **View state**:

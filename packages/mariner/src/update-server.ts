@@ -5,7 +5,8 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { type LiveReply, type MarinerMap, splitBatch } from "@mariner/core";
-import { authorised, createUpdateHandler, readBody, TOKEN_HEADER, type UpdateHandlerOptions } from "./update-api.ts";
+import { TOKEN_HEADER } from "@mariner/core/protocol";
+import { authorised, createUpdateHandler, readBody, type UpdateHandlerOptions } from "./update-api.ts";
 
 const UPDATE_PATH = "/update";
 const EVENTS_PATH = "/events";

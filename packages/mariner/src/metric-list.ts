@@ -4,7 +4,7 @@
  * it and, for a percentage, where each of its colour bands starts. Shown only
  * while something with metrics is selected.
  */
-import type { Band, LiveMetric } from "@mariner/core";
+import { type Band, type LiveMetric, UP } from "@mariner/core";
 
 export interface MetricList {
   /** Lists `metrics` for the Object or Link `id`, or hides the list when there is none. */
@@ -54,7 +54,7 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
     const arrived = create("small", "opacity:0.7");
     let check: HTMLInputElement | undefined;
     // `up` is always drawn, as the dot, so there is nothing to toggle.
-    if (name === "up") row.append(title.trimStart(), arrived);
+    if (name === UP) row.append(title.trimStart(), arrived);
     else {
       check = create("input");
       check.type = "checkbox";
@@ -63,7 +63,7 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
       row.append(label, arrived, button("×", `Remove ${name}`, () => changes.remove(id, name)));
     }
     const inputs: HTMLInputElement[] = [];
-    if (name !== "up" && metric.bands) {
+    if (name !== UP && metric.bands) {
       const limits = create("div", "margin-left:20px");
       // The first band is where the values start, so it has no limit to move.
       metric.bands.slice(1).forEach((band, index) => {

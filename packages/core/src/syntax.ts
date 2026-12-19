@@ -1,4 +1,5 @@
 /** What the parser produces: the Source's statements, before layout. */
+import type { Traffic } from "./renderer.ts";
 import type { Camera, NodeSide } from "./renderer.ts";
 
 export interface Document {
@@ -80,6 +81,7 @@ export interface LinkStatement {
   /** As for `NodeStatement.label`; the quotes are optional on links. */
   readonly label?: Token;
   readonly color?: Token;
+  readonly traffic?: Traffic;
   readonly fromSide?: NodeSide;
   readonly toSide?: NodeSide;
   /** Units along that side from its minimum corner; the middle if absent. */

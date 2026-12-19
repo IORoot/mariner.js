@@ -3,7 +3,7 @@
  * state, or the selected line's type, label and colour. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
-import { type Edit, type ElementRef, getEntityType, type InfraMap, type LinkOperator, type MapLink, type MapNode, type Theme } from "@infrastructuremap/core";
+import { type Edit, type ElementRef, getEntityType, type InfraMap, type LinkOperator, type MapLink, type MapNode, type Theme, TRAFFIC, type Traffic } from "@infrastructuremap/core";
 
 /** Faces that take an icon whether or not the entity type has slots. */
 const FACES = ["top", "front", "left", "right"];
@@ -107,9 +107,14 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       }
       const colour = create("div");
       colour.append(field("Colour", input("color", link.color ?? "", (value) => set(value.trim()), "theme default")), swatches);
+      const moving = create("select", `${control};width:100%`, { name: "traffic" });
+      moving.append(create("option", "", { value: "", textContent: "the style's own" }), ...TRAFFIC.map((value) => create("option", "", { value, textContent: value })));
+      moving.value = link.traffic ?? "";
+      moving.addEventListener("change", () => void attempt({ type: "restyle", id, traffic: moving.value as Traffic | "" }));
       const rows: HTMLElement[] = [
         create("strong", "", { textContent: "line" }),
         field("Type", type),
+        field("Traffic", moving),
         field("Label", input("label", link.label ?? "", (label) => void attempt({ type: "restyle", id, label }))),
         colour,
       ];

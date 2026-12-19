@@ -19,13 +19,17 @@ export const loadBalancer: Model = (kit, { body, accent, light }, theme) => {
   for (const z of [1.6, 5.4, 9.2]) {
     kit.tube(paint.stone, [[4, 1.1, 5.4], [6, 1.1, 5.4], [7.5, 1.1, z], [10.8, 1.1, z]], 0.3);
     for (const x of [8.2, 10.4]) kit.cylinder(paint.deep(accent!), [x, 1.1, z], 0.45, 0.3, { axis: "x", sides: 12 });
-    kit.sphere(paint.deep(light!), [9.3, 1.55, z], 0.25, { surface: "glow" });
   }
+  kit.animate("slide", [0, 0, 0], (flow) => {
+    for (const z of [1.6, 5.4, 9.2]) flow.sphere(paint.deep(light!), [8.7, 1.55, z], 0.32, { surface: "glow" });
+  }, { by: [1.4, 0, 0], period: 1.5 });
   // The wheel that shares it out.
   kit.cylinder(paint.stone, [6, 1.1, 5.4], 0.9, 1);
-  kit.torus(DARK, [6, 2.4, 5.4], 0.75, 0.12);
   kit.tube(DARK, [[6, 1.6, 5.4], [6, 2.4, 5.4]], 0.12);
-  for (const [dx, dz] of [[0.75, 0], [0, 0.75]] as const) kit.tube(DARK, [[6 - dx, 2.4, 5.4 - dz], [6 + dx, 2.4, 5.4 + dz]], 0.07);
+  kit.animate("spin", [6, 2.4, 5.4], (wheel) => {
+    wheel.torus(DARK, [6, 2.4, 5.4], 0.75, 0.12);
+    for (const [dx, dz] of [[0.75, 0], [0, 0.75]] as const) wheel.tube(DARK, [[6 - dx, 2.4, 5.4 - dz], [6 + dx, 2.4, 5.4 + dz]], 0.07);
+  }, { period: 4 });
 };
 
 /** A fortress wall: battlements, a barred gate and a watch fire at each end. */
@@ -38,7 +42,8 @@ export const firewall: Model = (kit, { body, accent, light }, theme) => {
   bricks(kit, back(0.7), 1.8, 0.9, 9.2, 6.4, 0.6);
   kit.box(paint.stone, [1.8, 6.4, 0.45], [9.2, 6.8, 2.55]);
   for (let x = 2.2; x < 9; x += 1.4) kit.box(stone, [x, 6.8, 0.55], [x + 0.8, 7.7, 2.45]);
-  for (const x of [0.1, 8.7]) {
+  const towers = [0.1, 8.7] as const;
+  for (const x of towers) {
     kit.box(stone, [x, 0.9, 0.3], [x + 2.2, 7.6, 2.7]);
     for (const [face, from, to] of walls([x, 0.9, 0.3], [x + 2.2, 7.6, 2.7])) bricks(kit, face, from, 0.9, to, 7.6, 0.4);
     kit.box(paint.stone, [x - 0.05, 7.6, 0.15], [x + 2.25, 8, 2.85]);
@@ -48,11 +53,13 @@ export const firewall: Model = (kit, { body, accent, light }, theme) => {
     window(kit, front(2.7), x + 1.1, 4.4, 0.5, 1.6, true);
     // The fire.
     kit.cylinder(DARK, [x + 1.1, 8.25, 1.5], 0.35, 0.5, { top: 0.6 });
-    kit.animate("bob", [x + 1.1, 9, 1.5], (flame) => {
-      flame.lathe(paint.deep(light!), [x + 1.1, 8.4, 1.5], [[0, 0], [0.55, 0.45], [0.3, 1.2], [0.4, 1.5], [0, 2.1]], { sides: 9, surface: "glow" });
-      flame.line([[x + 0.9, 8.8, 2.05], [x + 1.2, 9.3, 2], [x + 1.05, 9.8, 1.9]]);
-    });
   }
+  kit.animate("bob", [5.5, 9, 1.5], (flames) => {
+    for (const x of towers) {
+      flames.lathe(paint.deep(light!), [x + 1.1, 8.4, 1.5], [[0, 0], [0.55, 0.45], [0.3, 1.2], [0.4, 1.5], [0, 2.1]], { sides: 9, surface: "glow" });
+      flames.line([[x + 0.9, 8.8, 2.05], [x + 1.2, 9.3, 2], [x + 1.05, 9.8, 1.9]]);
+    }
+  }, { period: 1.5 });
   // The gate and its portcullis.
   const face = front(2.3);
   panel(kit, DARK, face, 4.3, 0.9, 6.7, 3.8, 0.15);
@@ -81,8 +88,12 @@ export const router: Model = (kit, { body, accent, light }, theme) => {
   for (let i = 0; i < 5; i++) {
     const x = 2 + i * 1.5;
     kit.torus(DARK, [x, 2.5, 5.38], 0.45, 0.1, { axis: "z" });
-    kit.sphere(paint.deep(light!), [x, 2.5, 5.3], 0.34, { surface: "glow" });
     frame(kit, front(5.3), x - 0.4, 1.3, x + 0.4, 1.7);
+  }
+  for (const odd of [0, 1]) {
+    kit.animate("blink", [5, 2.5, 5.3], (lamps) => {
+      for (let i = odd; i < 5; i += 2) lamps.sphere(paint.deep(light!), [2 + i * 1.5, 2.5, 5.35], 0.36, { surface: "glow" });
+    }, { period: odd ? 2.6 : 1.7 });
   }
   window(kit, right(9.3), 3, 1.7, 1.2, 1.1);
   for (const x of [1.7, 8.3]) {
@@ -92,7 +103,7 @@ export const router: Model = (kit, { body, accent, light }, theme) => {
       const w = (k: number) => 0.5 - ((k - 4) / 5.2) * 0.375;
       kit.line([[x - w(y), y, 1.75], [x + w(y + 0.85), y + 0.85, 1.75], [x - w(y + 0.85), y + 0.85, 1.75], [x + w(y), y, 1.75]]);
     }
-    kit.sphere(paint.deep(light!), [x, 9.5, 1.7], 0.38, { surface: "glow" });
+    kit.animate("throb", [x, 9.5, 1.7], (tip) => tip.sphere(paint.deep(light!), [x, 9.5, 1.7], 0.42, { surface: "glow" }), { period: 1.8 });
     for (const radius of [0.9, 1.35]) {
       for (const [a, b] of [[-0.6, 0.6], [Math.PI - 0.6, Math.PI + 0.6]] as const) {
         kit.line(Array.from({ length: 6 }, (_, i): Point => {
@@ -123,9 +134,13 @@ export const networkSwitch: Model = (kit, { body, accent, light }, theme) => {
       panel(kit, DARK, front(5.12), u - 0.38, v + 0.05, u + 0.38, v + 0.55, 0.06);
       panel(kit, DARK, front(5.12), u - 0.18, v + 0.55, u + 0.18, v + 0.72, 0.06);
     }
-    kit.sphere(paint.deep(light!), [u, 3.27, 5.3], 0.16, { surface: "glow" });
     // Patch leads looping out to the floor.
     if (i % 3 === 0) kit.tube(paint.deep(accent!), [[u, 1.1, 5.2], [u + 0.3, 0.6, 5.85], [u + 1.55, 0.65, 5.85], [u + 1.55, 1.1, 5.2]], 0.11);
+  }
+  for (const odd of [0, 1]) {
+    kit.animate("blink", [7, 3.3, 5.3], (lamps) => {
+      for (let i = odd; i < 8; i += 2) lamps.sphere(paint.deep(light!), [1.5 + i * 1.55, 3.45, 5.3], 0.24, { surface: "glow" });
+    }, { period: odd ? 2.4 : 1.6 });
   }
   for (const f of [right(13.5), left(0.5), back(0.7)]) bricks(kit, f, 0.8, 0.5, 4.9, 3.1, 0.35);
   window(kit, right(13.5), 2.9, 1.2, 1.3, 1.2);
@@ -158,8 +173,10 @@ export const gateway: Model = (kit, { body, accent, light }, theme) => {
   roof(kit, paint.deep(accent!), [0.4, 0.4, 9.6, 3.6], 7.4, 2.4);
   window(kit, front(3.6), 5, 7.75, 0.8, 1, true);
   // The arrow passing through.
-  kit.box(paint.deep(light!), [4.6, 2.3, 0.4], [5.4, 3.1, 2.8]);
-  kit.hull(paint.deep(light!), [[3.7, 2.3, 2.8], [6.3, 2.3, 2.8], [5, 2.3, 4], [3.7, 3.1, 2.8], [6.3, 3.1, 2.8], [5, 3.1, 4]]);
+  kit.animate("slide", [5, 2.7, 1.5], (through) => {
+    through.box(paint.deep(light!), [4.6, 2.3, 0.4], [5.4, 3.1, 1.9]);
+    through.hull(paint.deep(light!), [[3.7, 2.3, 1.9], [6.3, 2.3, 1.9], [5, 2.3, 3.1], [3.7, 3.1, 1.9], [6.3, 3.1, 1.9], [5, 3.1, 3.1]]);
+  }, { by: [0, 0, 0.9], period: 1.8 });
   for (let z = 0.6; z < 4; z += 0.9) stroke(kit, top(0.7), [[3.2, z], [6.8, z]]);
 };
 
@@ -187,18 +204,18 @@ export const dns: Model = (kit, { body, accent, light }, theme) => {
   board(2.9, 1, 3.6);
   kit.box(paint.stone, [4.3, 10.6, 0.8], [5.7, 10.9, 2.2]);
   roof(kit, paint.deep(accent!), [3.9, 0.4, 6.1, 2.6], 10.9, 1.3, "point");
-  kit.sphere(paint.deep(light!), [5, 12.4, 1.5], 0.3, { surface: "glow" });
+  kit.animate("blink", [5, 12.4, 1.5], (lamp) => lamp.sphere(paint.deep(light!), [5, 12.4, 1.5], 0.45, { surface: "glow" }), { period: 2 });
 };
 
 /** A great globe on a pedestal, wired to a little copy of itself at each corner. */
 export const cdn: Model = (kit, { body, accent, light }, theme) => {
   const paint = paints(theme);
   plinth(kit, paint, 0, 0, 13, 13, 0.6);
-  const globe = (x: number, y: number, z: number, r: number, meridians: number) => {
+  const globe = (x: number, y: number, z: number, r: number, meridians: number, lines = kit) => {
     kit.sphere(paint.wash(body!), [x, y, z], r, { detail: 4 });
     for (let i = 0; i < meridians; i++) {
       const a = (i / meridians) * Math.PI;
-      kit.line(Array.from({ length: 33 }, (_, k): Point => {
+      lines.line(Array.from({ length: 33 }, (_, k): Point => {
         const t = (k / 32) * Math.PI * 2;
         return [x + Math.sin(a) * Math.cos(t) * (r + 0.07), y + Math.sin(t) * (r + 0.07), z + Math.cos(a) * Math.cos(t) * (r + 0.07)];
       }));
@@ -208,9 +225,9 @@ export const cdn: Model = (kit, { body, accent, light }, theme) => {
   kit.cylinder(paint.stone, [6.5, 1.3, 6.5], 2.4, 1.4);
   rounds(kit, 6.5, 6.5, 2.4, 0.6, 2, 0.6);
   kit.cylinder(paint.deep(accent!), [6.5, 2.7, 6.5], 0.9, 1.4);
-  globe(6.5, 7, 6.5, 3.6, 5);
+  kit.animate("spin", [6.5, 7, 6.5], (turning) => globe(6.5, 7, 6.5, 3.6, 5, turning), { period: 6 });
   kit.torus(DARK, [6.5, 7, 6.5], 4.3, 0.13);
-  kit.sphere(paint.deep(light!), [6.5 + 4.3 * 0.71, 7, 6.5 + 4.3 * 0.71], 0.45, { surface: "glow" });
+  kit.animate("spin", [6.5, 7, 6.5], (orbit) => orbit.sphere(paint.deep(light!), [6.5 + 4.3 * 0.71, 7, 6.5 + 4.3 * 0.71], 0.45, { surface: "glow" }), { period: 4 });
   kit.tube(DARK, [[6.5, 10.6, 6.5], [6.5, 11.6, 6.5]], 0.1);
   kit.sphere(paint.deep(light!), [6.5, 11.8, 6.5], 0.25, { surface: "glow" });
   for (const x of [1.7, 11.3]) {
@@ -229,29 +246,31 @@ export const cloud: Model = (kit, { body, accent, light }, theme) => {
   plinth(kit, paint, 5.5, 0.3, 10.5, 3.7);
   kit.cylinder(paint.stone, [8, 1.4, 2], 0.6, 1);
   kit.tube(paint.wood, [[8, 1.8, 2], [7.6, 2.8, 2], [8.4, 3.6, 2], [8, 4.6, 2]], 0.17);
-  const puff = paint.wash(body!);
-  for (const [x, y, r] of [[2.3, 5.6, 2], [5, 6.3, 2.7], [8.4, 6.5, 2.9], [11.6, 6.2, 2.6], [13.8, 5.6, 1.9]] as const) {
-    const squash = Math.min(1, 1.9 / r);
-    kit.sphere(puff, [x, y, 2], r, { scale: [1, 1, squash], detail: 4 });
-    // Curls of the pen inside each puff.
-    const curl = (scale: number, from: number, to: number) =>
-      kit.line(Array.from({ length: 10 }, (_, i): Point => {
-        const t = from + ((to - from) * i) / 9;
-        const [dx, dy] = [Math.cos(t) * r * scale, Math.sin(t) * r * scale];
-        return [x + dx, y + dy, 2 + Math.sqrt(Math.max(0, r * r - dx * dx - dy * dy)) * squash + 0.08];
-      }));
-    curl(0.68, 1.7, 3.3);
-    curl(0.5, 3.7, 5);
-  }
-  kit.box(paint.wood, [5.6, 8.7, 0.6], [10.8, 9.1, 3.4]);
-  planks(kit, front(3.4), 5.6, 8.7, 10.8, 9.1, 0.5);
-  kit.box(paint.paper, [6.4, 9.1, 0.9], [9.2, 11.2, 3]);
-  bricks(kit, right(9.2), 0.9, 9.1, 3, 11.2, 0.4);
-  door(kit, paint, front(3), 7.2, 9.1, 0.8, 1.5);
-  window(kit, front(3), 8.5, 9.8, 0.6, 0.8);
-  roof(kit, paint.deep(accent!), [6.1, 0.6, 9.5, 3.3], 11.2, 1.6);
-  for (const x of [5.75, 10.5]) kit.tube(DARK, [[x, 9.1, 3.2], [x, 10, 3.2]], 0.07);
-  kit.line([[5.75, 10, 3.2], [6.4, 9.7, 3.2]]);
-  kit.line([[10.5, 10, 3.2], [9.2, 9.7, 3.2]]);
-  kit.sphere(paint.deep(light!), [10.5, 10.2, 3.2], 0.25, { surface: "glow" });
+  kit.animate("bob", [8, 7, 2], (float) => {
+    const puff = paint.wash(body!);
+    for (const [x, y, r] of [[2.3, 5.6, 2], [5, 6.3, 2.7], [8.4, 6.5, 2.9], [11.6, 6.2, 2.6], [13.8, 5.6, 1.9]] as const) {
+      const squash = Math.min(1, 1.9 / r);
+      float.sphere(puff, [x, y, 2], r, { scale: [1, 1, squash], detail: 4 });
+      // Curls of the pen inside each puff.
+      const curl = (scale: number, from: number, to: number) =>
+        float.line(Array.from({ length: 10 }, (_, i): Point => {
+          const t = from + ((to - from) * i) / 9;
+          const [dx, dy] = [Math.cos(t) * r * scale, Math.sin(t) * r * scale];
+          return [x + dx, y + dy, 2 + Math.sqrt(Math.max(0, r * r - dx * dx - dy * dy)) * squash + 0.08];
+        }));
+      curl(0.68, 1.7, 3.3);
+      curl(0.5, 3.7, 5);
+    }
+    float.box(paint.wood, [5.6, 8.7, 0.6], [10.8, 9.1, 3.4]);
+    planks(float, front(3.4), 5.6, 8.7, 10.8, 9.1, 0.5);
+    float.box(paint.paper, [6.4, 9.1, 0.9], [9.2, 11.2, 3]);
+    bricks(float, right(9.2), 0.9, 9.1, 3, 11.2, 0.4);
+    door(float, paint, front(3), 7.2, 9.1, 0.8, 1.5);
+    window(float, front(3), 8.5, 9.8, 0.6, 0.8);
+    roof(float, paint.deep(accent!), [6.1, 0.6, 9.5, 3.3], 11.2, 1.6);
+    for (const x of [5.75, 10.5]) float.tube(DARK, [[x, 9.1, 3.2], [x, 10, 3.2]], 0.07);
+    float.line([[5.75, 10, 3.2], [6.4, 9.7, 3.2]]);
+    float.line([[10.5, 10, 3.2], [9.2, 9.7, 3.2]]);
+    float.sphere(paint.deep(light!), [10.5, 10.2, 3.2], 0.25, { surface: "glow" });
+  }, { period: 5 });
 };

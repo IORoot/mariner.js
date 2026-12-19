@@ -16,7 +16,9 @@ export const database: Model = (kit, { body, accent, light }, theme) => {
     for (const angle of [-0.15, 0.95]) {
       const [x, z] = [c + Math.sin(angle) * r, c + Math.cos(angle) * r];
       kit.cylinder(paint.paper, [x, y + 1.1, z], 0.45, 0.3, { axis: angle > 0.8 ? "x" : "z", sides: 10 });
-      kit.cylinder(angle > 0.8 ? DARK : paint.deep(light!), [x, y + 1.1, z], 0.28, 0.42, { axis: angle > 0.8 ? "x" : "z", sides: 10 });
+      const slit = (part: Parameters<Model>[0]) => part.cylinder(angle > 0.8 ? DARK : paint.deep(light!), [x, y + 1.1, z], 0.28, 0.42, { axis: angle > 0.8 ? "x" : "z", sides: 10 });
+      if (angle > 0.8) slit(kit);
+      else kit.animate("blink", [x, y + 1.1, z], slit, { period: 1.8 + drum * 0.7 });
     }
   }
   // The lid: rings, a hatch and a little vent.
@@ -46,12 +48,14 @@ export const cache: Model = (kit, { body, accent, light }, theme) => {
   // The vault door, with its wheel.
   kit.cylinder(paint.deep(accent!), [6, 2.6, 5.3], 1.55, 0.3, { axis: "z" });
   kit.cylinder(paint.paper, [6, 2.6, 5.45], 1.1, 0.3, { axis: "z" });
-  kit.torus(DARK, [6, 2.6, 5.72], 0.55, 0.1, { axis: "z" });
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 4;
-    const [dx, dy] = [Math.cos(a) * 0.75, Math.sin(a) * 0.75];
-    kit.tube(DARK, [[6 - dx, 2.6 - dy, 5.72], [6 + dx, 2.6 + dy, 5.72]], 0.07);
-  }
+  kit.animate("roll", [6, 2.6, 5.72], (wheel) => {
+    wheel.torus(DARK, [6, 2.6, 5.72], 0.55, 0.1, { axis: "z" });
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 4;
+      const [dx, dy] = [Math.cos(a) * 0.75, Math.sin(a) * 0.75];
+      wheel.tube(DARK, [[6 - dx, 2.6 - dy, 5.72], [6 + dx, 2.6 + dy, 5.72]], 0.07);
+    }
+  }, { period: 6 });
   for (let i = 0; i < 8; i++) kit.sphere(DARK, [6 + Math.cos(i * 0.785) * 1.32, 2.6 + Math.sin(i * 0.785) * 1.32, 5.48], 0.1);
   for (const u of [2.7, 9.3]) window(kit, front(5.2), u, 2, 1, 1.5, true);
   window(kit, right(10.8), 3, 2, 1.2, 1.4, true);
@@ -67,8 +71,10 @@ export const cache: Model = (kit, { body, accent, light }, theme) => {
   const face = front(3.5);
   stroke(kit, face, [[5.6, 6.4], [6.5, 10], [4.6, 10], [6.6, 17.2]]);
   for (let v = 12.6; v < 17.4; v += 0.45) stroke(kit, face, [[6.3 + (v - 12) * 0.34, v], [6.75 + (v - 12) * 0.34, v + 0.3]]);
-  kit.line([[2.2, 7.5, 3], [3.4, 8.6, 3], [3.1, 9, 3], [4.6, 10, 3]]);
-  kit.line([[9.8, 7.5, 3], [8.9, 9, 3], [9.5, 9.3, 3], [8.2, 11, 3]]);
+  kit.animate("blink", [6, 9, 3], (spark) => {
+    spark.line([[2.2, 7.5, 3], [3.4, 8.6, 3], [3.1, 9, 3], [4.6, 10, 3]]);
+    spark.line([[9.8, 7.5, 3], [8.9, 9, 3], [9.5, 9.3, 3], [8.2, 11, 3]]);
+  }, { period: 1.5 });
 };
 
 /** A coopered pail: staves, iron hoops, a wire handle and an open mouth. */
@@ -80,9 +86,11 @@ export const bucket: Model = (kit, { body, accent, light }, theme) => {
   kit.lathe(paint.wash(body!), [c, 0, c], [[0, 0.9], [radius(0.9), 0.9], [radius(8.5), 8.5], [radius(8.5) - 0.35, 8.5], [3.55, 6.8]], { sides: 20 });
   // What is stored, heaped just below the rim.
   kit.cylinder(paint.deep(accent!), [c, 7, c], 3.6, 0.2);
-  [[3.6, 4, 0.9], [6.2, 4.6, 1.1], [4.9, 6.4, 0.9], [5, 3.4, 0.7]].forEach(([x, z, size], i) => {
-    kit.box(i % 2 ? paint.paper : paint.deep(light!), [x! - size! / 2, 7, z! - size! / 2], [x! + size! / 2, 7.4 + size! * 0.7, z! + size! / 2]);
-  });
+  kit.animate("bob", [c, 7.4, c], (heap) => {
+    [[3.6, 4, 0.9], [6.2, 4.6, 1.1], [4.9, 6.4, 0.9], [5, 3.4, 0.7]].forEach(([x, z, size], i) => {
+      heap.box(i % 2 ? paint.paper : paint.deep(light!), [x! - size! / 2, 7, z! - size! / 2], [x! + size! / 2, 7.4 + size! * 0.7, z! + size! / 2]);
+    });
+  }, { period: 4 });
   // Stave joints.
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * Math.PI * 2;
@@ -124,12 +132,14 @@ export const queue: Model = (kit, { body, accent, light }, theme) => {
       }
     }
     if (i) kit.tube(DARK, [[x - 1.1, 2, 2.5], [x, 2, 2.5]], 0.12);
-    // The message: an envelope standing in the wagon.
-    kit.box(paint.paper, [x + 0.6, 3.4, 2], [x + 3, 4.8, 2.6]);
-    const letter = front(2.6);
-    frame(kit, letter, x + 0.75, 3.75, x + 2.85, 4.65);
-    stroke(kit, letter, [[x + 0.75, 4.65], [x + 1.8, 4.05], [x + 2.85, 4.65]]);
-    kit.sphere(paint.deep(light!), [x + 1.8, 4.1, 2.68], 0.2, { surface: "glow" });
+    kit.animate("bob", [x + 1.8, 4.1, 2.3], (message) => {
+      // The message: an envelope standing in the wagon.
+      message.box(paint.paper, [x + 0.6, 3.4, 2], [x + 3, 4.8, 2.6]);
+      const letter = front(2.6);
+      frame(message, letter, x + 0.75, 3.75, x + 2.85, 4.65);
+      stroke(message, letter, [[x + 0.75, 4.65], [x + 1.8, 4.05], [x + 2.85, 4.65]]);
+      message.sphere(paint.deep(light!), [x + 1.8, 4.1, 2.68], 0.2, { surface: "glow" });
+    }, { period: 1.5 + i * 0.35 });
     stipple(kit, top(3.6), x + 0.2, 0.8, x + 3.4, 1.9, 5);
   });
 };

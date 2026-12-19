@@ -1,3 +1,4 @@
+import { TRAFFIC } from "./renderer.ts";
 import { Schema } from "effect";
 import type { InfraMap } from "./map.ts";
 
@@ -36,6 +37,7 @@ const MapLink = Schema.Struct({
   arrows: Schema.Literals(["none", "forward", "both"]),
   label: Schema.optionalKey(Schema.String),
   color: Schema.optionalKey(Schema.String),
+  traffic: Schema.optionalKey(Schema.Literals(TRAFFIC)),
   path: Schema.Array(Position),
 });
 

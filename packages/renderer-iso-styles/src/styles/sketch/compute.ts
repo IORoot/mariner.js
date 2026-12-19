@@ -16,7 +16,11 @@ export const server: Model = (kit, { body, accent, light }, theme) => {
     const drawer = front(5.3);
     for (let k = 0; k < 5; k++) panel(kit, DARK, drawer, 1.05 + k * 0.38, v + 0.2, 1.25 + k * 0.38, v + 0.92, 0.04);
     stroke(kit, drawer, [[3.05, v + 0.3], [3.05, v + 0.55], [3.55, v + 0.55], [3.55, v + 0.3]]);
-    kit.sphere(paint.deep(light!), [3.82, v + 0.75, 5.38], 0.18, { surface: "glow" });
+  }
+  for (const odd of [0, 1]) {
+    kit.animate("blink", [3.82, 4, 5.4], (lamps) => {
+      for (let i = odd; i < 4; i += 2) lamps.sphere(paint.deep(light!), [3.82, 2.05 + i * 1.42, 5.4], 0.24, { surface: "glow" });
+    }, { period: odd ? 2.8 : 1.8 });
   }
   // Vents, a hatch and a pipe up the side.
   const side = right(4.45);
@@ -60,7 +64,7 @@ export const vm: Model = (kit, { body, accent, light }, theme) => {
   window(kit, right(6), 3.2, 2.2, 0.8, 1.1);
   window(kit, right(6), 4.9, 2.2, 0.8, 1.1);
   roof(kit, paint.deep(accent!), [1.6, 1.6, 6.4, 6.4], 4.4, 2.3);
-  kit.cylinder(paint.deep(light!), [4, 3.9, 6.15], 0.4, 0.2, { axis: "z", surface: "glow" });
+  kit.animate("throb", [4, 5.4, 6.45], (lamp) => lamp.cylinder(paint.deep(light!), [4, 5.4, 6.45], 0.45, 0.2, { axis: "z", surface: "glow" }), { period: 2.5 });
 };
 
 /** A shipping container: corrugated sides and doors with their locking bars. */
@@ -98,7 +102,7 @@ export const container: Model = (kit, { body, accent, light }, theme) => {
     panel(kit, DARK, end, u - 0.3, 2.2, u + 0.1, 2.4, 0.3);
   }
   stipple(kit, end, 0.8, 1, 4.2, 1.8, 14);
-  kit.sphere(paint.deep(light!), [8.4, 4.5, 3.8], 0.25, { surface: "glow" });
+  kit.animate("blink", [8.4, 4.7, 3.8], (beacon) => beacon.sphere(paint.deep(light!), [8.4, 4.7, 3.8], 0.35, { surface: "glow" }), { period: 1.5 });
   panel(kit, paint.wood, top(4.4), 1.5, 1.4, 3.3, 3.6, 0.15);
   planks(kit, top(4.55), 1.5, 1.4, 3.3, 3.6, 0.45);
 };
@@ -136,7 +140,7 @@ export const lambda: Model = (kit, { body, accent, light }, theme) => {
     for (let x = x0 + 0.25; x < x1; x += 0.6) kit.sphere(DARK, [x, y + 0.15, 2.72], 0.09);
   }
   kit.tube(DARK, [[2, 8.8, 2], [2, 7.9, 2]], 0.05);
-  kit.cylinder(paint.deep(light!), [2, 7.4, 2], 0.45, 0.8, { sides: 6, surface: "glow" });
+  kit.animate("throb", [2, 7.4, 2], (lantern) => lantern.cylinder(paint.deep(light!), [2, 7.4, 2], 0.47, 0.8, { sides: 6, surface: "glow" }), { period: 1.8 });
   kit.cylinder(DARK, [2, 7.95, 2], 0.6, 0.3, { sides: 6, top: 0.1 });
   kit.cylinder(DARK, [2, 6.95, 2], 0.3, 0.15, { sides: 6 });
   for (const f of [left(1.4), back(0.5), right(9.6)]) stipple(kit, f, 0.6, 1, 2.4, 2, 6);

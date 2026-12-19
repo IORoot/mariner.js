@@ -1,5 +1,7 @@
 /** What a style is: its themes, its own models and how it paints them. */
 import type { InfraMap, MapLink, MapNode, StyleSize, Theme } from "@infrastructuremap/core";
+import type { LabelStyle } from "@infrastructuremap/renderer-three-base";
+import type { TrafficLook } from "@infrastructuremap/renderer-three-base";
 import type { Object3D } from "three";
 import type { Finish, Kit } from "./kit.ts";
 
@@ -19,8 +21,14 @@ export interface Style {
   /** Where a type's footprint isn't the usual one: within 50% of it. */
   readonly footprints?: Readonly<Record<string, StyleSize>>;
   finish(theme: Theme): Finish;
+  /** How traffic looks on its lines; a line's own `traffic:` overrides the kind. */
+  traffic(theme: Theme, lineColour: string): TrafficLook;
+  /** Names set otherwise than in the usual pixel font above each object. */
+  readonly labels?: LabelStyle;
   /** A platform filling `size`; `colour` is its own. Its top face is at `size.height`. */
   platform(kit: Kit, size: Required<StyleSize>, colour: string, theme: Theme, node: MapNode): void;
+  /** Decoration round a platform, in its own coordinates, where `map` leaves room. Never picked. */
+  scenery?(kit: Kit, size: Required<StyleSize>, node: MapNode, map: InfraMap, colour: string): void;
   /** Lights and shadow catchers, for a lit style. Shadows are on if there are any. */
   lights?(map: InfraMap): Object3D[];
   /** A line, if not the plain flat one. `userData.ref` and the label anchor come from `cable`. */

@@ -26,7 +26,7 @@ import { basis, createControls, type Grab, groundDrag, UNIT_PX } from "./control
 import { exportPng } from "./export.ts";
 import { createHandles } from "./handles.ts";
 import { showHighlight } from "./highlight.ts";
-import { createLabelOverlay } from "./labels.ts";
+import { createLabelOverlay, type LabelStyle } from "./labels.ts";
 import { createLineHandles } from "./line-handles.ts";
 import { isPlatform } from "./overlaps.ts";
 import { createMeter } from "./meter.ts";
@@ -36,7 +36,9 @@ import { locatePoint, pickPoint, pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { cable } from "./cables.ts";
+export { traffic, type TrafficLook } from "./traffic.ts";
 export type { Animate } from "./clock.ts";
+export type { LabelStyle } from "./labels.ts";
 export { isPlatform, platformOverlaps } from "./overlaps.ts";
 export { natural, scaled, turned, unturned } from "./turned.ts";
 export { boxName, roleName } from "./colours.ts";
@@ -57,6 +59,8 @@ export interface ThreeDrawing {
    * is then `refit` to them.
    */
   readonly footprint?: Footprint;
+  /** How names are set, if not the usual way. */
+  readonly labels?: LabelStyle;
   /** Resolves once nothing in the last `build` is still loading. */
   settled?(): Promise<void>;
   /**
@@ -411,7 +415,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       const frame = document.createElement("div");
       frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
       frame.append(canvas);
-      labels = createLabelOverlay(element.ownerDocument, draw);
+      labels = createLabelOverlay(element.ownerDocument, draw, drawing.labels);
       if (options.labels === false) labels.element.style.display = "none";
       element.append(frame, labels.element, resetButton, tooltip.element);
       meter = createMeter({

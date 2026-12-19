@@ -17,7 +17,7 @@ export const user: Model = (kit, { body, accent, light }, theme) => {
   stroke(kit, face, [[3.7, 5.8], [5, 4.4], [6.3, 5.8]]);
   stroke(kit, face, [[5, 1], [5, 3.6]]);
   for (const v of [1.7, 2.5, 3.3]) kit.sphere(DARK, [5.35, v, 4.56], 0.14);
-  kit.sphere(paint.deep(light!), [5, 3.75, 4.6], 0.36, { surface: "glow" });
+  kit.animate("blink", [5, 3.75, 4.6], (clasp) => clasp.sphere(paint.deep(light!), [5, 3.75, 4.6], 0.45, { surface: "glow" }), { period: 2.5 });
   for (const u of [1.5, 8.5]) stipple(kit, face, u - 0.6, 1.2, u + 0.6, 3.5, 7);
   // Neck and head.
   const skin = paint.wash(body!);
@@ -58,7 +58,8 @@ export const client: Model = (kit, { body, accent, light }, theme) => {
   stroke(kit, screen, [[1.5, 7.9], [8.5, 7.9]]);
   for (const u of [1.9, 2.35, 2.8]) frame(kit, screen, u, 8.15, u + 0.2, 8.38);
   [[2, 4.6], [2.7, 6.4], [2.7, 5.2], [2, 3.4], [2.7, 7]].forEach(([from, to], i) => stroke(kit, screen, [[from!, 7.35 - i * 0.65], [to!, 7.35 - i * 0.65]]));
-  kit.sphere(paint.deep(light!), [8.6, 3.2, 4.25], 0.2, { surface: "glow" });
+  kit.animate("blink", [8.6, 3.2, 4.3], (lamp) => lamp.sphere(paint.deep(light!), [8.6, 3.2, 4.3], 0.25, { surface: "glow" }), { period: 3 });
+  kit.animate("blink", [5.4, 4.6, 4.5], (cursor) => cursor.box(DARK, [5, 4.45, 4.45], [5.4, 5, 4.55]), { period: 1.5 });
   for (let u = 1.2; u < 3.5; u += 0.4) stroke(kit, face, [[u, 2.95], [u, 3.45]]);
   // The keyboard, and its lead.
   kit.box(shell, [0.8, 0.7, 5.2], [8, 1.35, 7.6]);
@@ -106,7 +107,8 @@ export const laptop: Model = (kit, { body, accent, light }, theme) => {
   screen([[4, 2.9], [4, 5.6]]);
   screen([[4, 2.9], [8.2, 2.9]]);
   screen([[4.2, 3.3], [5.2, 4.4], [6, 3.9], [7, 5.2], [8.1, 4.8]]);
-  kit.sphere(paint.deep(light!), lid(7, 5.2, 0.2), 0.22, { surface: "glow" });
+  kit.animate("throb", lid(7, 5.2, 0.2), (point) => point.sphere(paint.deep(light!), lid(7, 5.2, 0.2), 0.3, { surface: "glow" }), { period: 2 });
+  kit.animate("blink", lid(2.5, 2.7, 0.2), (cursor) => cursor.line([lid(1.7, 2.6, 0.22), lid(2.7, 2.6, 0.22)]), { period: 1.5 });
 };
 
 /** A handset standing upright, its screen full of little tiles. */
@@ -124,13 +126,15 @@ export const phone: Model = (kit, { body, accent, light }, theme) => {
   for (let row = 0; row < 4; row++) {
     for (let k = 0; k < 3; k++) {
       const [u, v] = [1.25 + k * 1.27, 7.7 - row * 1.25];
-      panel(kit, (row + k) % 3 ? paint.wood : paint.deep(accent!), screen, u, v, u + 0.95, v + 0.95, 0.07);
+      const tile = (part: Parameters<Model>[0]) => panel(part, (row + k) % 3 ? paint.wood : paint.deep(accent!), screen, u, v, u + 0.95, v + 0.95, 0.07);
+      if (row === 1 && k === 2) kit.animate("throb", [u + 0.47, v + 0.47, 1.5], tile, { period: 1.8 });
+      else tile(kit);
     }
   }
   stroke(kit, screen, [[1.2, 3.3], [4.8, 3.3]]);
   kit.line(circle(3, 0, 0, 0.45).map(([x, , z]): Point => [x, 1.4 + z, 1.47]));
   panel(kit, DARK, face, 2.3, 10.25, 3.7, 10.45, 0.05);
-  kit.sphere(paint.deep(light!), [1.5, 10.35, 1.45], 0.18, { surface: "glow" });
+  kit.animate("blink", [1.5, 10.35, 1.5], (lamp) => lamp.sphere(paint.deep(light!), [1.5, 10.35, 1.5], 0.24, { surface: "glow" }), { period: 2 });
   for (const v of [7.2, 8.4]) panel(kit, DARK, right(5.5), 0.7, v, 1.1, v + 0.8, 0.15);
   stipple(kit, right(5.5), 0.5, 1.5, 1.3, 6, 10);
 };

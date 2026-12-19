@@ -32,6 +32,7 @@ export const studio = theme({
 });
 
 export const tech: Style = {
+  traffic: (shown) => ({ kind: "gradient", colour: shown.palette.pink!, second: shown.palette.teal!, width: 2, lift: 0.7 }),
   name: "tech",
   themes: [studio],
   models,

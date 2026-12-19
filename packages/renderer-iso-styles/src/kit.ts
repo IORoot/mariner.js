@@ -56,8 +56,12 @@ export interface Ink {
   readonly fine?: { readonly colour: string; readonly width: number };
 }
 
-/** `spin` turns about the upright axis through `pivot`, `bob` rises and falls, `blink` comes and goes. */
-export type Motion = "spin" | "bob" | "blink";
+/**
+ * `spin` turns about the upright axis through `pivot`, `roll` about the axis
+ * towards the front, `bob` rises and falls, `slide` travels `by` over and over,
+ * `throb` swells and shrinks, `blink` comes and goes.
+ */
+export type Motion = "spin" | "roll" | "bob" | "slide" | "throb" | "blink";
 
 export interface Kit {
   /** A box between two corners; `bevel` rounds its edges by that many units (default the style's). */
@@ -81,7 +85,7 @@ export interface Kit {
   /** A line of ink through `points`, for detail drawn on a surface. Nothing without ink. */
   line(points: readonly Point[]): void;
   /** What `draw` adds moves as one, about `pivot`. */
-  animate(motion: Motion, pivot: Point, draw: (kit: Kit) => void, options?: { period?: number }): void;
+  animate(motion: Motion, pivot: Point, draw: (kit: Kit) => void, options?: { period?: number; by?: Point }): void;
 }
 
 export interface Finish {
@@ -223,7 +227,7 @@ export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
     line(points) {
       for (let i = 1; i < points.length; i++) drawn.push(...points[i - 1]!, ...points[i]!);
     },
-    animate(motion, pivot, moving, { period = 2 } = {}) {
+    animate(motion, pivot, moving, { period = 2, by = [1, 0, 0] } = {}) {
       const part = build(finish, moving);
       const holder = new Group();
       part.position.set(-pivot[0], -pivot[1], -pivot[2]);
@@ -232,7 +236,10 @@ export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
       holder.userData.animate = (seconds: number) => {
         const turn = (seconds / period) % 1;
         if (motion === "spin") holder.rotation.y = turn * Math.PI * 2;
+        else if (motion === "roll") holder.rotation.z = -turn * Math.PI * 2;
         else if (motion === "bob") holder.position.y = pivot[1] + Math.sin(turn * Math.PI * 2) * 0.25;
+        else if (motion === "slide") holder.position.set(pivot[0] + by[0] * turn, pivot[1] + by[1] * turn, pivot[2] + by[2] * turn);
+        else if (motion === "throb") holder.scale.setScalar(1 + Math.sin(turn * Math.PI * 2) * 0.1);
         else holder.visible = turn < 0.6;
       };
       group.add(holder);

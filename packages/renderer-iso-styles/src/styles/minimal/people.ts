@@ -18,7 +18,7 @@ export const user: Model = (kit, { accent, light }, _theme, { width, depth }) =>
   const face = front(cz + 1);
   kit.slab(WHITE, [[cx - 0.85, neck], [cx + 0.85, neck], [cx, neck - 2.1]], cz + 1, cz + 1.08);
   kit.slab(light!, [[cx - 0.22, neck - 0.2], [cx + 0.22, neck - 0.2], [cx + 0.38, neck - 2.4], [cx, neck - 2.9], [cx - 0.38, neck - 2.4]], cz + 1.08, cz + 1.16);
-  patch(kit, light!, face, cx + 0.7, neck - 2.3, cx + 1.45, neck - 1.6, 0.08, true);
+  kit.animate("throb", [cx + 1.07, neck - 1.95, cz + 1], (badge) => patch(badge, light!, face, cx + 0.7, neck - 2.3, cx + 1.45, neck - 1.6, 0.12, true), { period: 2 });
   stroke(kit, face, [[cx, hips], [cx, neck - 2.9]]);
   // Arms and hands.
   for (const side of [-1, 1]) {
@@ -47,8 +47,10 @@ const app = (kit: Parameters<Model>[0], screen: Face, u0: number, v0: number, u1
   for (const a of [0.04, 0.1, 0.16]) rect(light, a, 0.9, a + 0.035, 0.96, 0.12);
   rect(PALE, 0, 0, 0.24, 0.86, 0.09);
   for (let i = 0; i < 5; i++) rect(accent, 0.05, 0.7 - i * 0.14, 0.19, 0.75 - i * 0.14, 0.12);
-  [0.2, 0.36, 0.28, 0.5].forEach((tall, i) => rect(i === 3 ? light : accent, 0.31 + i * 0.09, 0.1, 0.37 + i * 0.09, 0.1 + tall, 0.09));
+  [0.2, 0.36, 0.28].forEach((tall, i) => rect(accent, 0.31 + i * 0.09, 0.1, 0.37 + i * 0.09, 0.1 + tall, 0.09));
   for (let i = 0; i < 4; i++) rect(PALE, 0.7, 0.14 + i * 0.12, i % 2 ? 0.88 : 0.94, 0.2 + i * 0.12, 0.09);
+  // The newest bar, still coming in.
+  kit.animate("blink", [u0, v0, 0], (part) => patch(part, light, screen, u0 + 0.58 * w, v0 + 0.1 * h, u0 + 0.64 * w, v0 + 0.6 * h, 0.09), { period: 1.8 });
   rect(light, 0.31, 0.68, 0.94, 0.78, 0.09);
 };
 
@@ -61,7 +63,7 @@ export const client: Model = (kit, { body, accent, light }, _theme, { width, dep
   kit.box(body!, [0.5, y0, 2.4], [width - 0.5, height, z1], { bevel: 0.2 });
   patch(kit, DARK, front(z1), 0.8, y0 + 0.7, width - 0.8, height - 0.3, 0.08, true);
   app(kit, front(z1 + 0.06), 1.1, y0 + 0.95, width - 1.1, height - 0.55, accent!, light!);
-  kit.sphere(light!, [width / 2, y0 + 0.35, z1], 0.18, { surface: "glow" });
+  kit.animate("blink", [width / 2, y0 + 0.35, z1], (lamp) => lamp.sphere(light!, [width / 2, y0 + 0.35, z1], 0.22, { surface: "glow" }), { period: 3 });
   windows(kit, back(2.4), 2, y0 + 1.5, 8, height - 1.5, { glass: PALE, lit: 0 });
   kit.box(accent!, [0.8, LOT, 5], [7.4, LOT + 0.35, 7.2]);
   for (let row = 0; row < 3; row++) {
@@ -103,7 +105,8 @@ export const laptop: Model = (kit, { body, accent, light }, _theme, { width, dep
   rect(accent!, 0, 0.84, 1, 1, 0.11);
   rect(PALE, 0, 0, 0.24, 0.84, 0.11);
   for (let i = 0; i < 4; i++) rect(accent!, 0.05, 0.64 - i * 0.17, 0.19, 0.7 - i * 0.17, 0.14);
-  [0.22, 0.4, 0.3, 0.55].forEach((tall, i) => rect(i === 3 ? light! : accent!, 0.3 + i * 0.1, 0.08, 0.37 + i * 0.1, 0.08 + tall, 0.11));
+  [0.22, 0.4, 0.3].forEach((tall, i) => rect(accent!, 0.3 + i * 0.1, 0.08, 0.37 + i * 0.1, 0.08 + tall, 0.11));
+  kit.animate("blink", [width / 2, deck, 1], (part) => part.hull(light!, [0, 0.11].flatMap((o): Point[] => [screen(u0 + 0.6 * w, v0 + 0.08 * h, o), screen(u0 + 0.67 * w, v0 + 0.08 * h, o), screen(u0 + 0.67 * w, v0 + 0.63 * h, o), screen(u0 + 0.6 * w, v0 + 0.63 * h, o)]), { edges: false }), { period: 1.8 });
   rect(light!, 0.3, 0.68, 0.93, 0.77, 0.11);
   for (let i = 0; i < 4; i++) rect(PALE, 0.72, 0.12 + i * 0.13, i % 2 ? 0.88 : 0.94, 0.19 + i * 0.13, 0.11);
   kit.cylinder(light!, [width / 2, deck + (height - deck) * 0.55, lean(deck + (height - deck) * 0.55) - 0.5], 0.8, 0.12, { axis: "z" });
@@ -132,5 +135,9 @@ export const phone: Model = (kit, { body, accent, light }, _theme, { width, dept
   patch(kit, light!, face, width / 2 - 0.6, 1.4, width / 2 + 0.6, 1.65);
   for (const v of [7.2, 8.6]) patch(kit, STONE, right(x1), z0 + 0.25, v, z0 + 0.65, v + 1, 0.12, true);
   // Signal.
-  for (let i = 0; i < 3; i++) patch(kit, light!, face, x1 - 1.45 + i * 0.3, height - 1.8, x1 - 1.3 + i * 0.3, height - 1.55 + i * 0.18, 0.15);
+  kit.animate("blink", [x1 - 1, height - 1.6, z1], (bars) => {
+    for (let i = 0; i < 3; i++) patch(bars, light!, face, x1 - 1.45 + i * 0.3, height - 1.8, x1 - 1.3 + i * 0.3, height - 1.55 + i * 0.18, 0.15);
+  }, { period: 2 });
+  // A notification over one of the tiles.
+  kit.animate("throb", [x1 - 0.7, height - 3, z1], (badge) => badge.sphere("#e0705f", [x1 - 0.7, height - 3, z1 + 0.15], 0.38, { surface: "glow" }), { period: 1.8 });
 };

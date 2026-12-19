@@ -2,6 +2,7 @@
  * The text-edit engine: an edit made in the view becomes a small change to the
  * Source that leaves the user's formatting and comments alone.
  */
+import type { Traffic } from "./renderer.ts";
 import { Effect } from "effect";
 import type { InfraMap } from "./map.ts";
 import { EditError } from "./errors.ts";
@@ -25,7 +26,7 @@ export type Edit =
   | ({ readonly type: "link"; readonly operator: LinkOperator } & NewLink)
   | ({ readonly type: "reshape" } & LinkShape)
   /** A line's type, label and colour; an empty label or colour takes it away. */
-  | { readonly type: "restyle"; readonly id: string; readonly operator?: LinkOperator; readonly label?: string; readonly color?: string }
+  | { readonly type: "restyle"; readonly id: string; readonly operator?: LinkOperator; readonly label?: string; readonly color?: string; readonly traffic?: Traffic | "" }
   /** A node goes with its contents and every link to any of them. */
   | ({ readonly type: "delete" } & ElementRef)
   /** Writes the view state: the camera into the header, `[collapsed]` onto just these nodes. */
@@ -132,6 +133,7 @@ interface Written {
   /** As the Source has it, quotes and all. */
   readonly label?: string;
   readonly color?: string;
+  readonly traffic?: Traffic | undefined;
   readonly fromSide?: NodeSide | undefined;
   readonly toSide?: NodeSide | undefined;
   readonly fromAt?: number | undefined;
@@ -139,12 +141,13 @@ interface Written {
   readonly via?: readonly Point[] | undefined;
 }
 
-const writtenIn = (source: string, { from, operator, to, point, label, color, fromSide, toSide, fromAt, toAt, via }: LinkStatement): Written => ({
+const writtenIn = (source: string, { from, operator, to, point, label, color, traffic, fromSide, toSide, fromAt, toAt, via }: LinkStatement): Written => ({
   from: from.text,
   operator: operator.text,
   to: to ? to.text : point!,
   ...(label && { label: source.slice(label.start, label.end) }),
   ...(color && { color: color.text }),
+  traffic,
   fromSide,
   toSide,
   fromAt,
@@ -152,11 +155,12 @@ const writtenIn = (source: string, { from, operator, to, point, label, color, fr
   via,
 });
 
-const writeLink = ({ from, operator, to, label, color, fromSide, toSide, fromAt, toAt, via }: Written): string => {
+const writeLink = ({ from, operator, to, label, color, traffic, fromSide, toSide, fromAt, toAt, via }: Written): string => {
   const spot = ({ x, y }: Point) => `${x},${y}`;
   const side = (name: NodeSide, at: number | undefined) => (at === undefined ? name : `${name} ${at}`);
   const attributes = [
     color && `color: ${color}`,
+    traffic && `traffic: ${traffic}`,
     fromSide && `from: ${side(fromSide, fromAt)}`,
     toSide && typeof to === "string" && `to: ${side(toSide, toAt)}`,
     via?.length && `via: ${via.map(spot).join(" ")}`,
@@ -198,13 +202,13 @@ const reshape = (source: string, map: InfraMap, { id, from, fromSide, fromAt, to
     ...(via?.length === 0 && { fromAt: undefined, toAt: undefined }),
   }));
 
-const restyle = (source: string, map: InfraMap, { id, operator, label, color }: Edit & { type: "restyle" }): string => {
+const restyle = (source: string, map: InfraMap, { id, operator, label, color, traffic }: Edit & { type: "restyle" }): string => {
   if (label?.includes('"') || label?.includes("\n")) throw new EditError("A label cannot contain quotes or line breaks");
   return rewriteLink(source, map, id, (was) => {
     const { label: written, color: coloured, ...rest } = was;
     const nextLabel = label === undefined ? written : label && `"${label}"`;
     const nextColor = color === undefined ? coloured : color;
-    return { ...rest, ...(operator && { operator }), ...(nextLabel && { label: nextLabel }), ...(nextColor && { color: nextColor }) };
+    return { ...rest, ...(operator && { operator }), ...(nextLabel && { label: nextLabel }), ...(nextColor && { color: nextColor }), ...(traffic !== undefined && { traffic: traffic || undefined }) };
   });
 };
 

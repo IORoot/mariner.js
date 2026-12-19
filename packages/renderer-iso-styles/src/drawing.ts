@@ -7,6 +7,7 @@ import {
   createThreeRenderer,
   isPlatform,
   platformOverlaps,
+  traffic,
   roleName,
   type ThreeDrawing,
   type ThreeRendererOptions,
@@ -53,6 +54,7 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
     maxPixelRatio: 2,
     highlightWidth: HIGHLIGHT_WIDTH,
     footprint: (type) => style.footprints?.[type],
+    ...(style.labels && { labels: style.labels }),
     settled: icons.settled,
 
     build(map, theme, redraw = () => {}) {
@@ -70,6 +72,12 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
           else (style.models[node.type] ?? plain)(kit, colours, theme, size);
         });
         mesh.userData.outline = outline(size.width, size.height, size.depth);
+        if (isContainer && style.scenery) {
+          const around = build(finish, (kit) => style.scenery!(kit, size, node, map, colours.body!));
+          around.traverse((part) => (part.raycast = () => {}));
+          // Inside the platform, so that selecting it traces the slab alone.
+          mesh.add(around);
+        }
         let object = mesh;
         if (!isContainer) {
           const { width, depth, height } = node.size;
@@ -84,6 +92,12 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
         holder.add(object);
         icons.add(holder, node, isContainer, theme, redraw);
         const standing = isContainer ? holder : (turned(placed, holder) as Group);
+        // Out of step with its neighbours.
+        const phase = group.children.length * 0.618;
+        standing.traverse((part) => {
+          const move = part.userData.animate as ((seconds: number) => void) | undefined;
+          if (move) part.userData.animate = (seconds: number) => move(seconds + phase);
+        });
         standing.position.set(placed.position.x, placed.position.z, placed.position.y);
         standing.userData.ref = { kind: "node", id: placed.id };
         group.add(standing);
@@ -94,7 +108,10 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
       }
       for (const link of map.links) {
         const colour = hexFor(theme, link.color, theme.roles.link!);
-        group.add(style.cable?.(link, colour, theme) ?? cable(link, colour));
+        const line = style.cable?.(link, colour, theme) ?? cable(link, colour);
+        const moving = traffic(link, style.traffic(theme, colour));
+        if (moving) line.add(moving);
+        group.add(line);
       }
       const lights = style.lights?.(map) ?? [];
       lit = lights.length > 0;

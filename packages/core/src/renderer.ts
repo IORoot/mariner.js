@@ -66,6 +66,10 @@ export interface NodeMove {
   readonly dy: number;
 }
 
+/** What can move along a line: the names the text's `traffic:` takes. */
+export const TRAFFIC = ["pulses", "comet", "gradient", "dashes", "packets", "chevrons", "dots", "none"] as const;
+export type Traffic = (typeof TRAFFIC)[number];
+
 /** A platform's sides as seen in the default view, clockwise: -x, -y, +x, +y. */
 export const NODE_SIDES = ["left", "top", "right", "bottom"] as const;
 export type NodeSide = (typeof NODE_SIDES)[number];

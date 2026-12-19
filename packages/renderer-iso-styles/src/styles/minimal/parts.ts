@@ -97,11 +97,13 @@ export const lot = (kit: Kit, width: number, depth: number) => {
   kit.box(WHITE, [0.3, LOT - 0.05, 0.3], [width - 0.3, LOT, depth - 0.3], { edges: false });
 };
 
-/** A vertical mast with a yellow tip. */
-export const mast = (kit: Kit, x: number, z: number, y0: number, y1: number) => {
+/** A vertical mast with a yellow tip, which blinks if `period` is given. */
+export const mast = (kit: Kit, x: number, z: number, y0: number, y1: number, period?: number) => {
   kit.cylinder(DARK, [x, (y0 + y1) / 2, z], 0.08, y1 - y0, { sides: 6, edges: false });
   for (const at of [0.55, 0.78]) kit.torus(DARK, [x, y0 + (y1 - y0) * at, z], 0.26, 0.05);
-  kit.sphere(YELLOW, [x, y1, z], 0.25, { surface: "glow" });
+  const tip = (part: Kit) => part.sphere(YELLOW, [x, y1, z], 0.3, { surface: "glow" });
+  if (period) kit.animate("blink", [x, y1, z], tip, { period });
+  else tip(kit);
 };
 
 /** An air unit or hatch on a roof. */
@@ -109,6 +111,13 @@ export const unit = (kit: Kit, x: number, y: number, z: number, width = 0.9, dep
   kit.box(PALE, [x, y, z], [x + width, y + 0.45, z + depth]);
   kit.box(DARK, [x + 0.15, y + 0.45, z + 0.15], [x + width - 0.15, y + 0.5, z + depth - 0.15], { edges: false });
 };
+
+/** A fan's blades, turning flat on a roof. */
+export const fan = (kit: Kit, x: number, y: number, z: number, radius = 0.45, period = 1.5) =>
+  kit.animate("spin", [x, y, z], (part) => {
+    part.box(DARK, [x - radius, y, z - 0.09], [x + radius, y + 0.09, z + 0.09], { edges: false });
+    part.box(DARK, [x - 0.09, y, z - radius], [x + 0.09, y + 0.09, z + radius], { edges: false });
+  }, { period });
 
 /** A delivery van nosing towards +x, its back left corner at `x`, `z`. */
 export const van = (kit: Kit, colour: string, x: number, y: number, z: number) => {

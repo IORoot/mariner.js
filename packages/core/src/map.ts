@@ -1,4 +1,4 @@
-import type { Camera, NodeSide } from "./renderer.ts";
+import type { Camera, NodeSide, Traffic } from "./renderer.ts";
 
 /**
  * The Map: the public, renderer-agnostic JSON model of a laid-out diagram.
@@ -80,6 +80,8 @@ export interface MapLink {
   readonly label?: string;
   /** A colour name or hex value, as written in the Source. */
   readonly color?: string;
+  /** What moves along it, if the text says; else the renderer chooses. */
+  readonly traffic?: Traffic;
   /**
    * The cable's end points and corners, from `from`'s edge to `to`'s edge.
    * Consecutive points differ in exactly one of x, y or z; a z leg is the

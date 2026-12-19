@@ -111,7 +111,8 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
       );
       for (const patch of patches) group.add(patch);
       for (const link of map.links) {
-        group.add(cable(link, hexOf(theme, pick(theme, link.color, theme.roles.link!))));
+        const colour = hexOf(theme, pick(theme, link.color, theme.roles.link!));
+        group.add(cable(link, colour, hexOf(theme, pick(theme, undefined, colour === hexOf(theme, "blue") ? "white" : "blue"))));
       }
       return group;
     },

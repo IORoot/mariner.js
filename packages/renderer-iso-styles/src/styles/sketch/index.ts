@@ -38,6 +38,7 @@ const pen = (colour: string): Ink => ({
 });
 
 export const sketch: Style = {
+  traffic: (shown) => ({ kind: "dashes", colour: shown.palette.red!, width: 2.4, lift: 0.3 }),
   name: "sketch",
   themes: [mono, colourPencil],
   models,

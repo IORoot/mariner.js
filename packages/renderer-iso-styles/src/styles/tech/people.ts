@@ -23,11 +23,11 @@ export const user: Model = (kit, { body, accent, light }, _theme, { width, depth
   onFront(kit, [cx, height - 2.05, cz + 2.15], (draw) => {
     for (const u of [-0.5, 0.5]) draw.tile(CYAN, u - 0.2, -0.22, u + 0.2, 0.22, 0.2, 0);
   });
-  onFront(kit, [cx, neck * 0.55, cz + 2.2], (draw) => {
+  kit.animate("throb", [cx, neck * 0.55, cz + 2.2], (badge) => onFront(badge, [cx, neck * 0.55, cz + 2.2], (draw) => {
     draw.tile(screen(accent!), -0.85, -0.85, 0.85, 0.85, 0.35, 1, "solid");
     draw.dot(light!, 0, 0.26, 0.26, 2);
     draw.ring(light!, 0, -0.55, 0, 0.45, 2, 0, 0.5);
-  });
+  }), { period: 2.5 });
 };
 
 /** What a computer's screen shows: a window with a side bar, a dial and bars. */
@@ -36,6 +36,9 @@ const app = (draw: Flat, w: number, h: number, light: string) => {
   for (let i = 0; i < 3; i++) draw.dot([MAGENTA, CYAN, WHITE][i]!, -w / 2 + 0.55 + i * 0.35, h / 2 - 0.4, 0.1, 2);
   readout(draw, w - 0.5, h - 1, light, 2);
 };
+
+/** The screen's cursor, to be blinked. */
+const cursor = (draw: Flat, w: number, h: number) => draw.rect(WHITE, w * 0.31, h * 0.2, w * 0.31 + 0.45, h * 0.2 + 0.2, 4);
 
 /** A desktop: a broad screen on a silver foot, with its keyboard and mouse. */
 export const client: Model = (kit, { body, accent, light }, _theme, { width, depth, height }) => {
@@ -47,8 +50,13 @@ export const client: Model = (kit, { body, accent, light }, _theme, { width, dep
     const [w, h] = [width - 1.8, height - y0 - 1.3];
     draw.tile(screen(accent!), -w / 2, -h / 2, w / 2, h / 2, 0.45, 0, "solid");
     app(draw, w, h, light!);
-    draw.dot(light!, 0, -h / 2 - 0.33, 0.14, 0);
   });
+  const [w, h] = [width - 1.8, height - y0 - 1.3];
+  const middle = [width / 2, (y0 + height) / 2, z1] as const;
+  kit.animate("blink", middle, (part) => onFront(part, middle, (draw) => {
+    cursor(draw, w, h);
+    draw.dot(light!, 0, -h / 2 - 0.33, 0.14, 0);
+  }), { period: 1.5 });
   slab(kit, body!, [0.6, 0, 4.6], [7.4, 0.55, depth - 0.4], { r: 0.5, b: 0.2 });
   onTop(kit, [0, 0.55, 0], (draw) => {
     for (let row = 0; row < 3; row++) {
@@ -91,12 +99,13 @@ export const laptop: Model = (kit, { body, accent, light }, _theme, { width, dep
     draw.tile(screen(accent!), -w / 2, -h / 2, w / 2, h / 2, 0.4, 0, "solid");
     app(draw, w, h, light!);
   });
+  kit.animate("blink", [width / 2, height / 2, 2], (part) => flat(part, face, (draw) => cursor(draw, width - 1.6, tall - 0.9)), { period: 1.5 });
 };
 
 /** A handset in its dock, its screen full of little apps. */
 export const phone: Model = (kit, { body, accent, light }, _theme, { width, depth, height }) => {
   slab(kit, body!, [0.1, 0, 0.05], [width - 0.1, 1.1, depth - 0.05], { r: 0.7, b: 0.3 });
-  onFront(kit, [width / 2, 0.55, depth - 0.05], (draw) => draw.tile(violet(light!), -1.3, -0.14, 1.3, 0.14, 0.14, 0));
+  kit.animate("blink", [width / 2, 0.55, depth - 0.05], (part) => onFront(part, [width / 2, 0.55, depth - 0.05], (draw) => draw.tile(violet(light!), -1.3, -0.14, 1.3, 0.14, 0.14, 0)), { period: 3 });
   const [z0, z1] = [0.45, 1.35];
   upright(kit, body!, [0.5, 0.9, z0], [width - 0.5, height, z1], { r: 0.9, b: 0.25 });
   const [w, h] = [width - 1.6, height - 2.2];
@@ -104,8 +113,6 @@ export const phone: Model = (kit, { body, accent, light }, _theme, { width, dept
     draw.tile(screen(accent!), -w / 2, -h / 2, w / 2, h / 2, 0.55, 0, "solid");
     draw.tile(INK, -0.55, h / 2 - 0.4, 0.55, h / 2 - 0.18, 0.1, 1);
     draw.ring(mix(light!, "#1d1c31", 0.5), 0, h * 0.2, 0.85, 1.25, 1);
-    draw.ring(MAGENTA, 0, h * 0.2, 0.85, 1.25, 2, 0.1, 0.45);
-    draw.ring(CYAN, 0, h * 0.2, 0.85, 1.25, 2, 0.45, 0.85);
     draw.dot(WHITE, 0, h * 0.2, 0.3, 1);
     for (let row = 0; row < 2; row++) {
       for (let k = 0; k < 3; k++) {
@@ -115,4 +122,10 @@ export const phone: Model = (kit, { body, accent, light }, _theme, { width, dept
     }
     draw.tile(WHITE, -0.7, -h / 2 + 0.25, 0.7, -h / 2 + 0.4, 0.07, 1);
   });
+  // The dial turns.
+  const dial = [width / 2, 1.4 + h / 2 + h * 0.2, z1] as const;
+  kit.animate("roll", dial, (part) => onFront(part, dial, (draw) => {
+    draw.ring(MAGENTA, 0, 0, 0.85, 1.25, 2, 0.1, 0.45);
+    draw.ring(CYAN, 0, 0, 0.85, 1.25, 2, 0.45, 0.85);
+  }), { period: 3 });
 };

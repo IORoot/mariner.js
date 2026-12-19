@@ -1,3 +1,4 @@
+import { TRAFFIC, type Traffic } from "./renderer.ts";
 import { Effect } from "effect";
 import { EntityRegistry, type EntityType, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
@@ -268,6 +269,7 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
   }
 
   let color: Token | undefined;
+  let traffic: Traffic | undefined;
   const sides: { from?: NodeSide; to?: NodeSide } = {};
   const offsets: { from?: number; to?: number } = {};
   let via: { x: number; y: number }[] | undefined;
@@ -278,7 +280,10 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
     for (const attribute of parsed.attributes) {
       const { key, value } = attribute;
       if (key.text === "color") color = colourValue(attribute, fail);
-      else if (key.text === "from" || key.text === "to") {
+      else if (key.text === "traffic") {
+        traffic = TRAFFIC.find((one) => one === value?.text);
+        if (!traffic) fail(`Expected "traffic: ${TRAFFIC.join(", ")}"`, value?.start ?? key.end);
+      } else if (key.text === "from" || key.text === "to") {
         const [, name, at] = /^(\w+)(?:\s+(\d+))?$/.exec(value?.text ?? "") ?? [];
         const side = NODE_SIDES.find((one) => one === name);
         if (!side) fail(`Expected "${key.text}: left, top, right or bottom"`, value?.start ?? key.end);
@@ -302,6 +307,7 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
     ...(point && { point }),
     ...(label && { label }),
     ...(color && { color }),
+    ...(traffic && { traffic }),
     ...(sides.from && { fromSide: sides.from }),
     ...(sides.to && { toSide: sides.to }),
     ...(offsets.from !== undefined && { fromAt: offsets.from }),

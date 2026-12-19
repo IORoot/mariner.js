@@ -90,6 +90,7 @@ const platform = (kit: Kit, width: number, depth: number, height: number, colour
 };
 
 export const minimal: Style = {
+  traffic: (shown) => ({ kind: "packets", colour: shown.palette.yellow!, lift: 0.2 }),
   name: "minimal",
   themes: [paper],
   models,

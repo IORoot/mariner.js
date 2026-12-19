@@ -24,6 +24,17 @@ const PADDING = { x: 4, y: 1 };
 /** Space between a label's text and its badge, which has `PADDING.x` of its own. */
 const BADGE_GAP = 4;
 
+/** A drawing's own way of setting names. */
+export interface LabelStyle {
+  /** A CSS font family list. */
+  readonly font: string;
+  /** In CSS px. */
+  readonly size: number;
+  readonly weight?: number;
+  /** An object's name goes under its footprint, clear of it, instead of over its top. */
+  readonly below?: boolean;
+}
+
 export interface Box {
   readonly left: number;
   readonly top: number;
@@ -100,6 +111,8 @@ interface Label {
   readonly badge?: string | undefined;
   readonly priority: number;
   placed?: boolean;
+  /** Goes under the lowest of its anchors on screen. */
+  readonly below?: boolean;
   /** The spot it is showing in; absent while hidden. */
   spot: number | undefined;
   /** Where it was last drawn, in CSS px from the view's top left. */
@@ -107,7 +120,9 @@ interface Label {
   size?: { readonly width: number; readonly height: number };
 }
 
-export const createLabelOverlay = (document: Document, redraw: () => void) => {
+export const createLabelOverlay = (document: Document, redraw: () => void, own?: LabelStyle) => {
+  const lineHeight = own ? Math.round(own.size * 1.3) : LINE_HEIGHT;
+  const font = own ? `${own.weight ?? 400} ${own.size}px/${lineHeight}px ${own.font}` : FONT;
   const element = document.createElement("div");
   element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
   let labels: Label[] = [];
@@ -128,7 +143,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
     span.textContent = text;
     span.style.cssText =
       `position:absolute;top:0;left:0;white-space:nowrap;padding:${PADDING.y}px ${PADDING.x}px;` +
-      `font:${FONT};color:${theme.text};background:${theme.textBackground}`;
+      `font:${font};color:${theme.text};background:${theme.textBackground}`;
     if (badge !== undefined) {
       const mark = document.createElement("span");
       mark.textContent = badge;
@@ -154,18 +169,20 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
       const platforms = new Set(map.nodes.map((node) => node.parent));
       labels = map.nodes.map(({ id, label, position, size, childCount }) => {
         const [x, y, z] = [position.x, position.z + size.height, position.y];
-        const anchors = platforms.has(id)
+        const below = own?.below === true && !platforms.has(id);
+        const floor = below ? position.z : y;
+        const anchors = platforms.has(id) || below
           ? [
-              new Vector3(x, y, z),
-              new Vector3(x + size.width, y, z),
-              new Vector3(x + size.width, y, z + size.depth),
-              new Vector3(x, y, z + size.depth),
+              new Vector3(x, floor, z),
+              new Vector3(x + size.width, floor, z),
+              new Vector3(x + size.width, floor, z + size.depth),
+              new Vector3(x, floor, z + size.depth),
             ]
           : [new Vector3(x + size.width / 2, y, z + size.depth / 2)];
         // A collapsed container's label says what it is hiding, so it outranks the
         // rest. A platform has other spots to go to, so it gives way to entities.
-        if (childCount !== undefined) return create(label ?? id, anchors, 2, String(childCount));
-        return create(label ?? id, anchors, platforms.has(id) ? 0.5 : 1);
+        if (childCount !== undefined) return { ...create(label ?? id, anchors, 2, String(childCount)), below };
+        return { ...create(label ?? id, anchors, platforms.has(id) ? 0.5 : 1), below };
       });
       content.updateMatrixWorld();
       content.traverse((object) => {
@@ -193,8 +210,21 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
           return { x: ((x + 1) * width) / 2, y: ((1 - y) * height) / 2 };
         });
         const { x, y } = points[0]!;
-        const boxes =
-          points.length > 1
+        /** Under a footprint: centred on it, just past its near edge there, or a line lower. */
+        const under = () => {
+          const middle = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+          const edge = Math.max(
+            ...points.map((from, i) => {
+              const to = points[(i + 1) % points.length]!;
+              const t = (middle - from.x) / (to.x - from.x);
+              return t >= 0 && t <= 1 ? from.y + (to.y - from.y) * t : -Infinity;
+            }),
+          );
+          return [0.05, 1.15].map((down) => ({ ...size, left: middle - size.width / 2, top: edge + down * size.height }));
+        };
+        const boxes = label.below
+          ? under()
+          : points.length > 1
             ? platformSpots(points, size)
             : (label.priority > 0 ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
                 ...size,
@@ -231,11 +261,11 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
      * a context scaled to CSS px.
      */
     paint(context: CanvasRenderingContext2D) {
-      context.font = FONT;
+      context.font = font;
       context.textBaseline = "alphabetic";
       // Where CSS puts the baseline: the font centred in the line box.
       const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText("M");
-      const baseline = PADDING.y + (LINE_HEIGHT - ascent - descent) / 2 + ascent;
+      const baseline = PADDING.y + (lineHeight - ascent - descent) / 2 + ascent;
       for (const { element, badge, box, spot } of labels) {
         if (!box || spot === undefined) continue;
         context.fillStyle = theme.textBackground;
@@ -248,7 +278,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void) => {
         if (badge === undefined) continue;
         const mark = left + context.measureText(text).width + BADGE_GAP;
         context.fillStyle = theme.text;
-        context.fillRect(mark, top + PADDING.y, context.measureText(badge).width + 2 * PADDING.x, LINE_HEIGHT);
+        context.fillRect(mark, top + PADDING.y, context.measureText(badge).width + 2 * PADDING.x, lineHeight);
         context.fillStyle = theme.textBackground;
         context.fillText(badge, mark + PADDING.x, top + baseline);
       }

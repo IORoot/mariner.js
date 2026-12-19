@@ -54,9 +54,15 @@ const fakeNetwork = (scrapes: (string | "fail")[]) => {
   return { fetch, posted };
 };
 
+/** A clock that has moved on by the default poll interval each time it is read, so every target is due again. */
+const ticking = () => {
+  let time = 0;
+  return () => (time += 30_000);
+};
+
 test("a successful scrape sends up true, with CPU, RAM and each disk as a percentage", async () => {
   const { fetch, posted } = fakeNetwork([firstScrape, secondScrape]);
-  const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch });
+  const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch, now: ticking() });
 
   await poller.pollOnce();
   await poller.pollOnce();
@@ -87,6 +93,7 @@ test("a successful scrape sends up true, with CPU, RAM and each disk as a percen
 const linkConfig = parseConfig(`
 endpoint: http://mariner.test/update
 token: s3cret
+interval: 10
 targets:
   - id: wan1
     host: web01.lan
@@ -135,6 +142,7 @@ test("a speed of zero or less is the missing-speed error for that Link alone", a
   const two = parseConfig(`
 endpoint: http://mariner.test/update
 token: s3cret
+interval: 10
 targets:
   - { id: wan1, host: web01.lan, port: 9100, interface: eth0 }
   - { id: web01, host: web01.lan, port: 9100 }
@@ -145,7 +153,7 @@ targets:
     let time = 0;
     const poller = createPoller({ config: two, fetch: fetch as typeof globalThis.fetch, now: () => time });
     await poller.pollOnce();
-    time = 30_000;
+    time = 10_000;
     expect(await poller.pollOnce()).toEqual(["wan1: interface eth0 has no speed in the scrape"]);
     expect(posted[1]!.batch).toMatchObject({ wan1: { up: { value: true } }, web01: { ram: { value: 60 } } });
     expect(Object.keys((posted[1]!.batch as Record<string, object>)["wan1"]!)).toEqual(["up"]);
@@ -155,7 +163,7 @@ targets:
 test("a refused update and each unknown id in the reply are reported", async () => {
   const answers = [new Response("unauthorised", { status: 401 }), Response.json({ rejected: [{ id: "web01", reason: "unknown id" }] })];
   const fetch = async (url: string | URL) => (String(url) === config.endpoint ? answers.shift()! : new Response(firstScrape));
-  const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch });
+  const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch, now: ticking() });
 
   expect(await poller.pollOnce()).toEqual(["update refused: 401 unauthorised"]);
   expect(await poller.pollOnce()).toEqual(["web01: unknown id, so Mariner did not apply its values"]);
@@ -192,13 +200,78 @@ targets:
 
 test("a failed scrape sends up false, and the next successful one sends up true again", async () => {
   const { fetch, posted } = fakeNetwork(["fail", firstScrape]);
-  const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch });
+  const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch, now: ticking() });
 
   await poller.pollOnce();
   await poller.pollOnce();
 
   expect(posted[0]!.batch).toEqual({ web01: { up: { value: false } } });
   expect(posted[1]!.batch).toMatchObject({ web01: { up: { value: true } } });
+});
+
+/** A windows_exporter scrape: two cores, whose privileged time already counts their interrupts, and drives C: and D:. */
+const windowsScrape = (idle: number, user: number, received: number, temperature: number) => `windows_cpu_time_total{core="0,0",mode="idle"} ${idle}
+windows_cpu_time_total{core="0,0",mode="user"} ${user}
+windows_cpu_time_total{core="0,0",mode="privileged"} 10
+windows_cpu_time_total{core="0,0",mode="interrupt"} ${user}
+windows_memory_physical_total_bytes 1000
+windows_memory_available_bytes 250
+windows_logical_disk_size_bytes{volume="C:"} 200
+windows_logical_disk_free_bytes{volume="C:"} 50
+windows_logical_disk_size_bytes{volume="HarddiskVolume1"} 100
+windows_logical_disk_free_bytes{volume="HarddiskVolume1"} 1
+windows_net_bytes_received_total{nic="Intel[R] NIC"} ${received}
+windows_net_bytes_sent_total{nic="Intel[R] NIC"} 0
+windows_net_current_bandwidth_bytes{nic="Intel[R] NIC"} 1000
+thermal_celsius{zone="cpu"} ${temperature}
+thermal_celsius{zone="board"} 30
+`;
+
+test("a target's mappings name what is sent, at their own rates, from a windows_exporter or any metric", async () => {
+  const windows = parseConfig(`
+endpoint: http://mariner.test/update
+token: s3cret
+interval: 60
+targets:
+  - id: win
+    host: win.lan
+    port: 9182
+    interval: 10
+    metrics:
+      - calculate: cpu
+      - { calculate: ram, name: memory }
+      - { calculate: disk, interval: 30 }
+      - { metric: thermal_celsius, labels: { zone: cpu }, name: temp, unit: C }
+      - { metric: thermal_celsius, name: vague }
+  - { id: wan1, host: win.lan, port: 9182, interface: "Intel[R] NIC", interval: 10 }
+`);
+  const scrapes = [windowsScrape(100, 0, 0, 40), windowsScrape(105, 5, 2000, 41)];
+  const posted: Record<string, unknown>[] = [];
+  let time = 0;
+  const fetch = async (url: string | URL, init?: RequestInit) => {
+    if (String(url) !== windows.endpoint) return new Response(scrapes[time === 0 ? 0 : 1]);
+    return posted.push(JSON.parse(String(init?.body))), Response.json({ rejected: [] });
+  };
+  const poller = createPoller({ config: windows, fetch: fetch as typeof globalThis.fetch, now: () => time });
+
+  expect(await poller.pollOnce()).toEqual(["win: thermal_celsius matches 2 samples: narrow it with labels"]);
+  time = 5_000;
+  await poller.pollOnce();
+  time = 10_000;
+  await poller.pollOnce();
+
+  const percent = (value: number) => ({ value, unit: "%" });
+  expect(posted).toEqual([
+    {
+      win: { up: { value: true }, memory: percent(75), "disk.C:": percent(75), temp: { value: 40, unit: "C" } },
+      wan1: { up: { value: true } },
+    },
+    // At 5 s nothing is due; at 10 s the disk, every 30 s, is not. 5 of 10 CPU seconds were idle; 2000 bytes in 10 s of 1000 a second.
+    {
+      win: { up: { value: true }, cpu: percent(50), memory: percent(75), temp: { value: 41, unit: "C" } },
+      wan1: { up: { value: true }, "bw-down": percent(20), "bw-up": percent(0) },
+    },
+  ]);
 });
 
 test("a reloaded config adds a new target without restart, and existing targets keep their CPU history", async () => {
@@ -214,7 +287,7 @@ targets:
     port: 9100
 `);
   const { fetch, posted } = fakeNetwork([firstScrape, secondScrape, firstScrape]);
-  const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch });
+  const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch, now: ticking() });
 
   await poller.pollOnce();
   poller.reload(withWeb02);
@@ -247,4 +320,17 @@ targets:
     host: web01.lan
 `),
   ).toThrow(/line 4/);
+  const target = (mappings: string) => () =>
+    parseConfig(`endpoint: http://mariner.test/update
+token: s3cret
+targets:
+  - id: web01
+    host: web01.lan
+    port: 9100
+    metrics:
+      - ${mappings}
+`);
+  expect(target("calculate: swap")).toThrow(/line 8: calculate is one of cpu, ram, disk, bandwidth/);
+  expect(target("metric: node_load1")).toThrow(/line 8: a metric needs a name/);
+  expect(target("calculate: bandwidth")).toThrow(/line 8: bandwidth needs the target's interface/);
 });

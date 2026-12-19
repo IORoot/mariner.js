@@ -52,15 +52,52 @@ To try it, run each of these in its own terminal:
 ```sh
 MARINER_TOKEN=dev-token pnpm update-server
 pnpm fake-exporter                      # stands in for node_exporter
-pnpm poller examples/live/poller.yaml   # polls every 30 s
+pnpm poller examples/live/poller.yaml   # polls every 5 s here; the default is 30 s
 pnpm dev
 ```
 
-Open `http://localhost:5173/?updates=http://127.0.0.1:8787/events` and put `server web` in the editor. A green dot appears within 30 s. Click the server and tick `cpu` to see its value, which needs two polls.
+Open `http://localhost:5173/?updates=http://127.0.0.1:8787/events` and put this in the editor:
+
+```mariner
+server web "**Web** server"
+database db
+web ==> db [id: wan1]
+```
+
+Green dots appear within a few seconds. Click the server or the link and tick a metric to see its value; `cpu` and bandwidth need two polls.
 
 The server listens on `127.0.0.1:8787` and only lets the playground's pages read the stream; set `MARINER_HOST`, `MARINER_PORT` or `MARINER_ORIGINS` (comma-separated) to change that. The token is only for writing: it never goes to the browser.
 
 Given the diagram's file (`pnpm update-server diagram.mariner`), the server names each id an update sends that the diagram doesn't have, and the poller logs it; without it the server accepts every id. A batch is `{"web": {"up": true, "cpu": {"value": 42, "unit": "%"}}}`: a value needs no `{value}` around it unless it has a unit. A body over 1 MiB is refused.
+
+## Poller config
+
+The poller reads the YAML file it is given, and again whenever it changes. `examples/live/poller.yaml` is a full example.
+
+| Key | Where | Says |
+|---|---|---|
+| `endpoint`, `token` | top | Mariner's update URL and its shared token |
+| `interval` | top, target, metric | Seconds between readings (30); the nearest one wins |
+| `timeout` | top | Seconds before a scrape or post is given up (10) |
+| `id`, `host`, `port` | target | The diagram id, and where its exporter is |
+| `interface` | target | Makes it a Link target: sends `bw-up` and `bw-down` for this network device (or `nic`), and only those |
+| `metrics` | target | What to send. Without it: `cpu`, `ram` and every disk, or the bandwidth of a Link target |
+
+Each entry of `metrics` is either a built-in calculation or an exporter metric sent as it is:
+
+```yaml
+metrics:
+  - calculate: cpu                      # percentage busy
+  - { calculate: ram, name: memory }    # percentage in use
+  - calculate: disk                     # disk.<mount point> or disk.C:, for each
+  - { calculate: disk, mount: "C:" }    # one drive only
+  - { metric: node_load1, name: load }
+  - { metric: node_hwmon_temp_celsius, labels: { chip: cpu }, name: temp, unit: C, interval: 300 }
+```
+
+The calculations read `node_exporter` or `windows_exporter` (its `cpu`, `memory`, `logical_disk` and `net` collectors). `up` is true when a target's scrape succeeds and false when it fails.
+
+A value read less often than the diagram's stale timeout (60 s by default) looks stale between readings, so lengthen the timeout for slow intervals.
 
 ## Develop
 

@@ -1,7 +1,7 @@
 import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { type Camera, DEFAULT_CAMERA, type Edit, type ElementRef, editSource, type LiveBatch, type MarinerMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, splitAlpha, type View } from "mariner";
+import { type Camera, connectUpdates, DEFAULT_CAMERA, type Edit, type ElementRef, editSource, type LiveBatch, type MarinerMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, splitAlpha, type View } from "mariner";
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
@@ -90,6 +90,9 @@ const refresh = async (source: string, { fresh = false } = {}) => {
       if (view) {
         const rendered = view;
         Object.assign(window, { mariner: { update: (batch: LiveBatch) => rendered.update(batch) } });
+        // `?updates=<the reference server's /events>` shows what a poller sends to that server.
+        const updates = params.get("updates");
+        if (updates) connectUpdates(rendered, updates);
       }
       view?.on("camera", showCamera);
       // A double click closes a platform, which leaves nothing selected.

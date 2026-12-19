@@ -70,6 +70,7 @@ export { gameboy, pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-p
 export { primitiveNames } from "@mariner/entities-basic";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
+export { connectUpdates } from "./update-stream.ts";
 export { createUpdateHandler, TOKEN_HEADER, type UpdateHandlerOptions } from "./update-api.ts";
 
 registerEntities(basicEntities);

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { request } from "node:http";
+import { get, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, vi } from "vitest";
 import { DOWN_COLOUR, type MarinerMap, type Renderer, type RendererEvents } from "@mariner/core";
-import { extendTheme, pico8, registerRenderer, run, TOKEN_HEADER } from "../src/index.ts";
+import { connectUpdates, extendTheme, pico8, registerRenderer, run, TOKEN_HEADER } from "../src/index.ts";
 import { createUpdateServer } from "../src/update-server.ts";
 
 /** Draws nothing and remembers what it was told; `run` can't tell, and Node has no WebGL. */
@@ -167,6 +167,76 @@ test("an HTTP batch applies to the diagram, names unknown ids, and a missing or 
     expect(drawn[0]!.map!.nodes[0]!.live).toHaveProperty("cpu", { value: 7, unit: "%", colour: OK });
   } finally {
     server.close();
+  }
+});
+
+/** Enough of the browser's EventSource, which happy-dom lacks: it sends the page's Origin and reports each named event. */
+class PageEventSource extends EventTarget {
+  static readonly CLOSED = 2;
+  readyState = 0;
+  private readonly req;
+  constructor(url: string) {
+    super();
+    this.req = get(url, { headers: { origin: location.origin } }, (res) => {
+      if (res.statusCode !== 200) {
+        this.readyState = PageEventSource.CLOSED;
+        return void this.dispatchEvent(new Event("error"));
+      }
+      this.dispatchEvent(new Event("open"));
+      let text = "";
+      res.setEncoding("utf8").on("data", (chunk: string) => {
+        const events = (text += chunk).split("\n\n");
+        text = events.pop()!;
+        for (const event of events) {
+          const [, type, data] = /^event: (.*)\ndata: (.*)$/.exec(event) ?? [];
+          if (type) this.dispatchEvent(new MessageEvent(type, { data: data! }));
+        }
+      });
+    });
+    this.req.on("error", () => {});
+  }
+  close() {
+    this.req.destroy();
+  }
+}
+
+test("a connected page applies each update and delete the server accepts, a refused one sends nothing, and only an allowed origin may listen", async () => {
+  document.body.innerHTML = `<pre class="mariner">server a</pre>`;
+  drawn.length = 0;
+  const [view] = await run({ renderer: "fake" });
+  vi.stubGlobal("EventSource", PageEventSource);
+  const server = createUpdateServer({ token: "s3cret", origins: [location.origin] });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const send = (method: string, path: string, token: string, body?: string) =>
+    new Promise<number>((resolve, reject) =>
+      request(`${url}${path}`, { method, headers: { [TOKEN_HEADER]: token } }, (res) => resolve(res.resume().statusCode!))
+        .on("error", reject)
+        .end(body),
+    );
+  let disconnect: (() => void) | undefined;
+  try {
+    await new Promise<void>((done) => (disconnect = connectUpdates(view!, `${url}/events`, done)));
+    const live = () => drawn[0]!.map!.nodes[0]!.live;
+
+    expect(await send("POST", "/update", "guess", JSON.stringify({ a: { up: { value: false } } }))).toBe(401);
+    expect(await send("DELETE", "/update/a/up", "guess")).toBe(401);
+    expect(await send("POST", "/update", "s3cret", JSON.stringify({ a: { up: { value: true } } }))).toBe(200);
+    // Events arrive in order, so had a refused request sent one it would have shown before this.
+    await expect.poll(live).toEqual({ up: { value: true } });
+
+    expect(await send("DELETE", "/update/a/up", "s3cret")).toBe(200);
+    await expect.poll(live).toBeUndefined();
+
+    const refused = await new Promise<number>((resolve) =>
+      get(`${url}/events`, { headers: { origin: "http://elsewhere.example" } }, (res) => resolve(res.statusCode!)),
+    );
+    expect(refused).toBe(403);
+  } finally {
+    disconnect?.();
+    server.closeAllConnections();
+    server.close();
+    vi.unstubAllGlobals();
   }
 });
 

@@ -14,7 +14,7 @@ web ==> db
 
 ## Run the playground
 
-Needs Node 22.12 or later and pnpm.
+Needs Node 22.18 or later and pnpm.
 
 ```sh
 pnpm install
@@ -42,6 +42,23 @@ The header sets the same for every label (`%%{ text-size: 14, text-bg: #00000080
 `text-font` is `pixel`, `sans`, `serif`, `mono` or a font the page has loaded. Lines take the same attributes: `a --> b : label [text-size: 14]`.
 
 A `%%{ renderer: sketch }%%` header picks how a diagram looks; the playground lists the renderers.
+
+## Live values
+
+The reference server takes updates at `/update` and streams each one it accepts to open pages, which apply it with `connectUpdates(view, url)`. It keeps nothing, so a page shows values from the next update after it connects.
+
+To try it, run each of these in its own terminal:
+
+```sh
+MARINER_TOKEN=dev-token pnpm update-server
+pnpm fake-exporter                      # stands in for node_exporter
+pnpm poller examples/live/poller.yaml   # polls every 30 s
+pnpm dev
+```
+
+Open `http://localhost:5173/?updates=http://127.0.0.1:8787/events` and put `server web` in the editor. A green dot appears within 30 s. Click the server and tick `cpu` to see its value, which needs two polls.
+
+The server listens on `127.0.0.1:8787` and only lets the playground's pages read the stream; set `MARINER_HOST`, `MARINER_PORT` or `MARINER_ORIGINS` (comma-separated) to change that. The token is only for writing: it never goes to the browser.
 
 ## Develop
 

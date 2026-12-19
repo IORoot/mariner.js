@@ -1,0 +1,8 @@
+# For the demo in the README: polls scripts/fake-exporter.mjs and sends to the reference server.
+endpoint: http://127.0.0.1:8787/update
+token: dev-token
+targets:
+  # `id` is the Object's id in the diagram.
+  - id: web
+    host: 127.0.0.1
+    port: 9100

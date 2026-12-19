@@ -155,6 +155,15 @@ Delete removes one metric from one ID. It is idempotent: deleting a metric that 
 
 Both HTTP and the JavaScript method accept the same batch and return the same reply.
 
+### Transport to the page
+
+The reference server passes each update and metric delete it accepts to open pages with Server-Sent Events, and the page applies them through the diagram's `update` and `removeMetric` (`connectUpdates`).
+
+- One way, server to page. The page never fetches values on a timer.
+- Nothing is replayed: a page shows values from the next update after it connects. The standalone server holds no diagram, so it accepts every ID and the pages ignore those they don't have.
+- The stream is read-only, so the write token stays out of the browser. The server listens on localhost by default and only lets configured page origins read.
+- A dropped connection reconnects by itself.
+
 ### Stored state
 
 - One current value per ID and metric, with its unit, type and last-arrival time.

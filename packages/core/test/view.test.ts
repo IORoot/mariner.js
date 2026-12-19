@@ -183,5 +183,52 @@ test("collapsing by double-click hides a container's contents and re-attaches it
   open("r");
   open("r");
   expect(view.getViewState().selection).toBeNull();
+
+  // The same by call: all or none, and only for a platform with something on it.
+  view.setCollapsed(["v", "r"], true);
+  expect(view.getViewState().collapsed).toEqual(["v", "r"]);
+  expect(drawn()).toEqual(["r", "out"]);
+  view.setCollapsed(["r"], false);
+  view.setCollapsed(["v", "v"], false);
+  expect(view.getViewState().collapsed).toEqual([]);
+  expect(renderer.map).toEqual(map);
+  expect(() => view.setCollapsed(["r", "nope"], true)).toThrow('There is no Node "nope"');
+  expect(() => view.setCollapsed(["r", "c"], true)).toThrow('"c" is not a Platform');
+  expect(() => view.setCollapsed(["c"], false)).toThrow('"c" is not a Platform');
+  expect(view.getViewState().collapsed).toEqual([]);
   expect(map).toEqual(before);
+
+  view.setCollapsed(["v"], true);
+  expect(() => view.focus("a")).toThrow('"a" is hidden inside Collapsed "v"');
+  expect(() => view.focus("nope")).toThrow('There is no Node "nope"');
+});
+
+test("focusing on a node puts its middle in the middle of the view, keeping the angle", async () => {
+  const map = await parse("region r [size: 40x40] {\n  server a [at: 2,2]\n  server b [at: 30,20]\n}");
+  const element = { clientWidth: 800, clientHeight: 600 } as HTMLElement;
+  const view = createView({ element, renderer: fakeRenderer() as Renderer, theme: {} as Theme, map });
+  const [region, b] = [map.nodes[0]!, map.nodes[2]!];
+  const offset = (axis: "x" | "y", size: "width" | "depth") => b.position[axis] + b.size[size] / 2 - (region.position[axis] + region.size[size] / 2);
+
+  // From straight above, height makes no difference.
+  view.setCamera({ panX: 0, panY: 0, zoom: 1, yaw: -45, pitch: 90 });
+  view.focus("b");
+  const top = view.getViewState().camera;
+  expect(top).toMatchObject({ yaw: -45, pitch: 90, zoom: 3 });
+  expect(top.panX).toBeCloseTo(offset("x", "width"));
+  expect(top.panY).toBeCloseTo(offset("y", "depth"));
+
+  // At an angle, what is aimed at on the ground is behind the node's middle.
+  view.setCamera({ panX: 0, panY: 0, zoom: 1, yaw: 0 });
+  view.focus("b");
+  const iso = view.getViewState().camera;
+  // True isometric: each ground axis moves by the height of the middle.
+  const behind = b.position.z + b.size.height / 2;
+  expect(iso.panX).toBeCloseTo(offset("x", "width") - behind);
+  expect(iso.panY).toBeCloseTo(offset("y", "depth") - behind);
+
+  // Zoomed out as far as it takes for a big node to fit.
+  view.focus("r");
+  expect(view.getViewState().camera.zoom).toBeLessThan(3);
+  expect(map.header).toBeUndefined();
 });

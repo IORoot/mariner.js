@@ -3,7 +3,8 @@
  * that every renderer behaves the same and switching renderer keeps it.
  */
 import { collapse } from "./collapse.ts";
-import type { MarinerMap } from "./map.ts";
+import { getEntityType } from "./entities.ts";
+import type { MarinerMap, MapNode } from "./map.ts";
 import type { Camera, ElementRef, Location, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
 
 export const DEFAULT_CAMERA: Camera = { panX: 0, panY: 0, zoom: 1, yaw: 0 };
@@ -31,12 +32,53 @@ export interface View {
   setSelection(selection: ElementRef | null): void;
   /** Selects several nodes together; one alone is an ordinary selection. Fires no event. */
   setGroup(ids: readonly string[]): void;
+  /**
+   * Collapses or opens these Platforms, leaving the rest as they are, and the
+   * Source as it is. Throws, changing nothing, for an id that is no Node, a Node
+   * that is not a Platform, or collapsing one with nothing on it. Fires no event.
+   */
+  setCollapsed(ids: readonly string[], collapsed: boolean): void;
+  /**
+   * Puts the middle of a Node in the middle of the view, zoomed to be readable,
+   * from the angle it is already seen at. Leaves the Source as it is. Throws,
+   * changing nothing, for an id that is no Node or one hidden in a Collapsed
+   * Platform. Fires no event.
+   */
+  focus(id: string): void;
   exportPng(): Promise<Blob>;
   /** What is at these client px; see `Renderer.locate`. */
   locate(clientX: number, clientY: number): Location | undefined;
   on<E extends keyof RendererEvents>(event: E, listener: (payload: RendererEvents[E]) => void): () => void;
   dispose(): void;
 }
+
+/** A Node small enough is shown at this zoom when focused on. */
+const FOCUS_ZOOM = 3;
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
+
+/**
+ * The camera on `node`, in a view of this many px. Pan is a spot on the ground,
+ * so what is aimed at is where the line of sight through the Node's middle meets it.
+ */
+const focusedOn = (map: MarinerMap, node: MapNode, camera: Camera, { clientWidth, clientHeight }: HTMLElement): Camera => {
+  /** The middle of the diagram, which pan counts from, as renderers have it. */
+  const centre = (from: "x" | "y", size: "width" | "depth") =>
+    (Math.min(...map.nodes.map((n) => n.position[from])) + Math.max(...map.nodes.map((n) => n.position[from] + n.size[size]))) / 2;
+  const { position, size } = node;
+  // Absent yaw and pitch of zero are the isometric view: 45 degrees round, and this far up.
+  const azimuth = radians(45 + camera.yaw);
+  const elevation = camera.pitch === undefined ? Math.atan(Math.SQRT1_2) : radians(camera.pitch);
+  const behind = (position.z + size.height / 2) / Math.tan(elevation);
+  // Room to spare round it, at 8 px to the unit at zoom 1.
+  const fits = Math.min(clientWidth, clientHeight) / (8 * 1.25 * Math.hypot(size.width, size.depth, size.height));
+  return {
+    ...camera,
+    panX: position.x + size.width / 2 - behind * Math.sin(azimuth) - centre("x", "width"),
+    panY: position.y + size.depth / 2 - behind * Math.cos(azimuth) - centre("y", "depth"),
+    // Also when the view has no size to fit into.
+    zoom: fits > 0 ? Math.min(FOCUS_ZOOM, fits) : FOCUS_ZOOM,
+  };
+};
 
 const exists = (map: MarinerMap, ref: ElementRef | null): boolean =>
   ref !== null && (ref.kind === "node" ? map.nodes : map.links).some((element) => element.id === ref.id);
@@ -91,6 +133,29 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     renderer.update(visible, viewState, currentTheme);
   };
 
+  const nodeCalled = (id: string): MapNode => {
+    const node = map.nodes.find((node) => node.id === id);
+    if (!node) throw new Error(`There is no Node "${id}"`);
+    return node;
+  };
+  const holds = (id: string) => map.nodes.some((node) => node.parent === id);
+
+  const setCollapsed = (ids: readonly string[], collapsed: boolean) => {
+    for (const id of ids) {
+      const { type } = nodeCalled(id);
+      if (!holds(id) && !getEntityType(type)?.platform) throw new Error(`"${id}" is not a Platform`);
+      if (collapsed && !holds(id)) throw new Error(`"${id}" has nothing on it to collapse`);
+    }
+    const others = viewState.collapsed.filter((id) => !ids.includes(id));
+    viewState = { ...viewState, collapsed: collapsed ? [...others, ...new Set(ids)] : others };
+    redraw();
+  };
+
+  const setCamera = (camera: Camera) => {
+    viewState = { ...viewState, camera };
+    renderer.setCamera(camera);
+  };
+
   const use = (next: Renderer) => {
     renderer = next;
     renderer.mount(element);
@@ -109,11 +174,8 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       select(null, group.includes(ref.id) ? group.filter((id) => id !== ref.id) : [...group, ref.id]);
     });
     renderer.on("doubleClick", (ref) => {
-      if (ref?.kind !== "node" || !map.nodes.some((node) => node.parent === ref.id)) return;
-      const { collapsed } = viewState;
-      const others = collapsed.filter((id) => id !== ref.id);
-      viewState = { ...viewState, collapsed: others.length < collapsed.length ? others : [...collapsed, ref.id] };
-      redraw();
+      if (ref?.kind !== "node" || !holds(ref.id)) return;
+      setCollapsed([ref.id], !viewState.collapsed.includes(ref.id));
     });
     renderer.on("camera", (camera) => {
       viewState = { ...viewState, camera };
@@ -135,12 +197,21 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       use(next);
     },
     getViewState: () => viewState,
-    setCamera(camera) {
-      viewState = { ...viewState, camera };
-      renderer.setCamera(camera);
-    },
+    setCamera,
     setSelection: (selection) => select(selection),
     setGroup: (ids) => select(null, ids),
+    setCollapsed,
+    focus(id) {
+      nodeCalled(id);
+      const node = visible.nodes.find((node) => node.id === id);
+      if (!node) {
+        // The outermost one that is closed is the block on screen.
+        let around = nodeCalled(id).parent;
+        while (around !== undefined && !visible.nodes.some((node) => node.id === around)) around = nodeCalled(around).parent;
+        throw new Error(`"${id}" is hidden inside Collapsed "${around}": open it first`);
+      }
+      setCamera(focusedOn(visible, node, viewState.camera, element));
+    },
     exportPng: () => renderer.exportPng(),
     locate: (clientX, clientY) => renderer.locate(clientX, clientY),
     on(event, listener) {

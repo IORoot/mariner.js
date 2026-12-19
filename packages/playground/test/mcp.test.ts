@@ -326,6 +326,30 @@ test("the tab's camera, renderer and layout are set; an unknown renderer or an i
   ]);
 });
 
+test("the tab is asked to select, focus, collapse and open, and says where that leaves it", async () => {
+  const tabs = bridge();
+  const call = await files({}, tabs);
+  const dev = await devServer(tabs);
+  const camera = { panX: 2, panY: 0, zoom: 3, yaw: 0 };
+  const results = { select: {}, focus: { camera }, collapse: { collapsed: ["r"] } };
+  const { asked } = await tab(dev, 1, ({ command }) => ({ result: results[command as keyof typeof results] }));
+
+  expect((await call("select", { id: "a>b" })).refused).toBe(false);
+  expect((await call("select", { id: "" })).refused).toBe(false);
+  expect((await call("focus", { id: "a" })).text).toContain(JSON.stringify(camera));
+  expect((await call("collapse", { ids: ["r"], collapsed: true })).text).toContain("Collapsed now: r");
+  results.collapse = { collapsed: [] };
+  expect((await call("collapse", { ids: ["r"], collapsed: false })).text).toContain("Nothing is Collapsed");
+  expect((await call("collapse", { ids: [], collapsed: true })).refused).toBe(true);
+  expect(asked).toEqual([
+    { command: "select", args: { id: "a>b" } },
+    { command: "select", args: { id: "" } },
+    { command: "focus", args: { id: "a" } },
+    { command: "collapse", args: { ids: ["r"], collapsed: true } },
+    { command: "collapse", args: { ids: ["r"], collapsed: false } },
+  ]);
+});
+
 test("a tab's refusal is passed on; with no tab, or no answer, the reply gives the address to open", async () => {
   const tabs = bridge(100);
   const call = await files({}, tabs);

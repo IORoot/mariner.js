@@ -156,5 +156,41 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
       return reply("Laid out afresh.");
     },
   );
+  server.registerTool(
+    "select",
+    {
+      description: "Selects a Node or Link in the tab, to point it out to the person. The Source is not changed.",
+      inputSchema: z.object({
+        id: z.string().describe("A Node's id, or a Link's: its `id` attribute, else from>to (a>b#2 for the second). Empty to select nothing"),
+      }),
+    },
+    async ({ id }) => {
+      await tabs.ask("select", { id });
+      return reply(id ? `Selected ${id}.` : "Nothing is selected.");
+    },
+  );
+  server.registerTool(
+    "focus",
+    {
+      description: "Puts a Node in the middle of the tab's view, zoomed to be readable. The Source is not changed.",
+      inputSchema: z.object({ id: z.string().describe("A Node's id") }),
+    },
+    async ({ id }) => reply(`Camera: ${JSON.stringify((await tabs.ask("focus", { id })).camera)}`),
+  );
+  server.registerTool(
+    "collapse",
+    {
+      description:
+        "Collapses Platforms in the tab, each to a single block, or opens them again. Others stay as they are. The Source is not changed.",
+      inputSchema: z.object({
+        ids: z.array(z.string()).min(1).describe("Platforms' ids"),
+        collapsed: z.boolean().describe("true to collapse, false to open"),
+      }),
+    },
+    async (args) => {
+      const { collapsed } = await tabs.ask("collapse", args);
+      return reply(collapsed.length ? `Collapsed now: ${collapsed.join(", ")}` : "Nothing is Collapsed.");
+    },
+  );
   return server;
 };

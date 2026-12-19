@@ -432,7 +432,18 @@ if (import.meta.env.DEV) {
           replaceText(source, "ai", [isolateHistory.of("full")]);
         },
       }),
-      ...diagramCommands({ settle, view: () => view, look, pick: toolbar.pick, relayout }),
+      ...diagramCommands({
+        settle,
+        view: () => view,
+        map: () => shown,
+        viewed() {
+          if (view) showCamera(view.getViewState().camera);
+          showSelected();
+        },
+        look,
+        pick: toolbar.pick,
+        relayout,
+      }),
     });
   });
 }

@@ -2,7 +2,7 @@
  * The tab's end of the bridge to the dev server: does what it is asked, and
  * shows that it can be asked. Only the dev server's page has it.
  */
-import type { Camera, View } from "mariner";
+import type { Camera, MarinerMap, View } from "mariner";
 import { viewedAs } from "../viewpoint.ts";
 import { type SourceHolder, writeSource } from "./source.ts";
 import { type FromTab, TAB_PATH, type TabCommands, type ToTab } from "./tab-protocol.ts";
@@ -40,6 +40,10 @@ export interface Diagram {
   /** Draws any Source not yet on screen; says why if it can't be. */
   settle(): Promise<string | undefined>;
   view(): View | undefined;
+  /** The Map the view has. */
+  map(): MarinerMap | undefined;
+  /** Call after changing the view's state, which it doesn't announce. */
+  viewed(): void;
   look(camera: Camera): void;
   pick(renderer: string): void;
   relayout(): void;
@@ -54,7 +58,9 @@ const base64 = (blob: Blob) =>
   });
 
 /** Looking at the diagram. Each draws what is pending first, so that it is not undone by it. */
-export const diagramCommands = (diagram: Diagram): Pick<TabHandlers, "picture" | "camera" | "renderer" | "relayout"> => {
+export const diagramCommands = (
+  diagram: Diagram,
+): Pick<TabHandlers, "picture" | "camera" | "renderer" | "relayout" | "select" | "focus" | "collapse"> => {
   const drawn = async () => {
     const problem = await diagram.settle();
     const view = diagram.view();
@@ -88,6 +94,37 @@ export const diagramCommands = (diagram: Diagram): Pick<TabHandlers, "picture" |
       if (problem !== undefined) throw new Error(`Not laid out afresh. ${problem}`);
       changed();
       return {};
+    },
+    async select({ id }, changed) {
+      const { view } = await drawn();
+      const { nodes, links } = diagram.map()!;
+      const kind = nodes.some((node) => node.id === id) ? "node" : links.some((link) => link.id === id) ? "link" : undefined;
+      if (id && !kind) throw new Error(`There is no Node or Link "${id}"`);
+      const { selection, group } = view.getViewState();
+      view.setSelection(kind ? { kind, id } : null);
+      // What a Collapsed Platform hides can't be selected: put back what was.
+      if (kind && view.getViewState().selection?.id !== id) {
+        if (group) view.setGroup(group);
+        else view.setSelection(selection);
+        throw new Error(`"${id}" is hidden inside a Collapsed Platform: open it first`);
+      }
+      diagram.viewed();
+      changed();
+      return {};
+    },
+    async focus({ id }, changed) {
+      const { view } = await drawn();
+      view.focus(id);
+      diagram.viewed();
+      changed();
+      return { camera: view.getViewState().camera };
+    },
+    async collapse({ ids, collapsed }, changed) {
+      const { view } = await drawn();
+      view.setCollapsed(ids, collapsed);
+      diagram.viewed();
+      changed();
+      return { collapsed: view.getViewState().collapsed };
     },
   };
 };

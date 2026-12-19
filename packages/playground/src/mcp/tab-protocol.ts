@@ -27,6 +27,11 @@ export interface TabCommands {
   /** Empty for the one the Source asks for. */
   renderer(args: { renderer: string }): Record<string, never>;
   relayout(args: Record<string, never>): Record<string, never>;
+  /** A Node or Link; empty for nothing. */
+  select(args: { id: string }): Record<string, never>;
+  focus(args: { id: string }): { camera: Camera };
+  /** Says which Platforms are then Collapsed. */
+  collapse(args: { ids: readonly string[]; collapsed: boolean }): { collapsed: readonly string[] };
 }
 
 export type ToTab = {

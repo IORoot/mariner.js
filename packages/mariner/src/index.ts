@@ -303,6 +303,10 @@ export const render = async (
         view.setGroup(ids);
         showPanel();
       },
+      setCollapsed(ids, collapsed) {
+        view.setCollapsed(ids, collapsed);
+        showPanel();
+      },
       dispose() {
         live.dispose();
         ui?.dispose();

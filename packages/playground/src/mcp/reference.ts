@@ -1,0 +1,68 @@
+/** What an AI is told so that what it writes is valid. The lists are what the library has registered when asked. */
+import { entityTypeNames, FONTS, getEntityType, iconNames, NODE_SIDES, POSITIONS, rendererNames, TRAFFIC } from "mariner";
+
+const SYNTAX = `# Source syntax
+
+One statement to a line. \`%%\` starts a comment.
+
+\`\`\`mariner
+%%{ renderer: iso-lowpoly, text-size: 14 }%%
+cloud internet "Internet"
+region eu "EU West" {
+  server web "**Web**\\nprimary" [color: blue]
+  database db "Postgres" [right-of: web, gap: 6]
+}
+internet --> web : HTTPS
+web ==> db [id: wan1, traffic: comet]
+db --- 24,8 : "spare uplink"
+\`\`\`
+
+## Header
+
+Optional, first: \`%%{ setting: value, ... }%%\`. Settings: \`renderer\`, \`camera: panX,panY,zoom,yaw\`, \`stale-after: seconds\`, and any \`text-*\` attribute below, for every label.
+
+## Nodes
+
+\`<entity type> <id> ["label"] [[attribute, ...]] [{\`
+An id starts with a letter or \`_\`, and may hold digits and \`-\`. Without a label the id is shown. \`\\n\` in a label starts a new line.
+Braces put the nodes inside them on that one, which makes it a platform; \`}\` goes on its own line.
+Nodes are placed automatically. Only say where one goes when it matters.
+
+- \`right-of: id\`, \`left-of: id\`, \`above: id\`, \`below: id\`: beside a node in the same braces; \`gap: n\` sets the space
+- \`nudge: dx,dy\`: a shift from where it would go; \`at: x,y\`: an exact spot; \`z: n\`: a height. Whole units
+- \`rotate: 0|90|180|270\`
+- \`size: <width>x<depth>\`: a platform's footprint
+- \`also-in: id id\`: other platforms an object also stands on
+- \`collapsed\`: a platform shown closed
+- \`color: <name or #hex>\`: the first colour role; \`color.<role>: ...\`: another
+- \`opacity: 0 to 1\`
+- \`icon: <name, path or URL> on <icon slot, top, front, left or right>\`, more than once if wanted; \`crisp\` keeps it unpixelated
+
+## Links
+
+\`<id> <operator> <id or x,y> [: label] [[attribute, ...]]\`
+Operators: \`-->\`, \`<-->\`, \`---\` (no direction), \`-.->\` (dotted), \`==>\` (thick). \`x,y\` leaves a loose end at that spot.
+
+- \`id: name\`: unique across the diagram
+- \`color: <name or #hex>\`
+- \`traffic: ${TRAFFIC.join("|")}\`, \`traffic-color\`, \`traffic-opacity\`
+- \`from: <${NODE_SIDES.join("|")}> [units along]\`, \`to: ...\`: the sides the route leaves and arrives by
+- \`via: x,y x,y\`: the route's corners
+
+## Labels, of nodes and links
+
+\`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-offset: x,y\`, \`href: <address>\` (not in the Header)`;
+
+const entityLine = (name: string): string => {
+  const { platform, colourRoles, iconSlots = [] } = getEntityType(name)!;
+  const slots = iconSlots.map((slot) => slot.name).join(", ");
+  return `- ${name}: ${platform ? "platform; " : ""}colour roles ${colourRoles.join(", ") || "none"}${slots && `; icon slots ${slots}`}`;
+};
+
+export const reference = (): string =>
+  [
+    SYNTAX,
+    `## Entity types\n\n${entityTypeNames().map(entityLine).join("\n")}`,
+    `## Icons\n\nRegistered names: ${iconNames().join(", ") || "none"}. A path or URL of an image works too.`,
+    `## Renderers\n\nFor the Header's \`renderer\`; iso-lowpoly without one. ${rendererNames().join(", ")}`,
+  ].join("\n\n");

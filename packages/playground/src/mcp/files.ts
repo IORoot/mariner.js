@@ -1,6 +1,7 @@
 /** The `.mariner` files of one folder, and nothing outside it. Paths are relative to it, with `/`. */
 import { lstat, mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import type { SourceHolder } from "./source.ts";
 
 const EXTENSION = ".mariner";
 
@@ -17,6 +18,8 @@ export interface DiagramFolder {
   read(path: string): Promise<string>;
   /** Writes a new file, making the folders it is in. Never writes over one. */
   create(path: string, source: string): Promise<void>;
+  /** Runs `change` on a file's Source with no other such change under way, so that neither writes over the other. */
+  change<T>(path: string, change: (file: SourceHolder) => Promise<T>): Promise<T>;
 }
 
 /** The files of `folder`. A path that isn't one of them throws, with a message for whoever asked. */
@@ -73,18 +76,31 @@ export const diagramFolder = (folder: string): DiagramFolder => {
     return found.flat();
   };
 
+  const read = async (path: string): Promise<string> => {
+    const full = await locate(path);
+    try {
+      // Not a pipe or the like, which would be waited on for ever.
+      if ((await stat(full)).isFile()) return await readFile(full, "utf8");
+    } catch (error) {
+      if (code(error) !== "ENOENT") throw error;
+    }
+    throw new Error(`There is no file "${path}"`);
+  };
+
+  /** Settles when the changes asked for so far are done. */
+  let changes: Promise<unknown> = Promise.resolve();
+
   return {
     list: async () => (await walk(root)).sort(),
 
-    async read(path) {
-      const full = await locate(path);
-      try {
-        // Not a pipe or the like, which would be waited on for ever.
-        if ((await stat(full)).isFile()) return await readFile(full, "utf8");
-      } catch (error) {
-        if (code(error) !== "ENOENT") throw error;
-      }
-      throw new Error(`There is no file "${path}"`);
+    read,
+
+    change(path, change) {
+      const next = changes.then(() =>
+        change({ read: () => read(path), write: async (source) => writeFile(await locate(path), source) }),
+      );
+      changes = next.catch(() => {});
+      return next;
     },
 
     async create(path, source) {

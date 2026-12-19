@@ -16,7 +16,7 @@ export * from "./lines.ts";
 export { type Footprint, refit, type StyleSize, unfit } from "./refit.ts";
 export { EditError, ParseError, UnknownEntityError } from "./errors.ts";
 export { highlighted, type Highlight } from "./highlight.ts";
-export { registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";
+export { iconNames, registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";
 export type { LiveValue, MapBandwidth, MarinerMap, MapHeader, MapIcon, MapLink, MapNode, Position, Size, TrafficStyle } from "./map.ts";
 export { type Band, createLiveStore, DEFAULT_STALE_AFTER, DOWN_COLOUR, STALE_COLOUR, isLiveBatch, splitBatch, type LiveBatch, type LiveInput, type LiveMetric, type LiveOptions, type LiveReply, type LiveStore } from "./live.ts";
 export { BW_DOWN, BW_UP, DEFAULT_POLL_INTERVAL, TOKEN_HEADER, UP } from "./protocol.ts";

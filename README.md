@@ -29,7 +29,7 @@ pnpm dev
 claude mcp add --transport http mariner http://localhost:5180/mcp --header "Authorization: Bearer <token>"
 ```
 
-A connected AI can list, read and create `.mariner` files in `diagrams/` at the repo root. It can't write Source that doesn't parse, write over or delete a file, or reach anything outside that folder.
+A connected AI can list, read, create and edit `.mariner` files in `diagrams/` at the repo root, and ask for the syntax and the Entity types, Icons and Renderers there are. It can't write Source that doesn't parse or has changed since it read it, delete a file, or reach anything outside that folder.
 
 | Variable | Sets | Default |
 |---|---|---|
@@ -40,7 +40,7 @@ A connected AI can list, read and create `.mariner` files in `diagrams/` at the 
 
 The port serves only MCP, and refuses requests from web pages (those with an `Origin`). The playground page stays on this machine, and a built playground has no MCP.
 
-To connect from another machine, use this one's address in place of `localhost`. The server speaks plain HTTP, so **the token travels unencrypted** unless you put your own HTTPS tunnel in front of it. Anyone who has the token can read and add diagrams.
+To connect from another machine, use this one's address in place of `localhost`. The server speaks plain HTTP, so **the token travels unencrypted** unless you put your own HTTPS tunnel in front of it. Anyone who has the token can read, add and change diagrams.
 
 ## Use it on a page
 

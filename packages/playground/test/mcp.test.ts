@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { entityTypeNames, registerIcons, rendererNames } from "mariner";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { type McpServing, startMcpServer } from "../src/mcp/server.ts";
 
@@ -57,8 +58,8 @@ const files = async (env: Record<string, string> = {}) => {
   const client = await connect(server.url, server.token);
   return async (name: string, args: Record<string, string> = {}) => {
     const reply = await client.callTool({ name, arguments: args });
-    const [content] = reply.content;
-    return { refused: reply.isError === true, text: content?.type === "text" ? content.text : "" };
+    const texts = reply.content.map((content) => (content.type === "text" ? content.text : ""));
+    return { refused: reply.isError === true, text: texts[0]!, revision: /Revision: (\w+)/.exec(texts.at(-1)!)?.[1] ?? "" };
   };
 };
 
@@ -86,6 +87,53 @@ test("Source that does not parse is refused with its line and column, and nothin
   expect(reply.refused).toBe(true);
   expect(reply.text).toContain('Line 2, column 3: Unknown entity type "nonsense"');
   await expect(stat(join(root, "diagrams"))).rejects.toThrow("ENOENT");
+});
+
+test("a passage or all of a file is replaced, by a write based on its current revision", async () => {
+  const call = await files();
+  const onDisk = () => readFile(join(root, "diagrams/a.mariner"), "utf8");
+  const created = await call("create_file", { path: "a.mariner", source: "server web\nserver db" });
+  const read = await call("read_file", { path: "a.mariner" });
+  expect(read.revision).toBe(created.revision);
+  const replace = (passage: string, replacement: string, revision = read.revision) =>
+    call("replace_in_file", { path: "a.mariner", passage, replacement, revision });
+
+  expect(await replace("server", "vm")).toMatchObject({ refused: true, text: expect.stringContaining("2 times") });
+  expect(await replace("server x", "vm x")).toMatchObject({ refused: true, text: expect.stringContaining("not in the Source") });
+  expect(await replace("server db", "nonsense db")).toMatchObject({ refused: true, text: expect.stringContaining("Line 2, column 1") });
+  expect(await onDisk()).toBe("server web\nserver db");
+
+  // A replacement is written as given: "$&" means nothing special.
+  const written = await replace("server db", 'database db "$&"');
+  expect(written.refused).toBe(false);
+  expect(await onDisk()).toBe('server web\ndatabase db "$&"');
+
+  expect(await replace("server web", "vm web")).toMatchObject({ refused: true, text: expect.stringContaining("Read it again") });
+  const all = (source: string, revision: string) => call("replace_file", { path: "a.mariner", source, revision });
+  expect((await all("server new", read.revision)).refused).toBe(true);
+  expect((await all("nonsense x", written.revision)).refused).toBe(true);
+  expect((await all("server new", written.revision)).refused).toBe(false);
+  expect(await onDisk()).toBe("server new");
+
+  // Two writes at once on one revision: only one is taken.
+  const { revision } = await call("read_file", { path: "a.mariner" });
+  const both = await Promise.all([all("server one", revision), all("server two", revision)]);
+  expect(both.map((reply) => reply.refused).sort()).toEqual([false, true]);
+
+  expect((await call("replace_file", { path: "none.mariner", source: "server a", revision })).text).toContain("There is no file");
+  expect((await call("replace_file", { path: "../a.mariner", source: "server a", revision })).text).toContain("not allowed");
+});
+
+test("the reference gives the syntax, with an example that parses, and what is registered", async () => {
+  registerIcons({ "test-icon": "<svg/>" });
+  const call = await files();
+  const { text } = await call("reference");
+
+  const example = /```mariner\n([\s\S]*?)```/.exec(text)![1]!;
+  expect((await call("create_file", { path: "example.mariner", source: example })).refused).toBe(false);
+  for (const name of entityTypeNames()) expect(text).toContain(`\n- ${name}: `);
+  for (const name of rendererNames()) expect(text).toContain(name);
+  expect(text).toContain("test-icon");
 });
 
 test("only .mariner paths inside the folder are accepted", async () => {

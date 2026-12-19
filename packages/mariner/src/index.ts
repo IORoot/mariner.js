@@ -29,6 +29,7 @@ export {
   DEFAULT_CAMERA,
   entityTypeNames,
   getEntityType,
+  iconNames,
   type Edit,
   type ElementRef,
   EditError,
@@ -40,6 +41,7 @@ export {
   fontChoices,
   splitAlpha,
   moveOffset,
+  NODE_SIDES,
   POSITIONS,
   type LabelLook,
   type Band,
@@ -60,6 +62,7 @@ export {
   registerIcons,
   setIconUrlLoading,
   type Theme,
+  TRAFFIC,
   UnknownEntityError,
 } from "@mariner/core";
 export { navy } from "@mariner/renderer-iso-lowpoly";

@@ -1,33 +1,35 @@
 /** What a connected AI can do. A tool that throws replies with the message, as an error. */
 import { McpServer } from "@modelcontextprotocol/server";
-import { parse, ParseError } from "mariner";
 import { z } from "zod";
 import type { DiagramFolder } from "./files.ts";
+import { reference } from "./reference.ts";
+import { type Change, checkSource, revisionOf, writeSource } from "./source.ts";
 
 const reply = (text: string) => ({ content: [{ type: "text" as const, text }] });
 
-/** Throws, saying where, if the Source does not parse. */
-const checkSource = async (source: string): Promise<void> => {
-  try {
-    await parse(source);
-  } catch (error) {
-    if (!(error instanceof ParseError)) throw error;
-    const message = error.message.slice(`${error.line}:${error.column}: `.length);
-    throw new Error(`Not written. Line ${error.line}, column ${error.column}: ${message}`);
-  }
-};
-
 const path = z.string().describe("Relative to the diagrams folder, ending .mariner, e.g. prod/web.mariner");
+const revision = z.string().describe("The revision that reading, or your last write, gave. The write is refused if the Source has changed since");
+const passage = z.string().min(1).describe("Text exactly as it is in the Source, occurring there exactly once");
+const replacement = z.string().describe("What to put in its place; empty takes the passage out");
 
 export const mcpServer = (folder: DiagramFolder): McpServer => {
   const server = new McpServer({ name: "mariner", version: "0.0.0" });
+  server.registerTool(
+    "reference",
+    { description: "The syntax of the Source, and the Entity types, Icons and Renderers there are. Read it before writing Source." },
+    async () => reply(reference()),
+  );
   server.registerTool("list_files", { description: "Lists the .mariner diagram files." }, async () =>
     reply((await folder.list()).join("\n") || "No .mariner files yet."),
   );
   server.registerTool(
     "read_file",
-    { description: "Reads the Source (the text) of a diagram file.", inputSchema: z.object({ path }) },
-    async ({ path }) => reply(await folder.read(path)),
+    { description: "Reads the Source (the text) of a diagram file, and its revision.", inputSchema: z.object({ path }) },
+    async ({ path }) => {
+      const source = await folder.read(path);
+      // Apart, so that the first is the Source and nothing else.
+      return { content: [...reply(source).content, ...reply(`Revision: ${revisionOf(source)}`).content] };
+    },
   );
   server.registerTool(
     "create_file",
@@ -38,8 +40,26 @@ export const mcpServer = (folder: DiagramFolder): McpServer => {
     async ({ path, source }) => {
       await checkSource(source);
       await folder.create(path, source);
-      return reply(`Created ${path}`);
+      return reply(`Created ${path}. Revision: ${revisionOf(source)}`);
     },
+  );
+  const write = async (path: string, revision: string, change: Change) =>
+    reply(`Written ${path}. Revision: ${await folder.change(path, (file) => writeSource(file, revision, change))}`);
+  server.registerTool(
+    "replace_in_file",
+    {
+      description: "Replaces one passage of a diagram file. A result that does not parse is refused.",
+      inputSchema: z.object({ path, passage, replacement, revision }),
+    },
+    async ({ path, revision, ...change }) => write(path, revision, change),
+  );
+  server.registerTool(
+    "replace_file",
+    {
+      description: "Replaces all of an existing diagram file. Source that does not parse is refused.",
+      inputSchema: z.object({ path, source: z.string().describe("The diagram's whole new text"), revision }),
+    },
+    async ({ path, revision, source }) => write(path, revision, { source }),
   );
   return server;
 };

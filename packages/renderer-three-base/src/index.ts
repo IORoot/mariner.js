@@ -24,6 +24,7 @@ import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector
 import { createClock } from "./clock.ts";
 import { basis, createControls, type Grab, groundDrag, UNIT_PX } from "./controls.ts";
 import { exportPng } from "./export.ts";
+import { finish, separateFinishes } from "./fade.ts";
 import { createHandles } from "./handles.ts";
 import { showHighlight } from "./highlight.ts";
 import { createLabelOverlay, type LabelStyle } from "./labels.ts";
@@ -468,7 +469,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       clearHighlight = () => {};
       disposeTree(content);
       content.clear();
-      content.add(drawing.build(map, theme, draw));
+      const drawn = separateFinishes(map);
+      content.add(drawing.build(drawn.map, theme, draw));
+      // What was built is one group of the nodes' and lines' objects.
+      finish(content.children[0]!, drawn.finishes, theme);
       scene.background = new Color(theme.background);
 
       // Positions can be negative once nodes have been kept in place across edits.

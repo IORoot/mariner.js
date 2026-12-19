@@ -3,7 +3,7 @@
  * state, or the selected line's type, label and colour. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
-import { type Edit, type ElementRef, getEntityType, type MarinerMap, type LinkOperator, type MapLink, type MapNode, type Theme, TRAFFIC, type Traffic } from "@mariner/core";
+import { type Edit, type ElementRef, fontChoices, getEntityType, moveOffset, POSITIONS, splitAlpha, type LabelLook, type LookKey, type MarinerMap, type LinkOperator, type MapLink, type MapNode, type Theme, TRAFFIC, type Traffic } from "@mariner/core";
 import { createColourPicker } from "./colour-picker.ts";
 
 /** Faces that take an icon whether or not the entity type has slots. */
@@ -50,7 +50,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
   const fill = (node: MapNode | undefined, link: MapLink | undefined, container: boolean, theme: Theme) => {
     const { text, textBackground } = theme;
     Object.assign(panel.style, { color: text, background: textBackground, border: `2px solid ${text}` });
-    const open = [...panel.querySelectorAll<HTMLDetailsElement>("details[open]")].map((picker) => picker.querySelector("input")!.name);
+    const open = [...panel.querySelectorAll<HTMLDetailsElement>("details[open]")].map((picker) => picker.querySelector<HTMLInputElement>("[name]")!.name);
     const reopen = () => {
       for (const name of open) panel.querySelector(`[name="${name}"]`)?.closest("details")?.setAttribute("open", "");
     };
@@ -105,6 +105,57 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     /** Back to how the renderer draws it; greyed out when nothing says otherwise. */
     const resetStyle = (changed: boolean, edit: Edit) => action("Reset style", () => void attempt(edit), changed);
 
+    /** A label may run to several lines, in Markdown or HTML. */
+    const lines = (name: string, value: string, onChange: (value: string) => void) => {
+      const made = create("textarea", `${control};width:100%;min-width:0;resize:vertical`, { name, value, rows: 2, spellcheck: false });
+      made.placeholder = "Markdown or HTML";
+      made.addEventListener("change", () => onChange(made.value));
+      return made;
+    };
+    const lookFields = (kind: "node" | "link", id: string, look: LabelLook = {}) => {
+      const set = (key: LookKey | undefined, value: string) => void attempt({ type: "look", kind, id, ...(key && { key }), value });
+      const written = (key: LookKey) => String(look[key] ?? "");
+      const text = (key: LookKey, placeholder: string) => input(`look.${key}`, written(key), (value) => set(key, value.trim()), placeholder);
+      const family = create("select", `${control};width:100%`, { name: "look.font" });
+      family.append(create("option", "", { value: "", textContent: "the style's own" }), ...fontChoices(look).map((value) => create("option", "", { value, textContent: value })));
+      family.value = written("font");
+      family.addEventListener("change", () => set("font", family.value));
+      const colour = (key: "color" | "background", label: string) =>
+        createColourPicker(document, {
+          label,
+          name: `look.${key}`,
+          value: written(key),
+          swatches: Object.entries(theme.palette),
+          clearable: true,
+          alpha: true,
+          fallback: key === "color" ? theme.text : theme.textBackground,
+          onPick: (value) => set(key, value),
+        });
+      const position = create("select", `${control};width:100%`, { name: "look.position" });
+      position.append(create("option", "", { value: "", textContent: "automatic" }), ...POSITIONS.map((value) => create("option", "", { value, textContent: value })));
+      position.value = written("position");
+      position.addEventListener("change", () => set("position", position.value));
+      const shift = (axis: "x" | "y") =>
+        input(`look.offset.${axis}`, String(look.offset?.[axis === "x" ? 0 : 1] || ""), (typed) => set("offset", moveOffset(look, axis, typed)), "px");
+
+      const group = create("details", "display:block;margin-top:8px");
+      group.dataset["mariner"] = "group";
+      group.append(
+        create("summary", "cursor:pointer", { textContent: "Label style" }),
+        field("Link", text("href", "https://…")),
+        field("Position", position),
+        field("Offset right", shift("x")),
+        field("Offset down", shift("y")),
+        field("Font", family),
+        field("Font size", text("size", "px")),
+        field("Padding", text("padding", "4 or 4,8 or 8,3,6,1")),
+        colour("color", "Text"),
+        colour("background", "Background"),
+        action("Reset label style", () => set(undefined, ""), Object.keys(look).length > 0),
+      );
+      return group;
+    };
+
     if (link) {
       const { id } = link;
       const type = create("select", `${control};width:100%`, { name: "operator" });
@@ -117,19 +168,42 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         value: link.color ?? "",
         swatches: Object.entries(theme.palette),
         clearable: true,
+        alpha: true,
+        fallback: theme.palette[theme.roles.link!],
         onPick: (color) => void attempt({ type: "restyle", id, color }),
       });
       const moving = create("select", `${control};width:100%`, { name: "traffic" });
       moving.append(create("option", "", { value: "", textContent: "the style's own" }), ...TRAFFIC.map((value) => create("option", "", { value, textContent: value })));
       moving.value = link.traffic ?? "";
       moving.addEventListener("change", () => void attempt({ type: "restyle", id, traffic: moving.value as Traffic | "" }));
+      const movingColour = createColourPicker(document, {
+        label: "Traffic colour",
+        name: "trafficColor",
+        value: link.trafficStyle?.color ?? "",
+        swatches: Object.entries(theme.palette),
+        clearable: true,
+        onPick: (trafficColor) => void attempt({ type: "restyle", id, trafficColor }),
+      });
+      const movingOpacity = create("input", "width:100%", { type: "range", name: "trafficOpacity", min: "0", max: "100" });
+      movingOpacity.value = String(Math.round((link.trafficStyle?.opacity ?? splitAlpha(link.trafficStyle?.color ?? link.color ?? "")[1]) * 100));
+      movingOpacity.addEventListener("change", () => void attempt({ type: "restyle", id, trafficOpacity: Number(movingOpacity.value) / 100 }));
       const rows: HTMLElement[] = [
         create("strong", "", { textContent: "line" }),
         field("Type", type),
         field("Traffic", moving),
-        field("Label", input("label", link.label ?? "", (label) => void attempt({ type: "restyle", id, label }))),
+        movingColour,
+        field("Traffic opacity", movingOpacity),
+        field("Label", lines("label", link.label ?? "", (label) => void attempt({ type: "restyle", id, label }))),
+        lookFields("link", id, link.look),
         colour,
-        resetStyle(Boolean(link.color || link.traffic), { type: "restyle", id, color: "", traffic: "" }),
+        resetStyle(Boolean(link.color || link.traffic || link.trafficStyle), {
+          type: "restyle",
+          id,
+          color: "",
+          traffic: "",
+          trafficColor: "",
+          trafficOpacity: "",
+        }),
       ];
       if (link.via) rows.push(action("Reset route", () => void attempt({ type: "reshape", id, via: [] })));
       panel.replaceChildren(...rows, problem);
@@ -143,7 +217,8 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     const rows: HTMLElement[] = [
       create("strong", "", { textContent: node!.type }),
       field("ID", input("id", id, (to) => void attempt({ type: "rename", id, to: to.trim() }))),
-      field("Label", input("label", node!.label ?? "", (label) => void attempt({ type: "label", id, label }))),
+      field("Label", lines("label", node!.label ?? "", (label) => void attempt({ type: "label", id, label }))),
+      lookFields("node", id, node!.look),
     ];
 
     for (const role of type?.colourRoles ?? []) {
@@ -158,9 +233,11 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         }),
       );
     }
-    if (type?.colourRoles.length) {
-      rows.push(resetStyle(Object.keys(node!.colors ?? {}).length > 0, { type: "color", id, color: "" }));
-    }
+    const opacity = create("input", "width:100%", { type: "range", name: "opacity", min: "0", max: "100" });
+    opacity.value = String(Math.round((node!.opacity ?? 1) * 100));
+    opacity.addEventListener("change", () => void attempt({ type: "opacity", id, opacity: Number(opacity.value) / 100 }));
+    rows.push(field("Opacity", opacity));
+    rows.push(resetStyle(Object.keys(node!.colors ?? {}).length > 0 || node!.opacity !== undefined, { type: "reset-style", id }));
 
     const places = [...new Set([...(type?.iconSlots ?? []).map((slot) => slot.name), ...FACES])];
     const icons = create("div", "margin-top:8px");

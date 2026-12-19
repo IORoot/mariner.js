@@ -9,6 +9,7 @@
  *   { "renderer": "sketch" }          picks in the sidebar ("" for "from text")
  *   { "click": [x, y], "mods": ["meta"] }
  *   { "drag": [x1, y1, x2, y2] }
+ *   { "hover": [x, y] }
  *   { "key": "ArrowRight", "mods": ["shift"] }   also "Delete", "a", "z"
  *   { "eval": "document.title" }      may return a promise
  *   { "wait": 500 }                   milliseconds
@@ -112,6 +113,9 @@ try {
       await mouse("mouseMoved", x, y, 0, mods);
       await mouse("mousePressed", x, y, 1, mods);
       await mouse("mouseReleased", x, y, 0, mods);
+      await sleep(400);
+    } else if (step.hover) {
+      await mouse("mouseMoved", ...step.hover, 0, mods);
       await sleep(400);
     } else if (step.drag) {
       const [x1, y1, x2, y2] = step.drag;

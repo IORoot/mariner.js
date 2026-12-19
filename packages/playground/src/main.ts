@@ -9,6 +9,7 @@ import { createLibrary } from "./library.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
 import { createColourThemes } from "./colour-themes.ts";
+import { createLabelSettings } from "./label-settings.ts";
 import { createAutoRelayout } from "./relayout.ts";
 import { shareHash, sharedText } from "./share.ts";
 import { createSplitter } from "./splitter.ts";
@@ -92,6 +93,7 @@ const refresh = async (source: string, { fresh = false } = {}) => {
       view?.on("doubleClick", showSelected);
     }
     shown = map;
+    labelSettings.show(map.header?.look);
     if (view) showCamera(view.getViewState().camera);
     shownText = source;
     layouts.delete(source);
@@ -117,6 +119,7 @@ const showSelected = () => {
 };
 
 /** Those the properties panel asks for, which shows why one can't be made. */
+const BEHIND = "The diagram is behind the text: fix or finish the text first";
 const PROPERTY_EDITS: readonly Edit["type"][] = ["rename", "label", "color", "icon", "flag", "restyle"];
 
 /** Writes an edit made in the view into the text, as one step of the editor's history. */
@@ -127,7 +130,7 @@ const apply = (edit: Edit) => {
   const next = stale ? text : editSource(text, shown!, edit);
   if (next === text) {
     if (stale && PROPERTY_EDITS.includes(edit.type)) {
-      throw new Error("The diagram is behind the text: fix or finish the text first");
+      throw new Error(BEHIND);
     }
     if (shown) view?.setMap(shown);
     return;
@@ -313,7 +316,7 @@ const library = createLibrary({
   },
   add(edit) {
     if (editor.state.doc.toString() === shownText) apply(edit);
-    else report(new Error("The diagram is behind the text: fix or finish the text first"));
+    else report(new Error(BEHIND));
   },
 });
 const onLibrary = () => !element("library").hidden;
@@ -329,7 +332,7 @@ for (const from of ["iso", "top"] as const) {
     if (view) look(viewedAs(from, view.getViewState().camera));
   });
 }
-createColourThemes(element("colour-themes"), element("add-theme"), ({ colors }, scope) => {
+createColourThemes(element("colour-themes"), element("add-theme"), ({ colors, opacity }, scope) => {
   if (!view || !shown) return;
   const { selection, group } = view.getViewState();
   // All objects, not the platforms under them; one picked out may be either.
@@ -338,20 +341,47 @@ createColourThemes(element("colour-themes"), element("add-theme"), ({ colors }, 
       ? shown.nodes.filter((node) => !getEntityType(node.type)?.platform).map((node) => node.id)
       : (group ?? (selection?.kind === "node" ? [selection.id] : []));
   if (!ids.length) report(new Error("Select an object on the diagram first"));
-  else if (editor.state.doc.toString() !== shownText) report(new Error("The diagram is behind the text: fix or finish the text first"));
-  else apply({ type: "paint", ids, colors });
+  else if (editor.state.doc.toString() !== shownText) report(new Error(BEHIND));
+  else apply({ type: "paint", ids, colors, ...(opacity !== undefined && { opacity }) });
+});
+/** For the settings that change the whole diagram's labels. */
+const applyToLabels = (edit: Edit) => {
+  if (!shown) return;
+  if (editor.state.doc.toString() !== shownText) return report(new Error(BEHIND));
+  try {
+    apply(edit);
+  } catch (error) {
+    report(error);
+  }
+};
+const labelSettings = createLabelSettings(element("label-settings"), {
+  set: (key, value) => applyToLabels({ type: "label-defaults", ...(key && { key }), value }),
+  clearOwn: () => applyToLabels({ type: "clear-label-styles" }),
+  drawn(key) {
+    const label = element("view").querySelector('[data-mariner="label"]');
+    const style = label && getComputedStyle(label);
+    const rgb = (key === "color" ? style?.color : style?.backgroundColor)?.match(/\d+/g)?.slice(0, 3);
+    return rgb && `#${rgb.map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
+  },
 });
 element("reset-colours").addEventListener("click", () => {
   if (!shown) return;
-  if (editor.state.doc.toString() !== shownText) report(new Error("The diagram is behind the text: fix or finish the text first"));
+  if (editor.state.doc.toString() !== shownText) report(new Error(BEHIND));
   else apply({ type: "paint", ids: shown.nodes.map((node) => node.id) });
 });
 element("save-view").addEventListener("click", () => {
   if (!view) return;
   const { camera, collapsed } = view.getViewState();
   if (editor.state.doc.toString() === shownText) apply({ type: "save-view", camera, collapsed });
-  else report(new Error("The diagram is behind the text: fix or finish the text first"));
+  else report(new Error(BEHIND));
 });
+// Which sections of the settings are open is remembered between visits.
+for (const section of element("settings").querySelectorAll<HTMLDetailsElement>(":scope > details")) {
+  const key = `mariner.settings.${section.dataset["section"]}`;
+  const kept = localStorage.getItem(key);
+  if (kept !== null) section.open = kept === "open";
+  section.addEventListener("toggle", () => localStorage.setItem(key, section.open ? "open" : "closed"));
+}
 const interval = element("interval") as HTMLSelectElement;
 interval.addEventListener("change", () => auto.every(Number(interval.value) * 1000));
 // The browser may restore the choice on reload.

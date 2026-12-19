@@ -1,13 +1,19 @@
 /** The pixel-style box beside the pointer that describes the hovered node. */
 import type { MarinerMap, MapLink } from "@mariner/core";
+import { TAGS } from "./rich-text.ts";
 
 const ARROWS = { forward: ["->", "<-"], both: ["<->", "<->"], none: ["--", "--"] } as const;
 /** Gap between the pointer and the box, in CSS px. */
 const OFFSET = 12;
 
+const MARKUP = new RegExp(`</?(?:${TAGS.join("|")})(?=[\\s/>])[^>]*>|\\*\\*|\``, "gi");
+
+/** A label's words, without its HTML tags and the commoner Markdown marks. */
+const plain = (label: string) => label.replace(MARKUP, "");
+
 const linkLine = (id: string, { from, to, arrows, label }: MapLink) => {
   const out = from === id;
-  return `${ARROWS[arrows][out ? 0 : 1]} ${out ? (to ?? "(loose end)") : from}${label === undefined ? "" : ` : ${label}`}`;
+  return `${ARROWS[arrows][out ? 0 : 1]} ${out ? (to ?? "(loose end)") : from}${label === undefined ? "" : ` : ${plain(label).replace(/\n/g, " ")}`}`;
 };
 
 /** Type and id, then the label if there is one, then a line per link. Empty for an unknown id. */
@@ -16,7 +22,7 @@ export const tooltipLines = (map: MarinerMap, id: string): string[] => {
   if (!node) return [];
   return [
     `${node.type} ${id}`,
-    ...(node.label === undefined ? [] : [node.label]),
+    ...(node.label === undefined ? [] : [plain(node.label)]),
     ...map.links.filter((link) => link.from === id || link.to === id).map((link) => linkLine(id, link)),
   ];
 };

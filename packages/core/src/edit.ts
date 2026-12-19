@@ -2,13 +2,14 @@
  * The text-edit engine: an edit made in the view becomes a small change to the
  * Source that leaves the user's formatting and comments alone.
  */
+import { LOOK_ATTRIBUTES, lookProblem, type SharedLookKey, writeLabel } from "./look.ts";
 import type { Traffic } from "./renderer.ts";
 import { Effect } from "effect";
 import type { MarinerMap } from "./map.ts";
 import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
-import { type PropertyEdit, paintChanges, propertyChanges } from "./properties.ts";
+import { hundredths, type PropertyEdit, paintChanges, propertyChanges, unstyled, without } from "./properties.ts";
 import { type Camera, type ElementRef, type LinkShape, type NewLink, NODE_SIDES, type NodeMove, type NodeResize, type NodeScale, type NodeSide, type NodeTurn } from "./renderer.ts";
 import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
@@ -26,11 +27,15 @@ export type Edit =
   | ({ readonly type: "link"; readonly operator: LinkOperator } & NewLink)
   | ({ readonly type: "reshape" } & LinkShape)
   /** A line's type, label and colour; an empty label or colour takes it away. */
-  | { readonly type: "restyle"; readonly id: string; readonly operator?: LinkOperator; readonly label?: string; readonly color?: string; readonly traffic?: Traffic | "" }
+  | { readonly type: "restyle"; readonly id: string; readonly operator?: LinkOperator; readonly label?: string; readonly color?: string; readonly traffic?: Traffic | ""; readonly trafficColor?: string; readonly trafficOpacity?: number | "" }
   /** The colours of several nodes at once: each takes those its type has a role for. Without `colors`, all of theirs go. */
-  | { readonly type: "paint"; readonly ids: readonly string[]; readonly colors?: Readonly<Record<string, string>> }
+  | { readonly type: "paint"; readonly ids: readonly string[]; readonly colors?: Readonly<Record<string, string>>; readonly opacity?: number }
   /** A node goes with its contents and every link to any of them. */
   | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
+  /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */
+  | { readonly type: "label-defaults"; readonly key?: SharedLookKey; readonly value: string }
+  /** Takes each label's own look away, so that all look alike. Links stay. */
+  | { readonly type: "clear-label-styles" }
   /** Writes the view state: the camera into the header, `[collapsed]` onto just these nodes. */
   | { readonly type: "save-view"; readonly camera: Camera; readonly collapsed: readonly string[] }
   | PropertyEdit;
@@ -134,8 +139,12 @@ interface Written {
   readonly to: string | Point;
   /** As the Source has it, quotes and all. */
   readonly label?: string;
+  /** Label attributes, by attribute name. */
+  readonly look?: Readonly<Record<string, string>>;
   readonly color?: string;
   readonly traffic?: Traffic | undefined;
+  readonly trafficColor?: string | undefined;
+  readonly trafficOpacity?: string | undefined;
   readonly fromSide?: NodeSide | undefined;
   readonly toSide?: NodeSide | undefined;
   readonly fromAt?: number | undefined;
@@ -143,13 +152,16 @@ interface Written {
   readonly via?: readonly Point[] | undefined;
 }
 
-const writtenIn = (source: string, { from, operator, to, point, label, color, traffic, fromSide, toSide, fromAt, toAt, via }: LinkStatement): Written => ({
+const writtenIn = (source: string, { from, operator, to, point, label, look, color, traffic, trafficColor, trafficOpacity, fromSide, toSide, fromAt, toAt, via }: LinkStatement): Written => ({
   from: from.text,
   operator: operator.text,
   to: to ? to.text : point!,
   ...(label && { label: source.slice(label.start, label.end) }),
+  ...(look && { look: Object.fromEntries(Object.entries(look).map(([key, token]) => [key, token.text])) }),
   ...(color && { color: color.text }),
   traffic,
+  trafficColor: trafficColor?.text,
+  trafficOpacity: trafficOpacity?.text,
   fromSide,
   toSide,
   fromAt,
@@ -157,12 +169,15 @@ const writtenIn = (source: string, { from, operator, to, point, label, color, tr
   via,
 });
 
-const writeLink = ({ from, operator, to, label, color, traffic, fromSide, toSide, fromAt, toAt, via }: Written): string => {
+const writeLink = ({ from, operator, to, label, look, color, traffic, trafficColor, trafficOpacity, fromSide, toSide, fromAt, toAt, via }: Written): string => {
   const spot = ({ x, y }: Point) => `${x},${y}`;
   const side = (name: NodeSide, at: number | undefined) => (at === undefined ? name : `${name} ${at}`);
   const attributes = [
     color && `color: ${color}`,
+    ...Object.entries(look ?? {}).map(([key, value]) => `${key}: ${value}`),
     traffic && `traffic: ${traffic}`,
+    trafficColor && `traffic-color: ${trafficColor}`,
+    trafficOpacity && `traffic-opacity: ${trafficOpacity}`,
     fromSide && `from: ${side(fromSide, fromAt)}`,
     toSide && typeof to === "string" && `to: ${side(toSide, toAt)}`,
     via?.length && `via: ${via.map(spot).join(" ")}`,
@@ -204,13 +219,31 @@ const reshape = (source: string, map: MarinerMap, { id, from, fromSide, fromAt, 
     ...(via?.length === 0 && { fromAt: undefined, toAt: undefined }),
   }));
 
-const restyle = (source: string, map: MarinerMap, { id, operator, label, color, traffic }: Edit & { type: "restyle" }): string => {
-  if (label?.includes('"') || label?.includes("\n")) throw new EditError("A label cannot contain quotes or line breaks");
+const restyle = (source: string, map: MarinerMap, { id, operator, label, color, traffic, trafficColor, trafficOpacity }: Edit & { type: "restyle" }): string => {
+  if (label?.includes('"')) throw new EditError("A label can't hold double quotes: use single ones");
   return rewriteLink(source, map, id, (was) => {
     const { label: written, color: coloured, ...rest } = was;
-    const nextLabel = label === undefined ? written : label && `"${label}"`;
+    const nextLabel = label === undefined ? written : label && `"${writeLabel(label)}"`;
     const nextColor = color === undefined ? coloured : color;
-    return { ...rest, ...(operator && { operator }), ...(nextLabel && { label: nextLabel }), ...(nextColor && { color: nextColor }), ...(traffic !== undefined && { traffic: traffic || undefined }) };
+    return {
+      ...rest,
+      ...(operator && { operator }), 
+      ...(nextLabel && { label: nextLabel }),
+      ...(nextColor && { color: nextColor }),
+      ...(traffic !== undefined && { traffic: traffic || undefined }),
+      ...(trafficColor !== undefined && { trafficColor: trafficColor || undefined }),
+      ...(trafficOpacity !== undefined && { trafficOpacity: trafficOpacity === "" ? undefined : hundredths(trafficOpacity) }),
+    };
+  });
+};
+
+const relook = (source: string, map: MarinerMap, { id, key, value }: Edit & { type: "look" }): string => {
+  const problem = key && value && lookProblem(key, value);
+  if (problem) throw new EditError(problem);
+  return rewriteLink(source, map, id, ({ look = {}, ...rest }) => {
+    if (key === undefined) return rest;
+    const { [LOOK_ATTRIBUTES[key]]: _, ...others } = look;
+    return { ...rest, look: value ? { ...look, [LOOK_ATTRIBUTES[key]]: value } : others };
   });
 };
 
@@ -530,6 +563,40 @@ const saveCamera = (source: string, { header }: Document, { panX, panY, zoom, ya
   return { start: 0, end: 0, text: `%%{ camera: ${value} }%%${newline}` };
 };
 
+/** Changes only what is asked, so that the rest of the header stays as typed. */
+const labelDefaults = (source: string, { header }: Document, { key, value }: Edit & { type: "label-defaults" }): Change[] => {
+  const problem = key && value && lookProblem(key, value);
+  if (problem) throw new EditError(problem);
+  const names: readonly string[] = key ? [LOOK_ATTRIBUTES[key]] : Object.values(LOOK_ATTRIBUTES);
+  const added = key && value ? `${names[0]}: ${value}` : "";
+  if (!header) return added ? [{ start: 0, end: 0, text: `%%{ ${added} }%%${source.includes("\r\n") ? "\r\n" : "\n"}` }] : [];
+  const { entries, end, span } = header;
+  if (added) {
+    const written = entries.find(({ name }) => name === names[0]);
+    if (written) return [{ start: written.value.start, end: written.value.end, text: value }];
+    return [{ start: end, end, text: entries.length ? `, ${added}` : ` ${added} ` }];
+  }
+  const gone = (index: number) => names.includes(entries[index]!.name);
+  if (!entries.some((_, index) => gone(index))) return [];
+  const spans = entries.map((entry) => ({ start: entry.start, end: entry.value.end }));
+  if (!entries.every((_, index) => gone(index))) return without(spans, gone);
+  // An emptied header takes its line with it.
+  const newline = /^\r?\n/.exec(source.slice(span.end));
+  return [{ start: span.start, end: span.end + (newline?.[0].length ?? 0), text: "" }];
+};
+
+const clearLabelStyles = (source: string, map: MarinerMap, { nodes }: Document): string => {
+  let next = apply(source, nodes.flatMap((node) => unstyled(source, node)));
+  for (const { id, look } of map.links) {
+    if (!look || Object.keys(look).every((key) => key === "href")) continue;
+    next = rewriteLink(next, map, id, ({ look: written = {}, ...rest }) => {
+      const href = written[LOOK_ATTRIBUTES.href];
+      return { ...rest, ...(href && { look: { [LOOK_ATTRIBUTES.href]: href } }) };
+    });
+  }
+  return next;
+};
+
 const saveView = (source: string, document: Document, { camera, collapsed }: Edit & { type: "save-view" }): Change[] => {
   const changes = [saveCamera(source, document, camera)];
   for (const node of document.nodes) {
@@ -583,21 +650,26 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
       const painted = document.nodes.filter(({ id }) => edit.ids.includes(id.text));
       const { colors } = edit;
       const changes = painted.flatMap((node) =>
-        colors ? paintChanges(node, colors) : propertyChanges(source, document, node, { type: "color", id: node.id.text, color: "" }),
+        colors ? paintChanges(node, colors, edit.opacity) : propertyChanges(source, document, node, { type: "reset-style", id: node.id.text }),
       );
       return apply(source, changes);
     }
+    case "look":
+      if (edit.kind === "link") return relook(source, map, edit);
+      break;
+    case "label-defaults":
+      return apply(source, labelDefaults(source, document, edit));
+    case "clear-label-styles":
+      return clearLabelStyles(source, map, document);
     case "save-view":
       return apply(source, saveView(source, document, edit));
     case "delete":
       return edit.kind === "node"
         ? deleteNodes(source, map, [edit.id, ...(edit.also ?? [])])
         : apply(source, deleteLink(source, document, map, edit.id));
-    default: {
-      const node = document.nodes.find(({ id }) => id.text === edit.id);
-      return node ? apply(source, propertyChanges(source, document, node, edit)) : source;
-    }
   }
+  const node = document.nodes.find(({ id }) => id.text === edit.id);
+  return node ? apply(source, propertyChanges(source, document, node, edit)) : source;
 };
 
 /**

@@ -54,42 +54,74 @@
         </div>
         <ol id="history" role="tabpanel" class="panel menu menu-sm w-auto flex-nowrap" hidden></ol>
         <div id="settings" role="tabpanel" class="panel p-3" hidden>
-          <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
-            Performance panel
-            <input id="meter" type="checkbox" class="toggle toggle-sm toggle-primary" />
-          </label>
-          <p class="text-xs opacity-60">Press P on the diagram to show or hide it.</p>
-          <label class="label mt-4 w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
-            Animation
-            <input id="animate" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
-          </label>
-          <div class="mt-4 flex items-center justify-between gap-2 text-sm">
-            Re-layout
-            <div class="join">
-              <button id="relayout" type="button" class="btn btn-sm join-item">Now</button>
-              <select id="interval" class="select select-sm join-item w-28" aria-label="Re-layout automatically">
-                <option value="0">manually</option>
-                <option value="3">every 3s</option>
-                <option value="5">every 5s</option>
-                <option value="10">every 10s</option>
-                <option value="30">every 30s</option>
-                <option value="60">every 1m</option>
-              </select>
+          <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="diagram" open>
+            <summary class="collapse-title">
+              <span class="block text-sm font-semibold">Diagram</span>
+              <span class="block text-xs opacity-60">Performance, animation and layout</span>
+            </summary>
+            <div class="collapse-content">
+              <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+                Performance panel
+                <input id="meter" type="checkbox" class="toggle toggle-sm toggle-primary" />
+              </label>
+              <p class="text-xs opacity-60">Press P on the diagram to show or hide it.</p>
+              <label class="label mt-4 w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+                Animation
+                <input id="animate" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
+              </label>
+              <div class="mt-4 flex items-center justify-between gap-2 text-sm">
+                Re-layout
+                <div class="join">
+                  <button id="relayout" type="button" class="btn btn-sm join-item">Now</button>
+                  <select id="interval" class="select select-sm join-item w-28" aria-label="Re-layout automatically">
+                    <option value="0">manually</option>
+                    <option value="3">every 3s</option>
+                    <option value="5">every 5s</option>
+                    <option value="10">every 10s</option>
+                    <option value="30">every 30s</option>
+                    <option value="60">every 1m</option>
+                  </select>
+                </div>
+              </div>
             </div>
-          </div>
-          <div class="divider my-2 text-xs">Keyboard</div>
-          <dl class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
-            <dt><kbd class="kbd kbd-xs">⌘ click</kbd></dt><dd>Add to or take from the selection</dd>
-            <dt><kbd class="kbd kbd-xs">⌘A</kbd></dt><dd>Select everything</dd>
-            <dt><kbd class="kbd kbd-xs">←↑→↓</kbd></dt><dd>Move what is selected (with Shift, four units)</dd>
-            <dt><kbd class="kbd kbd-xs">Delete</kbd></dt><dd>Remove what is selected</dd>
-            <dt><kbd class="kbd kbd-xs">⌘Z</kbd></dt><dd>Undo (with Shift, redo)</dd>
-          </dl>
-          <div class="divider my-2 text-xs">Colour themes</div>
-          <ul id="colour-themes" class="flex flex-col gap-2"></ul>
-          <button id="add-theme" type="button" class="btn btn-sm btn-block mt-2">New theme</button>
-          <button id="reset-colours" type="button" class="btn btn-sm btn-block mt-2">Reset all objects to default</button>
-          <p class="mt-2 text-xs opacity-60">Applying writes the colours into the code. Undo or Reset style takes them off.</p>
+          </details>
+          <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="labels">
+            <summary class="collapse-title">
+              <span class="block text-sm font-semibold">All labels</span>
+              <span class="block text-xs opacity-60">Font, size, colours and position</span>
+            </summary>
+            <div class="collapse-content">
+              <div id="label-settings" class="flex flex-col gap-2"></div>
+              <p class="mt-2 text-xs opacity-60">Written into the first line of the code. A label's own style wins.</p>
+            </div>
+          </details>
+          <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="themes">
+            <summary class="collapse-title">
+              <span class="block text-sm font-semibold">Colour themes</span>
+              <span class="block text-xs opacity-60">Colour objects in one go</span>
+            </summary>
+            <div class="collapse-content">
+              <ul id="colour-themes" class="flex flex-col gap-2"></ul>
+              <button id="add-theme" type="button" class="btn btn-sm btn-block mt-2">New theme</button>
+              <button id="reset-colours" type="button" class="btn btn-sm btn-block mt-2">Reset all objects to default</button>
+              <p class="mt-2 text-xs opacity-60">Applying writes the colours into the code. Undo or Reset style takes them off.</p>
+            </div>
+          </details>
+          <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="keyboard">
+            <summary class="collapse-title">
+              <span class="block text-sm font-semibold">Keyboard</span>
+              <span class="block text-xs opacity-60">Shortcuts</span>
+            </summary>
+            <div class="collapse-content">
+              <dl class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
+                <dt><kbd class="kbd kbd-xs">⌘ click</kbd></dt><dd>Add to or take from the selection</dd>
+                <dt><kbd class="kbd kbd-xs">⌘A</kbd></dt><dd>Select everything</dd>
+                <dt><kbd class="kbd kbd-xs">←↑→↓</kbd></dt><dd>Move what is selected (with Shift, four units)</dd>
+                <dt><kbd class="kbd kbd-xs">Delete</kbd></dt><dd>Remove what is selected</dd>
+                <dt><kbd class="kbd kbd-xs">⌘Z</kbd></dt><dd>Undo (with Shift, redo)</dd>
+              </dl>
+            </div>
+          </details>
         </div>
         <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
       </section>

@@ -1,3 +1,4 @@
+import { lookKey, lookOf, readLabel } from "./look.ts";
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { Registry } from "./entities.ts";
 import type { MarinerMap, MapHeader, MapLink, MapNode } from "./map.ts";
@@ -79,7 +80,8 @@ const restingPlaces = ({ map, nudges, shifts, anchors }: Previous): Map<string, 
 const textsOf = (tokens: Readonly<Record<string, Token>>) =>
   Object.fromEntries(Object.entries(tokens).map(([key, token]) => [key, token.text]));
 
-const settingsOf = ({ renderer, camera }: NonNullable<Document["header"]>): MapHeader => ({
+const settingsOf = ({ renderer, camera, look }: NonNullable<Document["header"]>): MapHeader => ({
+  ...(look && looked(Object.entries(look).map(([key, token]) => [key, token.text] as const))),
   ...(renderer && { renderer: renderer.text }),
   ...(camera && { camera: camera.value }),
 });
@@ -137,15 +139,28 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
   const placed: MapNode[] = nodes.map(({ id, type, label, parent, colors, attributes, icons, alsoIn }) => ({
     id: id.text,
     type: type.text,
-    ...(label && { label: label.text }),
+    ...(label && { label: readLabel(label.text) }),
+    ...looked(attributes.filter((a) => a.value && lookKey(a.key.text)).map((a) => [a.key.text, a.value!.text] as const)),
     ...(parent !== undefined && { parent }),
     ...(colors && { colors: textsOf(colors) }),
+    ...opacityOf(attributes),
     ...boxes.get(id.text)!,
     ...(icons.length && { icons: icons.map((icon) => ({ ...icon, ...(has(attributes, "crisp") && { crisp: true }) })) }),
     ...(has(attributes, "collapsed") && { collapsed: true }),
     ...(alsoIn && { alsoIn: alsoIn.map((token) => token.text) }),
   }));
   return { nodes: placed, shifts, anchors };
+};
+
+const opacityOf = (attributes: NodeStatement["attributes"]) => {
+  const written = attributes.find((a) => a.key.text === "opacity")?.value;
+  return written && Number(written.text) < 1 ? { opacity: Number(written.text) } : undefined;
+};
+
+/** The `look` of a node or link, given its label attributes as written. */
+const looked = (written: readonly (readonly [string, string])[]) => {
+  const look = lookOf(Object.fromEntries(written));
+  return look && { look };
 };
 
 /** Places the nodes, then routes the links between them. */
@@ -168,7 +183,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     (type) => registry.type(type)?.anchors,
   );
   const seen = new Map<string, number>();
-  const links = document.links.map(({ from, operator, to, point, fromSide, toSide, fromAt, toAt, via, label, color, traffic }, index): MapLink => {
+  const links = document.links.map(({ from, operator, to, point, fromSide, toSide, fromAt, toAt, via, label, look, color, traffic, trafficColor, trafficOpacity }, index): MapLink => {
     const pair = `${from.text}>${to?.text ?? ""}`;
     const count = (seen.get(pair) ?? 0) + 1;
     seen.set(pair, count);
@@ -183,9 +198,13 @@ export const layout = async (document: Document, registry: Registry, previous?: 
       ...(toAt !== undefined && { toAt }),
       ...(via && { via }),
       ...LINK_KINDS[operator.text],
-      ...(label && { label: label.text }),
+      ...(label && { label: readLabel(label.text) }),
+      ...looked(Object.entries(look ?? {}).map(([key, token]) => [key, token.text] as const)),
       ...(color && { color: color.text }),
       ...(traffic && { traffic }),
+      ...((trafficColor || trafficOpacity) && {
+        trafficStyle: { ...(trafficColor && { color: trafficColor.text }), ...(trafficOpacity && { opacity: Number(trafficOpacity.text) }) },
+      }),
       path: paths[index]!,
     };
   });

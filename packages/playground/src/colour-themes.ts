@@ -7,6 +7,8 @@ import { createColourPicker } from "mariner";
 export interface ColourTheme {
   name: string;
   colors: Record<"body" | "accent" | "light", string>;
+  /** From 0 to 1; a theme saved without one leaves objects' opacity alone. */
+  opacity?: number;
 }
 
 const KEY = "mariner.colourThemes";
@@ -18,7 +20,7 @@ const STARTERS: ColourTheme[] = [
   { name: "Slate", colors: { body: "#475569", accent: "#94a3b8", light: "#f8fafc" } },
 ];
 
-const SWATCHES = [
+export const SWATCHES = [
   "#0f172a", "#475569", "#94a3b8", "#f8fafc", "#dc2626", "#ea580c", "#f59e0b", "#fde047",
   "#16a34a", "#14b8a6", "#0ea5e9", "#2563eb", "#7c3aed", "#c026d3", "#be185d", "#92400e",
 ].map((hex) => [hex, hex] as const);
@@ -91,13 +93,24 @@ export const createColourThemes = (list: HTMLElement, add: HTMLElement, apply: (
           return picker;
         });
 
+        const solidity = document.createElement("label");
+        solidity.className = "flex items-center gap-2 text-xs";
+        const slider = document.createElement("input");
+        Object.assign(slider, { type: "range", min: "0", max: "100", value: String(Math.round((theme.opacity ?? 1) * 100)) });
+        slider.className = "range range-xs flex-1";
+        slider.addEventListener("change", () => {
+          theme.opacity = Number(slider.value) / 100;
+          keep();
+        });
+        solidity.append("Opacity", slider);
+
         const actions = document.createElement("div");
         actions.className = "mt-1 grid grid-cols-2 gap-1";
         actions.append(
           button("Apply to selected", "", () => apply(theme, "selected")),
           button("Apply to all", "btn-primary", () => apply(theme, "all")),
         );
-        card.append(head, ...pickers, actions);
+        card.append(head, ...pickers, solidity, actions);
         return card;
       }),
     );

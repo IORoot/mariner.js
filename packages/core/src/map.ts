@@ -1,3 +1,4 @@
+import type { LabelLook } from "./look.ts";
 import type { Camera, NodeSide, Traffic } from "./renderer.ts";
 
 /**
@@ -19,6 +20,8 @@ export interface MarinerMap {
 
 export interface MapHeader {
   readonly renderer?: string;
+  /** How every label looks, unless it says otherwise itself. */
+  readonly look?: LabelLook;
   /** The saved view. */
   readonly camera?: Camera;
 }
@@ -28,13 +31,17 @@ export interface MapNode {
   readonly id: string;
   /** Entity type name, e.g. `server`. */
   readonly type: string;
+  /** May run to several lines, in Markdown or HTML. */
   readonly label?: string;
+  readonly look?: LabelLook;
   /** Id of the containing node. Absent at the top level. */
   readonly parent?: string;
   /** Colour role to a colour name or hex value, as written in the Source. */
   readonly colors?: Readonly<Record<string, string>>;
   readonly position: Position;
   readonly size: Size;
+  /** How solid it is drawn, from 0 to 1; absent is solid. */
+  readonly opacity?: number;
   /** Degrees clockwise from above, ancestors' turns included. `size` is the footprint after turning. */
   readonly rotate?: 90 | 180 | 270;
   readonly icons?: readonly MapIcon[];
@@ -59,6 +66,13 @@ export interface MapIcon {
   readonly crisp?: boolean;
 }
 
+export interface TrafficStyle {
+  /** Absent is the renderer's own. */
+  readonly color?: string;
+  /** From 0 to 1; absent follows the colour's, or else the line's. */
+  readonly opacity?: number;
+}
+
 export interface MapLink {
   readonly id: string;
   readonly from: string;
@@ -77,10 +91,13 @@ export interface MapLink {
   /** Which ends are directional and so carry an arrowhead: none, `to`, or both. */
   readonly arrows: "none" | "forward" | "both";
   readonly label?: string;
+  readonly look?: LabelLook;
   /** A colour name or hex value, as written in the Source. */
   readonly color?: string;
   /** What moves along it, if the text says; else the renderer chooses. */
   readonly traffic?: Traffic;
+  /** How what moves along it looks, where the Source says. */
+  readonly trafficStyle?: TrafficStyle;
   /**
    * The cable's end points and corners, from `from`'s edge to `to`'s edge.
    * Consecutive points differ in exactly one of x, y or z; a z leg is the

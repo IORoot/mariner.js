@@ -6,14 +6,29 @@ const Position = Schema.Struct({ x: Schema.Int, y: Schema.Int, z: Schema.Int });
 
 const Size = Schema.Struct({ width: Schema.Int, depth: Schema.Int, height: Schema.Int });
 
+const TrafficStyle = Schema.Struct({ color: Schema.optionalKey(Schema.String), opacity: Schema.optionalKey(Schema.Number) });
+
+const Look = Schema.Struct({
+  size: Schema.optionalKey(Schema.Number),
+  color: Schema.optionalKey(Schema.String),
+  background: Schema.optionalKey(Schema.String),
+  font: Schema.optionalKey(Schema.String),
+  padding: Schema.optionalKey(Schema.Array(Schema.Number)),
+  position: Schema.optionalKey(Schema.Literals(["top", "bottom", "left", "right", "center"])),
+  offset: Schema.optionalKey(Schema.Tuple([Schema.Number, Schema.Number])),
+  href: Schema.optionalKey(Schema.String),
+});
+
 const MapNode = Schema.Struct({
   id: Schema.String,
   type: Schema.String,
   label: Schema.optionalKey(Schema.String),
+  look: Schema.optionalKey(Look),
   parent: Schema.optionalKey(Schema.String),
   colors: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   position: Position,
   size: Size,
+  opacity: Schema.optionalKey(Schema.Number),
   rotate: Schema.optionalKey(Schema.Literals([90, 180, 270])),
   icons: Schema.optionalKey(
     Schema.Array(Schema.Struct({ source: Schema.String, on: Schema.String, crisp: Schema.optionalKey(Schema.Boolean) })),
@@ -36,8 +51,10 @@ const MapLink = Schema.Struct({
   style: Schema.Literals(["solid", "dashed", "thick"]),
   arrows: Schema.Literals(["none", "forward", "both"]),
   label: Schema.optionalKey(Schema.String),
+  look: Schema.optionalKey(Look),
   color: Schema.optionalKey(Schema.String),
   traffic: Schema.optionalKey(Schema.Literals(TRAFFIC)),
+  trafficStyle: Schema.optionalKey(TrafficStyle),
   path: Schema.Array(Position),
 });
 
@@ -46,6 +63,7 @@ export const MapSchema: Schema.Codec<MarinerMap> = Schema.Struct({
   header: Schema.optionalKey(
     Schema.Struct({
       renderer: Schema.optionalKey(Schema.String),
+      look: Schema.optionalKey(Look),
       camera: Schema.optionalKey(
         Schema.Struct({
           panX: Schema.Finite,

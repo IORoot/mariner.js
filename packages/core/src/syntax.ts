@@ -13,6 +13,12 @@ export interface Header {
   readonly renderer?: Token;
   /** `camera: panX,panY,zoom,yaw`, checked. */
   readonly camera?: Token & { readonly value: Camera };
+  /** Label attributes for every label, by attribute name. */
+  readonly look?: Readonly<Record<string, Token>>;
+  /** Each setting in order: where its name starts, and its value. */
+  readonly entries: readonly { readonly name: string; readonly start: number; readonly value: Token }[];
+  /** Where `%%{` starts and `}%%` ends. */
+  readonly span: { readonly start: number; readonly end: number };
   /** Where another setting would be written: after the last one, or just inside an empty header. */
   readonly end: number;
 }
@@ -79,8 +85,13 @@ export interface LinkStatement {
   readonly point?: Offset;
   /** As for `NodeStatement.label`; the quotes are optional on links. */
   readonly label?: Token;
+  /** Label attributes as written, by attribute name. */
+  readonly look?: Readonly<Record<string, Token>>;
   readonly color?: Token;
   readonly traffic?: Traffic;
+  /** The colour and opacity of what moves. */
+  readonly trafficColor?: Token;
+  readonly trafficOpacity?: Token;
   readonly fromSide?: NodeSide;
   readonly toSide?: NodeSide;
   /** Units along that side from its minimum corner; the middle if absent. */

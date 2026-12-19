@@ -43,6 +43,7 @@ export const platformOverlaps = (
         new LineBasicMaterial({ color: colour.clone().multiplyScalar(0.85) }),
       );
       patch.add(lines);
+      patch.userData.between = [a.id, b.id];
       // A click goes through to the platform or object there.
       patch.raycast = lines.raycast = () => {};
       return [patch];

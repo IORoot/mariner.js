@@ -145,7 +145,7 @@ export const traffic = (link: MapLink, look: TrafficLook): Mesh | undefined => {
   mesh.renderOrder = 2;
   mesh.visible = false;
   mesh.raycast = () => {};
-  mesh.userData.pulse = true;
+  mesh.userData.pulse = mesh.userData.traffic = true;
   mesh.userData.animate = ((seconds) => {
     mesh.visible = true;
     shader.uniforms.time!.value = seconds;

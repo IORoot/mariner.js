@@ -9,8 +9,9 @@
  * `userData.label` string; the text sits beside the object's position.
  * Labels that would overlap fade out, node labels outlasting the others.
  */
-import type { MarinerMap, Theme } from "@mariner/core";
+import { type ElementRef, type LabelLook, type LabelPosition, type MarinerMap, type Theme } from "@mariner/core";
 import { type Camera, type Object3D, Vector3 } from "three";
+import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
 /** Departure Mono (SIL OFL 1.1, see `fonts/`), a pixel font drawn for 11px. */
 const FONT_URL = new URL("../fonts/departure-mono-latin-400-normal.woff2", import.meta.url).href;
@@ -49,6 +50,8 @@ export interface Candidate {
   readonly priority: number;
   /** The spot it is showing in. Kept if possible, so that labels don't flicker. */
   readonly last: number | undefined;
+  /** Put where it is by hand: shown whatever it overlaps. */
+  readonly pinned?: boolean;
 }
 
 const overlap = (a: Box, b: Box) =>
@@ -59,12 +62,12 @@ export const uncrowded = (candidates: readonly Candidate[]): (number | undefined
   const chosen: (number | undefined)[] = candidates.map(() => undefined);
   const kept: Box[] = [];
   const ranked = [...candidates.entries()].sort(
-    ([, a], [, b]) => b.priority - a.priority || Number(b.last !== undefined) - Number(a.last !== undefined),
+    ([, a], [, b]) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || b.priority - a.priority || Number(b.last !== undefined) - Number(a.last !== undefined),
   );
-  for (const [index, { spots, last }] of ranked) {
+  for (const [index, { spots, last, pinned }] of ranked) {
     const order = [...spots.keys()];
     if (last !== undefined) order.unshift(last);
-    const spot = order.find((i) => kept.every((other) => !overlap(spots[i]!, other)));
+    const spot = pinned ? 0 : order.find((i) => kept.every((other) => !overlap(spots[i]!, other)));
     if (spot === undefined) continue;
     kept.push(spots[spot]!);
     chosen[index] = spot;
@@ -103,14 +106,36 @@ export const platformSpots = (corners: readonly Point[], size: { readonly width:
   return [...edges.map((middle) => centred(middle)), centred(tip, 0)];
 };
 
+/** A label's place against the screen bounds of what it names. */
+export const positioned = (
+  position: LabelPosition,
+  points: readonly Point[],
+  size: { readonly width: number; readonly height: number },
+): Box => {
+  const across = points.map((point) => point.x);
+  const down = points.map((point) => point.y);
+  const [left, right, top, bottom] = [Math.min(...across), Math.max(...across), Math.min(...down), Math.max(...down)];
+  const centre = { left: (left + right - size.width) / 2, top: (top + bottom - size.height) / 2 };
+  const sides = {
+    center: centre,
+    top: { left: centre.left, top: top - size.height },
+    bottom: { left: centre.left, top: bottom },
+    left: { left: left - size.width, top: centre.top },
+    right: { left: right, top: centre.top },
+  };
+  return { ...size, ...sides[position] };
+};
+
 interface Label {
   readonly element: HTMLElement;
   /** World position the label belongs to; a platform's top corners, in order round it. */
   readonly anchors: readonly Vector3[];
-  /** Shown beside the text in inverted colours. */
-  readonly badge?: string | undefined;
   readonly priority: number;
   placed?: boolean;
+  /** Where the Source puts it, and how far from there. */
+  readonly position?: LabelPosition | undefined;
+  readonly offset?: LabelLook["offset"] | undefined;
+  readonly pinned?: boolean;
   /** Goes under the lowest of its anchors on screen. */
   readonly below?: boolean;
   /** The spot it is showing in; absent while hidden. */
@@ -127,6 +152,8 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
   element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
   let labels: Label[] = [];
   let theme: Theme;
+  /** How the Source says every label looks. */
+  let shared: LabelLook | undefined;
 
   const face = new FontFace(FAMILY, `url("${FONT_URL}")`);
   document.fonts.add(face);
@@ -138,20 +165,54 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
     () => {}, // The monospace fallback will do.
   );
 
-  const create = (text: string, anchors: readonly Vector3[], priority: number, badge?: string): Label => {
-    const span = document.createElement("span");
-    span.textContent = text;
-    span.style.cssText =
-      `position:absolute;top:0;left:0;white-space:nowrap;padding:${PADDING.y}px ${PADDING.x}px;` +
-      `font:${font};color:${theme.text};background:${theme.textBackground}`;
+  /** A palette name stands for the theme's colour of that name. */
+  const colourOf = (colour: string) => theme.palette[colour] ?? colour;
+  const familyOf = (name: string) =>
+    ({ pixel: `${FAMILY},monospace`, sans: "system-ui,sans-serif", serif: "Georgia,serif", mono: "ui-monospace,monospace" })[name] ??
+    `"${name}",sans-serif`;
+
+  /** `rich` is a label from the Source, which may hold Markdown or HTML; an id is only ever text. */
+  const create = (
+    text: string,
+    anchors: readonly Vector3[],
+    priority: number,
+    { rich = false, look = {}, badge }: { rich?: boolean; look?: LabelLook | undefined; badge?: string } = {},
+  ): Label => {
+    const pinned = look.position !== undefined || look.offset !== undefined;
+    // What the label says for itself wins over what the diagram says for all.
+    look = { ...shared, ...look };
+    const box = document.createElement("div");
+    box.dataset["mariner"] = "label";
+    const size = look.size;
+    box.style.cssText =
+      `position:absolute;top:0;left:0;width:max-content;white-space:nowrap;font:${font};` +
+      `color:${theme.text};background:${theme.textBackground}`;
+    if (look.color) box.style.color = colourOf(look.color);
+    if (look.background) box.style.background = colourOf(look.background);
+    if (look.font) box.style.fontFamily = familyOf(look.font);
+    if (size) Object.assign(box.style, { fontSize: `${size}px`, lineHeight: `${Math.round(size * 1.3)}px` });
+
+    // A link takes the padding, so that the whole box can be clicked.
+    const body = document.createElement(look.href ? "a" : "div");
+    body.style.padding = look.padding === undefined
+        ? `${PADDING.y}px ${PADDING.x}px`
+        : look.padding.map((side) => `${side}px`).join(" ");
+    if (rich) body.append(richText(document, text, Boolean(look.href)));
+    else body.textContent = text;
+    if (look.href) {
+      Object.assign(body, { href: look.href, target: "_blank", rel: "noopener noreferrer", title: look.href });
+      body.dataset["mariner"] = "label-link";
+    }
     if (badge !== undefined) {
       const mark = document.createElement("span");
       mark.textContent = badge;
       mark.style.cssText =
-        `margin-left:${BADGE_GAP}px;padding:0 ${PADDING.x}px;color:${theme.textBackground};background:${theme.text}`;
-      span.append(mark);
+        `display:inline-block;margin-left:${BADGE_GAP}px;padding:0 ${PADDING.x}px;` +
+        `color:${theme.textBackground};background:${theme.text}`;
+      (body.querySelector("p:last-child") ?? body).append(mark);
     }
-    return { element: span, anchors, badge, priority, spot: undefined };
+    box.append(body);
+    return { element: box, anchors, priority, position: look.position, offset: look.offset, pinned, spot: undefined };
   };
 
   return {
@@ -166,12 +227,19 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
      */
     update(map: MarinerMap, content: Object3D, nextTheme: Theme) {
       theme = nextTheme;
+      shared = map.header?.look;
       const platforms = new Set(map.nodes.map((node) => node.parent));
-      labels = map.nodes.map(({ id, label, position, size, childCount }) => {
+      labels = map.nodes.map(({ id, label, look, position, size, childCount }) => {
         const [x, y, z] = [position.x, position.z + size.height, position.y];
         const below = own?.below === true && !platforms.has(id);
         const floor = below ? position.z : y;
-        const anchors = platforms.has(id) || below
+        // A label placed against the object needs all of its box.
+        const boxed = (look?.position ?? shared?.position) !== undefined;
+        const anchors = boxed
+          ? [position.z, y].flatMap((up) =>
+              [x, x + size.width].flatMap((across) => [z, z + size.depth].map((deep) => new Vector3(across, up, deep))),
+            )
+          : platforms.has(id) || below
           ? [
               new Vector3(x, floor, z),
               new Vector3(x + size.width, floor, z),
@@ -181,15 +249,23 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
           : [new Vector3(x + size.width / 2, y, z + size.depth / 2)];
         // A collapsed container's label says what it is hiding, so it outranks the
         // rest. A platform has other spots to go to, so it gives way to entities.
-        if (childCount !== undefined) return { ...create(label ?? id, anchors, 2, String(childCount)), below };
-        return { ...create(label ?? id, anchors, platforms.has(id) ? 0.5 : 1), below };
+        if (childCount !== undefined) return { ...create(label ?? id, anchors, 2, { rich: label !== undefined, look, badge: String(childCount) }), below };
+        return { ...create(label ?? id, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look }), below };
       });
       content.updateMatrixWorld();
       content.traverse((object) => {
         const text: unknown = object.userData.label;
-        if (typeof text === "string") labels.push(create(text, [object.getWorldPosition(new Vector3())], 0));
+        if (typeof text !== "string") return;
+        // A line's label hangs somewhere inside the object that says which line it is.
+        let owner: Object3D | null = object;
+        while (owner && !owner.userData.ref) owner = owner.parent;
+        const ref = owner?.userData.ref as ElementRef | undefined;
+        const link = ref?.kind === "link" ? map.links.find(({ id }) => id === ref.id) : undefined;
+        labels.push(create(text, [object.getWorldPosition(new Vector3())], 0, { rich: true, look: link?.look }));
       });
-      element.replaceChildren(...labels.map((label) => label.element));
+      const style = document.createElement("style");
+      style.textContent = RICH_CSS;
+      element.replaceChildren(style, ...labels.map((label) => label.element));
       return new Map(map.nodes.map(({ id }, index) => [id, labels[index]!.anchors]));
     },
 
@@ -222,7 +298,9 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
           );
           return [0.05, 1.15].map((down) => ({ ...size, left: middle - size.width / 2, top: edge + down * size.height }));
         };
-        const boxes = label.below
+        const automatic = label.position
+          ? [positioned(label.position, points, size)]
+          : label.below
           ? under()
           : points.length > 1
             ? platformSpots(points, size)
@@ -231,8 +309,10 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
                 left: x + across * size.width,
                 top: y + down * size.height,
               }));
+        const [dx, dy] = label.offset ?? [0, 0];
+        const boxes = automatic.map((box) => ({ ...box, left: box.left + dx, top: box.top + dy }));
         const spots = boxes.map((box) => ({ ...box, left: snap(box.left), top: snap(box.top) }));
-        return { spots, priority: label.priority, last: label.spot };
+        return { spots, priority: label.priority, last: label.spot, ...(label.pinned && { pinned: true }) };
       });
       const chosen = uncrowded(candidates);
       labels.forEach((label, index) => {
@@ -245,6 +325,8 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
         // No fade the first time, or a re-parse would blink every label.
         style.transition = label.placed ? FADE : "none";
         style.opacity = label.spot === undefined ? "0" : "1";
+        // A hidden label's links can't be clicked.
+        label.element.inert = label.spot === undefined;
         label.placed = true;
       });
     },
@@ -261,26 +343,8 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
      * a context scaled to CSS px.
      */
     paint(context: CanvasRenderingContext2D) {
-      context.font = font;
-      context.textBaseline = "alphabetic";
-      // Where CSS puts the baseline: the font centred in the line box.
-      const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText("M");
-      const baseline = PADDING.y + (lineHeight - ascent - descent) / 2 + ascent;
-      for (const { element, badge, box, spot } of labels) {
-        if (!box || spot === undefined) continue;
-        context.fillStyle = theme.textBackground;
-        context.fillRect(box.left, box.top, box.width, box.height);
-        context.fillStyle = theme.text;
-        // The element's own text, without the badge's.
-        const text = element.firstChild!.textContent!;
-        const [left, top] = [box.left + PADDING.x, box.top];
-        context.fillText(text, left, top + baseline);
-        if (badge === undefined) continue;
-        const mark = left + context.measureText(text).width + BADGE_GAP;
-        context.fillStyle = theme.text;
-        context.fillRect(mark, top + PADDING.y, context.measureText(badge).width + 2 * PADDING.x, lineHeight);
-        context.fillStyle = theme.textBackground;
-        context.fillText(badge, mark + PADDING.x, top + baseline);
+      for (const { element, box, spot } of labels) {
+        if (box && spot !== undefined) paintText(context, element, box);
       }
     },
 

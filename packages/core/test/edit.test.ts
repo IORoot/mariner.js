@@ -82,6 +82,50 @@ describe("editing properties", () => {
     await expect(after(source, { type: "label", label: 'say "hi"' })).rejects.toThrow("quotes");
   });
 
+  it("sets how a label looks and where it leads, on a node or a line", async () => {
+    const source = 'server a "A"  %% main\nserver b\na --> b : go\n';
+    const set = (kind: "node" | "link", id: string, key: "size" | "href" | "background", value: string) =>
+      ({ type: "look" as const, kind, id, key, value });
+    const next = await after(source, set("node", "a", "size", "16"), set("node", "a", "href", "https://example.com/a?b=1"), {
+      type: "label",
+      label: "**A**\nsecond",
+    });
+    expect((await read(next)).label).toBe("**A**\nsecond");
+    expect((await read(next)).look).toEqual({ size: 16, href: "https://example.com/a?b=1" });
+    const linked = await edited(source, set("link", "a>b", "background", "#fff"));
+    expect(linked).toContain("a --> b : go [text-bg: #fff]");
+    expect(await edited(linked, set("link", "a>b", "background", ""))).toBe(source);
+    await expect(after(source, set("node", "a", "href", "javascript:alert(1)"))).rejects.toThrow("address");
+    await expect(after(source, set("node", "a", "href", "\u0001javascript:alert(1)"))).rejects.toThrow("address");
+    // Lists of numbers, which mustn't swallow what follows them.
+    const boxed = await read('%%{ text-padding: 4,8, renderer: sketch }%%\nserver a [text-position: left, text-offset: -4,12, text-size: 12]\n');
+    expect(boxed.look).toEqual({ position: "left", offset: [-4, 12], size: 12 });
+  });
+
+  it("fades an object by its own attribute and a line by its colour", async () => {
+    const source = "server a\nserver b\na --> b\n";
+    const faded = await edited(source, { type: "opacity", id: "a", opacity: 0.5 });
+    expect(faded).toContain("server a [opacity: 0.5]");
+    expect((await read(faded)).opacity).toBe(0.5);
+    expect(await edited(faded, { type: "reset-style", id: "a" })).toBe(source);
+    expect(await edited(source, { type: "restyle", id: "a>b", color: "#ff000080" })).toContain("a --> b [color: #ff000080]");
+    const moving = await edited(source, { type: "restyle", id: "a>b", trafficColor: "#00ff00", trafficOpacity: 0.5 });
+    expect(moving).toContain("a --> b [traffic-color: #00ff00, traffic-opacity: 0.5]");
+    expect(await edited(moving, { type: "restyle", id: "a>b", trafficColor: "", trafficOpacity: "" })).toBe(source);
+  });
+
+  it("sets how all labels look in the header, and clears their own styles", async () => {
+    // Only what is asked changes: the odd spacing stays.
+    const spaced = "%%{renderer:sketch,  text-padding: 4,8 }%%\nserver a\n";
+    expect(await edited(spaced, { type: "label-defaults", key: "padding", value: "2" })).toBe(spaced.replace("4,8", "2"));
+    expect(await edited(spaced, { type: "label-defaults", value: "" })).toBe("%%{renderer:sketch }%%\nserver a\n");
+    const source = "%%{ renderer: sketch }%%\nserver a [text-size: 9, href: /a]\nserver b\na --> b [text-bg: #fff]\n";
+    const all = await edited(source, { type: "label-defaults", key: "background", value: "#00000080" });
+    expect(all).toContain("%%{ renderer: sketch, text-bg: #00000080 }%%");
+    expect(await edited(all, { type: "label-defaults", value: "" })).toBe(source);
+    expect(await edited(source, { type: "clear-label-styles" })).toBe("%%{ renderer: sketch }%%\nserver a [href: /a]\nserver b\na --> b\n");
+  });
+
   it("writes a colour for each role", async () => {
     const source = 'server a "A" [at: 1,2]  %% main\n';
     const color = (role: string, color: string) => ({ type: "color", role, color });
@@ -93,7 +137,7 @@ describe("editing properties", () => {
     expect(await after(coloured, color("body", ""), color("light", ""))).toBe(source);
     expect(await after("server a [color: red]", color("body", ""))).toBe("server a");
     // Without a role, every colour goes and the rest stays.
-    expect(await after(coloured, { type: "color", color: "" })).toBe(source);
+    expect(await after(coloured, { type: "reset-style" })).toBe(source);
     await expect(after(source, color("body", "not a colour"))).rejects.toThrow("Invalid color");
     // Several nodes at once; what is written is changed, and what is not is added.
     const paint = { type: "paint", ids: ["a", "v"], colors: { body: "#f00", light: "green" } } as const;

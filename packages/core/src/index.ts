@@ -13,6 +13,7 @@ export {
 export { type Edit, editSource, previousFor, sourceSpans } from "./edit.ts";
 export { resizeLimit } from "./world.ts";
 export * from "./lines.ts";
+export { type Footprint, refit, type StyleSize, unfit } from "./refit.ts";
 export { EditError, ParseError, UnknownEntityError } from "./errors.ts";
 export { highlighted, type Highlight } from "./highlight.ts";
 export { registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";

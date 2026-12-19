@@ -12,6 +12,7 @@ import {
 } from "@infrastructuremap/core";
 import { basicEntities } from "@infrastructuremap/entities-basic";
 import { createIsoLowpolyRenderer, lowpolyModels, navy } from "@infrastructuremap/renderer-iso-lowpoly";
+import { createStyleRenderer, styles } from "@infrastructuremap/renderer-iso-styles";
 import { createIsoPixelRenderer, gameboy, pico8 } from "@infrastructuremap/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
@@ -72,6 +73,10 @@ const DEFAULT_RENDERER = "iso-lowpoly";
 const renderers = new Map<string, Registered>([
   ["iso-pixel", { create: createIsoPixelRenderer, themes: pixelThemes }],
   ["iso-lowpoly", { create: createIsoLowpolyRenderer, themes: byName([navy]) }],
+  ...styles.map((style): [string, Registered] => [
+    style.name,
+    { create: (options) => createStyleRenderer(style, options), themes: byName(style.themes) },
+  ]),
 ]);
 
 /**

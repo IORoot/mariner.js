@@ -11,11 +11,14 @@ import {
   type Camera,
   DEFAULT_CAMERA,
   type ElementRef,
+  type Footprint,
   highlighted,
   type InfraMap,
+  refit,
   type Renderer,
   type RendererEvents,
   type Theme,
+  unfit,
 } from "@infrastructuremap/core";
 import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { createClock } from "./clock.ts";
@@ -49,6 +52,11 @@ export interface ThreeDrawing {
    * `redraw` if the objects change later, e.g. when an image arrives.
    */
   build(map: InfraMap, theme: Theme, redraw?: () => void): Object3D;
+  /**
+   * A style's own footprints. The Map given to `build`, and everything on screen,
+   * is then `refit` to them.
+   */
+  readonly footprint?: Footprint;
   /** Resolves once nothing in the last `build` is still loading. */
   settled?(): Promise<void>;
   /**
@@ -131,6 +139,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let hovered: ElementRef | null = null;
   let theme: Theme | undefined;
   let shown: InfraMap | undefined;
+  /** `shown` as it was given, before any refit. */
+  let given: InfraMap | undefined;
 
   const emit = <E extends keyof RendererEvents>(event: E, payload: RendererEvents[E]) => {
     for (const listener of listeners[event]) listener(payload);
@@ -432,7 +442,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         origin: () => canvas.getBoundingClientRect(),
         locate: (x, y) => (shown ? locatePoint(content, camera, toDevice(x, y)) : undefined),
         connect: (link) => emit("connect", link),
-        reshape: (shape) => emit("reshape", shape),
+        reshape: (shape) => emit("reshape", given && shown && drawing.footprint ? unfit(shape, given, shown) : shape),
       });
       // Ahead of the size and turn buttons, which therefore lie over it.
       labels.element.after(lineHandles.element);
@@ -441,7 +451,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       watch(element);
     },
 
-    update(map, viewState, nextTheme) {
+    update(next, viewState, nextTheme) {
+      given = next;
+      const map = drawing.footprint ? refit(next, drawing.footprint) : next;
       theme = nextTheme;
       clearHighlight();
       clearHighlight = () => {};
@@ -492,7 +504,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       showHandles();
       showLines();
 
-      meter?.setMap(map);
+      // As given, so that its parse and layout timings are still known.
+      meter?.setMap(given);
       const anchors = labels?.update(map, content, theme);
       const points = new Map<string, Vector3[]>(map.nodes.map(({ id }) => [id, [...(anchors?.get(id) ?? [])]]));
       content.traverse((object) => {

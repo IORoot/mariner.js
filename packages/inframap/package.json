@@ -16,7 +16,8 @@
     "@infrastructuremap/core": "workspace:*",
     "@infrastructuremap/entities-basic": "workspace:*",
     "@infrastructuremap/renderer-iso-lowpoly": "workspace:*",
-    "@infrastructuremap/renderer-iso-pixel": "workspace:*"
+    "@infrastructuremap/renderer-iso-pixel": "workspace:*",
+    "@infrastructuremap/renderer-iso-styles": "workspace:*"
   },
   "devDependencies": {
     "@types/markdown-it": "^14.2.0",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Edit, editSource, parse, previousFor, sourceSpans, registerEntities, moveStretch, bump, moveCorner, removeCorner } from "../src/index.ts";
+import { type Edit, editSource, parse, previousFor, sourceSpans, registerEntities, moveStretch, bump, moveCorner, removeCorner, refit, unfit } from "../src/index.ts";
 
 const entity = { size: { width: 4, depth: 4, height: 3 }, colourRoles: ["body", "light"] };
 registerEntities({ types: Object.fromEntries(["server", "database", "cache", "queue"].map((name) => [name, entity])) });
@@ -261,6 +261,16 @@ describe("lines", () => {
     const placed = await edited(`${source}a --> b\n`, { type: "reshape", id: "a>b", ...shape });
     expect(placed).toContain("a --> b [from: bottom 1, to: bottom 3, via: 15,16]");
     expect(await pathOf(placed)).toEqual([[5, 8], [5, 16], [27, 16], [27, 8]]);
+  });
+
+  it("shows a style's footprint about the same middle, and takes line ends back to the text's terms", async () => {
+    const map = await parse(`${source}a --> b [from: bottom 1, to: bottom 3, via: 5,16 27,16]\n`);
+    const fitted = refit(map, (type) => (type === "server" ? { width: 6, depth: 4 } : undefined));
+    const a = fitted.nodes.find((node) => node.id === "a")!;
+    expect([a.position.x, a.size.width]).toEqual([3, 6]);
+    expect(fitted.links[0]!.path[0]).toMatchObject({ x: 4 });
+    // 2 along the wider object is as far along as 1 along the written one.
+    expect(unfit({ id: "a>b", fromSide: "bottom", fromAt: 2 }, map, fitted).fromAt).toBe(1);
   });
 
   it("resizes an object by units about its middle, keeping its proportions", async () => {

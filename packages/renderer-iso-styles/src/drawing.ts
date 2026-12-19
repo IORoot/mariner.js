@@ -1,0 +1,120 @@
+/** A `Style` turned into what the Three.js base draws a Map with. */
+import { getEntityType, type MapNode, type Renderer, type StyleSize, type Theme } from "@infrastructuremap/core";
+import { createLowpolyIcons } from "@infrastructuremap/renderer-iso-lowpoly";
+import {
+  boxName,
+  cable,
+  createThreeRenderer,
+  isPlatform,
+  platformOverlaps,
+  roleName,
+  type ThreeDrawing,
+  type ThreeRendererOptions,
+  turned,
+  unturned,
+} from "@infrastructuremap/renderer-three-base";
+import { BoxGeometry, Color, Group, MeshBasicMaterial } from "three";
+import { build } from "./kit.ts";
+import type { Model, Style } from "./style.ts";
+import { hexFor } from "./themes.ts";
+
+/** Selection outlines, in device px. */
+const HIGHLIGHT_WIDTH = 4;
+
+export const sizeFor = ({ footprints }: Style, type: string): Required<StyleSize> | undefined => {
+  const own = getEntityType(type)?.size;
+  return own && { ...own, ...footprints?.[type] };
+};
+
+const plain: Model = (kit, { body }, _theme, { width, depth, height }) => {
+  kit.box(body!, [0.2, 0, 0.2], [width - 0.2, height, depth - 0.2]);
+};
+
+export const createStyleDrawing = (style: Style): ThreeDrawing => {
+  const icons = createLowpolyIcons();
+  const outlines = new Map<string, BoxGeometry>();
+  let lit = false;
+
+  /** The sharp box that highlighting traces. */
+  const outline = (width: number, height: number, depth: number) => {
+    const key = [width, height, depth].join();
+    let geometry = outlines.get(key);
+    if (!geometry) outlines.set(key, (geometry = new BoxGeometry(width, height, depth).translate(width / 2, height / 2, depth / 2)));
+    return geometry;
+  };
+
+  const coloursOf = ({ type, colors }: MapNode, theme: Theme) => {
+    const roles = getEntityType(type)?.colourRoles ?? ["body"];
+    const fallback = (role: string) => (theme.roles[`${type}.${role}`] ?? theme.roles[role] ? roleName(theme, type, role) : boxName(theme, type));
+    return Object.fromEntries(roles.map((role) => [role, hexFor(theme, colors?.[role], fallback(role))]));
+  };
+
+  return {
+    maxPixelRatio: 2,
+    highlightWidth: HIGHLIGHT_WIDTH,
+    footprint: (type) => style.footprints?.[type],
+    settled: icons.settled,
+
+    build(map, theme, redraw = () => {}) {
+      icons.reset();
+      const group = new Group();
+      const finish = style.finish(theme);
+      for (const placed of map.nodes) {
+        const isContainer = placed.childCount !== undefined || isPlatform(map, placed);
+        const node = isContainer ? placed : unturned(placed);
+        const colours = coloursOf(node, theme);
+        /** As the style draws it, before any resizing by the text. */
+        const size = isContainer ? node.size : (sizeFor(style, node.type) ?? node.size);
+        const mesh = build(finish, (kit) => {
+          if (isContainer) style.platform(kit, size, colours.body!, theme, node);
+          else (style.models[node.type] ?? plain)(kit, colours, theme, size);
+        });
+        mesh.userData.outline = outline(size.width, size.height, size.depth);
+        let object = mesh;
+        if (!isContainer) {
+          const { width, depth, height } = node.size;
+          if (width !== size.width || depth !== size.depth || height !== size.height) {
+            mesh.scale.set(width / size.width, height / size.height, depth / size.depth);
+            object = new Group();
+            object.add(mesh);
+          }
+        }
+        // Icons are placed on the node's own size.
+        const holder = new Group();
+        holder.add(object);
+        icons.add(holder, node, isContainer, theme, redraw);
+        const standing = isContainer ? holder : (turned(placed, holder) as Group);
+        standing.position.set(placed.position.x, placed.position.z, placed.position.y);
+        standing.userData.ref = { kind: "node", id: placed.id };
+        group.add(standing);
+      }
+      const bodyOf = (node: MapNode) => coloursOf(node, theme).body!;
+      for (const patch of platformOverlaps(map, bodyOf, (colour: Color) => new MeshBasicMaterial({ color: colour }))) {
+        group.add(patch);
+      }
+      for (const link of map.links) {
+        const colour = hexFor(theme, link.color, theme.roles.link!);
+        group.add(style.cable?.(link, colour, theme) ?? cable(link, colour));
+      }
+      const lights = style.lights?.(map) ?? [];
+      lit = lights.length > 0;
+      if (lit) group.add(...lights);
+      return group;
+    },
+
+    render(gl, scene, camera, { animating }) {
+      gl.shadowMap.enabled = lit;
+      gl.shadowMap.autoUpdate = false;
+      gl.shadowMap.needsUpdate = lit && !animating;
+      gl.render(scene, camera);
+    },
+
+    dispose() {
+      for (const geometry of outlines.values()) geometry.dispose();
+      outlines.clear();
+    },
+  };
+};
+
+export const createStyleRenderer = (style: Style, options?: ThreeRendererOptions): Renderer =>
+  createThreeRenderer(createStyleDrawing(style), options);

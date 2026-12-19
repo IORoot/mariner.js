@@ -1,0 +1,260 @@
+/**
+ * What every style's models are written with: shapes placed in model units
+ * (x right, y up, z towards the front, from the footprint's back left corner),
+ * painted per vertex and merged, so that a model costs a few draw calls. The
+ * style decides the materials and whether edges are inked.
+ */
+import {
+  BoxGeometry,
+  BufferAttribute,
+  type BufferGeometry,
+  CatmullRomCurve3,
+  Color,
+  CylinderGeometry,
+  EdgesGeometry,
+  ExtrudeGeometry,
+  Group,
+  IcosahedronGeometry,
+  LatheGeometry,
+  type Material,
+  Mesh,
+  Shape,
+  TorusGeometry,
+  TubeGeometry,
+  Vector2,
+  Vector3,
+} from "three";
+import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+export type Point = readonly [number, number, number];
+export type Axis = "x" | "y" | "z";
+/** `solid` is lit or shaded by the style, `glow` is full brightness, `glass` see-through. */
+export type Surface = "solid" | "glow" | "glass";
+
+export interface Options {
+  readonly surface?: Surface;
+  /** False leaves this shape's edges uninked. */
+  readonly edges?: boolean;
+  /** The colour shades into `colour` from one side of the shape to the other, the way `along` points. */
+  readonly fade?: { readonly colour: string; readonly along: Point };
+}
+
+export interface Ink {
+  readonly colour: string;
+  /** In rendered px (about 2 per CSS px on a sharp screen). */
+  readonly width: number;
+  /** Units the line strays by, for a hand-drawn look. Default 0. */
+  readonly wobble?: number;
+  /** Times each line is drawn over. Default 1. */
+  readonly passes?: number;
+  /** For `line`'s detail, if it is to be thinner or paler than the edges. */
+  readonly fine?: { readonly colour: string; readonly width: number };
+}
+
+/** `spin` turns about the upright axis through `pivot`, `bob` rises and falls, `blink` comes and goes. */
+export type Motion = "spin" | "bob" | "blink";
+
+export interface Kit {
+  /** A box between two corners; `bevel` rounds its edges by that many units (default the style's). */
+  box(colour: string, min: Point, max: Point, options?: Options & { bevel?: number }): void;
+  /** Any other shape, with normals, placed already. It is the kit's to dispose of. */
+  mesh(colour: string, geometry: BufferGeometry, options?: Options): void;
+  /** About `axis`, centred on `centre`; `top` is the far end's radius (0 makes a cone). */
+  cylinder(colour: string, centre: Point, radius: number, length: number, options?: Options & { axis?: Axis; sides?: number; top?: number }): void;
+  sphere(colour: string, centre: Point, radius: number, options?: Options & { scale?: Point; detail?: number }): void;
+  /** A solid of revolution about the upright axis: `profile` is `[radius, height]` pairs from `centre`. */
+  lathe(colour: string, centre: Point, profile: readonly (readonly [number, number])[], options?: Options & { sides?: number }): void;
+  /** An upright prism: `outline` is `[x, z]` corners in order, from `bottom` to `top`. */
+  prism(colour: string, outline: readonly (readonly [number, number])[], bottom: number, top: number, options?: Options): void;
+  torus(colour: string, centre: Point, radius: number, thickness: number, options?: Options & { axis?: Axis }): void;
+  /** An outline extruded across: `[x, y]` corners along z, or `[z, y]` corners along x. */
+  slab(colour: string, outline: readonly (readonly [number, number])[], from: number, to: number, options?: Options & { axis?: "x" | "z" }): void;
+  /** The convex solid with `points` as its corners. */
+  hull(colour: string, points: readonly Point[], options?: Options): void;
+  /** A round pipe or wire through `points`. */
+  tube(colour: string, points: readonly Point[], radius: number, options?: Options): void;
+  /** A line of ink through `points`, for detail drawn on a surface. Nothing without ink. */
+  line(points: readonly Point[]): void;
+  /** What `draw` adds moves as one, about `pivot`. */
+  animate(motion: Motion, pivot: Point, draw: (kit: Kit) => void, options?: { period?: number }): void;
+}
+
+export interface Finish {
+  material(surface: Surface): Material;
+  readonly ink?: Ink | undefined;
+  /** Default bevel of boxes, in units. */
+  readonly bevel?: number;
+  /** Edges sharper than this many degrees are inked (default 25). */
+  readonly crease?: number;
+  /** Drawn behind solids to outline the silhouettes of round shapes, which have no edges. */
+  readonly shell?: Material | undefined;
+}
+
+const SURFACES: readonly Surface[] = ["solid", "glow", "glass"];
+
+/** The same numbers every run, so that a wobbly line stays put between draws. */
+const noise = (seed: number) => {
+  const value = Math.sin(seed * 127.1) * 43758.5453;
+  return (value - Math.floor(value)) * 2 - 1;
+};
+
+/** Segments as flat `x,y,z` pairs, drawn by hand if the ink says. */
+const strokes = (segments: readonly number[], { wobble = 0, passes = 1 }: Ink): number[] => {
+  if (!wobble) return [...segments];
+  const out: number[] = [];
+  let seed = 1;
+  for (let pass = 0; pass < passes; pass++) {
+    for (let i = 0; i < segments.length; i += 6) {
+      const a = new Vector3(...(segments.slice(i, i + 3) as [number, number, number]));
+      const b = new Vector3(...(segments.slice(i + 3, i + 6) as [number, number, number]));
+      const pieces = Math.max(1, Math.round(a.distanceTo(b) / 1.5));
+      let from = a.clone();
+      for (let k = 1; k <= pieces; k++) {
+        const to = a.clone().lerp(b, k / pieces);
+        to.x += noise(seed++) * wobble;
+        to.y += noise(seed++) * wobble;
+        to.z += noise(seed++) * wobble;
+        out.push(from.x, from.y, from.z, to.x, to.y, to.z);
+        from = to;
+      }
+    }
+  }
+  return out;
+};
+
+/** Ink over flat `x,y,z` pairs of segments, drawn by hand if the ink says. Never picked. */
+export const inkLines = (segments: readonly number[], ink: Ink, { colour, width } = ink as { colour: string; width: number }) => {
+  const geometry = new LineSegmentsGeometry().setPositions(strokes(segments, ink));
+  const lines = new LineSegments2(geometry, new LineMaterial({ color: colour, linewidth: width }));
+  // Picking is by the surfaces; a line would take what is behind it.
+  lines.raycast = () => {};
+  return lines;
+};
+
+/** Builds what `draw` adds into an object, in the finish's materials and ink. */
+export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
+  const parts: Record<Surface, BufferGeometry[]> = { solid: [], glow: [], glass: [] };
+  const inked: number[] = [];
+  const drawn: number[] = [];
+  const group = new Group();
+
+  const add = (colour: string, shape: BufferGeometry, { surface = "solid", edges = true, fade }: Options = {}) => {
+    const geometry = shape.index ? shape.toNonIndexed() : shape;
+    if (geometry !== shape) shape.dispose();
+    geometry.deleteAttribute("uv");
+    if (finish.ink && edges) {
+      const outline = new EdgesGeometry(geometry, finish.crease ?? 25);
+      inked.push(...(outline.getAttribute("position").array as Float32Array));
+      outline.dispose();
+    }
+    const paint = new Color(colour);
+    const count = geometry.getAttribute("position").count;
+    const colours = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) paint.toArray(colours, i * 3);
+    if (fade) shade(geometry, colours, new Color(fade.colour), new Vector3(...fade.along));
+    geometry.setAttribute("color", new BufferAttribute(colours, 3));
+    parts[surface].push(geometry);
+  };
+
+  const shade = (geometry: BufferGeometry, colours: Float32Array, to: Color, way: Vector3) => {
+    const position = geometry.getAttribute("position");
+    const reach = Array.from({ length: position.count }, (_, i) => way.x * position.getX(i) + way.y * position.getY(i) + way.z * position.getZ(i));
+    const [low, high] = [Math.min(...reach), Math.max(...reach)];
+    const from = new Color().fromArray(colours);
+    const paint = new Color();
+    reach.forEach((at, i) => paint.copy(from).lerp(to, (at - low) / (high - low || 1)).toArray(colours, i * 3));
+  };
+
+  const along = (geometry: BufferGeometry, axis: Axis) => {
+    if (axis === "x") geometry.rotateZ(-Math.PI / 2);
+    if (axis === "z") geometry.rotateX(Math.PI / 2);
+    return geometry;
+  };
+
+  const kit: Kit = {
+    mesh: add,
+    box(colour, min, max, options = {}) {
+      const [w, h, d] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+      const bevel = Math.min(options.bevel ?? finish.bevel ?? 0, w / 2.1, h / 2.1, d / 2.1);
+      const geometry = bevel > 0.01 ? new RoundedBoxGeometry(w, h, d, 2, bevel) : new BoxGeometry(w, h, d);
+      add(colour, geometry.translate(min[0] + w / 2, min[1] + h / 2, min[2] + d / 2), options);
+    },
+    cylinder(colour, centre, radius, length, options = {}) {
+      const geometry = new CylinderGeometry(options.top ?? radius, radius, length, options.sides ?? 24);
+      add(colour, along(geometry, options.axis ?? "y").translate(...centre), options);
+    },
+    sphere(colour, centre, radius, options = {}) {
+      const geometry = new IcosahedronGeometry(radius, options.detail ?? 2);
+      add(colour, geometry.scale(...(options.scale ?? [1, 1, 1])).translate(...centre), options);
+    },
+    lathe(colour, centre, profile, options = {}) {
+      const geometry = new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), options.sides ?? 24);
+      add(colour, geometry.translate(...centre), options);
+    },
+    prism(colour, outline, bottom, top, options) {
+      // Drawn in x, -z and then laid down, which keeps the extrusion upwards.
+      const shape = new Shape(outline.map(([x, z]) => new Vector2(x, -z)));
+      const geometry = new ExtrudeGeometry(shape, { depth: top - bottom, bevelEnabled: false });
+      add(colour, geometry.rotateX(-Math.PI / 2).translate(0, bottom, 0), options);
+    },
+    slab(colour, outline, from, to, options = {}) {
+      const shape = new Shape(outline.map(([u, v]) => new Vector2(u, v)));
+      const geometry = new ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false });
+      if (options.axis === "x") geometry.rotateY(-Math.PI / 2).translate(to, 0, 0);
+      else geometry.translate(0, 0, from);
+      add(colour, geometry, options);
+    },
+    hull(colour, points, options) {
+      add(colour, new ConvexGeometry(points.map((point) => new Vector3(...point))), options);
+    },
+    torus(colour, centre, radius, thickness, options = {}) {
+      const geometry = new TorusGeometry(radius, thickness, 8, 32).rotateX(Math.PI / 2);
+      add(colour, along(geometry, options.axis ?? "y").translate(...centre), { edges: false, ...options });
+    },
+    tube(colour, points, radius, options) {
+      const curve = new CatmullRomCurve3(points.map((point) => new Vector3(...point)), false, "catmullrom", 0.1);
+      add(colour, new TubeGeometry(curve, points.length * 8, radius, 8), { edges: false, ...options });
+    },
+    line(points) {
+      for (let i = 1; i < points.length; i++) drawn.push(...points[i - 1]!, ...points[i]!);
+    },
+    animate(motion, pivot, moving, { period = 2 } = {}) {
+      const part = build(finish, moving);
+      const holder = new Group();
+      part.position.set(-pivot[0], -pivot[1], -pivot[2]);
+      holder.position.set(...pivot);
+      holder.add(part);
+      holder.userData.animate = (seconds: number) => {
+        const turn = (seconds / period) % 1;
+        if (motion === "spin") holder.rotation.y = turn * Math.PI * 2;
+        else if (motion === "bob") holder.position.y = pivot[1] + Math.sin(turn * Math.PI * 2) * 0.25;
+        else holder.visible = turn < 0.6;
+      };
+      group.add(holder);
+    },
+  };
+  draw(kit);
+
+  for (const surface of SURFACES) {
+    if (!parts[surface].length) continue;
+    const mesh = new Mesh(mergeGeometries(parts[surface])!, finish.material(surface));
+    mesh.castShadow = surface === "solid";
+    mesh.receiveShadow = surface !== "glass";
+    group.add(mesh);
+    if (surface === "solid" && finish.shell) {
+      const shell = new Mesh(mesh.geometry, finish.shell);
+      shell.raycast = () => {};
+      group.add(shell);
+    }
+    for (const geometry of parts[surface]) geometry.dispose();
+  }
+  const { ink } = finish;
+  if (ink && inked.length) group.add(inkLines(inked, ink));
+  if (ink && drawn.length) group.add(inkLines(drawn, ink, ink.fine));
+  return group;
+};

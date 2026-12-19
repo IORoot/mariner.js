@@ -1,7 +1,7 @@
 # Object resizing, subtler grid, playground redesign
 
 ## Resizing objects
-- A selected object has − and + buttons beside Turn: one unit narrower or wider, about its middle, depth and height in proportion (2 to 64 units across).
+- A selected object has − and + buttons beside Turn: four units narrower or wider, about its middle, depth and height in proportion (2 to 64 units across).
 - Written as `size: WxD` (unturned), now allowed on any node; left out when it equals the type's size.
 - `Edit` `{ type: "scale", id, by }`; renderer event `scale`. Renderers draw at the type's size and stretch.
 

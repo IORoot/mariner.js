@@ -386,8 +386,9 @@ const scale = (source: string, map: InfraMap, { id, by }: NodeScale): string => 
   const item = items.find((one) => one.id === id);
   if (!item?.natural || item.platform) return source;
   const own = turnSize(item, item.turns);
-  const width = Math.max(SCALE.least, Math.min(SCALE.most, own.width + by));
-  if (width === own.width) return source;
+  const width = own.width + by;
+  // A step that would go too far is not taken, so that sizes stay a whole number of steps apart.
+  if (by === 0 || width < SCALE.least || width > SCALE.most) return source;
   const depth = Math.max(1, Math.round((width * item.natural.depth) / item.natural.width));
   const next = turnSize({ width, depth }, item.turns);
   // Grows about its middle.

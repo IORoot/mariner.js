@@ -68,6 +68,9 @@ importers:
       '@infrastructuremap/renderer-iso-pixel':
         specifier: workspace:*
         version: link:../renderer-iso-pixel
+      '@infrastructuremap/renderer-iso-styles':
+        specifier: workspace:*
+        version: link:../renderer-iso-styles
     devDependencies:
       '@types/markdown-it':
         specifier: ^14.2.0
@@ -156,6 +159,28 @@ importers:
       '@infrastructuremap/renderer-iso-lowpoly':
         specifier: workspace:*
         version: link:../renderer-iso-lowpoly
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
+
+  packages/renderer-iso-styles:
+    dependencies:
+      '@infrastructuremap/core':
+        specifier: workspace:*
+        version: link:../core
+      '@infrastructuremap/renderer-iso-lowpoly':
+        specifier: workspace:*
+        version: link:../renderer-iso-lowpoly
+      '@infrastructuremap/renderer-three-base':
+        specifier: workspace:*
+        version: link:../renderer-three-base
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
+    devDependencies:
+      '@infrastructuremap/entities-basic':
+        specifier: workspace:*
+        version: link:../entities-basic
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0

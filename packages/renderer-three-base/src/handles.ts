@@ -43,6 +43,8 @@ const ARROW_GAP = 18;
 const TURN_GAP = 34;
 /** Px from the turn button to the ones either side of it. */
 const BESIDE = 28;
+/** Units each press of those changes an object's width by. */
+const STEP = 4;
 
 export interface HandlesOptions {
   readonly document: Document;
@@ -186,8 +188,8 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
     });
   }
   turner.addEventListener("click", () => node && turn({ id: node.id, by: 90 }));
-  smaller.addEventListener("click", () => node && scale({ id: node.id, by: -1 }));
-  bigger.addEventListener("click", () => node && scale({ id: node.id, by: 1 }));
+  smaller.addEventListener("click", () => node && scale({ id: node.id, by: -STEP }));
+  bigger.addEventListener("click", () => node && scale({ id: node.id, by: STEP }));
 
   return {
     element,

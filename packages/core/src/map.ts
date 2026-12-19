@@ -57,6 +57,8 @@ export interface MapNode {
   readonly alsoIn?: readonly string[];
   /** Each live metric's latest value, by metric name. Absent when none has arrived. Not in a parsed Map. */
   readonly live?: Readonly<Record<string, LiveValue>>;
+  /** Set when its `up` value is older than the stale timeout: the state is unknown. Absent otherwise. */
+  readonly stale?: boolean;
   /**
    * Never in a parsed Map. The Map a renderer is given has it on the block that
    * stands in for a collapsed container: how many nodes that container holds

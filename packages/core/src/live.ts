@@ -23,6 +23,19 @@ export const DOWN_COLOUR = "#e03131";
 /** The metric that drives an Object's dot. It is always drawn, so it is never listed. */
 const DOT = "up";
 
+/** How often the poller sends values, by default; the stale timeout is twice this. */
+export const DEFAULT_POLL_INTERVAL = 30_000;
+
+/** How long an Object's `up` value may be old before the Object is stale, by default. */
+export const DEFAULT_STALE_AFTER = 2 * DEFAULT_POLL_INTERVAL;
+
+export interface LiveOptions {
+  /** Milliseconds after its last `up` value that an Object goes stale. */
+  readonly staleAfter?: number;
+  /** The clock, in milliseconds since the epoch. */
+  readonly now?: () => number;
+}
+
 /** A metric an Object has had, as the list for it shows it. */
 export interface LiveMetric {
   readonly name: string;
@@ -33,22 +46,30 @@ export interface LiveMetric {
 export interface LiveStore {
   /** Replaces each metric it names. The metrics it doesn't name keep their values. */
   apply(batch: LiveBatch): void;
-  /** `map` with the shown values on each Object that has any. `map` itself if none are. */
+  /** `map` with the shown values on each Object that has any, and `stale` on those whose `up` is old. `map` itself if none have any. */
   applyTo(map: MarinerMap): MarinerMap;
+  /** When the next Object's `up` value will go stale, in milliseconds since the epoch; undefined if none will. */
+  nextStale(): number | undefined;
   /** An Object's metrics in the order they first arrived, each with whether it is shown. */
   metrics(id: string): readonly LiveMetric[];
   /** Shows or hides a metric the Object has had. Its value is kept either way. */
   setShown(id: string, metric: string, shown: boolean): void;
 }
 
-export const createLiveStore = (): LiveStore => {
+export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => Date.now() }: LiveOptions = {}): LiveStore => {
   const values = new Map<string, Readonly<Record<string, LiveValue>>>();
+  /** When each Object's `up` value last arrived. */
+  const upAt = new Map<string, number>();
+  const isStale = (id: string) => now() - (upAt.get(id) ?? now()) > staleAfter;
   /** Which metrics are shown, by Object. A metric not in here is hidden, which is how a new one starts. */
   const shown = new Map<string, Set<string>>();
   const isShown = (id: string, metric: string) => metric === DOT || (shown.get(id)?.has(metric) ?? false);
   return {
     apply(batch) {
-      for (const [id, metrics] of Object.entries(batch)) values.set(id, { ...values.get(id), ...metrics });
+      for (const [id, metrics] of Object.entries(batch)) {
+        values.set(id, { ...values.get(id), ...metrics });
+        if (DOT in metrics) upAt.set(id, now());
+      }
     },
     applyTo(map) {
       if (values.size === 0) return map;
@@ -59,12 +80,22 @@ export const createLiveStore = (): LiveStore => {
           if (all === undefined) return node;
           const live = Object.fromEntries(Object.entries(all).filter(([metric]) => isShown(node.id, metric)));
           if (Object.keys(live).length === 0) return node;
+          // Stale means the state is unknown, so an Object that was down is not drawn red until it says so again.
+          const stale = live[DOT] !== undefined && isStale(node.id);
+          const down = live[DOT]?.value === false && !stale;
           // Derived from the Source's own colours each time, so an Object that comes back up gets them again.
-          const down = live[DOT]?.value === false;
           const colors = down ? { ...node.colors, body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR } : node.colors;
-          return { ...node, live, ...(colors && { colors }) };
+          return { ...node, live, ...(colors && { colors }), ...(stale && { stale: true }) };
         }),
       };
+    },
+    nextStale() {
+      let soonest: number | undefined;
+      for (const at of upAt.values()) {
+        const due = at + staleAfter + 1;
+        if (due > now() && (soonest === undefined || due < soonest)) soonest = due;
+      }
+      return soonest;
     },
     metrics(id) {
       return Object.entries(values.get(id) ?? {})

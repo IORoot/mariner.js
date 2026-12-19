@@ -2,6 +2,7 @@
 import {
   createLiveStore,
   createView,
+  DEFAULT_STALE_AFTER,
   type Edit,
   type LiveBatch,
   type LiveMetric,
@@ -127,6 +128,12 @@ export interface RenderOptions {
    * `previousFor` as `previous`.
    */
   readonly editable?: boolean;
+  /**
+   * Milliseconds after an Object's last `up` value before it is stale and its dot
+   * turns grey (default twice the 30 s poll interval). Read when the view is
+   * rendered; changing it later needs a new view.
+   */
+  readonly staleAfter?: number;
 }
 
 export interface ViewEvents extends RendererEvents {
@@ -195,7 +202,14 @@ export const render = async (
     let shown = map;
     /** The Map as last set, before live values are put on it. */
     let unlived = map;
-    const live = createLiveStore();
+    const live = createLiveStore({ staleAfter: options.staleAfter ?? DEFAULT_STALE_AFTER });
+    /** Puts the Map back on when the next Object's `up` value goes stale, so a silent poller still turns its dots grey. */
+    let staleTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleStale = () => {
+      clearTimeout(staleTimer);
+      const due = live.nextStale();
+      if (due !== undefined) staleTimer = setTimeout(() => setMap(unlived), Math.max(0, due - Date.now()));
+    };
     const edits = new Set<(edit: Edit) => void>();
     const emit = (edit: Edit) => {
       for (const listener of edits) listener(edit);
@@ -264,6 +278,7 @@ export const render = async (
       const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;
       if (moved !== undefined && moved !== selection!.id) view.setSelection({ kind: "link", id: moved });
       shown = next;
+      scheduleStale();
       const has = (id: string) => next.nodes.some((node) => node.id === id);
       if (renaming && has(renaming.to) && !has(renaming.id)) {
         view.setSelection({ kind: "node", id: renaming.to });
@@ -289,6 +304,7 @@ export const render = async (
         showPanel();
       },
       dispose() {
+        clearTimeout(staleTimer);
         ui?.dispose();
         panel?.dispose();
         metricList.dispose();

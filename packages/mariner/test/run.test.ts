@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { DOWN_COLOUR, type MarinerMap, type Renderer, type RendererEvents } from "@mariner/core";
 import { createUpdateServer, extendTheme, pico8, registerRenderer, run, TOKEN_HEADER } from "../src/index.ts";
 
@@ -118,18 +118,36 @@ test("an HTTP batch applies to the diagram, names unknown ids, and a missing or 
   }
 });
 
-test("an Object that is down takes the down colour in body, accent and light, and back when up", async () => {
-  document.body.innerHTML = `<pre class="mariner">server a</pre>`;
+test("an Object's up value drives its dot and colour, goes stale after twice the poll interval with no update, and an Object without one never does", async () => {
+  document.body.innerHTML = `<pre class="mariner">server a
+server b</pre>`;
   drawn.length = 0;
   const [view] = await run({ renderer: "fake" });
-  const node = () => drawn[0]!.map!.nodes[0]!;
+  vi.useFakeTimers();
+  try {
+    const nodes = () => drawn[0]!.map!.nodes;
+    const node = () => nodes()[0]!;
 
-  view!.update({ a: { up: { value: true } } });
-  expect(node().colors).toBeUndefined();
-  view!.update({ a: { up: { value: false } } });
-  expect(node().colors).toEqual({ body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR });
-  view!.update({ a: { up: { value: true } } });
-  expect(node().colors).toBeUndefined();
+    view!.update({ a: { up: { value: false } }, b: { cpu: { value: 1, unit: "%" } } });
+    expect(node().colors).toEqual({ body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR });
+    view!.update({ a: { up: { value: true } } });
+    expect(node().colors).toBeUndefined();
+    expect(node().stale).toBeUndefined();
+
+    // The default is twice the 30 s poll interval; no further update arrives, so the timer must make it stale.
+    vi.advanceTimersByTime(60_000);
+    expect(node().stale).toBeUndefined();
+    vi.advanceTimersByTime(1_000);
+    expect(node()).toMatchObject({ stale: true });
+    expect(node().colors).toBeUndefined();
+    expect(nodes()[1]!.stale).toBeUndefined();
+
+    view!.update({ a: { up: { value: false } } });
+    expect(node().stale).toBeUndefined();
+    expect(node().colors).toEqual({ body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR });
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("applies edits in an editable diagram to its own text", async () => {

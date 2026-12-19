@@ -127,15 +127,18 @@ export const positioned = (
 };
 
 export const UP_COLOUR = "#2f9e44";
+/** An Object's dot once its `up` value is too old to trust. */
+export const STALE_COLOUR = "#868e96";
 
 /** An Object's name, then each live metric's latest value with its unit: `web01 · cpu 42 %`. `up` is the dot instead. */
 export const nodeText = ({ id, label, live }: { readonly id: string; readonly label?: string | undefined; readonly live?: MapNode["live"] | undefined }): string =>
   [label ?? id, ...Object.entries(live ?? {}).filter(([metric]) => metric !== "up").map(([metric, { value, unit }]) => `${metric} ${value}${unit === undefined ? "" : ` ${unit}`}`)].join(" · ");
 
-/** The dot an Object's `up` value draws: green when up, red when down, none without a boolean one. */
-export const statusDot = (live: MapNode["live"]): string | undefined => {
+/** The dot an Object's `up` value draws: green when up, red when down, grey when stale, none without a boolean one. */
+export const statusDot = (live: MapNode["live"], stale = false): string | undefined => {
   const up = live?.["up"]?.value;
-  return typeof up !== "boolean" ? undefined : up ? UP_COLOUR : DOWN_COLOUR;
+  if (typeof up !== "boolean") return undefined;
+  return stale ? STALE_COLOUR : up ? UP_COLOUR : DOWN_COLOUR;
 };
 
 interface Label {
@@ -253,7 +256,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
         background: colourOf(shared?.background ?? theme.textBackground),
       });
       const platforms = new Set(map.nodes.map((node) => node.parent));
-      labels = map.nodes.map(({ id, label, look, position, size, childCount, live }) => {
+      labels = map.nodes.map(({ id, label, look, position, size, childCount, live, stale }) => {
         const text = nodeText({ id, label, live });
         const [x, y, z] = [position.x, position.z + size.height, position.y];
         const below = own?.below === true && !platforms.has(id);
@@ -274,7 +277,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
           : [new Vector3(x + size.width / 2, y, z + size.depth / 2)];
         // A collapsed container's label says what it is hiding, so it outranks the
         // rest. A platform has other spots to go to, so it gives way to entities.
-        const dot = statusDot(live);
+        const dot = statusDot(live, stale);
         if (childCount !== undefined) return { ...create(text, anchors, 2, { rich: label !== undefined, look, badge: String(childCount), dot }), below };
         return { ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot }), below };
       });

@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
 import { DOWN_COLOUR } from "@mariner/core";
-import { nodeText, platformSpots, statusDot, uncrowded, UP_COLOUR } from "../src/labels.ts";
+import { nodeText, platformSpots, STALE_COLOUR, statusDot, uncrowded, UP_COLOUR } from "../src/labels.ts";
 
 test("an Object's up value is a green or red dot, and the other metrics are its text", () => {
   expect(statusDot({ up: { value: true } })).toBe(UP_COLOUR);
   expect(statusDot({ up: { value: false } })).toBe(DOWN_COLOUR);
+  expect(statusDot({ up: { value: false } }, true)).toBe(STALE_COLOUR);
   expect(statusDot({ cpu: { value: 42, unit: "%" } })).toBeUndefined();
   expect(nodeText({ id: "web01", live: { up: { value: true }, cpu: { value: 42, unit: "%" } } })).toBe("web01 · cpu 42 %");
   expect(nodeText({ id: "web01", live: { ver: { value: "1.2.3" }, ok: { value: false } } })).toBe("web01 · ver 1.2.3 · ok false");

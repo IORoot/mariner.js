@@ -43,6 +43,7 @@ const MapNode = Schema.Struct({
   collapsed: Schema.optionalKey(Schema.Boolean),
   alsoIn: Schema.optionalKey(Schema.Array(Schema.String)),
   live: Schema.optionalKey(Schema.Record(Schema.String, LiveValue)),
+  stale: Schema.optionalKey(Schema.Boolean),
   childCount: Schema.optionalKey(Schema.Int),
 });
 

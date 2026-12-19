@@ -207,7 +207,7 @@ const parseHeader = (inside: string, start: number, fail: Fail): Omit<Header, "s
     if (comma && comma.text !== ",") fail(`Unexpected "${comma.text}"`, comma.start);
     at = next + 1;
   }
-  return { ...(header as Pick<Header, "renderer" | "camera">), ...(Object.keys(look).length && { look }), entries, end };
+  return { ...(header as Pick<Header, "renderer" | "camera" | "stale-after">), ...(Object.keys(look).length && { look }), entries, end };
 };
 
 const parseStatements = (source: string, registry: Registry): Document => {

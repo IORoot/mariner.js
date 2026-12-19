@@ -5,6 +5,7 @@
  */
 import type { MapLink, Position } from "@mariner/core";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Object3D } from "three";
+import { metricParts } from "./labels.ts";
 import { traffic } from "./traffic.ts";
 
 /** Ribbon widths, in units. Dashed matches solid; thick is twice solid. */
@@ -65,17 +66,20 @@ const locate = (path: Leg[], distance: number) => {
   return { leg, along: left };
 };
 
-/** The label of a link's live bandwidth, e.g. `up 30 % · down 80 %`, from whichever percentages have arrived. */
-const bandwidthText = ({ up, down }: NonNullable<MapLink["bandwidth"]>): string =>
-  [up !== undefined && `up ${up} %`, down !== undefined && `down ${down} %`].filter(Boolean).join(" · ");
+/**
+ * How a link's live bandwidth says to draw its line: in the colour of its band, or grey once stale,
+ * and wider the busier way is, up to twice as wide at 100 %. `colour` is the line's own.
+ */
+export const drawnAs = ({ bandwidth }: MapLink, colour: string): { readonly colour: string; readonly scale: number } => ({
+  colour: bandwidth?.colour ?? colour,
+  scale: 1 + Math.min(Math.max(bandwidth?.up ?? 0, bandwidth?.down ?? 0, 0), 100) / 100,
+});
 
 /** `colour` is CSS hex. With a `pulse` colour, a link with arrows carries traffic. */
 export const cable = (link: MapLink, sourceColour: string, pulse?: string): Object3D => {
   const { id, style, arrows, to, path } = link;
-  const bandwidth = link.bandwidth;
-  // A line's colour says how busy it is, once its bandwidth has arrived.
-  const colour = bandwidth?.colour ?? sourceColour;
-  const label = [link.label, bandwidth?.shown && bandwidthText(bandwidth)].filter(Boolean).join("\n") || undefined;
+  const { colour, scale } = drawnAs(link, sourceColour);
+  const parts = metricParts(link.live);
   const group = new Group();
   group.userData.ref = { kind: "link", id };
   const material = new MeshBasicMaterial({
@@ -86,9 +90,7 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
     polygonOffsetUnits: -1,
     side: DoubleSide,
   });
-  // The busier way is the thicker: twice the width at 100 %.
-  const busiest = Math.max(bandwidth?.up ?? 0, bandwidth?.down ?? 0, 0);
-  const width = WIDTHS[style] * (1 + Math.min(busiest, 100) / 100);
+  const width = WIDTHS[style] * scale;
   const half = width / 2;
   const route = legs(path);
   const total = route.reduce((sum, leg) => sum + leg.length, 0);
@@ -146,13 +148,14 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
   const moving = pulse !== undefined && traffic(link, { kind: "pulses", colour: pulse });
   if (moving) group.add(moving);
 
-  if (label) {
+  if (link.label || parts.length > 0) {
     // The three-base overlay writes the text where this anchor lands on screen.
     const anchor = new Object3D();
     const { leg, along } = locate(route, total / 2);
     const { x, y, z } = plot(leg.from, leg.dir, along, leg.across, 0);
     anchor.position.set(x, z + LABEL_LIFT[style], y);
-    anchor.userData.label = label;
+    if (link.label) anchor.userData.label = link.label;
+    if (parts.length > 0) anchor.userData.parts = parts;
     group.add(anchor);
   }
   return group;

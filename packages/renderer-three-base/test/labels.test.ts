@@ -1,18 +1,32 @@
-import { expect, test } from "vitest";
-import { DOWN_COLOUR } from "@mariner/core";
-import { nodeParts, nodeText, platformSpots, STALE_COLOUR, statusDot, uncrowded, UP_COLOUR } from "../src/labels.ts";
+// @vitest-environment happy-dom
+import { expect, test, vi } from "vitest";
+import { DOWN_COLOUR, type MarinerMap, STALE_COLOUR, type Theme } from "@mariner/core";
+import { Object3D } from "three";
+import { createLabelOverlay, platformSpots, statusDot, uncrowded, UP_COLOUR } from "../src/labels.ts";
 
-test("an Object's up value is a green or red dot, and the other metrics are its text", () => {
+test("an Object's up value is a green or red dot", () => {
   expect(statusDot({ up: { value: true } })).toBe(UP_COLOUR);
   expect(statusDot({ up: { value: false } })).toBe(DOWN_COLOUR);
   expect(statusDot({ up: { value: false } }, true)).toBe(STALE_COLOUR);
   expect(statusDot({ cpu: { value: 42, unit: "%" } })).toBeUndefined();
-  expect(nodeText({ id: "web01", live: { up: { value: true }, cpu: { value: 42, unit: "%" } } })).toBe("web01 · cpu 42 %");
-  expect(nodeText({ id: "web01", live: { ver: { value: "1.2.3" }, ok: { value: false } } })).toBe("web01 · ver 1.2.3 · ok false");
-  expect(nodeParts({ id: "web01", live: { cpu: { value: 42, unit: "%", colour: UP_COLOUR } } })).toEqual([
-    { text: "web01" },
-    { text: "cpu 42 %", colour: UP_COLOUR },
-  ]);
+});
+
+test("an Object's metrics follow its label in their own colours, as written rather than as Markdown", () => {
+  vi.stubGlobal("FontFace", class { load = () => Promise.resolve(); });
+  Object.defineProperty(document, "fonts", { value: { add() {}, delete() {} }, configurable: true });
+  const overlay = createLabelOverlay(document, () => {});
+  const node = { id: "web01", type: "server", position: { x: 0, y: 0, z: 0 }, size: { width: 1, depth: 1, height: 1 } };
+  const live = { cpu: { value: 95, unit: "%", colour: DOWN_COLOUR }, ver: { value: "**2**_1_ <b>x</b>" } };
+  const map: MarinerMap = { version: 1, nodes: [{ ...node, label: "**Web** server", live }], links: [] };
+
+  overlay.update(map, new Object3D(), { palette: {}, text: "#000", textBackground: "#fff" } as unknown as Theme);
+
+  const label = overlay.element.querySelector('[data-mariner="label"]')!;
+  // The label's own Markdown is read (its asterisks go); a value's is not. happy-dom drops the tags themselves.
+  expect(label.textContent).toBe("Web server · cpu 95 % · ver **2**_1_ <b>x</b>");
+  expect([...label.querySelectorAll("span")].map((span) => span.style.color)).toEqual([DOWN_COLOUR, ""]);
+  overlay.dispose();
+  vi.unstubAllGlobals();
 });
 
 const at = (left: number, top: number) => ({ left, top, width: 40, height: 12 });

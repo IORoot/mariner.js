@@ -25,6 +25,7 @@ const LiveValue = Schema.Struct({
   value: Scalar,
   unit: Schema.optionalKey(Schema.String),
   colour: Schema.optionalKey(Schema.String),
+  stale: Schema.optionalKey(Schema.Boolean),
 });
 
 export const LiveBatchSchema = Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Union([LiveValue, Scalar])));
@@ -65,12 +66,13 @@ const MapLink = Schema.Struct({
   label: Schema.optionalKey(Schema.String),
   look: Schema.optionalKey(Look),
   color: Schema.optionalKey(Schema.String),
+  live: Schema.optionalKey(Schema.Record(Schema.String, LiveValue)),
   bandwidth: Schema.optionalKey(
     Schema.Struct({
       up: Schema.optionalKey(Schema.Number),
       down: Schema.optionalKey(Schema.Number),
       colour: Schema.optionalKey(Schema.String),
-      shown: Schema.Boolean,
+      stale: Schema.optionalKey(Schema.Boolean),
     }),
   ),
   traffic: Schema.optionalKey(Schema.Literals(TRAFFIC)),
@@ -84,6 +86,7 @@ export const MapSchema: Schema.Codec<MarinerMap> = Schema.Struct({
     Schema.Struct({
       renderer: Schema.optionalKey(Schema.String),
       look: Schema.optionalKey(Look),
+      staleAfter: Schema.optionalKey(Schema.Number),
       camera: Schema.optionalKey(
         Schema.Struct({
           panX: Schema.Finite,

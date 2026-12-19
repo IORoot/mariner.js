@@ -22,6 +22,8 @@ export interface MapHeader {
   readonly renderer?: string;
   /** How every label looks, unless it says otherwise itself. */
   readonly look?: LabelLook;
+  /** `stale-after`: seconds after which a live value is stale. Absent is the default. */
+  readonly staleAfter?: number;
   /** The saved view. */
   readonly camera?: Camera;
 }
@@ -30,8 +32,10 @@ export interface MapHeader {
 export interface LiveValue {
   readonly value: number | string | boolean;
   readonly unit?: string;
-  /** For a percentage: the colour of the band it falls in. Absent otherwise. */
+  /** The colour it is shown in: a percentage's band, or grey once stale. Absent otherwise. */
   readonly colour?: string;
+  /** Set once it is older than the stale timeout. Absent otherwise. */
+  readonly stale?: boolean;
 }
 
 export interface MapNode {
@@ -87,14 +91,14 @@ export interface TrafficStyle {
 
 /** A Link's bandwidth: the percentages in use each way, from its `bw-up` and `bw-down` metrics. Absent until one arrives. */
 export interface MapBandwidth {
-  /** The `bw-up` percentage, if it has arrived. */
+  /** The `bw-up` percentage, if it has arrived and is not stale. */
   readonly up?: number;
-  /** The `bw-down` percentage, if it has arrived. */
+  /** The `bw-down` percentage, if it has arrived and is not stale. */
   readonly down?: number;
-  /** The colour of the band the higher percentage falls in. */
+  /** The colour of the band the higher percentage falls in, or grey once both are stale. */
   readonly colour?: string;
-  /** Whether the Link's label shows: when either metric is shown. */
-  readonly shown: boolean;
+  /** Set once both are stale. */
+  readonly stale?: boolean;
 }
 
 export interface MapLink {
@@ -118,6 +122,8 @@ export interface MapLink {
   readonly look?: LabelLook;
   /** A colour name or hex value, as written in the Source. */
   readonly color?: string;
+  /** The values to show in its label, by metric name. Absent when none is shown. Not in a parsed Map. */
+  readonly live?: Readonly<Record<string, LiveValue>>;
   /** Live bandwidth, if any has arrived. Not in a parsed Map. */
   readonly bandwidth?: MapBandwidth;
   /** What moves along it, if the text says; else the renderer chooses. */

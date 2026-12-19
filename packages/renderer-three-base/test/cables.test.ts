@@ -27,10 +27,14 @@ test("a Link's line gets wider and takes its band's colour from the higher of it
   expect(ribbon(cable(link, "#ffffff")).width).toBeCloseTo(0.25);
 
   // 80 is 1.8 times the solid width, and amber whatever colour the Source gave.
-  const busy = { ...link, bandwidth: { up: 30, down: 80, colour: "#f59f00", shown: false } };
+  const busy = { ...link, bandwidth: { up: 30, down: 80, colour: "#f59f00" } };
   expect(ribbon(cable(busy, "#ffffff"))).toEqual({ width: expect.closeTo(0.45), colour: "f59f00" });
-  expect(cable(busy, "#ffffff").children.some((child: Object3D) => child.userData.label !== undefined)).toBe(false);
+  const labelled = (one: MapLink) => cable(one, "#ffffff").children.find((child: Object3D) => child.userData.parts !== undefined)?.userData;
+  expect(labelled(busy)).toBeUndefined();
 
-  const shown = cable({ ...busy, bandwidth: { ...busy.bandwidth, shown: true } }, "#ffffff");
-  expect(shown.children.find((child: Object3D) => child.userData.label !== undefined)!.userData.label).toBe("up 30 % · down 80 %");
+  const live = { "bw-down": { value: 80, unit: "%", colour: "#f59f00" }, "bw-up": { value: 30, unit: "%" }, note: { value: "*ok*" } };
+  expect(labelled({ ...busy, label: "WAN", live })).toEqual({
+    label: "WAN",
+    parts: [{ text: "up 30 %" }, { text: "down 80 %", colour: "#f59f00" }, { text: "note *ok*" }],
+  });
 });

@@ -2,8 +2,8 @@
 import { get, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, vi } from "vitest";
-import { DOWN_COLOUR, type MarinerMap, type Renderer, type RendererEvents } from "@mariner/core";
-import { connectUpdates, extendTheme, parse, pico8, registerRenderer, run, TOKEN_HEADER } from "../src/index.ts";
+import { DOWN_COLOUR, type MarinerMap, STALE_COLOUR, type Renderer, type RendererEvents } from "@mariner/core";
+import { connectUpdates, extendTheme, parse, pico8, registerRenderer, render, run, TOKEN_HEADER } from "../src/index.ts";
 import { createUpdateServer, diagramTargets } from "../src/update-server.ts";
 
 /** Draws nothing and remembers what it was told; `run` can't tell, and Node has no WebGL. */
@@ -317,11 +317,63 @@ test("a Link's bandwidth carries its bw-up and bw-down percentages, coloured by 
   expect(link().bandwidth).toBeUndefined();
   view!.update({ wan1: { "bw-up": { value: 30, unit: "%" }, "bw-down": { value: 80, unit: "%" } } });
   // 80 is in the amber band from 70, and the line takes the colour of the higher value.
-  expect(link().bandwidth).toEqual({ up: 30, down: 80, colour: "#f59f00", shown: false });
+  expect(link().bandwidth).toEqual({ up: 30, down: 80, colour: "#f59f00" });
+  // Either toggle puts both percentages in the label, and any other metric has its own.
+  view!.update({ wan1: { errors: 3 } });
+  expect(link().live).toBeUndefined();
   view!.setMetricShown("wan1", "bw-down", true);
-  expect(link().bandwidth).toMatchObject({ up: 30, down: 80, shown: true });
+  expect(Object.keys(link().live!)).toEqual(["bw-up", "bw-down"]);
+  view!.setMetricShown("wan1", "errors", true);
+  expect(link().live).toMatchObject({ errors: { value: 3 } });
   view!.setMetricShown("wan1", "bw-down", false);
-  expect(link().bandwidth).toMatchObject({ shown: false });
+  expect(Object.keys(link().live!)).toEqual(["errors"]);
+
+  // The selected Link has the same list an Object has, with a box to move each colour band.
+  view!.setSelection({ kind: "link", id: "wan1" });
+  const list = () => document.querySelector<HTMLElement>('[data-mariner="metrics"]')!;
+  const red = () => list().querySelector<HTMLInputElement>('input[aria-label="bw-down band 2 from"]')!;
+  expect(list().textContent).toMatch(/bw-down \(%\).*\d:\d\d/);
+  red().value = "75";
+  red().dispatchEvent(new Event("change"));
+  expect(link().bandwidth).toMatchObject({ colour: DOWN_COLOUR });
+  list().querySelector<HTMLButtonElement>('button[aria-label="Reset bw-down thresholds"]')!.click();
+  expect(link().bandwidth).toMatchObject({ colour: "#f59f00" });
+  list().querySelector<HTMLButtonElement>('button[aria-label="Remove errors"]')!.click();
+  expect(link().live).toBeUndefined();
+});
+
+test("every value goes stale after the Header's stale-after, which the host's staleAfter overrides", async () => {
+  document.body.innerHTML = `<pre class="mariner"></pre>`;
+  document.querySelector("pre")!.textContent = "%%{ stale-after: 10 }%%\nserver a\nserver b\na --> b [id: wan1]";
+  drawn.length = 0;
+  const [view] = await run({ renderer: "fake" });
+  const host = document.body.appendChild(document.createElement("div"));
+  const overridden = await render("%%{ stale-after: 10 }%%\nserver a", host, { renderer: "fake", staleAfter: 100_000 });
+  vi.useFakeTimers();
+  try {
+    for (const one of [view!, overridden!]) {
+      one.update({ a: { cpu: { value: 95, unit: "%" } } });
+      one.setMetricShown("a", "cpu", true);
+    }
+    view!.update({ wan1: { "bw-up": { value: 80, unit: "%" } } });
+    vi.advanceTimersByTime(11_000);
+    expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ cpu: { value: 95, unit: "%", stale: true, colour: STALE_COLOUR } });
+    expect(drawn[0]!.map!.links[0]!.bandwidth).toEqual({ stale: true, colour: STALE_COLOUR });
+    expect(drawn[1]!.map!.nodes[0]!.live!["cpu"]).not.toHaveProperty("stale");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("the properties panel reports a down Object's own colour, not the red it is drawn in", async () => {
+  document.body.innerHTML = `<pre class="mariner">server a [color: #00ff00]</pre>`;
+  drawn.length = 0;
+  const [view] = await run({ renderer: "fake", editable: true });
+  view!.update({ a: { up: false } });
+  view!.setSelection({ kind: "node", id: "a" });
+  const panel = document.querySelector('[data-mariner="properties"]')!.innerHTML;
+  expect(panel).toContain("#00ff00");
+  expect(panel).not.toContain(DOWN_COLOUR);
 });
 
 test("applies edits in an editable diagram to its own text", async () => {

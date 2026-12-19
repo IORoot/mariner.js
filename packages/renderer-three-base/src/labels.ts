@@ -6,10 +6,11 @@
  * top face, a platform's on the edge facing the viewer, clear of what stands on
  * it. A collapsed container's also carries its child count. A renderer
  * can label anything else, e.g. a link, by giving an object in its drawing a
- * `userData.label` string; the text sits beside the object's position.
+ * `userData.label` string, `userData.parts` (`LabelPart`s), or both; the text
+ * sits beside the object's position.
  * Labels that would overlap fade out, node labels outlasting the others.
  */
-import { DOWN_COLOUR, type ElementRef, type LabelLook, type LabelPosition, type MapNode, type MarinerMap, type Theme } from "@mariner/core";
+import { DOWN_COLOUR, type ElementRef, type LabelLook, type LabelPosition, type MapNode, type MarinerMap, STALE_COLOUR, type Theme } from "@mariner/core";
 import { type Camera, type Object3D, Vector3 } from "three";
 import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
@@ -127,19 +128,26 @@ export const positioned = (
 };
 
 export const UP_COLOUR = "#2f9e44";
-/** An Object's dot once its `up` value is too old to trust. */
-export const STALE_COLOUR = "#868e96";
 
-/** An Object's label as parts: its name, then each live metric's latest value with its unit, coloured if a band says so. `up` is the dot instead. */
-export const nodeParts = ({ id, label, live }: { readonly id: string; readonly label?: string | undefined; readonly live?: MapNode["live"] | undefined }): { readonly text: string; readonly colour?: string }[] => [
-  { text: label ?? id },
-  ...Object.entries(live ?? {})
+/** A stretch of a label that is only ever text, in its own colour if it has one. */
+export interface LabelPart {
+  readonly text: string;
+  readonly colour?: string;
+}
+
+/** In a Link's label its two percentages go by their direction, up before down. */
+const DIRECTIONS: Readonly<Record<string, string>> = { "bw-up": "up", "bw-down": "down" };
+const rank = (metric: string) => Object.keys(DIRECTIONS).indexOf(metric) >>> 0;
+
+/** Each live metric's latest value with its unit, such as `cpu 42 %`. `up` is the dot instead. */
+export const metricParts = (live: MapNode["live"]): LabelPart[] =>
+  Object.entries(live ?? {})
     .filter(([metric]) => metric !== "up")
-    .map(([metric, { value, unit, colour }]) => ({ text: `${metric} ${value}${unit === undefined ? "" : ` ${unit}`}`, ...(colour !== undefined && { colour }) })),
-];
-
-/** An Object's name, then each live metric's latest value with its unit: `web01 · cpu 42 %`. `up` is the dot instead. */
-export const nodeText = (node: Parameters<typeof nodeParts>[0]): string => nodeParts(node).map(({ text }) => text).join(" · ");
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .map(([metric, { value, unit, colour }]) => ({
+      text: `${DIRECTIONS[metric] ?? metric} ${value}${unit === undefined ? "" : ` ${unit}`}`,
+      ...(colour !== undefined && { colour }),
+    }));
 
 /** The dot an Object's `up` value draws: green when up, red when down, grey when stale, none without a boolean one. */
 export const statusDot = (live: MapNode["live"], stale = false): string | undefined => {
@@ -198,7 +206,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
     text: string,
     anchors: readonly Vector3[],
     priority: number,
-    { rich = false, look = {}, badge, dot, parts }: { rich?: boolean; look?: LabelLook | undefined; badge?: string; dot?: string | undefined; parts?: readonly { readonly text: string; readonly colour?: string }[] } = {},
+    { rich = false, look = {}, badge, dot, parts = [] }: { rich?: boolean; look?: LabelLook | undefined; badge?: string; dot?: string | undefined; parts?: readonly LabelPart[] } = {},
   ): Label => {
     const pinned = look.position !== undefined || look.offset !== undefined;
     // What the label says for itself wins over what the diagram says for all.
@@ -220,16 +228,17 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
         ? `${PADDING.y}px ${PADDING.x}px`
         : look.padding.map((side) => `${side}px`).join(" ");
     if (rich) body.append(richText(document, text, Boolean(look.href)));
-    else if (parts?.some(({ colour }) => colour !== undefined)) {
-      // Each part in its own colour, joined as the plain text is.
-      parts.forEach(({ text: part, colour }, index) => {
-        if (index > 0) body.append(" · ");
-        const span = document.createElement("span");
-        span.textContent = part;
-        if (colour !== undefined) span.style.color = colour;
-        body.append(span);
-      });
-    } else body.textContent = text;
+    else body.textContent = text;
+    /** Where text that follows the label goes: on its last line. */
+    const end = () => body.querySelector("p:last-child") ?? body;
+    // Set as text after the label's own, so that a value reads as written and is never taken for Markdown.
+    parts.forEach(({ text: part, colour }, index) => {
+      if (index > 0 || text !== "") end().append(" · ");
+      const span = document.createElement("span");
+      span.textContent = part;
+      if (colour !== undefined) span.style.color = colour;
+      end().append(span);
+    });
     if (dot !== undefined) {
       const mark = document.createElement("span");
       mark.textContent = "●";
@@ -246,7 +255,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
       mark.style.cssText =
         `display:inline-block;margin-left:${BADGE_GAP}px;padding:0 ${PADDING.x}px;` +
         `color:${theme.textBackground};background:${theme.text}`;
-      (body.querySelector("p:last-child") ?? body).append(mark);
+      end().append(mark);
     }
     box.append(body);
     return { element: box, anchors, priority, position: look.position, offset: look.offset, pinned, spot: undefined };
@@ -273,8 +282,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
       });
       const platforms = new Set(map.nodes.map((node) => node.parent));
       labels = map.nodes.map(({ id, label, look, position, size, childCount, live, stale }) => {
-        const parts = nodeParts({ id, label, live });
-        const text = parts.map(({ text: part }) => part).join(" · ");
+        const [text, parts] = [label ?? id, metricParts(live)];
         const [x, y, z] = [position.x, position.z + size.height, position.y];
         const below = own?.below === true && !platforms.has(id);
         const floor = below ? position.z : y;
@@ -300,14 +308,14 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
       });
       content.updateMatrixWorld();
       content.traverse((object) => {
-        const text: unknown = object.userData.label;
-        if (typeof text !== "string") return;
+        const { label: text = "", parts } = object.userData as { label?: string; parts?: readonly LabelPart[] };
+        if (!text && !parts?.length) return;
         // A line's label hangs somewhere inside the object that says which line it is.
         let owner: Object3D | null = object;
         while (owner && !owner.userData.ref) owner = owner.parent;
         const ref = owner?.userData.ref as ElementRef | undefined;
         const link = ref?.kind === "link" ? map.links.find(({ id }) => id === ref.id) : undefined;
-        labels.push(create(text, [object.getWorldPosition(new Vector3())], 0, { rich: true, look: link?.look }));
+        labels.push(create(text, [object.getWorldPosition(new Vector3())], 0, { rich: text !== "", look: link?.look, ...(parts && { parts }) }));
       });
       const style = document.createElement("style");
       style.textContent = RICH_CSS;

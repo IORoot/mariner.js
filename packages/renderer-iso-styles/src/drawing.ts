@@ -4,6 +4,7 @@ import { createLowpolyIcons } from "@mariner/renderer-iso-lowpoly";
 import {
   boxName,
   cable,
+  drawnAs,
   createThreeRenderer,
   isPlatform,
   platformOverlaps,
@@ -113,7 +114,8 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
         group.add(patch);
       }
       for (const link of map.links) {
-        const colour = hexFor(theme, link.color, theme.roles.link!);
+        // A line with bandwidth takes its band's colour, and so does whatever a style draws along it.
+        const { colour } = drawnAs(link, hexFor(theme, link.color, theme.roles.link!));
         const line = style.cable?.(link, colour, theme) ?? cable(link, colour);
         const moving = traffic(link, style.traffic(theme, colour));
         if (moving) line.add(moving);

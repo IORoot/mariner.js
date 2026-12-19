@@ -3,7 +3,6 @@ import {
   type Band,
   createLiveStore,
   createView,
-  DEFAULT_STALE_AFTER,
   type Edit,
   type LiveBatch,
   type LiveMetric,
@@ -132,9 +131,10 @@ export interface RenderOptions {
    */
   readonly editable?: boolean;
   /**
-   * Milliseconds after an Object's last `up` value before it is stale and its dot
-   * turns grey (default twice the 30 s poll interval). Read when the view is
-   * rendered; changing it later needs a new view.
+   * Milliseconds after a live value arrives before it is stale and shown grey,
+   * whatever the Header's `stale-after` says (default that setting, or twice the
+   * 30 s poll interval). Read when the view is rendered; changing it later needs
+   * a new view.
    */
   readonly staleAfter?: number;
 }
@@ -217,8 +217,8 @@ export const render = async (
     let shown = map;
     /** The Map as last set, before live values are put on it. */
     let unlived = map;
-    const live = createLiveStore({ staleAfter: options.staleAfter ?? DEFAULT_STALE_AFTER });
-    /** Puts the Map back on when the next Object's `up` value goes stale, so a silent poller still turns its dots grey. */
+    const live = createLiveStore({ staleAfter: options.staleAfter });
+    /** Puts the Map back on when the next value goes stale, so a silent poller still turns things grey. */
     let staleTimer: ReturnType<typeof setTimeout> | undefined;
     const scheduleStale = () => {
       clearTimeout(staleTimer);
@@ -234,24 +234,28 @@ export const render = async (
     let ui: ReturnType<typeof createEditUi> | undefined;
     let panel: PropertiesPanel | undefined;
     const known = (id: string) => [...unlived.nodes, ...unlived.links].some((item) => item.id === id);
-    const metricList = createMetricList(
-      element,
-      (id, metric, on) => {
+    const metricList = createMetricList(element, {
+      toggle: (id, metric, on) => {
         live.setShown(id, metric, on);
         setMap(unlived);
       },
-      (id, metric) => {
+      remove: (id, metric) => {
         live.remove(id, metric);
         setMap(unlived);
       },
-    );
+      setThresholds: (id, metric, bands) => {
+        live.setThresholds(id, metric, bands);
+        setMap(unlived);
+      },
+    });
     const showMetrics = () => {
       const { selection } = view.getViewState();
-      const id = selection?.kind === "node" ? selection.id : undefined;
+      const id = selection?.id;
       metricList.show(id, id === undefined ? [] : live.metrics(id));
     };
     const showPanel = () => {
-      panel?.show(shown, themeFor(shown, settings), view.getViewState().selection);
+      // The Map without live values: the panel reports the Source's colours, not the red of an Object that is down.
+      panel?.show(unlived, themeFor(shown, settings), view.getViewState().selection);
       showMetrics();
     };
     if (editable) {
@@ -280,7 +284,7 @@ export const render = async (
     view.on("toggle", showPanel);
 
     const setMap = (next: MarinerMap, nextSettings: RenderOptions = settings): void => {
-      unlived = next;
+      const source = next;
       // Live values outlive the Source: they are put back on whatever Map comes next.
       next = live.applyTo(next);
       // Both are looked up before anything changes, so a throw leaves the view as it was.
@@ -289,6 +293,7 @@ export const render = async (
       const animationChanged = (nextSettings.animate ?? true) !== (settings.animate ?? true);
       const meterChanged = (nextSettings.meter ?? false) !== (settings.meter ?? false);
       settings = nextSettings;
+      unlived = source;
       // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
       if (wanted.name !== name || animationChanged || meterChanged) {
         view.setRenderer(make(wanted.create));

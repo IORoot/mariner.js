@@ -3,7 +3,7 @@
  * their glow on the board. The plain cable gives the ref and the label's place.
  */
 import type { MapLink } from "@mariner/core";
-import { cable } from "@mariner/renderer-three-base";
+import { cable, drawnAs } from "@mariner/renderer-three-base";
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, Vector3 } from "three";
 import { violet } from "./parts.ts";
 
@@ -80,8 +80,9 @@ const triangles = () => {
   };
 };
 
-export const tubes = (link: MapLink, colour: string): Object3D => {
-  const group = cable(link, colour);
+export const tubes = (link: MapLink, sourceColour: string): Object3D => {
+  const group = cable(link, sourceColour);
+  const { colour, scale } = drawnAs(link, sourceColour);
   for (const mesh of group.children.filter((child): child is Mesh => (child as Mesh).isMesh)) {
     mesh.geometry.dispose();
     (mesh.material as MeshBasicMaterial).dispose();
@@ -89,11 +90,12 @@ export const tubes = (link: MapLink, colour: string): Object3D => {
   }
   for (const anchor of group.children) anchor.position.y += 0.5;
 
-  const [radius, apart] = SIZES[link.style];
+  const [radius, apart] = SIZES[link.style].map((size) => size * scale) as [number, number];
   // Map z is three y; the tubes rest on what the path lies on.
   const path = link.path.map(({ x, y, z }) => new Vector3(x, z + radius + 0.03, y));
   const main = new Color(colour);
-  const other = new Color(violet(colour));
+  // A band colour says how busy the line is, so violet must not dilute it.
+  const other = new Color(link.bandwidth?.colour ?? violet(colour));
   const solid = triangles();
   const glow = triangles();
   const middle = run(path, 0);

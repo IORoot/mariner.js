@@ -70,6 +70,10 @@ The server listens on `127.0.0.1:8787` and only lets the playground's pages read
 
 Given the diagram's file (`pnpm update-server diagram.mariner`), the server names each id an update sends that the diagram doesn't have, and the poller logs it; without it the server accepts every id. A batch is `{"web": {"up": true, "cpu": {"value": 42, "unit": "%"}}}`: a value needs no `{value}` around it unless it has a unit. A body over 1 MiB is refused.
 
+## Reading live values
+
+Select an Object or a Link to list its metrics, with when each last arrived. Tick one to show it, `×` removes it, and for a percentage the boxes set where amber and red start. A value older than the stale timeout turns grey.
+
 ## Poller config
 
 The poller reads the YAML file it is given, and again whenever it changes. `examples/live/poller.yaml` is a full example.
@@ -97,7 +101,7 @@ metrics:
 
 The calculations read `node_exporter` or `windows_exporter` (its `cpu`, `memory`, `logical_disk` and `net` collectors). `up` is true when a target's scrape succeeds and false when it fails.
 
-A value read less often than the diagram's stale timeout (60 s by default) looks stale between readings, so lengthen the timeout for slow intervals.
+A value read less often than the diagram's stale timeout (60 s by default) looks stale between readings, so lengthen the timeout for slow intervals, with `%%{ stale-after: 600 }%%` (seconds) in the diagram's header.
 
 ## Develop
 

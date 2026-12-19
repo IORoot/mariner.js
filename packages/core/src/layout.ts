@@ -1,4 +1,4 @@
-import { nodeFields } from "./attributes.ts";
+import { nodeFields, STALE_AFTER } from "./attributes.ts";
 import { lookOf, readLabel } from "./look.ts";
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { Registry } from "./entities.ts";
@@ -81,10 +81,11 @@ const restingPlaces = ({ map, nudges, shifts, anchors }: Previous): Map<string, 
 const textsOf = (tokens: Readonly<Record<string, Token>>) =>
   Object.fromEntries(Object.entries(tokens).map(([key, token]) => [key, token.text]));
 
-const settingsOf = ({ renderer, camera, look }: NonNullable<Document["header"]>): MapHeader => ({
+const settingsOf = ({ renderer, camera, look, [STALE_AFTER]: staleAfter }: NonNullable<Document["header"]>): MapHeader => ({
   ...(look && looked(Object.entries(look).map(([key, token]) => [key, token.text] as const))),
   ...(renderer && { renderer: renderer.text }),
   ...(camera && { camera: camera.value }),
+  ...(staleAfter && { staleAfter: Number(staleAfter.text) }),
 });
 
 /**

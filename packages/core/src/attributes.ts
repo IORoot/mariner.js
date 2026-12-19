@@ -685,6 +685,9 @@ export const writeLinkAttributes = (values: LinkValues, loose: boolean): string 
 
 // --- The Header ---
 
+/** The Header's stale timeout setting. */
+export const STALE_AFTER = "stale-after";
+
 /** The Header's camera setting. */
 export const CAMERA = "camera";
 
@@ -741,6 +744,19 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
     look: false,
     check: cameraValue,
     example: { text: `${CAMERA}: 1,2,3,45`, expect: { camera: { panX: 1, panY: 2, zoom: 3, yaw: 45 } }, noRemoval: "save-view only writes a camera, never takes it away" },
+  },
+  {
+    name: STALE_AFTER,
+    places: ["header"],
+    shape: "seconds",
+    // A number is not a single word to the tokenizer.
+    runs: true,
+    look: false,
+    check: ({ text, start }, fail) => {
+      if (!(NUMBER.test(text) && Number(text) > 0)) fail(`"${STALE_AFTER}" takes a number of seconds`, start);
+      return undefined;
+    },
+    example: { text: `${STALE_AFTER}: 90`, expect: { staleAfter: 90 }, noRemoval: "the stale timeout is written by hand, so no Edit changes it" },
   },
   ...LOOKS.filter(({ places }) => places.includes("header")).map(
     ({ key, name, text, expect }): HeaderSetting => ({

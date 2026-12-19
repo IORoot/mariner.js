@@ -46,7 +46,10 @@ export const DEFAULT_BANDS: readonly Band[] = [
 export const bandFor = (bands: readonly Band[], value: number): string | undefined =>
   bands.findLast((band) => value >= band.from)?.colour;
 
-/** The metric that drives an Object's dot. It is always drawn, so it is never listed. */
+/** What a value's text, or a Link's line, turns to once it is too old to trust. */
+export const STALE_COLOUR = "#868e96";
+
+/** The metric that drives an Object's dot. It is always drawn, so it can't be hidden. */
 const DOT = "up";
 
 /** The metrics that give a Link its bandwidth: the percentage in use each way. */
@@ -55,99 +58,124 @@ const BANDWIDTH = ["bw-up", "bw-down"];
 /** How often the poller sends values, by default; the stale timeout is twice this. */
 export const DEFAULT_POLL_INTERVAL = 30_000;
 
-/** How long an Object's `up` value may be old before the Object is stale, by default. */
+/** How long a value may be old before it is stale, by default. */
 export const DEFAULT_STALE_AFTER = 2 * DEFAULT_POLL_INTERVAL;
 
 export interface LiveOptions {
-  /** Milliseconds after its last `up` value that an Object goes stale. */
-  readonly staleAfter?: number;
+  /** Milliseconds after it arrives that a value goes stale, whatever the Map's Header says. */
+  readonly staleAfter?: number | undefined;
   /** The clock, in milliseconds since the epoch. */
   readonly now?: () => number;
 }
 
-/** A metric an Object has had, as the list for it shows it. */
+/** A metric an Object or Link has had, as the list for it shows it. `up` is one, though it is always drawn. */
 export interface LiveMetric {
   readonly name: string;
   readonly unit?: string;
   readonly shown: boolean;
+  /** When it last arrived, in milliseconds since the epoch. */
+  readonly at: number;
+  readonly stale: boolean;
+  /** For a percentage: the colour bands it is drawn in, and whether they are its own rather than the defaults. */
+  readonly bands?: readonly Band[];
+  readonly ownBands?: boolean;
 }
 
 export interface LiveStore {
   /** Replaces each metric it names. The metrics it doesn't name keep their values. */
   apply(batch: LiveBatch): void;
-  /** `map` with the shown values on each Object that has any, and `stale` on those whose `up` is old. `map` itself if none have any. */
+  /**
+   * `map` with the shown values on each Object and Link that has any, the old ones marked stale.
+   * Its Header's `stale-after` says what old is, unless the store was given its own. `map` itself
+   * if nothing has arrived.
+   */
   applyTo(map: MarinerMap): MarinerMap;
-  /** When the next Object's `up` value will go stale, in milliseconds since the epoch; undefined if none will. */
+  /** When the next value will go stale, in milliseconds since the epoch; undefined if none will. */
   nextStale(): number | undefined;
-  /** An Object's metrics in the order they first arrived, each with whether it is shown. */
+  /** An Object's or Link's metrics in the order they first arrived. */
   metrics(id: string): readonly LiveMetric[];
-  /** Shows or hides a metric the Object has had. Its value is kept either way. */
+  /** Shows or hides a metric an id has had. Its value is kept either way. */
   setShown(id: string, metric: string, shown: boolean): void;
   /** Sets the colour bands for one metric on an Object or Link, or with none, goes back to the defaults. This is view state. */
   setThresholds(id: string, metric: string, bands: readonly Band[] | undefined): void;
-  /** Deletes one metric's value, its listing and its bands on an Object. Deleting one that isn't there does nothing. */
+  /** Deletes one metric's value, its listing and its bands. Deleting one that isn't there does nothing. */
   remove(id: string, metric: string): void;
 }
 
-export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => Date.now() }: LiveOptions = {}): LiveStore => {
-  const values = new Map<string, Readonly<Record<string, LiveValue>>>();
-  /** When each Object's `up` value last arrived. */
-  const upAt = new Map<string, number>();
-  const isStale = (id: string) => now() - (upAt.get(id) ?? now()) > staleAfter;
-  /** Which metrics are shown, by Object. A metric not in here is hidden, which is how a new one starts. */
+/** A value and when it arrived. */
+interface Held {
+  readonly live: LiveValue;
+  readonly at: number;
+}
+
+export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: LiveOptions = {}): LiveStore => {
+  const values = new Map<string, Map<string, Held>>();
+  /** The stale timeout of the Map last drawn. */
+  let staleAfter = own ?? DEFAULT_STALE_AFTER;
+  const isStale = ({ at }: Held) => now() - at > staleAfter;
+  /** Which metrics are shown, by id. A metric not in here is hidden, which is how a new one starts. */
   const shown = new Map<string, Set<string>>();
   const isShown = (id: string, metric: string) => metric === DOT || (shown.get(id)?.has(metric) ?? false);
-  /** Per-metric colour bands, by Object, for the metrics that have their own. */
+  /** Per-metric colour bands, by id, for the metrics that have their own. */
   const thresholds = new Map<string, Map<string, readonly Band[]>>();
-  /** A percentage gets its band's colour; any other value is never coloured, and any colour the batch sent is dropped. */
-  const coloured = (id: string, metric: string, { colour: _sent, ...live }: LiveValue): LiveValue => {
-    if (live.unit !== "%" || typeof live.value !== "number") return live;
-    const bands = thresholds.get(id)?.get(metric) ?? DEFAULT_BANDS;
-    const colour = bandFor(bands, live.value);
+  const isPercent = ({ unit, value }: LiveValue) => unit === "%" && typeof value === "number";
+  /**
+   * A value as it is drawn: grey if stale, else a percentage in its band's colour. Any other value
+   * is never coloured, and any colour or staleness the batch sent is dropped.
+   */
+  const drawn = (id: string, metric: string, held: Held): LiveValue => {
+    const { colour: _colour, stale: _stale, ...live } = held.live;
+    if (isStale(held)) return { ...live, stale: true, colour: STALE_COLOUR };
+    if (!isPercent(live)) return live;
+    const colour = bandFor(thresholds.get(id)?.get(metric) ?? DEFAULT_BANDS, live.value as number);
     return colour === undefined ? live : { ...live, colour };
   };
-  /** A Link's bandwidth, from its percentages. Shown or not, its line is drawn from them. */
+  /** A Link's bandwidth, from its percentages that are current. Shown or not, its line is drawn from them. */
   const bandwidthOf = (id: string): MapBandwidth | undefined => {
-    const all = values.get(id) ?? {};
-    const sent = BANDWIDTH.filter((metric) => typeof all[metric]?.value === "number");
+    const sent = BANDWIDTH.flatMap((metric) => {
+      const held = values.get(id)?.get(metric);
+      return typeof held?.live.value === "number" ? [{ metric, held, value: held.live.value }] : [];
+    });
     if (sent.length === 0) return undefined;
-    const numberOf = (metric: string) => (typeof all[metric]?.value === "number" ? all[metric].value : undefined);
-    const higher = sent.reduce((top, metric) => (numberOf(metric)! > numberOf(top)! ? metric : top));
-    const [up, down, colour] = [numberOf("bw-up"), numberOf("bw-down"), coloured(id, higher, all[higher]!).colour];
-    return {
-      ...(up !== undefined && { up }),
-      ...(down !== undefined && { down }),
-      ...(colour !== undefined && { colour }),
-      shown: sent.some((metric) => isShown(id, metric)),
-    };
+    const fresh = sent.filter(({ held }) => !isStale(held));
+    if (fresh.length === 0) return { stale: true, colour: STALE_COLOUR };
+    const higher = fresh.reduce((top, one) => (one.value > top.value ? one : top));
+    const colour = drawn(id, higher.metric, higher.held).colour;
+    const [up, down] = BANDWIDTH.map((metric) => fresh.find((one) => one.metric === metric)?.value);
+    return { ...(up !== undefined && { up }), ...(down !== undefined && { down }), ...(colour !== undefined && { colour }) };
+  };
+  /** The values to draw beside an id; undefined if none is shown. */
+  const liveOf = (id: string): Record<string, LiveValue> | undefined => {
+    // A Link's two percentages go by one toggle: either shows both.
+    const both = BANDWIDTH.some((metric) => isShown(id, metric));
+    const live = [...(values.get(id) ?? [])]
+      .filter(([metric]) => isShown(id, metric) || (both && BANDWIDTH.includes(metric)))
+      .map(([metric, held]) => [metric, drawn(id, metric, held)] as const);
+    return live.length > 0 ? Object.fromEntries(live) : undefined;
   };
   return {
     apply(batch) {
       for (const [id, metrics] of Object.entries(batch)) {
-        const sent = Object.entries(metrics).map(([metric, input]) => [metric, typeof input === "object" ? input : { value: input }]);
-        values.set(id, { ...values.get(id), ...Object.fromEntries(sent) });
-        if (DOT in metrics) upAt.set(id, now());
+        const held = values.get(id) ?? new Map<string, Held>();
+        for (const [metric, input] of Object.entries(metrics)) held.set(metric, { live: typeof input === "object" ? input : { value: input }, at: now() });
+        values.set(id, held);
       }
     },
     applyTo(map) {
+      const written = map.header?.staleAfter;
+      staleAfter = own ?? (written === undefined ? DEFAULT_STALE_AFTER : 1000 * written);
       if (values.size === 0) return map;
       return {
         ...map,
         links: map.links.map((link) => {
-          const bandwidth = bandwidthOf(link.id);
-          return bandwidth ? { ...link, bandwidth } : link;
+          const [bandwidth, live] = [bandwidthOf(link.id), liveOf(link.id)];
+          return bandwidth || live ? { ...link, ...(bandwidth && { bandwidth }), ...(live && { live }) } : link;
         }),
         nodes: map.nodes.map((node) => {
-          const all = values.get(node.id);
-          if (all === undefined) return node;
-          const live = Object.fromEntries(
-            Object.entries(all)
-              .filter(([metric]) => isShown(node.id, metric))
-              .map(([metric, value]) => [metric, coloured(node.id, metric, value)]),
-          );
-          if (Object.keys(live).length === 0) return node;
+          const live = liveOf(node.id);
+          if (live === undefined) return node;
           // Stale means the state is unknown, so an Object that was down is not drawn red until it says so again.
-          const stale = live[DOT] !== undefined && isStale(node.id);
+          const stale = live[DOT]?.stale === true;
           const down = live[DOT]?.value === false && !stale;
           // Derived from the Source's own colours each time, so an Object that comes back up gets them again.
           const colors = down ? { ...node.colors, body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR } : node.colors;
@@ -157,16 +185,27 @@ export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => 
     },
     nextStale() {
       let soonest: number | undefined;
-      for (const at of upAt.values()) {
-        const due = at + staleAfter + 1;
-        if (due > now() && (soonest === undefined || due < soonest)) soonest = due;
+      for (const metrics of values.values()) {
+        for (const { at } of metrics.values()) {
+          const due = at + staleAfter + 1;
+          if (due > now() && (soonest === undefined || due < soonest)) soonest = due;
+        }
       }
       return soonest;
     },
     metrics(id) {
-      return Object.entries(values.get(id) ?? {})
-        .filter(([metric]) => metric !== DOT)
-        .map(([metric, { unit }]) => ({ name: metric, ...(unit !== undefined && { unit }), shown: isShown(id, metric) }));
+      return [...(values.get(id) ?? [])].map(([metric, held]) => {
+        const { live, at } = held;
+        const bands = thresholds.get(id)?.get(metric);
+        return {
+          name: metric,
+          ...(live.unit !== undefined && { unit: live.unit }),
+          shown: isShown(id, metric),
+          at,
+          stale: isStale(held),
+          ...(isPercent(live) && { bands: bands ?? DEFAULT_BANDS, ownBands: bands !== undefined }),
+        };
+      });
     },
     setThresholds(id, metric, bands) {
       const byMetric = thresholds.get(id) ?? new Map<string, readonly Band[]>();
@@ -175,16 +214,14 @@ export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => 
       thresholds.set(id, byMetric);
     },
     setShown(id, metric, on) {
-      if (!values.get(id)?.[metric] || metric === DOT) return;
+      if (!values.get(id)?.has(metric) || metric === DOT) return;
       const set = shown.get(id) ?? new Set<string>();
       if (on) set.add(metric);
       else set.delete(metric);
       shown.set(id, set);
     },
     remove(id, metric) {
-      const { [metric]: _gone, ...rest } = values.get(id) ?? {};
-      if (values.has(id)) values.set(id, rest);
-      if (metric === DOT) upAt.delete(id);
+      values.get(id)?.delete(metric);
       shown.get(id)?.delete(metric);
       thresholds.get(id)?.delete(metric);
     },

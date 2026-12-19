@@ -33,6 +33,7 @@ export {
   extendTheme,
   FONTS,
   fontChoices,
+  splitAlpha,
   moveOffset,
   POSITIONS,
   type LabelLook,

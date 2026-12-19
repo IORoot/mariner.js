@@ -228,6 +228,12 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
     update(map: MarinerMap, content: Object3D, nextTheme: Theme) {
       theme = nextTheme;
       shared = map.header?.look;
+      // What a label with no colour of its own is drawn in, for a host that offers to change it.
+      Object.assign(element.dataset, {
+        mariner: "labels",
+        color: colourOf(shared?.color ?? theme.text),
+        background: colourOf(shared?.background ?? theme.textBackground),
+      });
       const platforms = new Set(map.nodes.map((node) => node.parent));
       labels = map.nodes.map(({ id, label, look, position, size, childCount }) => {
         const [x, y, z] = [position.x, position.z + size.height, position.y];

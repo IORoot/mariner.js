@@ -1,7 +1,7 @@
 import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { type Camera, DEFAULT_CAMERA, type Edit, type ElementRef, editSource, type MarinerMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, type View } from "mariner";
+import { type Camera, DEFAULT_CAMERA, type Edit, type ElementRef, editSource, type MarinerMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, splitAlpha, type View } from "mariner";
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
@@ -120,7 +120,7 @@ const showSelected = () => {
 
 /** Those the properties panel asks for, which shows why one can't be made. */
 const BEHIND = "The diagram is behind the text: fix or finish the text first";
-const PROPERTY_EDITS: readonly Edit["type"][] = ["rename", "label", "color", "icon", "flag", "restyle"];
+const PROPERTY_EDITS: readonly Edit["type"][] = ["rename", "label", "color", "icon", "flag", "restyle", "look", "opacity", "reset-style"];
 
 /** Writes an edit made in the view into the text, as one step of the editor's history. */
 const apply = (edit: Edit) => {
@@ -129,7 +129,8 @@ const apply = (edit: Edit) => {
   const stale = !shown || text !== shownText;
   const next = stale ? text : editSource(text, shown!, edit);
   if (next === text) {
-    if (stale && PROPERTY_EDITS.includes(edit.type)) {
+    // An emptied route is the panel's "Reset route"; a dragged one just springs back.
+    if (stale && (PROPERTY_EDITS.includes(edit.type) || (edit.type === "reshape" && edit.via?.length === 0))) {
       throw new Error(BEHIND);
     }
     if (shown) view?.setMap(shown);
@@ -336,9 +337,13 @@ createColourThemes(element("colour-themes"), element("add-theme"), ({ colors, op
   if (!view || !shown) return;
   const { selection, group } = view.getViewState();
   // All objects, not the platforms under them; one picked out may be either.
+  // A platform is one by its type, or by having something on it, shown or closed up.
+  const holding = new Set(shown.nodes.map((node) => node.parent));
   const ids =
     scope === "all"
-      ? shown.nodes.filter((node) => !getEntityType(node.type)?.platform).map((node) => node.id)
+      ? shown.nodes
+          .filter((node) => !getEntityType(node.type)?.platform && !holding.has(node.id) && node.childCount === undefined)
+          .map((node) => node.id)
       : (group ?? (selection?.kind === "node" ? [selection.id] : []));
   if (!ids.length) report(new Error("Select an object on the diagram first"));
   else if (editor.state.doc.toString() !== shownText) report(new Error(BEHIND));
@@ -358,10 +363,13 @@ const labelSettings = createLabelSettings(element("label-settings"), {
   set: (key, value) => applyToLabels({ type: "label-defaults", ...(key && { key }), value }),
   clearOwn: () => applyToLabels({ type: "clear-label-styles" }),
   drawn(key) {
-    const label = element("view").querySelector('[data-mariner="label"]');
-    const style = label && getComputedStyle(label);
-    const rgb = (key === "color" ? style?.color : style?.backgroundColor)?.match(/\d+/g)?.slice(0, 3);
-    return rgb && `#${rgb.map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
+    // What a label with no colour of its own is drawn in: not whatever the first label happens to have.
+    const colour = element("view").querySelector<HTMLElement>('[data-mariner="labels"]')?.dataset[key];
+    const context = document.createElement("canvas").getContext("2d");
+    if (!colour || !context) return undefined;
+    // The canvas turns a colour name into hex.
+    context.fillStyle = splitAlpha(colour)[0];
+    return String(context.fillStyle);
   },
 });
 element("reset-colours").addEventListener("click", () => {

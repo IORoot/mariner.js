@@ -1,4 +1,4 @@
-import type { InfraMap } from "@infrastructuremap/core";
+import type { MarinerMap } from "@mariner/core";
 import { OrthographicCamera } from "three";
 import { expect, test } from "vitest";
 import { onScreenCounts } from "../src/meter.ts";
@@ -24,7 +24,7 @@ test("counts the nodes and links the camera can see", () => {
   camera.position.set(0, 50, 0);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
-  const map: InfraMap = {
+  const map: MarinerMap = {
     version: 1,
     nodes: [node("inside", 0, 0), node("straddling", 9, 0), node("outside", 30, 0)],
     links: [

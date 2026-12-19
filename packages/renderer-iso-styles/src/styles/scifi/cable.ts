@@ -1,6 +1,6 @@
 /** A link as an armoured hose lying on the deck: inked down both sides, clamped at its corners and ends. */
-import type { MapLink } from "@infrastructuremap/core";
-import { cable } from "@infrastructuremap/renderer-three-base";
+import type { MapLink } from "@mariner/core";
+import { cable } from "@mariner/renderer-three-base";
 import type { Object3D } from "three";
 import { build, type Finish, inkLines } from "../../kit.ts";
 import { CREAM, INK, RED, STEEL } from "./parts.ts";

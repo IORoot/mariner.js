@@ -2,7 +2,7 @@
  * The plain shapes, built once for every renderer to paint its own way. Each
  * fills the box from the origin to its size: x right, y up, z towards the front.
  */
-import type { Size } from "@infrastructuremap/core";
+import type { Size } from "@mariner/core";
 import {
   BoxGeometry,
   type BufferGeometry,

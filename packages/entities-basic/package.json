@@ -1,5 +1,5 @@
 {
-  "name": "@infrastructuremap/entities-basic",
+  "name": "@mariner/entities-basic",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,6 +11,6 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@infrastructuremap/core": "workspace:*"
+    "@mariner/core": "workspace:*"
   }
 }

@@ -1,5 +1,5 @@
 /** Which of a theme's colours a thing is drawn in, by palette name. */
-import type { Theme } from "@infrastructuremap/core";
+import type { Theme } from "@mariner/core";
 
 /** The theme's colour for a role of an entity type. */
 export const roleName = ({ roles }: Theme, type: string, role: string): string =>

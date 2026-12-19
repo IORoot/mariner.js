@@ -12,7 +12,7 @@ import {
   type MapNode,
   resolveIcon,
   type Theme,
-} from "@infrastructuremap/core";
+} from "@mariner/core";
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -134,7 +134,7 @@ export const createIconPainter = (style: IconStyle) => {
   const warn = (message: string) => {
     if (warned.has(message)) return;
     warned.add(message);
-    console.warn(`infrastructuremap: ${message}`);
+    console.warn(`mariner.js: ${message}`);
   };
 
   const imageOf = (url: string) => {

@@ -26,15 +26,15 @@ importers:
       astro:
         specifier: ^7.5.2
         version: 7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
-      inframap:
+      mariner:
         specifier: workspace:*
-        version: link:../../packages/inframap
+        version: link:../../packages/mariner
 
   examples/vitepress:
     dependencies:
-      inframap:
+      mariner:
         specifier: workspace:*
-        version: link:../../packages/inframap
+        version: link:../../packages/mariner
       vitepress:
         specifier: ^1.6.4
         version: 1.6.4(@algolia/client-search@5.68.0)(@types/node@26.6.12)(lightningcss@1.33.0)(postcss@8.5.35)(search-insights@2.17.3)(typescript@7.1.2)
@@ -50,25 +50,25 @@ importers:
 
   packages/entities-basic:
     dependencies:
-      '@infrastructuremap/core':
+      '@mariner/core':
         specifier: workspace:*
         version: link:../core
 
-  packages/inframap:
+  packages/mariner:
     dependencies:
-      '@infrastructuremap/core':
+      '@mariner/core':
         specifier: workspace:*
         version: link:../core
-      '@infrastructuremap/entities-basic':
+      '@mariner/entities-basic':
         specifier: workspace:*
         version: link:../entities-basic
-      '@infrastructuremap/renderer-iso-lowpoly':
+      '@mariner/renderer-iso-lowpoly':
         specifier: workspace:*
         version: link:../renderer-iso-lowpoly
-      '@infrastructuremap/renderer-iso-pixel':
+      '@mariner/renderer-iso-pixel':
         specifier: workspace:*
         version: link:../renderer-iso-pixel
-      '@infrastructuremap/renderer-iso-styles':
+      '@mariner/renderer-iso-styles':
         specifier: workspace:*
         version: link:../renderer-iso-styles
     devDependencies:
@@ -111,9 +111,9 @@ importers:
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
-      inframap:
+      mariner:
         specifier: workspace:*
-        version: link:../inframap
+        version: link:../mariner
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.3.5
@@ -127,17 +127,17 @@ importers:
 
   packages/renderer-iso-lowpoly:
     dependencies:
-      '@infrastructuremap/core':
+      '@mariner/core':
         specifier: workspace:*
         version: link:../core
-      '@infrastructuremap/renderer-three-base':
+      '@mariner/renderer-three-base':
         specifier: workspace:*
         version: link:../renderer-three-base
       three:
         specifier: ^0.187.0
         version: 0.187.0
     devDependencies:
-      '@infrastructuremap/entities-basic':
+      '@mariner/entities-basic':
         specifier: workspace:*
         version: link:../entities-basic
       '@types/three':
@@ -146,17 +146,17 @@ importers:
 
   packages/renderer-iso-pixel:
     dependencies:
-      '@infrastructuremap/core':
+      '@mariner/core':
         specifier: workspace:*
         version: link:../core
-      '@infrastructuremap/renderer-three-base':
+      '@mariner/renderer-three-base':
         specifier: workspace:*
         version: link:../renderer-three-base
       three:
         specifier: ^0.187.0
         version: 0.187.0
     devDependencies:
-      '@infrastructuremap/renderer-iso-lowpoly':
+      '@mariner/renderer-iso-lowpoly':
         specifier: workspace:*
         version: link:../renderer-iso-lowpoly
       '@types/three':
@@ -165,20 +165,20 @@ importers:
 
   packages/renderer-iso-styles:
     dependencies:
-      '@infrastructuremap/core':
+      '@mariner/core':
         specifier: workspace:*
         version: link:../core
-      '@infrastructuremap/renderer-iso-lowpoly':
+      '@mariner/renderer-iso-lowpoly':
         specifier: workspace:*
         version: link:../renderer-iso-lowpoly
-      '@infrastructuremap/renderer-three-base':
+      '@mariner/renderer-three-base':
         specifier: workspace:*
         version: link:../renderer-three-base
       three:
         specifier: ^0.187.0
         version: 0.187.0
     devDependencies:
-      '@infrastructuremap/entities-basic':
+      '@mariner/entities-basic':
         specifier: workspace:*
         version: link:../entities-basic
       '@types/three':
@@ -187,7 +187,7 @@ importers:
 
   packages/renderer-three-base:
     dependencies:
-      '@infrastructuremap/core':
+      '@mariner/core':
         specifier: workspace:*
         version: link:../core
       three:

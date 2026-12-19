@@ -4,7 +4,7 @@
  * so nothing jumps about. Links are routed again, to the block's edge.
  */
 import { getEntityType } from "./entities.ts";
-import type { InfraMap, MapNode } from "./map.ts";
+import type { MarinerMap, MapNode } from "./map.ts";
 import { keepTimings } from "./parse.ts";
 import { route } from "./route.ts";
 
@@ -27,7 +27,7 @@ const block = (container: MapNode, childCount: number): MapNode => {
 };
 
 /** Ids of nodes with nothing in them are ignored. */
-export const collapse = (map: InfraMap, collapsed: readonly string[]): InfraMap => {
+export const collapse = (map: MarinerMap, collapsed: readonly string[]): MarinerMap => {
   const childCounts = new Map<string, number>();
   for (const { parent } of map.nodes) {
     if (parent !== undefined) childCounts.set(parent, (childCounts.get(parent) ?? 0) + 1);

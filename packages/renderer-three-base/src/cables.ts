@@ -3,7 +3,7 @@
  * vertical legs as two crossed ribbons, so that they show from any side.
  * Unlit, so every renderer shows exactly the colour it asks for.
  */
-import type { MapLink, Position } from "@infrastructuremap/core";
+import type { MapLink, Position } from "@mariner/core";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Object3D } from "three";
 import { traffic } from "./traffic.ts";
 

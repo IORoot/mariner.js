@@ -1,8 +1,8 @@
-import { inframapMarkdownIt } from "inframap/markdown-it";
+import { marinerMarkdownIt } from "mariner/markdown-it";
 import { defineConfig } from "vitepress";
 
 export default defineConfig({
-  title: "inframap in VitePress",
+  title: "mariner in VitePress",
   themeConfig: {
     nav: [
       { text: "Read-only", link: "/" },
@@ -10,6 +10,6 @@ export default defineConfig({
     ],
   },
   markdown: {
-    config: (md) => void md.use(inframapMarkdownIt),
+    config: (md) => void md.use(marinerMarkdownIt),
   },
 });

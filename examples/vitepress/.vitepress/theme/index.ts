@@ -1,4 +1,4 @@
-import type { View } from "inframap";
+import type { View } from "mariner";
 import { onContentUpdated, useData } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { defineComponent, h, onUnmounted } from "vue";
@@ -12,7 +12,7 @@ export default {
     // Runs in the browser only, on first load and after every page change.
     onContentUpdated(async () => {
       // Imported here because the library needs a browser, and pages are also rendered on the server.
-      const { run } = await import("inframap");
+      const { run } = await import("mariner");
       dispose();
       views = await run({ editable: Boolean(frontmatter.value.editable) });
     });

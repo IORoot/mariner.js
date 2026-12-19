@@ -1,6 +1,6 @@
 /** A hand-inked picture book: cottages on square tiles of land, between pale paths. */
-import type { MapLink, Theme } from "@infrastructuremap/core";
-import { cable } from "@infrastructuremap/renderer-three-base";
+import type { MapLink, Theme } from "@mariner/core";
+import { cable } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";

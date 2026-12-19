@@ -2,7 +2,7 @@
  * Plain shapes, for whatever has no entity of its own. These are their voxel
  * skins; the smoother renderers build them from renderer-three-base's geometry.
  */
-import type { EntityType } from "@infrastructuremap/core";
+import type { EntityType } from "@mariner/core";
 import { voxels } from "./voxels.ts";
 
 /**

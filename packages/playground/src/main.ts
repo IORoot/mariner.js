@@ -1,13 +1,13 @@
 import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { type Camera, DEFAULT_CAMERA, type Edit, type ElementRef, editSource, type InfraMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, type View } from "inframap";
+import { type Camera, DEFAULT_CAMERA, type Edit, type ElementRef, editSource, type MarinerMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, type View } from "mariner";
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createLibrary } from "./library.ts";
 import { mark, marked } from "./marked.ts";
-import allEntities from "../../entities-basic/examples/all-entities.inframap?raw";
+import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
 import { createColourThemes } from "./colour-themes.ts";
 import { createAutoRelayout } from "./relayout.ts";
 import { shareHash, sharedText } from "./share.ts";
@@ -39,14 +39,14 @@ let view: View | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let latest = 0;
 /** The Map on screen, which the next layout keeps close to. */
-let shown: InfraMap | undefined;
+let shown: MarinerMap | undefined;
 /** The text `shown` was laid out from. */
 let shownText: string | undefined;
 /**
  * The latest Map of each recent text, so that undo and redo put nodes back where
  * they were: the text alone doesn't say where an unplaced node sat.
  */
-const layouts = new Map<string, InfraMap>();
+const layouts = new Map<string, MarinerMap>();
 const REMEMBERED = 100;
 let lastKeystroke = -Infinity;
 /** A pointer is down on the diagram. */

@@ -1,5 +1,5 @@
 /** The pixel-style box beside the pointer that describes the hovered node. */
-import type { InfraMap, MapLink } from "@infrastructuremap/core";
+import type { MarinerMap, MapLink } from "@mariner/core";
 
 const ARROWS = { forward: ["->", "<-"], both: ["<->", "<->"], none: ["--", "--"] } as const;
 /** Gap between the pointer and the box, in CSS px. */
@@ -11,7 +11,7 @@ const linkLine = (id: string, { from, to, arrows, label }: MapLink) => {
 };
 
 /** Type and id, then the label if there is one, then a line per link. Empty for an unknown id. */
-export const tooltipLines = (map: InfraMap, id: string): string[] => {
+export const tooltipLines = (map: MarinerMap, id: string): string[] => {
   const node = map.nodes.find((one) => one.id === id);
   if (!node) return [];
   return [
@@ -27,7 +27,7 @@ export const createTooltip = (document: Document) => {
   // PICO-8 colours, square corners and a hard shadow keep it pixelly.
   element.style.cssText =
     "position:absolute;z-index:1;display:none;pointer-events:none;white-space:pre;padding:6px 8px;" +
-    "font:11px/16px infrastructuremap-pixel,monospace;color:#fff1e8;background:#000;" +
+    "font:11px/16px mariner-pixel,monospace;color:#fff1e8;background:#000;" +
     "border:2px solid #fff1e8;box-shadow:4px 4px 0 #0008";
 
   return {

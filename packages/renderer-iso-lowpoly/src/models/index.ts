@@ -1,5 +1,5 @@
 /** The built-in models, to be registered with `registerEntities`. */
-import type { EntityPack } from "@infrastructuremap/core";
+import type { EntityPack } from "@mariner/core";
 import { bucket } from "./bucket.ts";
 import { cache } from "./cache.ts";
 import { cdn } from "./cdn.ts";

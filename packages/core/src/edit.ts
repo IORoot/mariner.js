@@ -4,7 +4,7 @@
  */
 import type { Traffic } from "./renderer.ts";
 import { Effect } from "effect";
-import type { InfraMap } from "./map.ts";
+import type { MarinerMap } from "./map.ts";
 import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
@@ -172,7 +172,7 @@ const writeLink = ({ from, operator, to, label, color, traffic, fromSide, toSide
 };
 
 /** Replaces the statement of the Map's link `id` with what `change` makes of it. */
-const rewriteLink = (source: string, map: InfraMap, id: string, change: (was: Written) => Written): string => {
+const rewriteLink = (source: string, map: MarinerMap, id: string, change: (was: Written) => Written): string => {
   const statement = documentOf(source).links[map.links.findIndex((link) => link.id === id)];
   if (!statement) return source;
   const next = writeLink(change(writtenIn(source, statement)));
@@ -180,9 +180,9 @@ const rewriteLink = (source: string, map: InfraMap, id: string, change: (was: Wr
 };
 
 /** A line placed by hand is in the diagram's coordinates, so everything has to stay put around it. */
-const pinned = (source: string, map: InfraMap) => write(source, itemsOf(map));
+const pinned = (source: string, map: MarinerMap) => write(source, itemsOf(map));
 
-const connect = (source: string, map: InfraMap, { from, fromSide, to, toSide, operator }: Edit & { type: "link" }): string => {
+const connect = (source: string, map: MarinerMap, { from, fromSide, to, toSide, operator }: Edit & { type: "link" }): string => {
   if (fromSide || toSide || typeof to !== "string") source = pinned(source, map);
   const { links } = documentOf(source);
   const statement = writeLink({ from, operator, to, fromSide, toSide });
@@ -192,7 +192,7 @@ const connect = (source: string, map: InfraMap, { from, fromSide, to, toSide, op
   return apply(source, [lineAfter(source, last.from.start, `${indent}${statement}`)]);
 };
 
-const reshape = (source: string, map: InfraMap, { id, from, fromSide, fromAt, to, toSide, toAt, via }: LinkShape): string =>
+const reshape = (source: string, map: MarinerMap, { id, from, fromSide, fromAt, to, toSide, toAt, via }: LinkShape): string =>
   rewriteLink(pinned(source, map), map, id, (was) => ({
     ...was,
     ...(from !== undefined && { from }),
@@ -204,7 +204,7 @@ const reshape = (source: string, map: InfraMap, { id, from, fromSide, fromAt, to
     ...(via?.length === 0 && { fromAt: undefined, toAt: undefined }),
   }));
 
-const restyle = (source: string, map: InfraMap, { id, operator, label, color, traffic }: Edit & { type: "restyle" }): string => {
+const restyle = (source: string, map: MarinerMap, { id, operator, label, color, traffic }: Edit & { type: "restyle" }): string => {
   if (label?.includes('"') || label?.includes("\n")) throw new EditError("A label cannot contain quotes or line breaks");
   return rewriteLink(source, map, id, (was) => {
     const { label: written, color: coloured, ...rest } = was;
@@ -221,7 +221,7 @@ const restyle = (source: string, map: InfraMap, { id, operator, label, color, tr
  */
 const carry = (
   source: string,
-  map: InfraMap,
+  map: MarinerMap,
   items: readonly Item[],
   moving: ReadonlySet<string>,
   place: (point: Point) => Point,
@@ -364,7 +364,7 @@ const drop = (items: readonly Item[], moving: ReadonlySet<string>): Item[] => {
   return settle(shifted(items, moving, x, y));
 };
 
-const move = (source: string, map: InfraMap, { id, dx, dy, also = [] }: NodeMove): string => {
+const move = (source: string, map: MarinerMap, { id, dx, dy, also = [] }: NodeMove): string => {
   const items = itemsOf(map);
   if (!items.some((item) => item.id === id) || (dx === 0 && dy === 0)) return source;
   const moving = new Set([id, ...also].flatMap((one) => [...subtree(items, one)]));
@@ -376,7 +376,7 @@ const move = (source: string, map: InfraMap, { id, dx, dy, also = [] }: NodeMove
   return write(source, next);
 };
 
-const resize = (source: string, map: InfraMap, { id, side, by }: NodeResize): string => {
+const resize = (source: string, map: MarinerMap, { id, side, by }: NodeResize): string => {
   const items = itemsOf(map);
   if (!items.some((item) => item.id === id && item.platform)) return source;
   const next = resized(items, id, side, by);
@@ -387,7 +387,7 @@ const resize = (source: string, map: InfraMap, { id, side, by }: NodeResize): st
 /** The smallest and largest an object can be across. */
 const SCALE = { least: 2, most: 64 };
 
-const scale = (source: string, map: InfraMap, { id, by }: NodeScale): string => {
+const scale = (source: string, map: MarinerMap, { id, by }: NodeScale): string => {
   const items = itemsOf(map);
   const item = items.find((one) => one.id === id);
   if (!item?.natural || item.platform) return source;
@@ -407,7 +407,7 @@ const scale = (source: string, map: InfraMap, { id, by }: NodeScale): string => 
   return write(source, drop(items.map((one) => (one.id === id ? resizedItem : one)), new Set([id])));
 };
 
-const rotate = (source: string, map: InfraMap, { id, by }: NodeTurn): string => {
+const rotate = (source: string, map: MarinerMap, { id, by }: NodeTurn): string => {
   const items = itemsOf(map);
   if (!items.some((item) => item.id === id)) return source;
   const moving = subtree(items, id);
@@ -420,7 +420,7 @@ const rotate = (source: string, map: InfraMap, { id, by }: NodeTurn): string => 
   return write(carry(source, map, items, moving, place, by / 90), next);
 };
 
-const add = (source: string, map: InfraMap, { entity, parent, at }: Edit & { type: "add" }): string => {
+const add = (source: string, map: MarinerMap, { entity, parent, at }: Edit & { type: "add" }): string => {
   const ids = new Set(documentOf(source).nodes.map(({ id }) => id.text));
   let n = 1;
   while (ids.has(`${entity}${n}`)) n++;
@@ -461,7 +461,7 @@ const add = (source: string, map: InfraMap, { entity, parent, at }: Edit & { typ
   return write(apply(source, insert(source, documentOf(source), home, [`${entity} ${id}`])), next);
 };
 
-const deleteNode = (source: string, map: InfraMap, id: string): string => {
+const deleteNode = (source: string, map: MarinerMap, id: string): string => {
   let items = itemsOf(map);
   if (!items.some((item) => item.id === id)) return source;
   const doomed = subtree(items, id);
@@ -490,7 +490,7 @@ const deleteNode = (source: string, map: InfraMap, id: string): string => {
 };
 
 /** One node at a time, each from the text and Map the one before it left. */
-const deleteNodes = (source: string, map: InfraMap, ids: readonly string[]): string => {
+const deleteNodes = (source: string, map: MarinerMap, ids: readonly string[]): string => {
   for (const id of ids) {
     source = deleteNode(source, map, id);
     const left = new Map(documentOf(source).nodes.map((node) => [node.id.text, node]));
@@ -507,7 +507,7 @@ const deleteNodes = (source: string, map: InfraMap, ids: readonly string[]): str
 };
 
 /** A Map link's id counts the statements between the same pair, in order. */
-const deleteLink = (source: string, { links }: Document, map: InfraMap, id: string): Change[] => {
+const deleteLink = (source: string, { links }: Document, map: MarinerMap, id: string): Change[] => {
   const statement = links[map.links.findIndex((link) => link.id === id)];
   return statement ? [cut(source, statement.from.start, statement.from.start)] : [];
 };
@@ -548,7 +548,7 @@ const saveView = (source: string, document: Document, { camera, collapsed }: Edi
  * those of the objects it shares with another platform, or a link's line. `map`
  * is the Map laid out from this `source`.
  */
-export const sourceSpans = (source: string, map: InfraMap, { kind, id }: ElementRef): { start: number; end: number }[] => {
+export const sourceSpans = (source: string, map: MarinerMap, { kind, id }: ElementRef): { start: number; end: number }[] => {
   const { nodes, links } = documentOf(source);
   if (kind === "link") {
     const link = links[map.links.findIndex((one) => one.id === id)];
@@ -560,7 +560,7 @@ export const sourceSpans = (source: string, map: InfraMap, { kind, id }: Element
   return [node, ...nodes.filter((other) => other.alsoIn?.some((token) => token.text === id))].map(spanOf);
 };
 
-const edited = (source: string, map: InfraMap, edit: Edit): string => {
+const edited = (source: string, map: MarinerMap, edit: Edit): string => {
   const document = documentOf(source);
   switch (edit.type) {
     case "move":
@@ -606,7 +606,7 @@ const edited = (source: string, map: InfraMap, edit: Edit): string => {
  * is nothing to do. Throws a `ParseError` if the Source doesn't parse, or if the
  * edited one wouldn't, and an `EditError` for an edit that can't be made.
  */
-export const editSource = (source: string, map: InfraMap, edit: Edit): string => {
+export const editSource = (source: string, map: MarinerMap, edit: Edit): string => {
   const next = edited(source, map, edit);
   // E.g. an icon slot or colour role the type doesn't have.
   documentOf(next);
@@ -617,10 +617,10 @@ export const editSource = (source: string, map: InfraMap, edit: Edit): string =>
  * What to give `parse` as `previous` for the text `edit` made: `map`, but with a
  * renamed node under its new id, so that it stays where it was.
  */
-export const previousFor = (map: InfraMap, edit: Edit): InfraMap => {
+export const previousFor = (map: MarinerMap, edit: Edit): MarinerMap => {
   if (edit.type !== "rename") return map;
   const renamed = (id: string) => (id === edit.id ? edit.to : id);
-  const next: InfraMap = {
+  const next: MarinerMap = {
     ...map,
     nodes: map.nodes.map((node) => ({
       ...node,

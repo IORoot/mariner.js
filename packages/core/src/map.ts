@@ -8,7 +8,7 @@ import type { Camera, NodeSide, Traffic } from "./renderer.ts";
  * and `z` is elevation. A node's position is its minimum corner in diagram
  * (not parent-relative) coordinates.
  */
-export interface InfraMap {
+export interface MarinerMap {
   readonly version: 1;
   /** The Source's `%%{ ... }%%` settings, as written. */
   readonly header?: MapHeader;

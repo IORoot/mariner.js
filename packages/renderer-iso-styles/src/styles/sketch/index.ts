@@ -1,6 +1,6 @@
 /** Ink line art with hatched shade, in black and white or coloured pencil. */
-import type { Theme } from "@infrastructuremap/core";
-import { cable } from "@infrastructuremap/renderer-three-base";
+import type { Theme } from "@mariner/core";
+import { cable } from "@mariner/renderer-three-base";
 import { inkLines, type Ink } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";

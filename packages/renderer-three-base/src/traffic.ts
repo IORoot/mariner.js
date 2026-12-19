@@ -3,7 +3,7 @@
  * patterned by a shader, so that any number of pulses costs one draw call.
  * Hidden until the clock first moves it, so a still diagram has none.
  */
-import type { MapLink, Position, Traffic } from "@infrastructuremap/core";
+import type { MapLink, Position, Traffic } from "@mariner/core";
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial } from "three";
 import type { Animate } from "./clock.ts";
 

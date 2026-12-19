@@ -3,7 +3,7 @@
  * state, or the selected line's type, label and colour. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
-import { type Edit, type ElementRef, getEntityType, type InfraMap, type LinkOperator, type MapLink, type MapNode, type Theme, TRAFFIC, type Traffic } from "@infrastructuremap/core";
+import { type Edit, type ElementRef, getEntityType, type MarinerMap, type LinkOperator, type MapLink, type MapNode, type Theme, TRAFFIC, type Traffic } from "@mariner/core";
 import { createColourPicker } from "./colour-picker.ts";
 
 /** Faces that take an icon whether or not the entity type has slots. */
@@ -22,7 +22,7 @@ const operatorOf = ({ style, arrows }: MapLink): LinkOperator =>
 
 export interface PropertiesPanel {
   /** Shows what is selected, or nothing. */
-  show(map: InfraMap, theme: Theme, selection: ElementRef | null): void;
+  show(map: MarinerMap, theme: Theme, selection: ElementRef | null): void;
   dispose(): void;
 }
 
@@ -42,7 +42,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       "box-sizing:border-box;display:none;padding:8px;font:12px/16px monospace;text-align:left",
   );
   panel.setAttribute("aria-label", "Properties");
-  panel.dataset["inframap"] = "properties";
+  panel.dataset["mariner"] = "properties";
   element.append(panel);
   /** What the fields were last filled in from. */
   let filled: string | undefined;
@@ -84,7 +84,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     const action = (label: string, onClick: () => void, enabled = true) => {
       const made = button(label, `display:block;width:100%;margin-top:8px;padding:4px 8px;opacity:${enabled ? 1 : 0.5}`, onClick);
       made.disabled = !enabled;
-      made.dataset["inframap"] = "action";
+      made.dataset["mariner"] = "action";
       return made;
     };
     const field = (title: string, ...controls: HTMLElement[]) => {

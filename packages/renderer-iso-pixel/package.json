@@ -1,5 +1,5 @@
 {
-  "name": "@infrastructuremap/renderer-iso-pixel",
+  "name": "@mariner/renderer-iso-pixel",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,12 +11,12 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@infrastructuremap/core": "workspace:*",
-    "@infrastructuremap/renderer-three-base": "workspace:*",
+    "@mariner/core": "workspace:*",
+    "@mariner/renderer-three-base": "workspace:*",
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@infrastructuremap/renderer-iso-lowpoly": "workspace:*",
+    "@mariner/renderer-iso-lowpoly": "workspace:*",
     "@types/three": "^0.187.0"
   }
 }

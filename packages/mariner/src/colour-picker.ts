@@ -1,7 +1,7 @@
 /**
  * A colour picker: a button showing the colour, which opens swatches, any
  * colour of the system's own picker, and the way back to the default. It styles
- * itself only enough to work; a host page restyles it by its `data-inframap` hooks.
+ * itself only enough to work; a host page restyles it by its `data-mariner` hooks.
  */
 export interface ColourPickerOptions {
   readonly label: string;
@@ -22,7 +22,7 @@ export const createColourPicker = (
 ): HTMLElement => {
   const create = <K extends keyof HTMLElementTagNameMap>(tag: K, hook: string, css = "") => {
     const made = document.createElement(tag);
-    made.dataset["inframap"] = hook;
+    made.dataset["mariner"] = hook;
     made.style.cssText = css;
     return made;
   };

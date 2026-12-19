@@ -1,6 +1,6 @@
-# infrastructuremap
+# mariner.js
 
-Mermaid-style library: ` ```inframap ` text → Map (renderer-agnostic JSON) → swappable renderers (first: iso-pixel, 8-bit voxel isometric, Three.js). Design spec: `docs/superpowers/specs/2026-12-18-infrastructuremap-design.md`.
+Mermaid-style library: ` ```mariner ` text → Map (renderer-agnostic JSON) → swappable renderers (first: iso-pixel, 8-bit voxel isometric, Three.js). Design spec: `docs/superpowers/specs/2026-12-18-mariner-design.md`.
 
 ## Testing rules (project-wide)
 

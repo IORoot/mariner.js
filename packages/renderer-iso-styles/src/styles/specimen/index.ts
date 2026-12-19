@@ -1,5 +1,5 @@
 /** Fine pencil on white: each thing a specimen under glass, on a shaded plinth. */
-import { cable } from "@infrastructuremap/renderer-three-base";
+import { cable } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import { inkLines } from "../../kit.ts";
 import { shell } from "../../shaders.ts";

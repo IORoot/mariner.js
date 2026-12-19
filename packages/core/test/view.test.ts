@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createView, type Camera, type ElementRef, highlighted, type InfraMap, parse, registerEntities, type Renderer, type Theme, type ViewState } from "../src/index.ts";
+import { createView, type Camera, type ElementRef, highlighted, type MarinerMap, parse, registerEntities, type Renderer, type Theme, type ViewState } from "../src/index.ts";
 
 const entity = { size: { width: 4, depth: 4, height: 4 }, colourRoles: ["body"] };
 registerEntities({ types: { server: entity, region: entity, vpc: entity } });
@@ -9,7 +9,7 @@ const fakeRenderer = () => {
   const listeners = new Map<string, Set<(payload: never) => void>>();
   const renderer = {
     drawn: undefined as ViewState | undefined,
-    map: undefined as InfraMap | undefined,
+    map: undefined as MarinerMap | undefined,
     disposed: false,
     /** Every selection it has been told to show. */
     shown: [] as (ElementRef | null)[],
@@ -17,7 +17,7 @@ const fakeRenderer = () => {
       for (const listener of listeners.get(event) ?? []) listener(payload as never);
     },
     mount() {},
-    update(map: InfraMap, viewState: ViewState) {
+    update(map: MarinerMap, viewState: ViewState) {
       renderer.map = map;
       renderer.drawn = viewState;
       renderer.shown.push(viewState.selection);

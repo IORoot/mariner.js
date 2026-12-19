@@ -2,8 +2,8 @@
  * A link as a bold flat line with a white casing and large arrowheads. The plain
  * cable gives the ref and the label's place.
  */
-import type { MapLink, Position } from "@infrastructuremap/core";
-import { cable } from "@infrastructuremap/renderer-three-base";
+import type { MapLink, Position } from "@mariner/core";
+import { cable } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D } from "three";
 
 const WIDTHS = { solid: 0.4, dashed: 0.4, thick: 1 } as const;

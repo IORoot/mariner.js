@@ -3,7 +3,7 @@
  * that every renderer behaves the same and switching renderer keeps it.
  */
 import { collapse } from "./collapse.ts";
-import type { InfraMap } from "./map.ts";
+import type { MarinerMap } from "./map.ts";
 import type { Camera, ElementRef, Location, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
 
 export const DEFAULT_CAMERA: Camera = { panX: 0, panY: 0, zoom: 1, yaw: 0 };
@@ -12,8 +12,8 @@ export interface ViewOptions {
   readonly element: HTMLElement;
   readonly renderer: Renderer;
   /** A function is asked again for each new Map, e.g. to follow its header. */
-  readonly theme: Theme | ((map: InfraMap) => Theme);
-  readonly map: InfraMap;
+  readonly theme: Theme | ((map: MarinerMap) => Theme);
+  readonly map: MarinerMap;
   /**
    * Lets the user edit in the view (default false). Edits arrive as events such
    * as `move`; apply them to the Source with `editSource`.
@@ -22,7 +22,7 @@ export interface ViewOptions {
 }
 
 export interface View {
-  setMap(map: InfraMap): void;
+  setMap(map: MarinerMap): void;
   /** Disposes the current renderer and draws with this one; view state and listeners carry over. */
   setRenderer(renderer: Renderer): void;
   getViewState(): ViewState;
@@ -38,14 +38,14 @@ export interface View {
   dispose(): void;
 }
 
-const exists = (map: InfraMap, ref: ElementRef | null): boolean =>
+const exists = (map: MarinerMap, ref: ElementRef | null): boolean =>
   ref !== null && (ref.kind === "node" ? map.nodes : map.links).some((element) => element.id === ref.id);
 
 /**
  * The containers collapsed in `next`: as they were, except where the Source's
  * `[collapsed]` flag is new or has changed since `previous`.
  */
-const collapsedIn = (next: InfraMap, previous?: InfraMap, collapsed: readonly string[] = []): string[] => {
+const collapsedIn = (next: MarinerMap, previous?: MarinerMap, collapsed: readonly string[] = []): string[] => {
   const flags = new Map(previous?.nodes.map((node) => [node.id, Boolean(node.collapsed)]));
   return next.nodes
     .filter(({ id, collapsed: flag = false }) => (flags.get(id) === flag ? collapsed.includes(id) : flag))
@@ -53,7 +53,7 @@ const collapsedIn = (next: InfraMap, previous?: InfraMap, collapsed: readonly st
 };
 
 /** The camera in `next`'s header, if it is new or has changed since `previous`. */
-const savedSince = ({ header }: InfraMap, previous: InfraMap): Camera | undefined => {
+const savedSince = ({ header }: MarinerMap, previous: MarinerMap): Camera | undefined => {
   const [saved, before] = [header?.camera, previous.header?.camera];
   const keys = ["panX", "panY", "zoom", "yaw", "pitch", "roll"] as const;
   return saved && keys.some((key) => saved[key] !== before?.[key]) ? saved : undefined;

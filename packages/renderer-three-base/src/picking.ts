@@ -1,5 +1,5 @@
 /** Which element of the Map is drawn under a point of the view. */
-import type { ElementRef, Location } from "@infrastructuremap/core";
+import type { ElementRef, Location } from "@mariner/core";
 import { type Camera, type Mesh, type Object3D, Plane, Raycaster, type Vector2, Vector3 } from "three";
 
 /** The element an object draws: its own `userData.ref` or its nearest ancestor's. */

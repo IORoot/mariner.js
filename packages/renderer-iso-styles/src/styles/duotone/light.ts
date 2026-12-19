@@ -2,8 +2,8 @@
  * A hard-edged sun and a tinted ambient, shared out so that a level face in the
  * open shows its colour exactly, and one in shade leans warm rather than grey.
  */
-import type { InfraMap } from "@infrastructuremap/core";
-import { lighting } from "@infrastructuremap/renderer-iso-lowpoly";
+import type { MarinerMap } from "@mariner/core";
+import { lighting } from "@mariner/renderer-iso-lowpoly";
 import { AmbientLight, Color, type DirectionalLight, type Mesh, type Object3D, type ShadowMaterial, Vector3 } from "three";
 
 /** High up to the left, a little to the front: shadows fall back and to the right. */
@@ -17,7 +17,7 @@ export interface Shade {
   readonly strength: number;
 }
 
-export const lights = (map: InfraMap, { ambient, ground, strength }: Shade): Object3D[] => {
+export const lights = (map: MarinerMap, { ambient, ground, strength }: Shade): Object3D[] => {
   const [sun, target, hemisphere, floor] = lighting(map) as [DirectionalLight, Object3D, Object3D, Mesh];
   hemisphere.removeFromParent();
   const reach = sun.position.distanceTo(target.position);

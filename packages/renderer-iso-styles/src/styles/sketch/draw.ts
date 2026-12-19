@@ -2,7 +2,7 @@
  * The pen: washes of colour, and the things every drawing here is made of
  * (stonework, shingles, planks, windows), laid on a face of a model.
  */
-import type { Theme } from "@infrastructuremap/core";
+import type { Theme } from "@mariner/core";
 import type { Kit, Point } from "../../kit.ts";
 import { mix } from "../../themes.ts";
 

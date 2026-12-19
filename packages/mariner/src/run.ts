@@ -1,9 +1,10 @@
 /** Draws the diagrams already on a web page, as Mermaid's `run()` does. */
-import { type Edit, editSource, parse, previousFor } from "@infrastructuremap/core";
+import { type Edit, editSource, parse, previousFor } from "@mariner/core";
 import { render, type RenderOptions, type View } from "./index.ts";
 
 /** What the Markdown plugins emit, and what a plain Markdown renderer makes of a fence. */
-const BLOCKS = "pre.inframap, pre > code.language-inframap";
+// `inframap` is what the project was called: pages already written still draw.
+const BLOCKS = "pre.mariner, pre > code.language-mariner, pre.inframap, pre > code.language-inframap";
 
 export interface RunOptions extends RenderOptions {
   /** Where to look (default: the whole document). */
@@ -57,7 +58,7 @@ const follow = async (view: View, source: string, element: HTMLElement, onChange
 const report = (error: unknown) => console.error(error);
 
 /**
- * Replaces every ```` ```inframap ```` block under `root` with its diagram, and
+ * Replaces every ```` ```mariner ```` block under `root` with its diagram, and
  * resolves to the views of those that could be drawn (the rest show an error box).
  * Blocks already drawn are gone, so it is safe to call again after the page changes.
  * Call `dispose` on the views before removing their part of the page.
@@ -72,7 +73,7 @@ export const run = async ({
   const diagrams = [...root.querySelectorAll(BLOCKS)].map((block) => {
     const source = block.textContent ?? "";
     const element = block.ownerDocument.createElement("div");
-    element.className = "inframap";
+    element.className = "mariner";
     element.style.height = height;
     (block.tagName === "CODE" ? block.parentElement! : block).replaceWith(element);
     return { source, element };

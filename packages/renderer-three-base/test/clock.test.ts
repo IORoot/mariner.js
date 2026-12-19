@@ -1,5 +1,5 @@
 import { traffic } from "../src/traffic.ts";
-import type { MapLink } from "@infrastructuremap/core";
+import type { MapLink } from "@mariner/core";
 import { Group, type Mesh, Object3D } from "three";
 import { expect, test } from "vitest";
 import { cable } from "../src/cables.ts";

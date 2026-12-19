@@ -3,7 +3,7 @@
  * quarter clockwise and, on a container, an arrow on each side that drags it in or out.
  * HTML over the canvas, so they stay the same size at any zoom.
  */
-import { type InfraMap, type MapNode, type NodeResize, type NodeScale, type NodeSide, type NodeTurn, resizeLimit } from "@infrastructuremap/core";
+import { type MarinerMap, type MapNode, type NodeResize, type NodeScale, type NodeSide, type NodeTurn, resizeLimit } from "@mariner/core";
 import { BufferGeometry, type Camera, Line, LineBasicMaterial, type Object3D, Vector3 } from "three";
 import { isPlatform } from "./overlaps.ts";
 
@@ -87,7 +87,7 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
 
   let node: MapNode | undefined;
   let container = false;
-  let map: InfraMap | undefined;
+  let map: MarinerMap | undefined;
   /** The side being dragged, and how far out. */
   let preview: { side: NodeSide; by: number } | undefined;
 
@@ -195,7 +195,7 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
     element,
     place,
     /** The node to put handles on; `undefined` for none. */
-    show(next: InfraMap | undefined, id: string | undefined) {
+    show(next: MarinerMap | undefined, id: string | undefined) {
       map = next;
       node = map?.nodes.find((n) => n.id === id);
       // A collapsed container is a block with no platform to size.

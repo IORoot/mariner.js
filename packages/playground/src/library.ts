@@ -1,5 +1,5 @@
 /** Every entity type, pictured, to drag onto the diagram as a new node. */
-import { type Edit, entityTypeNames, getEntityType, parse, primitiveNames, render, type RenderOptions, type View } from "inframap";
+import { type Edit, entityTypeNames, getEntityType, parse, primitiveNames, render, type RenderOptions, type View } from "mariner";
 
 export interface LibraryOptions {
   /** Where the types are listed. */

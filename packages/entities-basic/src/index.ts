@@ -1,5 +1,5 @@
 /** The starter entity pack: types, and their iso-pixel skins (voxel grids, see renderer-iso-pixel). */
-import type { EntityPack } from "@infrastructuremap/core";
+import type { EntityPack } from "@mariner/core";
 import { container, lambda, server, vm } from "./compute.ts";
 import { platform } from "./containers.ts";
 import { bucket, cache, database, queue } from "./data.ts";

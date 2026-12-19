@@ -9,12 +9,12 @@
  * `userData.label` string; the text sits beside the object's position.
  * Labels that would overlap fade out, node labels outlasting the others.
  */
-import type { InfraMap, Theme } from "@infrastructuremap/core";
+import type { MarinerMap, Theme } from "@mariner/core";
 import { type Camera, type Object3D, Vector3 } from "three";
 
 /** Departure Mono (SIL OFL 1.1, see `fonts/`), a pixel font drawn for 11px. */
 const FONT_URL = new URL("../fonts/departure-mono-latin-400-normal.woff2", import.meta.url).href;
-const FAMILY = "infrastructuremap-pixel";
+const FAMILY = "mariner-pixel";
 const FADE = "opacity 150ms";
 
 /** A label's look, shared by the overlay and the PNG export. CSS px. */
@@ -164,7 +164,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
      * Call when the Map or its drawing changes, then `draw`. Returns each node
      * label's anchors, to move it with its node.
      */
-    update(map: InfraMap, content: Object3D, nextTheme: Theme) {
+    update(map: MarinerMap, content: Object3D, nextTheme: Theme) {
       theme = nextTheme;
       const platforms = new Set(map.nodes.map((node) => node.parent));
       labels = map.nodes.map(({ id, label, position, size, childCount }) => {

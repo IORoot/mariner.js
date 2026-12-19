@@ -4,7 +4,7 @@
  * stays in the types' terms, so what the view asks for is `unfit` back.
  */
 import { getEntityType } from "./entities.ts";
-import type { InfraMap, MapNode } from "./map.ts";
+import type { MarinerMap, MapNode } from "./map.ts";
 import type { LinkShape, NodeSide } from "./renderer.ts";
 import { route } from "./route.ts";
 import { turnSize, turnsOf } from "./turn.ts";
@@ -39,7 +39,7 @@ const resized = (node: MapNode, footprint: Footprint): MapNode => {
 };
 
 /** `map` with every object on the style's footprint, and the lines routed to match. */
-export const refit = (map: InfraMap, footprint: Footprint): InfraMap => {
+export const refit = (map: MarinerMap, footprint: Footprint): MarinerMap => {
   const parents = new Set(map.nodes.map((node) => node.parent));
   const nodes = map.nodes.map((node) => (parents.has(node.id) ? node : resized(node, footprint)));
   if (nodes.every((node, i) => node === map.nodes[i])) return map;
@@ -48,7 +48,7 @@ export const refit = (map: InfraMap, footprint: Footprint): InfraMap => {
 };
 
 /** A line reshaped on the refitted Map, in the terms of the Map it came from. */
-export const unfit = (shape: LinkShape, map: InfraMap, fitted: InfraMap): LinkShape => {
+export const unfit = (shape: LinkShape, map: MarinerMap, fitted: MarinerMap): LinkShape => {
   const link = map.links.find((one) => one.id === shape.id);
   if (!link) return shape;
   const offset = (end: string | undefined, side: NodeSide | undefined, at: number | undefined) => {

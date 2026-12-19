@@ -1,5 +1,5 @@
 /** The themes iso-lowpoly ships, and how a colour is picked from one. */
-import type { Theme } from "@infrastructuremap/core";
+import type { Theme } from "@mariner/core";
 
 export const navy: Theme = {
   name: "navy",

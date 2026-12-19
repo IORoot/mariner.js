@@ -1,6 +1,6 @@
 import { TRAFFIC } from "./renderer.ts";
 import { Schema } from "effect";
-import type { InfraMap } from "./map.ts";
+import type { MarinerMap } from "./map.ts";
 
 const Position = Schema.Struct({ x: Schema.Int, y: Schema.Int, z: Schema.Int });
 
@@ -41,7 +41,7 @@ const MapLink = Schema.Struct({
   path: Schema.Array(Position),
 });
 
-export const MapSchema: Schema.Codec<InfraMap> = Schema.Struct({
+export const MapSchema: Schema.Codec<MarinerMap> = Schema.Struct({
   version: Schema.Literal(1),
   header: Schema.optionalKey(
     Schema.Struct({

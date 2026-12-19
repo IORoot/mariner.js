@@ -2,7 +2,7 @@
 
 Pan, zoom, spin, hover and double-click to collapse. Nothing can be edited.
 
-```inframap
+```mariner
 cloud internet "Internet"
 region eu "EU West" {
   server web "Web"
@@ -14,7 +14,7 @@ web ==> db
 
 The header picks this one's theme:
 
-```inframap
+```mariner
 %%{ theme: gameboy }%%
 client browser
 server api

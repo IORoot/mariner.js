@@ -1,6 +1,6 @@
 /**
- * A remark plugin (Astro and Docusaurus use remark): ```` ```inframap ```` fences
- * become blocks that `run()` draws in the browser. No imports, so that a config
+ * A remark plugin (Astro and Docusaurus use remark): ```` ```mariner ```` fences
+ * (and those under the old name, `inframap`) become blocks that `run()` draws in the browser. No imports, so that a config
  * file can load it in Node.
  */
 
@@ -14,16 +14,16 @@ interface Node {
 }
 
 const transform = (node: Node): void => {
-  if (node.type === "code" && node.lang === "inframap") {
+  if (node.type === "code" && (node.lang === "mariner" || node.lang === "inframap")) {
     // No longer a code node, so that syntax highlighters leave it alone.
-    node.type = "inframap";
+    node.type = "mariner";
     node.data = {
       hName: "pre",
-      hProperties: { className: ["inframap"] },
+      hProperties: { className: ["mariner"] },
       hChildren: [{ type: "text", value: node.value }],
     };
   }
   node.children?.forEach(transform);
 };
 
-export const remarkInframap = () => transform;
+export const remarkMariner = () => transform;

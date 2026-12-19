@@ -1,4 +1,4 @@
-import { parse } from "inframap";
+import { parse } from "mariner";
 import { expect, test } from "vitest";
 import { generateSource } from "../src/generate.ts";
 

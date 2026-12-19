@@ -1,6 +1,6 @@
 /** A bright studio: soft shadows, and something for the gloss to reflect. */
-import type { InfraMap } from "@infrastructuremap/core";
-import { lighting } from "@infrastructuremap/renderer-iso-lowpoly";
+import type { MarinerMap } from "@mariner/core";
+import { lighting } from "@mariner/renderer-iso-lowpoly";
 import {
   DataTexture,
   type DirectionalLight,
@@ -39,7 +39,7 @@ export const sky = () => {
 };
 
 /** The lit styles' usual rig, turned softer, with fainter and more violet shadows. */
-export const lights = (map: InfraMap) => {
+export const lights = (map: MarinerMap) => {
   const rig = lighting(map);
   const [sun, , hemisphere, floor] = rig as [DirectionalLight, unknown, HemisphereLight, Mesh];
   sun.intensity *= 0.82;

@@ -1,5 +1,5 @@
 /** The themes iso-pixel ships, and how a colour is picked from one. */
-import type { Theme } from "@infrastructuremap/core";
+import type { Theme } from "@mariner/core";
 import { Color } from "three";
 
 export const pico8: Theme = {

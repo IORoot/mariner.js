@@ -9,7 +9,7 @@ import {
   bump,
   type ElementRef,
   type Ends,
-  type InfraMap,
+  type MarinerMap,
   type LinkShape,
   type Location,
   type MapNode,
@@ -25,7 +25,7 @@ import {
   sidePoint,
   simplify,
   squared,
-} from "@infrastructuremap/core";
+} from "@mariner/core";
 import { type Camera, Vector3 } from "three";
 import { isPlatform } from "./overlaps.ts";
 
@@ -66,7 +66,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
 
   const life = new AbortController();
 
-  let map: InfraMap | undefined;
+  let map: MarinerMap | undefined;
   let selection: ElementRef | null = null;
   /** The node whose side dots show. */
   let dotted: string | undefined;
@@ -414,7 +414,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
   return {
     element: svg,
     place,
-    show(next: InfraMap | undefined, chosen: ElementRef | null) {
+    show(next: MarinerMap | undefined, chosen: ElementRef | null) {
       map = next;
       selection = chosen;
       preview = undefined;

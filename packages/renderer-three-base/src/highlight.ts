@@ -2,7 +2,7 @@
  * Draws the selection over whatever the renderer built, without changing it:
  * lit links are repainted and lit nodes get their edges traced.
  */
-import type { Highlight } from "@infrastructuremap/core";
+import type { Highlight } from "@mariner/core";
 import {
   type BufferGeometry,
   DoubleSide,

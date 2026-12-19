@@ -1,14 +1,14 @@
 import {
   extendTheme,
-  type InfraMap,
+  type MarinerMap,
   type MapNode,
   registerEntities,
   registerIcons,
   setIconUrlLoading,
   type Size,
   type Theme,
-} from "@infrastructuremap/core";
-import { createIsoLowpolyDrawing, glbSkin, navy } from "@infrastructuremap/renderer-iso-lowpoly";
+} from "@mariner/core";
+import { createIsoLowpolyDrawing, glbSkin, navy } from "@mariner/renderer-iso-lowpoly";
 import { Box3, Color, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D } from "three";
 import { expect, test, vi } from "vitest";
 import { pixelate } from "../src/icons.ts";
@@ -23,7 +23,7 @@ const node = (id: string, type: string): MapNode => ({
 
 test("draws a node from its voxel skin, or as a box without one, using only palette colours", () => {
   registerEntities({ skins: { "iso-pixel": { server: { colours: { r: "light" }, layers: [["r"]] } } } });
-  const map: InfraMap = {
+  const map: MarinerMap = {
     version: 1,
     nodes: [node("a", "server"), node("b", "mystery")],
     links: [
@@ -77,7 +77,7 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
   expect(extent(createIsoPixelDrawing().build({ ...nested, nodes: [block] }, pico8).children[0] as Mesh)).toEqual([3, 3, 1]);
 
   // iso-lowpoly draws the same Maps: same places, same pickable refs, colours as written, cables flat.
-  const lowpoly = (shown: InfraMap) =>
+  const lowpoly = (shown: MarinerMap) =>
     createIsoLowpolyDrawing()
       .build(shown, navy)
       .children.filter((object) => object.userData.ref);
@@ -177,7 +177,7 @@ test("pixelates an icon to one palette colour per voxel, leaving mostly empty vo
 });
 
 /** The colour of each node's top face, and of the first link. */
-const colours = (map: InfraMap, theme: Theme) => {
+const colours = (map: MarinerMap, theme: Theme) => {
   const drawn = createIsoPixelDrawing().build(map, theme).children;
   return drawn.map((object) => {
     if (object.userData.ref.kind === "link") {
@@ -195,7 +195,7 @@ const colours = (map: InfraMap, theme: Theme) => {
 
 test("colours come from the theme's palette and role mappings, unless the node says otherwise", () => {
   registerEntities({ skins: { "iso-pixel": { database: { colours: { b: "body" }, layers: [["b"]] } } } });
-  const map = (color: string, colors?: MapNode["colors"]): InfraMap => ({
+  const map = (color: string, colors?: MapNode["colors"]): MarinerMap => ({
     version: 1,
     nodes: [{ ...node("db", "database"), ...(colors && { colors }) }, node("v", "vpc"), node("r", "region")],
     links: [{ id: "a", from: "db", to: "v", style: "solid", arrows: "none", color, path: [{ x: 0, y: 0, z: 0 }, { x: 4, y: 0, z: 0 }] }],

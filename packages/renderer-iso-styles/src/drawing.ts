@@ -1,6 +1,6 @@
 /** A `Style` turned into what the Three.js base draws a Map with. */
-import { getEntityType, type MapNode, type Renderer, type StyleSize, type Theme } from "@infrastructuremap/core";
-import { createLowpolyIcons } from "@infrastructuremap/renderer-iso-lowpoly";
+import { getEntityType, type MapNode, type Renderer, type StyleSize, type Theme } from "@mariner/core";
+import { createLowpolyIcons } from "@mariner/renderer-iso-lowpoly";
 import {
   boxName,
   cable,
@@ -14,7 +14,7 @@ import {
   type ThreeRendererOptions,
   turned,
   unturned,
-} from "@infrastructuremap/renderer-three-base";
+} from "@mariner/renderer-three-base";
 import { BoxGeometry, Color, Group, MeshBasicMaterial } from "three";
 import { build } from "./kit.ts";
 import type { Model, Style } from "./style.ts";

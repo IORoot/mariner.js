@@ -1,5 +1,5 @@
 /** Hand-inked prop design: chunky little machines in flat cel colour, with lilac shadows. */
-import { cable } from "@infrastructuremap/renderer-three-base";
+import { cable } from "@mariner/renderer-three-base";
 import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";

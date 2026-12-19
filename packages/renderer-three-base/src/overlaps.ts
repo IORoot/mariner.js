@@ -2,17 +2,17 @@
  * Where two platforms partly overlap, the shared area in a blend of their
  * colours, with its grid and edge. It also hides the two slabs fighting there.
  */
-import { getEntityType, type InfraMap, type MapNode } from "@infrastructuremap/core";
+import { getEntityType, type MarinerMap, type MapNode } from "@mariner/core";
 import { BoxGeometry, BufferGeometry, Color, LineBasicMaterial, LineSegments, type Material, Mesh, type Object3D, Vector3 } from "three";
 
 /** Units between grid lines. */
 const GRID = 3;
 
-export const isPlatform = (map: InfraMap, node: MapNode): boolean =>
+export const isPlatform = (map: MarinerMap, node: MapNode): boolean =>
   Boolean(getEntityType(node.type)?.platform) || map.nodes.some((other) => other.parent === node.id);
 
 export const platformOverlaps = (
-  map: InfraMap,
+  map: MarinerMap,
   colourOf: (node: MapNode) => string,
   paint: (colour: Color) => Material,
 ): Object3D[] => {

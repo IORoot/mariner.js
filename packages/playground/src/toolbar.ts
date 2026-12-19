@@ -1,5 +1,5 @@
 /** The renderer picker, the animation and performance panel switches, and PNG export. */
-import { rendererNames, type RenderOptions } from "inframap";
+import { rendererNames, type RenderOptions } from "mariner";
 
 const element = (id: string) => document.getElementById(id)!;
 
@@ -11,7 +11,7 @@ const picker = (id: string, names: string[], onPick: () => void) => {
 };
 
 /** Where the choice of showing the performance panel is kept between visits. */
-const METER_KEY = "inframap.meter";
+const METER_KEY = "mariner.meter";
 
 /** `P` types a letter here, so the diagram leaves the performance panel alone. */
 const isTyping = (target: EventTarget | null) => {
@@ -45,7 +45,7 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
     onPick();
   });
   const meter = element("meter") as HTMLInputElement;
-  meter.checked = localStorage.getItem(METER_KEY) !== "off";
+  meter.checked = (localStorage.getItem(METER_KEY) ?? localStorage.getItem("inframap.meter")) !== "off";
   const keepMeter = () => localStorage.setItem(METER_KEY, meter.checked ? "on" : "off");
   meter.addEventListener("change", () => {
     keepMeter();

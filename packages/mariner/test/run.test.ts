@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vitest";
-import type { Renderer, RendererEvents } from "@infrastructuremap/core";
+import type { Renderer, RendererEvents } from "@mariner/core";
 import { extendTheme, pico8, registerRenderer, run } from "../src/index.ts";
 
 /** Draws nothing and remembers what it was told; `run` can't tell, and Node has no WebGL. */
@@ -22,11 +22,11 @@ const fake = () => {
 registerRenderer("fake", fake);
 registerRenderer("coloured", fake, extendTheme(pico8, { name: "own" }));
 
-test("draws every inframap block, read-only, with embed settings over the header", async () => {
+test("draws every mariner block, read-only, with embed settings over the header", async () => {
   document.body.innerHTML = `
-    <pre class="inframap">%%{ renderer: iso-pixel }%%
+    <pre class="mariner">%%{ renderer: iso-pixel }%%
 server a</pre>
-    <pre><code class="language-inframap">server b</code></pre>
+    <pre><code class="language-mariner">server b</code></pre>
     <pre><code class="language-js">let c</code></pre>`;
 
   const views = await run({ renderer: "fake" });
@@ -40,7 +40,7 @@ server a</pre>
   await expect(run({ renderer: "fake" })).resolves.toEqual([]);
 
   // A renderer's colours come with it.
-  document.body.innerHTML = `<pre class="inframap">%%{ renderer: coloured }%%
+  document.body.innerHTML = `<pre class="mariner">%%{ renderer: coloured }%%
 server a</pre>`;
   drawn.length = 0;
   await run();
@@ -48,7 +48,7 @@ server a</pre>`;
 });
 
 test("applies edits in an editable diagram to its own text", async () => {
-  document.body.innerHTML = `<pre class="inframap">server a
+  document.body.innerHTML = `<pre class="mariner">server a
 server b</pre>`;
   drawn.length = 0;
   const changes: string[] = [];

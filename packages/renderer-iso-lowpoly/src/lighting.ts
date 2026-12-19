@@ -2,7 +2,7 @@
  * One directional light casting soft shadows, a hemisphere light that keeps the
  * shadows coloured, and an invisible floor to catch the shadows off any platform.
  */
-import type { InfraMap } from "@infrastructuremap/core";
+import type { MarinerMap } from "@mariner/core";
 import { DirectionalLight, HemisphereLight, Mesh, type Object3D, PlaneGeometry, ShadowMaterial, Vector3 } from "three";
 
 /** Where the light comes from: high up, to the front left of the default view. */
@@ -15,7 +15,7 @@ const SHARE = { sun: 0.5, sky: 0.55 };
 const SHADOW_MAP = 2048;
 const MARGIN = 8;
 
-export const lighting = ({ nodes }: InfraMap): Object3D[] => {
+export const lighting = ({ nodes }: MarinerMap): Object3D[] => {
   const span = (starts: number[], ends: number[]) =>
     starts.length ? [Math.min(...starts), Math.max(...ends)] : [0, 0];
   const [x0, x1] = span(nodes.map((n) => n.position.x), nodes.map((n) => n.position.x + n.size.width));

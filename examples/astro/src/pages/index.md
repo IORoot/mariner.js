@@ -2,9 +2,9 @@
 layout: ../Layout.astro
 ---
 
-# inframap in Astro
+# mariner in Astro
 
-```inframap
+```mariner
 cloud internet "Internet"
 server web "Web"
 database db "Postgres"

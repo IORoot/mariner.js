@@ -1,6 +1,6 @@
 /** Flat isometric vector illustration: few colours, three tones, thin dark outlines. */
-import type { Theme } from "@infrastructuremap/core";
-import { cable } from "@infrastructuremap/renderer-three-base";
+import type { Theme } from "@mariner/core";
+import { cable } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import { inkLines, type Kit } from "../../kit.ts";
 import { cel } from "../../shaders.ts";

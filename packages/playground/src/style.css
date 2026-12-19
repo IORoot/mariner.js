@@ -29,43 +29,43 @@ main { display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(
  * The diagram's own controls, which the library styles inline so that it needs
  * no stylesheet: hence `!important`.
  */
-#view [data-inframap="meter"] {
+#view [data-mariner="meter"] {
   top: 12px !important; left: 12px !important; max-width: calc(100% - 24px) !important;
   border: 1px solid var(--color-base-300); border-radius: var(--radius-box) !important;
   background: color-mix(in oklab, var(--color-base-100) 92%, transparent) !important; color: var(--color-base-content) !important;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); font-family: var(--font-sans) !important; padding: 8px 14px !important;
 }
-#view [data-inframap="meter"] b { font-variant-numeric: tabular-nums; }
+#view [data-mariner="meter"] b { font-variant-numeric: tabular-nums; }
 /* The sidebar has one. */
-#view [data-inframap="reset"] { display: none; }
-#view [data-inframap="properties"] {
+#view [data-mariner="reset"] { display: none; }
+#view [data-mariner="properties"] {
   top: 76px !important; max-height: calc(100% - 88px) !important; width: 240px !important;
   border: 1px solid var(--color-base-300) !important; border-radius: var(--radius-box); padding: 14px !important;
   background: var(--color-base-100) !important; color: var(--color-base-content) !important;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); font-family: var(--font-sans) !important;
 }
-#view [data-inframap="properties"] :is(input:not([type="checkbox"]), select) {
+#view [data-mariner="properties"] :is(input:not([type="checkbox"]), select) {
   border: 1px solid var(--color-base-300) !important; border-radius: var(--radius-field); padding: 4px 8px;
   background: var(--color-base-100) !important; color: var(--color-base-content) !important;
 }
-#view [data-inframap="properties"] button { border-radius: var(--radius-selector); border-color: var(--color-base-300) !important; }
-#view [data-inframap="properties"] button[data-inframap="action"] {
+#view [data-mariner="properties"] button { border-radius: var(--radius-selector); border-color: var(--color-base-300) !important; }
+#view [data-mariner="properties"] button[data-mariner="action"] {
   @apply btn btn-sm btn-block mt-3;
   font-family: var(--font-sans) !important; padding-block: 0 !important; opacity: 1 !important;
   background: var(--color-base-200) !important; color: var(--color-base-content) !important;
 }
-#view [data-inframap="properties"] button[data-inframap="action"]:not(:disabled):hover { background: var(--color-base-300) !important; }
-#view [data-inframap="properties"] button[data-inframap="action"]:disabled { color: color-mix(in oklab, var(--color-base-content) 35%, transparent) !important; cursor: default !important; }
+#view [data-mariner="properties"] button[data-mariner="action"]:not(:disabled):hover { background: var(--color-base-300) !important; }
+#view [data-mariner="properties"] button[data-mariner="action"]:disabled { color: color-mix(in oklab, var(--color-base-content) 35%, transparent) !important; cursor: default !important; }
 
 /* The colour picker, in the properties panel and the colour themes. */
-[data-inframap="picker-button"] { @apply btn btn-sm w-full justify-start gap-2 font-normal; list-style: none; }
-[data-inframap="picker-button"]::-webkit-details-marker { display: none; }
-[data-inframap="picker-value"] { font-family: var(--font-mono); font-size: 0.7rem; }
-[data-inframap="chip"] { width: 1.1rem !important; height: 1.1rem !important; border-radius: 999px; border-color: var(--color-base-300) !important; }
-[data-inframap="chip"][style$="height: 14px;"] { background: repeating-linear-gradient(45deg, var(--color-base-300) 0 3px, transparent 3px 6px); }
-[data-inframap="picker-body"] { @apply rounded-box border border-base-300 bg-base-100 p-2; display: grid !important; grid-template-columns: repeat(8, 1fr); gap: 0.3rem !important; margin-top: 0.3rem !important; }
-#view [data-inframap="swatch"], [data-inframap="swatch"] { width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: 999px !important; border: 1px solid var(--color-base-300) !important; }
-[data-inframap="swatch"][aria-pressed="true"] { outline: 2px solid var(--color-primary); outline-offset: 1px; }
-[data-inframap="custom"] { grid-column: span 4; width: 100% !important; height: 1.75rem !important; border: 0 !important; padding: 0 !important; background: none !important; }
-#view [data-inframap="properties"] [data-inframap="clear"], [data-inframap="clear"] { @apply btn btn-xs btn-ghost; grid-column: span 4; }
-[data-inframap="picker-label"] { text-align: left; }
+[data-mariner="picker-button"] { @apply btn btn-sm w-full justify-start gap-2 font-normal; list-style: none; }
+[data-mariner="picker-button"]::-webkit-details-marker { display: none; }
+[data-mariner="picker-value"] { font-family: var(--font-mono); font-size: 0.7rem; }
+[data-mariner="chip"] { width: 1.1rem !important; height: 1.1rem !important; border-radius: 999px; border-color: var(--color-base-300) !important; }
+[data-mariner="chip"][style$="height: 14px;"] { background: repeating-linear-gradient(45deg, var(--color-base-300) 0 3px, transparent 3px 6px); }
+[data-mariner="picker-body"] { @apply rounded-box border border-base-300 bg-base-100 p-2; display: grid !important; grid-template-columns: repeat(8, 1fr); gap: 0.3rem !important; margin-top: 0.3rem !important; }
+#view [data-mariner="swatch"], [data-mariner="swatch"] { width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: 999px !important; border: 1px solid var(--color-base-300) !important; }
+[data-mariner="swatch"][aria-pressed="true"] { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+[data-mariner="custom"] { grid-column: span 4; width: 100% !important; height: 1.75rem !important; border: 0 !important; padding: 0 !important; background: none !important; }
+#view [data-mariner="properties"] [data-mariner="clear"], [data-mariner="clear"] { @apply btn btn-xs btn-ghost; grid-column: span 4; }
+[data-mariner="picker-label"] { text-align: left; }

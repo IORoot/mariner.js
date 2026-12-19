@@ -2,14 +2,14 @@
  * The colour themes of the Settings tab: named colours for an object's body,
  * accent and light, kept in the browser and painted onto the text on request.
  */
-import { createColourPicker } from "inframap";
+import { createColourPicker } from "mariner";
 
 export interface ColourTheme {
   name: string;
   colors: Record<"body" | "accent" | "light", string>;
 }
 
-const KEY = "inframap.colourThemes";
+const KEY = "mariner.colourThemes";
 const ROLES = ["body", "accent", "light"] as const;
 
 const STARTERS: ColourTheme[] = [
@@ -25,7 +25,7 @@ const SWATCHES = [
 
 const load = (): ColourTheme[] => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "null") ?? structuredClone(STARTERS);
+    return JSON.parse((localStorage.getItem(KEY) ?? localStorage.getItem("inframap.colourThemes")) ?? "null") ?? structuredClone(STARTERS);
   } catch {
     return structuredClone(STARTERS);
   }

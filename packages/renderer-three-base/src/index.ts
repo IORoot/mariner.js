@@ -13,13 +13,13 @@ import {
   type ElementRef,
   type Footprint,
   highlighted,
-  type InfraMap,
+  type MarinerMap,
   refit,
   type Renderer,
   type RendererEvents,
   type Theme,
   unfit,
-} from "@infrastructuremap/core";
+} from "@mariner/core";
 import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { createClock } from "./clock.ts";
 import { basis, createControls, type Grab, groundDrag, UNIT_PX } from "./controls.ts";
@@ -54,7 +54,7 @@ export interface ThreeDrawing {
    * `userData.animate` (an `Animate`) on an object animates it. Call
    * `redraw` if the objects change later, e.g. when an image arrives.
    */
-  build(map: InfraMap, theme: Theme, redraw?: () => void): Object3D;
+  build(map: MarinerMap, theme: Theme, redraw?: () => void): Object3D;
   /**
    * A style's own footprints. The Map given to `build`, and everything on screen,
    * is then `refit` to them.
@@ -144,9 +144,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let meter: ReturnType<typeof createMeter> | undefined;
   let hovered: ElementRef | null = null;
   let theme: Theme | undefined;
-  let shown: InfraMap | undefined;
+  let shown: MarinerMap | undefined;
   /** `shown` as it was given, before any refit. */
-  let given: InfraMap | undefined;
+  let given: MarinerMap | undefined;
 
   const emit = <E extends keyof RendererEvents>(event: E, payload: RendererEvents[E]) => {
     for (const listener of listeners[event]) listener(payload);
@@ -259,7 +259,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     point();
   });
 
-  const positionsOf = ({ nodes }: InfraMap) => new Map(nodes.map(({ id, position }) => [id, position]));
+  const positionsOf = ({ nodes }: MarinerMap) => new Map(nodes.map(({ id, position }) => [id, position]));
 
   let tooltip: ReturnType<typeof createTooltip> | undefined;
   let selection: ElementRef | null = null;

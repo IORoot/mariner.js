@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import { EntityRegistry } from "./entities.ts";
 import { layout, type Memory } from "./layout.ts";
-import type { InfraMap } from "./map.ts";
+import type { MarinerMap } from "./map.ts";
 import { parseDocument } from "./parser.ts";
 import { MapSchema } from "./schema.ts";
 
@@ -12,13 +12,13 @@ export interface ParseTimings {
 }
 
 // Beside the Map rather than in it: the Map is public JSON about the diagram only.
-const timings = new WeakMap<InfraMap, ParseTimings>();
+const timings = new WeakMap<MarinerMap, ParseTimings>();
 
 /** The timings of the `parse` call that made this Map object, if one did. */
-export const parseTimings = (map: InfraMap): ParseTimings | undefined => timings.get(map);
+export const parseTimings = (map: MarinerMap): ParseTimings | undefined => timings.get(map);
 
 /** For a Map made from a parsed one: it reports the same timings. */
-export const keepTimings = (from: InfraMap, to: InfraMap): void => {
+export const keepTimings = (from: MarinerMap, to: MarinerMap): void => {
   const known = timings.get(from);
   if (known) timings.set(to, known);
 };
@@ -28,16 +28,16 @@ export interface ParseOptions {
    * The Map this text was edited from. Nodes it has stay where they were; leave
    * it out for a fresh layout.
    */
-  readonly previous?: InfraMap;
+  readonly previous?: MarinerMap;
 }
 
 // So that the next layout, or a view edit, can work back from a Map's positions.
-const memories = new WeakMap<InfraMap, Memory>();
+const memories = new WeakMap<MarinerMap, Memory>();
 
 /** A Map that `parse` didn't make is taken to have no nudges, shifts or anchors. */
-export const memoryOf = (map: InfraMap): Memory => memories.get(map) ?? { nudges: new Map(), shifts: new Map(), anchors: new Map() };
+export const memoryOf = (map: MarinerMap): Memory => memories.get(map) ?? { nudges: new Map(), shifts: new Map(), anchors: new Map() };
 
-export const remember = (map: InfraMap, memory: Memory): void => void memories.set(map, memory);
+export const remember = (map: MarinerMap, memory: Memory): void => void memories.set(map, memory);
 
 const pipeline = (source: string, { previous }: ParseOptions) =>
   Effect.gen(function* () {
@@ -50,7 +50,7 @@ const pipeline = (source: string, { previous }: ParseOptions) =>
     const parseMs = parsed - started;
     const layoutMs = performance.now() - parsed;
     // A Map that fails its own schema is a bug in the library, not in the Source.
-    const map: InfraMap = yield* Effect.orDie(Schema.decodeUnknownEffect(MapSchema)(laidOut.map));
+    const map: MarinerMap = yield* Effect.orDie(Schema.decodeUnknownEffect(MapSchema)(laidOut.map));
     const nudged = document.nodes.flatMap(({ id, placement: { nudge } }) => (nudge ? [[id.text, nudge] as const] : []));
     memories.set(map, { nudges: new Map(nudged), shifts: laidOut.shifts, anchors: laidOut.anchors });
     timings.set(map, { parseMs, layoutMs });
@@ -58,5 +58,5 @@ const pipeline = (source: string, { previous }: ParseOptions) =>
   });
 
 /** Turns Source text into a laid-out Map. Rejects with a `ParseError`. */
-export const parse = (source: string, options: ParseOptions = {}): Promise<InfraMap> =>
+export const parse = (source: string, options: ParseOptions = {}): Promise<MarinerMap> =>
   Effect.runPromise(pipeline(source, options));

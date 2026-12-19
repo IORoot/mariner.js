@@ -1,5 +1,5 @@
-import { type EntityType, registerEntities, type Size } from "@infrastructuremap/core";
-import { basicEntities, primitiveNames } from "@infrastructuremap/entities-basic";
+import { type EntityType, registerEntities, type Size } from "@mariner/core";
+import { basicEntities, primitiveNames } from "@mariner/entities-basic";
 import { Box3, type Object3D } from "three";
 import { expect, test } from "vitest";
 import { createIsoLowpolyDrawing, type LowpolySkin, lowpolyModels, navy } from "../src/index.ts";

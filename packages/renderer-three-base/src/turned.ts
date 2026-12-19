@@ -1,5 +1,5 @@
 /** Turning a model a quarter at a time, as a node's `rotate` asks. */
-import { getEntityType, type MapNode } from "@infrastructuremap/core";
+import { getEntityType, type MapNode } from "@mariner/core";
 import { Group, type Object3D } from "three";
 
 /** The node with its footprint as it was before turning: draw this one, then `turned` it. */

@@ -1,5 +1,5 @@
-import { entityTypeNames, getEntityType, parse, refit, registerEntities } from "@infrastructuremap/core";
-import { basicEntities, primitiveNames } from "@infrastructuremap/entities-basic";
+import { entityTypeNames, getEntityType, parse, refit, registerEntities } from "@mariner/core";
+import { basicEntities, primitiveNames } from "@mariner/entities-basic";
 import { Box3, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import { createStyleDrawing, sizeFor } from "../src/drawing.ts";

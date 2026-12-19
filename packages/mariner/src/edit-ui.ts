@@ -4,7 +4,7 @@
  * move the selected nodes a unit, or four with Shift. It only reports the `Edit`; whoever owns the Source
  * applies it, and offers adding and saving the view in its own interface.
  */
-import type { Edit, View } from "@infrastructuremap/core";
+import type { Edit, View } from "@mariner/core";
 
 /** The ground direction of each arrow, as `[right, up]` on screen. */
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = {

@@ -2,7 +2,7 @@
  * The platforms: square tiles of land, earth showing at the sides, inside a pale
  * grey path; and the bushes and rocks that grow along their edges.
  */
-import { getEntityType, type InfraMap, type MapNode } from "@infrastructuremap/core";
+import { getEntityType, type MarinerMap, type MapNode } from "@mariner/core";
 import type { Kit } from "../../kit.ts";
 import { mix } from "../../themes.ts";
 import { bush, chance, darker, paler, pine, rock, shadow } from "./parts.ts";
@@ -108,7 +108,7 @@ interface Box {
 }
 
 /** What is on or over the tile and must be left clear: objects, other platforms and lines. */
-const taken = (map: InfraMap, node: MapNode): Box[] => {
+const taken = (map: MarinerMap, node: MapNode): Box[] => {
   const parents = new Map(map.nodes.map((n) => [n.id, n.parent]));
   const holds = (outer: string, id: string | undefined): boolean => id !== undefined && (id === outer || holds(outer, parents.get(id)));
   const boxes = map.nodes
@@ -124,7 +124,7 @@ const taken = (map: InfraMap, node: MapNode): Box[] => {
 };
 
 /** Growth along the edges of a tile, where nothing else is: taller at the back, low in front. */
-export const scenery = (kit: Kit, { width, depth, height }: { width: number; depth: number; height: number }, node: MapNode, map: InfraMap, colour: string) => {
+export const scenery = (kit: Kit, { width, depth, height }: { width: number; depth: number; height: number }, node: MapNode, map: MarinerMap, colour: string) => {
   const terrain = terrainOf(node.type, colour);
   if (terrain === "water" || width < 7 || depth < 7) return;
   const busy = taken(map, node);

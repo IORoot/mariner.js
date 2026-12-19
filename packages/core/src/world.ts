@@ -3,7 +3,7 @@
  * world is the anchor, and who stands on which platform follows from it.
  */
 import { getEntityType } from "./entities.ts";
-import type { InfraMap } from "./map.ts";
+import type { MarinerMap } from "./map.ts";
 import { NODE_SIDES, type NodeSide } from "./renderer.ts";
 import { type Rect, turnRect, turnSize, turnsOf } from "./turn.ts";
 
@@ -20,7 +20,7 @@ export interface Item extends Rect {
   readonly natural?: { readonly width: number; readonly depth: number };
 }
 
-export const itemsOf = ({ nodes }: InfraMap): Item[] => {
+export const itemsOf = ({ nodes }: MarinerMap): Item[] => {
   const parents = new Set(nodes.map((node) => node.parent));
   return nodes.map((node) => ({
     ...(getEntityType(node.type) && { natural: getEntityType(node.type)!.size }),
@@ -170,7 +170,7 @@ const roomOn = (items: readonly Item[], id: string, side: NodeSide): number => {
 };
 
 /** The furthest a platform's side can come in, as a `resize` edit's `by`: 0 or less. */
-export const resizeLimit = (map: InfraMap, id: string, side: NodeSide): number => 0 - roomOn(itemsOf(map), id, side);
+export const resizeLimit = (map: MarinerMap, id: string, side: NodeSide): number => 0 - roomOn(itemsOf(map), id, side);
 
 /** Moves one side of a platform `by` units outwards, stopping at what it meets. */
 export const resized = (items: readonly Item[], id: string, side: NodeSide, by: number): Item[] => {

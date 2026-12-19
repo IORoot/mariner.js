@@ -1,6 +1,6 @@
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { Registry } from "./entities.ts";
-import type { InfraMap, MapHeader, MapLink, MapNode } from "./map.ts";
+import type { MarinerMap, MapHeader, MapLink, MapNode } from "./map.ts";
 import { place, type Resting } from "./place.ts";
 import { route } from "./route.ts";
 import { turnRect, turnSize, turnsOf } from "./turn.ts";
@@ -50,7 +50,7 @@ export interface Memory {
 
 /** The layout to stay close to. */
 export interface Previous extends Memory {
-  readonly map: InfraMap;
+  readonly map: MarinerMap;
 }
 
 const restingPlaces = ({ map, nudges, shifts, anchors }: Previous): Map<string, Resting> => {
@@ -191,6 +191,6 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   });
 
   const { header } = document;
-  const map: InfraMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
+  const map: MarinerMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
   return { map, shifts, anchors };
 };

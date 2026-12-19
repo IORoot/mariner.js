@@ -1,4 +1,4 @@
-import { type Camera, DEFAULT_CAMERA } from "@infrastructuremap/core";
+import { type Camera, DEFAULT_CAMERA } from "@mariner/core";
 import { OrthographicCamera, Vector3 } from "three";
 import { expect, test } from "vitest";
 import { orbit, panBy, spinAt, zoomAt } from "../src/controls.ts";

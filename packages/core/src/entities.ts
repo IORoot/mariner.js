@@ -70,7 +70,7 @@ const registry: Registry = {
   skin: (renderer, type) => skins.get(renderer)?.get(type),
 };
 
-export const EntityRegistry = Context.Reference<Registry>("@infrastructuremap/EntityRegistry", {
+export const EntityRegistry = Context.Reference<Registry>("@mariner/EntityRegistry", {
   defaultValue: () => registry,
 });
 

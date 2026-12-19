@@ -1,5 +1,5 @@
 /** `.glb` files as iso-lowpoly skins, and the shape every iso-lowpoly skin takes. */
-import type { Size } from "@infrastructuremap/core";
+import type { Size } from "@mariner/core";
 import { Box3, Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";

@@ -5,7 +5,7 @@
  * seen at a low angle is steep, not edged. Outlines so fall just outside each silhouette, exactly one
  * rendered pixel wide at any zoom.
  */
-import type { Frame } from "@infrastructuremap/renderer-three-base";
+import type { Frame } from "@mariner/renderer-three-base";
 import {
   Color,
   DepthTexture,

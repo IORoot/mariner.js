@@ -1,5 +1,5 @@
 /** Drag, or use the arrow keys on, the bar beside the text to size the sidebar. */
-const KEY = "infrastructuremap.sidebar";
+const KEY = "mariner.sidebar";
 const LEAST = 220;
 /** Px always left to the diagram. */
 const VIEW_LEAST = 200;
@@ -14,7 +14,7 @@ export const createSplitter = (splitter: HTMLElement) => {
   };
   const width = () => splitter.getBoundingClientRect().left - layout.getBoundingClientRect().left;
 
-  const saved = Number(localStorage.getItem(KEY));
+  const saved = Number((localStorage.getItem(KEY) ?? localStorage.getItem("infrastructuremap.sidebar")));
   if (saved > 0) set(saved);
 
   splitter.addEventListener("pointerdown", (down) => {

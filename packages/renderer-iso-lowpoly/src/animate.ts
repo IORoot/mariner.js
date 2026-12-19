@@ -2,7 +2,7 @@
  * What the named parts of a model do. A part is any object in a skin named
  * `<kind>:<name>`, e.g. `led:status` or `fan:rear`; its kind picks the motion.
  */
-import type { Animate } from "@infrastructuremap/renderer-three-base";
+import type { Animate } from "@mariner/renderer-three-base";
 import type { Mesh, MeshBasicMaterial, Object3D } from "three";
 
 /** `phase`, 0 to 1, keeps the parts of one kind out of step. */

@@ -9,4 +9,4 @@
 Grid lines are the platform colour moved 22% towards the next darker palette colour: the one place iso-pixel draws outside the palette.
 
 ## Playground
-Tailwind and DaisyUI, in the playground only. The library's own controls stay inline-styled and carry `data-inframap` (`meter`, `reset`, `actions`, `palette`, `properties`) for a host page to restyle.
+Tailwind and DaisyUI, in the playground only. The library's own controls stay inline-styled and carry `data-mariner` (`meter`, `reset`, `actions`, `palette`, `properties`) for a host page to restyle.

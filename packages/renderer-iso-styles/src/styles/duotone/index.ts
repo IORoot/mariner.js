@@ -1,5 +1,5 @@
 /** Two colours: a whole world painted one, lit hard, with dark conveyors and cartons in the other. */
-import type { Theme } from "@infrastructuremap/core";
+import type { Theme } from "@mariner/core";
 import { MeshBasicMaterial, MeshLambertMaterial } from "three";
 import type { Style } from "../../style.ts";
 import { hexFor, theme, type PaletteName } from "../../themes.ts";

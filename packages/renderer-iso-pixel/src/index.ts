@@ -1,5 +1,5 @@
 /** The `iso-pixel` renderer: voxel models, palette colours, big outlined pixels, and cables. */
-import { getSkin, type MapNode, type Renderer, type Theme } from "@infrastructuremap/core";
+import { getSkin, type MapNode, type Renderer, type Theme } from "@mariner/core";
 import {
   boxName,
   cable,
@@ -13,7 +13,7 @@ import {
   scaled,
   turned,
   unturned,
-} from "@infrastructuremap/renderer-three-base";
+} from "@mariner/renderer-three-base";
 import { Color, Group, Mesh, MeshBasicMaterial } from "three";
 import { createPixelIcons } from "./icons.ts";
 import { createOutlinePass } from "./outline.ts";

@@ -1,5 +1,5 @@
 /** Slides nodes from where they were to where a new Map puts them. */
-import type { Position } from "@infrastructuremap/core";
+import type { Position } from "@mariner/core";
 import { Vector3 } from "three";
 
 export const MOVE_MS = 250;

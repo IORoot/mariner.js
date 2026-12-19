@@ -3,8 +3,8 @@
  * covers, so it follows the model's surface and turns with it, pixelated to the
  * theme's palette unless `[crisp]`.
  */
-import type { MapIcon, MapNode, Theme } from "@infrastructuremap/core";
-import { createIconPainter, faceGeometry, type FaceSquare, fitted, type IconRect } from "@infrastructuremap/renderer-three-base";
+import type { MapIcon, MapNode, Theme } from "@mariner/core";
+import { createIconPainter, faceGeometry, type FaceSquare, fitted, type IconRect } from "@mariner/renderer-three-base";
 import { type BufferGeometry, CanvasTexture, Color, NearestFilter } from "three";
 import type { VoxelSkin } from "./voxels.ts";
 

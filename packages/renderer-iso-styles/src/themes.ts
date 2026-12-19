@@ -1,6 +1,6 @@
 /** How a style's themes are put together, and how a colour is picked from one. */
-import type { Theme } from "@infrastructuremap/core";
-import { navy } from "@infrastructuremap/renderer-iso-lowpoly";
+import type { Theme } from "@mariner/core";
+import { navy } from "@mariner/renderer-iso-lowpoly";
 
 export interface ThemeParts {
   readonly name: string;

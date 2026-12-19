@@ -6,7 +6,7 @@
  * Drawing is on demand, so FPS and frame time are the rate at which the browser
  * is producing frames: the display's refresh rate unless drawing holds it up.
  */
-import { type InfraMap, parseTimings, type Position } from "@infrastructuremap/core";
+import { type MarinerMap, parseTimings, type Position } from "@mariner/core";
 import { type Camera, Vector3, type WebGLRenderer } from "three";
 
 /** A ground-and-elevation point in clip space, -1 to 1 across the view. */
@@ -37,9 +37,9 @@ const crosses = (a: Point, b: Point) => {
 };
 
 /** How many of the Map's nodes and links are at least partly in view. */
-export const onScreenCounts = ({ nodes, links }: InfraMap, camera: Camera) => {
+export const onScreenCounts = ({ nodes, links }: MarinerMap, camera: Camera) => {
   const project = projector(camera);
-  const nodeSeen = ({ position: p, size }: InfraMap["nodes"][number]) => {
+  const nodeSeen = ({ position: p, size }: MarinerMap["nodes"][number]) => {
     let left = Infinity;
     let right = -Infinity;
     let bottom = Infinity;
@@ -57,7 +57,7 @@ export const onScreenCounts = ({ nodes, links }: InfraMap, camera: Camera) => {
     }
     return left <= 1 && right >= -1 && bottom <= 1 && top >= -1;
   };
-  const linkSeen = ({ path }: InfraMap["links"][number]) => {
+  const linkSeen = ({ path }: MarinerMap["links"][number]) => {
     const on = ({ x, y, z }: Position) => project(x, y, z);
     return path.some((to, index) => index > 0 && crosses(on(path[index - 1]!), on(to)));
   };
@@ -91,8 +91,8 @@ export interface MeterOptions {
 
 export const createMeter = ({ document, gl, camera, countLabels, redraw, visible }: MeterOptions) => {
   const element = document.createElement("div");
-  // A bar of readings; a host page restyles it by its `data-inframap` hooks.
-  element.dataset["inframap"] = "meter";
+  // A bar of readings; a host page restyles it by its `data-mariner` hooks.
+  element.dataset["mariner"] = "meter";
   element.style.cssText =
     "position:absolute;top:8px;left:8px;max-width:calc(100% - 130px);display:flex;flex-wrap:wrap;align-items:center;" +
     "gap:4px 12px;padding:6px 10px;border-radius:8px;pointer-events:none;contain:content;" +
@@ -110,7 +110,7 @@ export const createMeter = ({ document, gl, camera, countLabels, redraw, visible
   const context = gl.getContext() as WebGL2RenderingContext;
   const timer = context.getExtension("EXT_disjoint_timer_query_webgl2");
 
-  let map: InfraMap | undefined;
+  let map: MarinerMap | undefined;
   let shown = false;
   let tick = 0;
   let lastFrame: number | undefined;
@@ -226,7 +226,7 @@ export const createMeter = ({ document, gl, camera, countLabels, redraw, visible
   return {
     element,
 
-    setMap(next: InfraMap) {
+    setMap(next: MarinerMap) {
       map = next;
     },
 

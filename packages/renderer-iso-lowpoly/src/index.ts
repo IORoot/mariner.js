@@ -1,5 +1,5 @@
 /** The `iso-lowpoly` renderer: rounded shapes, full resolution, lit, with soft shadows. */
-import { getEntityType, getSkin, type MapNode, type Renderer, type Theme } from "@infrastructuremap/core";
+import { getEntityType, getSkin, type MapNode, type Renderer, type Theme } from "@mariner/core";
 import {
   boxName,
   cable,
@@ -14,7 +14,7 @@ import {
   scaled,
   turned,
   unturned,
-} from "@infrastructuremap/renderer-three-base";
+} from "@mariner/renderer-three-base";
 import {
   BoxGeometry,
   type BufferGeometry,

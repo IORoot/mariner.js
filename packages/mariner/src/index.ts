@@ -3,18 +3,18 @@ import {
   createView,
   type Edit,
   type ElementRef,
-  type InfraMap,
+  type MarinerMap,
   parse,
   registerEntities,
   type Renderer,
   type RendererEvents,
   type Theme,
   type View as CoreView,
-} from "@infrastructuremap/core";
-import { basicEntities } from "@infrastructuremap/entities-basic";
-import { createIsoLowpolyRenderer, lowpolyModels, navy } from "@infrastructuremap/renderer-iso-lowpoly";
-import { createStyleRenderer, styles } from "@infrastructuremap/renderer-iso-styles";
-import { createIsoPixelRenderer, gameboy, pico8 } from "@infrastructuremap/renderer-iso-pixel";
+} from "@mariner/core";
+import { basicEntities } from "@mariner/entities-basic";
+import { createIsoLowpolyRenderer, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
+import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
+import { createIsoPixelRenderer, gameboy, pico8 } from "@mariner/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
 import { createPropertiesPanel, type PropertiesPanel } from "./properties-panel.ts";
@@ -31,7 +31,7 @@ export {
   type EntityPack,
   type EntityType,
   extendTheme,
-  type InfraMap,
+  type MarinerMap,
   type LinkOperator,
   type Location,
   type NodeMove,
@@ -44,11 +44,11 @@ export {
   setIconUrlLoading,
   type Theme,
   UnknownEntityError,
-} from "@infrastructuremap/core";
-export { navy } from "@infrastructuremap/renderer-iso-lowpoly";
-export { gameboy, pico8, type VoxelSkin, voxSkin } from "@infrastructuremap/renderer-iso-pixel";
+} from "@mariner/core";
+export { navy } from "@mariner/renderer-iso-lowpoly";
+export { gameboy, pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-pixel";
 
-export { primitiveNames } from "@infrastructuremap/entities-basic";
+export { primitiveNames } from "@mariner/entities-basic";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
 
@@ -127,18 +127,18 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
    * `options` replace those the view was drawn with; camera and collapse state
    * stay. Throws, changing nothing, if there is no such renderer.
    */
-  setMap(map: InfraMap, options?: RenderOptions): void;
+  setMap(map: MarinerMap, options?: RenderOptions): void;
 }
 
 /** Throws if the setting, or the header, asks for a renderer there isn't. */
-const rendererFor = ({ header }: InfraMap, { renderer: setting }: RenderOptions) => {
+const rendererFor = ({ header }: MarinerMap, { renderer: setting }: RenderOptions) => {
   const name = setting ?? header?.renderer ?? DEFAULT_RENDERER;
   const registered = renderers.get(name);
   if (!registered) throw new Error(`Unknown renderer "${name}"`);
   return { name, ...registered };
 };
 
-const themeFor = (map: InfraMap, settings: RenderOptions): Theme => rendererFor(map, settings).theme;
+const themeFor = (map: MarinerMap, settings: RenderOptions): Theme => rendererFor(map, settings).theme;
 
 /**
  * Draws Source into `element`, which needs a size. Never rejects: if the diagram

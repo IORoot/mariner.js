@@ -9,7 +9,7 @@
  * Trackpad: two-finger scroll pans, pinch zooms, twist spins (Safari only).
  * Touch: one finger pans; two fingers pan, pinch-zoom and twist to spin.
  */
-import { type Camera, DEFAULT_CAMERA } from "@infrastructuremap/core";
+import { type Camera, DEFAULT_CAMERA } from "@mariner/core";
 
 /** Screen px per unit at zoom 1. */
 export const UNIT_PX = 8;
@@ -329,7 +329,7 @@ export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus
   const resetButton = canvas.ownerDocument.createElement("button");
   resetButton.type = "button";
   resetButton.textContent = "Reset view";
-  resetButton.dataset["inframap"] = "reset";
+  resetButton.dataset["mariner"] = "reset";
   resetButton.style.cssText = "position:absolute;top:8px;right:8px;font:12px monospace;cursor:pointer";
   resetButton.addEventListener("click", () => onChange(DEFAULT_CAMERA));
 

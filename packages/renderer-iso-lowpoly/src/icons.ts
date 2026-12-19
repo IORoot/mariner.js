@@ -3,8 +3,8 @@
  * outermost part of the model under its slot or face. SVG is only ever drawn as
  * an image (see renderer-three-base).
  */
-import type { MapIcon, MapNode, Size, Theme } from "@infrastructuremap/core";
-import { createIconPainter, faceGeometry, facePoint, fitted, type IconRect } from "@infrastructuremap/renderer-three-base";
+import type { MapIcon, MapNode, Size, Theme } from "@mariner/core";
+import { createIconPainter, faceGeometry, facePoint, fitted, type IconRect } from "@mariner/renderer-three-base";
 import { CanvasTexture, type Object3D, Raycaster, Vector3 } from "three";
 
 const PIXELS_PER_UNIT = 128;

@@ -1,4 +1,4 @@
-import type { Size } from "@infrastructuremap/core";
+import type { Size } from "@mariner/core";
 import { BufferGeometry, Color, Float32BufferAttribute } from "three";
 
 /**

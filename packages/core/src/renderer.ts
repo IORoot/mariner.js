@@ -2,7 +2,7 @@
  * The renderer contract. Every renderer (iso-pixel, and later ones) implements
  * `Renderer`; the shared view layer (`view.ts`) is what drives it.
  */
-import type { InfraMap } from "./map.ts";
+import type { MarinerMap } from "./map.ts";
 
 /** Plain numbers, so it can be saved and handed from one renderer to another. */
 export interface Camera {
@@ -159,7 +159,7 @@ export interface RendererEvents {
 export interface Renderer {
   /** Call once, before anything else. */
   mount(element: HTMLElement): void;
-  update(map: InfraMap, viewState: ViewState, theme: Theme): void;
+  update(map: MarinerMap, viewState: ViewState, theme: Theme): void;
   getCamera(): Camera;
   /** Lets the user edit the diagram in the view. Off until asked for. */
   setEditable(editable: boolean): void;

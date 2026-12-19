@@ -1,5 +1,5 @@
 /** The Iso and Top buttons: two ways to look at the diagram. */
-import type { Camera } from "inframap";
+import type { Camera } from "mariner";
 
 /** Panning and zoom stay; the angle is set, with Map x across the screen from the top. */
 export const viewedAs = (from: "iso" | "top", { panX, panY, zoom }: Camera): Camera =>

@@ -1,5 +1,5 @@
 /** What a selection lights up, so that every renderer agrees. */
-import type { InfraMap } from "./map.ts";
+import type { MarinerMap } from "./map.ts";
 import type { ElementRef } from "./renderer.ts";
 
 export interface Highlight {
@@ -14,7 +14,7 @@ export interface Highlight {
  * selected link takes the nodes at its ends. A group lights itself and the
  * links between its members.
  */
-export const highlighted = (map: InfraMap, selection: ElementRef | null, group?: readonly string[]): Highlight => {
+export const highlighted = (map: MarinerMap, selection: ElementRef | null, group?: readonly string[]): Highlight => {
   const nodes = new Set<string>(group);
   const links = new Set<string>();
   if (selection?.kind === "node") {

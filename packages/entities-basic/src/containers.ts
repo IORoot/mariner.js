@@ -3,7 +3,7 @@
  * function of it. All look alike: a square grid and one thin border, every part
  * a shade of the platform's one colour.
  */
-import type { EntityType, IconSlot, Size } from "@infrastructuremap/core";
+import type { EntityType, IconSlot, Size } from "@mariner/core";
 import type { Skin } from "./voxels.ts";
 
 /** An empty platform; one with contents grows to fit them. */

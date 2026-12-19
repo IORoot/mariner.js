@@ -1,4 +1,4 @@
-import { parse, registerEntities } from "@infrastructuremap/core";
+import { parse, registerEntities } from "@mariner/core";
 import { BoxGeometry, EdgesGeometry, Group, LineSegments, Mesh, OrthographicCamera, Vector2, Vector3 } from "three";
 import { expect, test } from "vitest";
 import { pickRef } from "../src/picking.ts";

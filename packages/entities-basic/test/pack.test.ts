@@ -1,6 +1,6 @@
-import { editSource, type EntityType, getEntityType, getSkin, type IconSlot, parse, registerEntities, type Size } from "@infrastructuremap/core";
+import { editSource, type EntityType, getEntityType, getSkin, type IconSlot, parse, registerEntities, type Size } from "@mariner/core";
 import { expect, test } from "vitest";
-import source from "../examples/all-entities.inframap?raw";
+import source from "../examples/all-entities.mariner?raw";
 import { basicEntities, primitiveNames } from "../src/index.ts";
 
 /** The starter pack as the spec (§7.4) lists it. */

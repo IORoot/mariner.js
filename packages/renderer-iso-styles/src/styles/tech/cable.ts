@@ -2,8 +2,8 @@
  * A link as a pair of glass tubes, violet running into the link's colour, with
  * their glow on the board. The plain cable gives the ref and the label's place.
  */
-import type { MapLink } from "@infrastructuremap/core";
-import { cable } from "@infrastructuremap/renderer-three-base";
+import type { MapLink } from "@mariner/core";
+import { cable } from "@mariner/renderer-three-base";
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, Vector3 } from "three";
 import { violet } from "./parts.ts";
 

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import {
-  type InfraMap,
+  type MarinerMap,
   type MapNode,
   parse,
   ParseError,
@@ -13,7 +13,7 @@ import {
   UnknownEntityError,
 } from "../src/index.ts";
 import expected from "./examples/small.map.json";
-import source from "./examples/small.inframap?raw";
+import source from "./examples/small.mariner?raw";
 
 const entity = (width: number, depth: number, height: number) => ({
   size: { width, depth, height },
@@ -95,7 +95,7 @@ test("a cable between sides that don't line up jogs on the way, not against eith
 });
 
 /** Every unit point a path covers; fails on a leg that is fractional or moves along more than one axis. */
-const walk = ({ path }: InfraMap["links"][number]) =>
+const walk = ({ path }: MarinerMap["links"][number]) =>
   path.slice(1).flatMap((to, index) => {
     const from = path[index]!;
     expect(Object.values(to).every(Number.isInteger)).toBe(true);
@@ -253,7 +253,7 @@ test("an edit leaves the nodes it doesn't touch where they were", async () => {
     "c --> e",
   ];
   const edit = (from: string, to: string) => lines.join("\n").replace(from, to);
-  const positions = (map: InfraMap) => Object.fromEntries(map.nodes.map((node) => [node.id, node.position]));
+  const positions = (map: MarinerMap) => Object.fromEntries(map.nodes.map((node) => [node.id, node.position]));
 
   const before = await parse(lines.join("\n"));
   // The same text again moves nothing, however often.

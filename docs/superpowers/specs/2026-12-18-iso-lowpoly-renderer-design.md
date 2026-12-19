@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-18
 - **Status:** Agreed design. Starts after v1 is built and reviewed.
-- **Builds on:** `2026-12-18-infrastructuremap-design.md` (renderer contract, entity types vs skins, themes)
+- **Builds on:** `2026-12-18-mariner-design.md` (renderer contract, entity types vs skins, themes)
 
 ## 1. Summary
 

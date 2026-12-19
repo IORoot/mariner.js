@@ -17,7 +17,7 @@ export { type Footprint, refit, type StyleSize, unfit } from "./refit.ts";
 export { EditError, ParseError, UnknownEntityError } from "./errors.ts";
 export { highlighted, type Highlight } from "./highlight.ts";
 export { registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";
-export type { InfraMap, MapHeader, MapIcon, MapLink, MapNode, Position, Size } from "./map.ts";
+export type { MarinerMap, MapHeader, MapIcon, MapLink, MapNode, Position, Size } from "./map.ts";
 export { parse, type ParseOptions, type ParseTimings, parseTimings } from "./parse.ts";
 export type { LinkOperator } from "./syntax.ts";
 export type { Location } from "./renderer.ts";

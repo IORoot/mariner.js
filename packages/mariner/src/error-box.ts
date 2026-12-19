@@ -1,6 +1,6 @@
 /** What an embedded diagram shows instead of itself when it can't be drawn. */
 
-const MARK = "data-inframap-error";
+const MARK = "data-mariner-error";
 
 // Colours from the PICO-8 palette. Square corners and a hard shadow keep it pixelly.
 const BOX_STYLE = {

@@ -5,6 +5,7 @@ import { theme } from "../../themes.ts";
 import { board } from "./board.ts";
 import { tubes } from "./cable.ts";
 import { lights, sky } from "./light.ts";
+import { roomy } from "../design.ts";
 import { models } from "./models.ts";
 
 export const studio = theme({
@@ -37,6 +38,7 @@ export const tech: Style = {
   theme: studio,
   models,
   footprints: {
+    ...roomy,
     database: { width: 7, depth: 7, height: 8 },
     cache: { width: 12, depth: 6, height: 11 },
     bucket: { width: 10, depth: 10, height: 9 },

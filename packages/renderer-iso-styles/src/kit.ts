@@ -59,9 +59,9 @@ export interface Ink {
 /**
  * `spin` turns about the upright axis through `pivot`, `roll` about the axis
  * towards the front, `bob` rises and falls, `slide` travels `by` over and over,
- * `throb` swells and shrinks, `blink` comes and goes.
+ * `throb` swells and shrinks, `blink` comes and goes, `sweep` turns to and fro.
  */
-export type Motion = "spin" | "roll" | "bob" | "slide" | "throb" | "blink";
+export type Motion = "spin" | "roll" | "bob" | "slide" | "throb" | "blink" | "sweep";
 
 export interface Kit {
   /** A box between two corners; `bevel` rounds its edges by that many units (default the style's). */
@@ -240,6 +240,7 @@ export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
         else if (motion === "bob") holder.position.y = pivot[1] + Math.sin(turn * Math.PI * 2) * 0.25;
         else if (motion === "slide") holder.position.set(pivot[0] + by[0] * turn, pivot[1] + by[1] * turn, pivot[2] + by[2] * turn);
         else if (motion === "throb") holder.scale.setScalar(1 + Math.sin(turn * Math.PI * 2) * 0.1);
+        else if (motion === "sweep") holder.rotation.y = Math.sin(turn * Math.PI * 2) * 0.5;
         else holder.visible = turn < 0.6;
       };
       group.add(holder);
@@ -264,4 +265,41 @@ export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
   if (ink && inked.length) group.add(inkLines(inked, ink));
   if (ink && drawn.length) group.add(inkLines(drawn, ink, ink.fine));
   return group;
+};
+
+/** A kit that draws `scale` times as large, moved to `at`: for a drawing made in its own units. */
+export const placed = (kit: Kit, scale: number, [ox, oy, oz]: Point): Kit => {
+  const p = ([x, y, z]: Point): Point => [x * scale + ox, y * scale + oy, z * scale + oz];
+  const n = (value: number) => value * scale;
+  return {
+    box: (colour, min, max, options = {}) =>
+      kit.box(colour, p(min), p(max), options.bevel === undefined ? options : { ...options, bevel: n(options.bevel) }),
+    mesh: (colour, geometry, options) => kit.mesh(colour, geometry.scale(scale, scale, scale).translate(ox, oy, oz), options),
+    cylinder: (colour, centre, radius, length, options = {}) =>
+      kit.cylinder(colour, p(centre), n(radius), n(length), options.top === undefined ? options : { ...options, top: n(options.top) }),
+    sphere: (colour, centre, radius, options) => kit.sphere(colour, p(centre), n(radius), options),
+    lathe: (colour, centre, profile, options) => kit.lathe(colour, p(centre), profile.map(([r, y]) => [n(r), n(y)]), options),
+    prism: (colour, outline, bottom, top, options) =>
+      kit.prism(colour, outline.map(([x, z]) => [n(x) + ox, n(z) + oz]), n(bottom) + oy, n(top) + oy, options),
+    torus: (colour, centre, radius, thickness, options) => kit.torus(colour, p(centre), n(radius), n(thickness), options),
+    slab: (colour, outline, from, to, options = {}) => {
+      // `u` is x and the extrusion z, unless it runs along x, when `u` is z.
+      const [u, w] = options.axis === "x" ? [oz, ox] : [ox, oz];
+      kit.slab(colour, outline.map(([a, v]) => [n(a) + u, n(v) + oy]), n(from) + w, n(to) + w, options);
+    },
+    hull: (colour, points, options) => kit.hull(colour, points.map(p), options),
+    tube: (colour, points, radius, options) => kit.tube(colour, points.map(p), n(radius), options),
+    line: (points) => kit.line(points.map(p)),
+    animate: (motion, pivot, draw, { period, by } = {}) =>
+      kit.animate(motion, p(pivot), (part) => draw(placed(part, scale, [ox, oy, oz])), {
+        ...(period === undefined ? {} : { period }),
+        ...(by === undefined ? {} : { by: [n(by[0]), n(by[1]), n(by[2])] as Point }),
+      }),
+  };
+};
+
+/** A kit for a drawing `width` by `height` by `depth`, fitted to a footprint: as large as it goes, centred. */
+export const fitted = (kit: Kit, size: { width: number; height: number; depth: number }, [width, height, depth]: Point): Kit => {
+  const scale = Math.min(size.width / width, size.depth / depth, size.height / height);
+  return placed(kit, scale, [(size.width - width * scale) / 2, 0, (size.depth - depth * scale) / 2]);
 };

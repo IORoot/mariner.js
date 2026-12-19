@@ -17,11 +17,13 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  Quaternion,
   RepeatWrapping,
   Shape,
   SRGBColorSpace,
   TorusGeometry,
   Vector2,
+  Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -52,7 +54,7 @@ export interface Kit {
     centre: Point,
     radius: number,
     length: number,
-    style?: Style & { axis?: Axis; bevel?: number; sides?: number; scale?: Point },
+    style?: Style & { axis?: Axis; bevel?: number; sides?: number; scale?: Point; tilt?: number },
   ): void;
   /** A faceted solid of revolution about the upright axis: `profile` is `[radius, height]` pairs from `centre`. */
   lathe(
@@ -63,15 +65,18 @@ export interface Kit {
   ): void;
   /**
    * A flat outline pushed out from `from` to `to`, its edges bevelled. About `z`
-   * the points are `[x, y]`; about `y` they are `[x, z]`, lying on the floor.
+   * the points are `[x, y]`; about `y` they are `[x, z]`, lying on the floor; about
+   * `x` they are `[z, y]`.
    */
   prism(
     colour: string,
     points: readonly (readonly [number, number])[],
     from: number,
     to: number,
-    style?: Style & { axis?: "y" | "z"; bevel?: number },
+    style?: Style & { axis?: Axis; bevel?: number },
   ): void;
+  /** A square beam `thickness` across from one point to another, at any angle. */
+  strut(colour: string, from: Point, to: Point, thickness: number, style?: Style): void;
   /** A low-poly ball, squashed by `scale`. */
   ball(colour: string, centre: Point, radius: number, style?: Style & { scale?: Point }): void;
   /** A hoop about `axis`, or `arc` radians of one. */
@@ -162,7 +167,7 @@ const assemble = (into: Group, pivot: Point, scale: Point, draw: (kit: Kit) => v
       // About y the outline is drawn upside down, then tipped forwards onto the floor.
       const flip = axis === "y" ? -1 : 1;
       const rim = Math.min(bevel, (to - from) / 2.5);
-      const geometry = new ExtrudeGeometry(new Shape(points.map(([x, y]) => new Vector2(x, y * flip))), {
+      const geometry = new ExtrudeGeometry(new Shape(points.map(([x, y]) => new Vector2(axis === "x" ? -x : x, y * flip))), {
         depth: to - from - 2 * rim,
         bevelEnabled: rim > 0,
         bevelThickness: rim,
@@ -171,6 +176,7 @@ const assemble = (into: Group, pivot: Point, scale: Point, draw: (kit: Kit) => v
         bevelSegments: 1,
       }).translate(0, 0, from + rim);
       if (axis === "y") geometry.rotateX(-Math.PI / 2);
+      if (axis === "x") geometry.rotateY(Math.PI / 2);
       add(geometry, colour, [0, 0, 0], style);
     },
     box(colour, min, max, { bevel = 0.12, ...style } = {}) {
@@ -180,13 +186,22 @@ const assemble = (into: Group, pivot: Point, scale: Point, draw: (kit: Kit) => v
       const geometry = bevel ? new RoundedBoxGeometry(w, h, d, radius > 0.25 ? 2 : 1, radius) : new BoxGeometry(w, h, d);
       add(geometry, colour, [min[0] + w / 2, min[1] + h / 2, min[2] + d / 2], style);
     },
-    cylinder(colour, centre, radius, length, { axis = "y", bevel = 0.15, sides = 16, scale: squash, ...style } = {}) {
+    cylinder(colour, centre, radius, length, { axis = "y", bevel = 0.15, sides = 16, scale: squash, tilt, ...style } = {}) {
       const rim = Math.min(bevel, radius / 2, length / 2.5);
       const half = length / 2;
       const profile = [[0, -half], [radius - rim, -half], [radius, rim - half], [radius, half - rim], [radius - rim, half], [0, half]];
       const geometry = turned(faceted(profile as [number, number][], sides), axis);
       if (squash) geometry.scale(...squash);
+      // Leans about x: a negative tilt turns what faces the front upwards.
+      if (tilt) geometry.rotateX(tilt);
       add(geometry, colour, centre, style);
+    },
+    strut(colour, from, to, thickness, style = {}) {
+      const along = new Vector3(...to).sub(new Vector3(...from));
+      const geometry = new BoxGeometry(thickness, along.length(), thickness);
+      geometry.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), along.normalize()));
+      const middle = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2] as const;
+      add(geometry, colour, middle, style);
     },
     ball(colour, centre, radius, { scale: squash = [1, 1, 1] as Point, ...style } = {}) {
       add(new IcosahedronGeometry(radius, 2).scale(...squash), colour, centre, style);

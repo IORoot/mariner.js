@@ -3,12 +3,15 @@ import { expect, test } from "vitest";
 import source from "../examples/all-entities.mariner?raw";
 import { basicEntities, primitiveNames } from "../src/index.ts";
 
-/** The starter pack as the spec (§7.4) lists it. */
+/** The starter pack as the spec (§7.4) lists it, then the devices added since. */
 const SPEC = [
   ...["server", "vm", "container", "function"],
   ...["database", "cache", "bucket", "queue"],
   ...["load-balancer", "firewall", "router", "switch", "gateway", "dns", "cdn"],
   ...["cloud", "user", "client", "laptop", "phone"],
+  ...["nas", "wifi-hotspot", "camera", "tv", "tablet", "lightbulb", "power-strip", "speaker", "modem"],
+  ...["access-point", "patch-panel", "ups", "printer", "cell-tower", "satellite-dish", "desk-phone"],
+  ...["iot-hub", "games-console", "printer-3d", "laser-cutter", "vpn", "proxy", "tunnel"],
   ...["zone", "region", "vpc", "subnet", "rack", "cluster"],
   ...primitiveNames,
 ];

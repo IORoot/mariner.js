@@ -3,6 +3,7 @@ import { ExtrudeGeometry, Shape, Vector2 } from "three";
 import type { Kit, Point } from "../../kit.ts";
 import { mix } from "../../mix.ts";
 import type { Model } from "../../style.ts";
+import { gadgets } from "./gadgets.ts";
 import { arrow, body as block, circle, DARK, front, letters, MID, type Outline, rect, rounded, shadow, stroke, top, WHITE } from "./parts.ts";
 
 /** A rack server's worth of units stacked, each with drive bays, lamps and vents. */
@@ -433,4 +434,5 @@ export const models: Readonly<Record<string, Model>> = {
   server, vm, container, function: lambda, database, cache, bucket, queue,
   "load-balancer": loadBalancer, firewall, router, switch: networkSwitch, gateway, dns, cdn, cloud,
   user, client, laptop, phone,
+  ...gadgets,
 };

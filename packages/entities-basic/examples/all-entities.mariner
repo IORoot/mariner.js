@@ -55,3 +55,32 @@ zone shapes "shapes" [below: zone, gap: 10] {
   pyramid pyramid [right-of: cone, gap: 6]
   wedge wedge [right-of: pyramid, gap: 6]
 }
+
+zone devices "devices" [below: shapes, gap: 10] {
+  nas nas
+  wifi-hotspot wifi-hotspot [right-of: nas, gap: 6]
+  modem modem [right-of: wifi-hotspot, gap: 6]
+  camera camera [below: nas, gap: 8]
+  tv tv [right-of: camera, gap: 6]
+  tablet tablet [right-of: tv, gap: 6]
+  lightbulb lightbulb [below: camera, gap: 8]
+  power-strip power-strip [right-of: lightbulb, gap: 6]
+  speaker speaker [right-of: power-strip, gap: 6]
+}
+
+zone equipment "equipment" [below: devices, gap: 10] {
+  access-point access-point
+  patch-panel patch-panel [right-of: access-point, gap: 6]
+  ups ups [right-of: patch-panel, gap: 6]
+  printer printer [right-of: ups, gap: 6]
+  desk-phone desk-phone [right-of: printer, gap: 6]
+  cell-tower cell-tower [below: access-point, gap: 10]
+  satellite-dish satellite-dish [right-of: cell-tower, gap: 6]
+  iot-hub iot-hub [right-of: satellite-dish, gap: 6]
+  games-console games-console [right-of: iot-hub, gap: 6]
+  printer-3d printer-3d [right-of: games-console, gap: 6]
+  laser-cutter laser-cutter [below: cell-tower, gap: 10]
+  vpn vpn [right-of: laser-cutter, gap: 6]
+  proxy proxy [right-of: vpn, gap: 6]
+  tunnel tunnel [right-of: proxy, gap: 6]
+}

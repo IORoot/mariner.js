@@ -2,6 +2,7 @@
 import type { Kit, Point } from "../../kit.ts";
 import type { Model } from "../../style.ts";
 import { chance, loop, PAPER, type Room, specimen, stipple } from "./case.ts";
+import { gadgets } from "./gadgets.ts";
 
 /** A line on a front face. */
 const on = (kit: Kit, z: number, points: readonly (readonly [number, number])[]) => kit.line(points.map(([x, y]): Point => [x, y, z]));
@@ -467,4 +468,5 @@ export const models: Readonly<Record<string, Model>> = {
   server, vm, container, function: lambda, database, cache, bucket, queue,
   "load-balancer": loadBalancer, firewall, router, switch: networkSwitch, gateway, dns, cdn, cloud,
   user, client, laptop, phone,
+  ...gadgets,
 };

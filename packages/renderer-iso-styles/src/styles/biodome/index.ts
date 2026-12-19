@@ -6,6 +6,7 @@ import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
 import { theme, type PaletteName } from "../../themes.ts";
+import { roomy } from "../design.ts";
 import { models } from "./models.ts";
 import { HULL, INK } from "./parts.ts";
 import { platform, scenery } from "./platform.ts";
@@ -69,6 +70,7 @@ export const biodome: Style = {
   theme: canopy,
   models,
   footprints: {
+    ...roomy,
     container: { width: 10, depth: 5, height: 7 },
     cache: { width: 12, depth: 6, height: 12 },
     bucket: { width: 10, depth: 10, height: 11 },

@@ -6,6 +6,7 @@ import { inkLines, type Kit } from "../../kit.ts";
 import { cel } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
 import { mix, theme } from "../../themes.ts";
+import { roomy } from "../design.ts";
 import { models } from "./models.ts";
 
 const INK = "#27405c";
@@ -96,6 +97,7 @@ export const minimal: Style = {
   models,
   // The cache's bolt and the bucket needn't stand as tall as the plain ones.
   footprints: {
+    ...roomy,
     cache: { width: 12, depth: 6, height: 10 },
     bucket: { width: 10, depth: 10, height: 10 },
     "load-balancer": { width: 14, depth: 11, height: 6 },

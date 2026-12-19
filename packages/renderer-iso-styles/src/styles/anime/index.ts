@@ -4,6 +4,7 @@ import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
 import { mix, theme, type PaletteName } from "../../themes.ts";
+import { roomy } from "../design.ts";
 import { models } from "./models.ts";
 import { casing, code, CREAM, disc, front, INK, shadow, top } from "./parts.ts";
 
@@ -72,6 +73,7 @@ export const anime: Style = {
   theme: fieldKit,
   models,
   footprints: {
+    ...roomy,
     cache: { width: 12, depth: 6, height: 10 },
     bucket: { width: 10, depth: 10, height: 10 },
     "load-balancer": { width: 14, depth: 11, height: 7 },

@@ -1,30 +1,9 @@
 /** The text changes behind renaming a node and editing its properties. */
-import { before, replace, resetStyle, setColour, setFlag, setIcon, setLook, setOpacity } from "./attributes.ts";
-import type { Change } from "./edit.ts";
+import { spaceStart, replace, resetStyle, setColour, setFlag, setIcon, setLook, setOpacity } from "./attributes.ts";
+import type { Change, PropertyEdit } from "./edit-types.ts";
 import { EditError } from "./errors.ts";
 import { type LookKey, writeLabel } from "./look.ts";
 import type { Document, NodeStatement } from "./syntax.ts";
-
-export type PropertyEdit =
-  /** Gives the node a new id, everywhere it is referred to. */
-  | { readonly type: "rename"; readonly id: string; readonly to: string }
-  /** An empty `label` takes it away. */
-  | { readonly type: "label"; readonly id: string; readonly label: string }
-  /** An empty `color` goes back to the renderer's; without a `role`, every role does. */
-  | { readonly type: "color"; readonly id: string; readonly role: string; readonly color: string }
-  /** One part of how a node's label is set; an empty `value` takes it away, and without a `key`, all of them. */
-  | { readonly type: "look"; readonly kind: "node" | "link"; readonly id: string; readonly key?: LookKey; readonly value: string }
-  /** Replaces the icon at `index` (counting the node's icons), or takes it away; without `index`, adds one. */
-  | {
-      readonly type: "icon";
-      readonly id: string;
-      readonly index?: number;
-      readonly icon?: { readonly source: string; readonly on: string };
-    }
-  | { readonly type: "opacity"; readonly id: string; readonly opacity: number }
-  /** Takes away all of a node's colours, and its opacity. */
-  | { readonly type: "reset-style"; readonly id: string }
-  | { readonly type: "flag"; readonly id: string; readonly flag: "collapsed" | "crisp"; readonly set: boolean };
 
 /** What an id can be: a word that a link can be written against with no space. */
 const ID = /^[A-Za-z_](?:\w|-(?![-.]))*$/;
@@ -49,7 +28,7 @@ const label = (source: string, { id, label }: NodeStatement, text: string): Chan
   if (text === (label?.text ?? "")) return [];
   if (!label) return [{ start: id.end, end: id.end, text: ` "${text}"` }];
   if (text) return [replace(label, `"${text}"`)];
-  return [{ start: before(source, label.start), end: label.end, text: "" }];
+  return [{ start: spaceStart(source, label.start), end: label.end, text: "" }];
 };
 
 export const propertyChanges = (source: string, document: Document, node: NodeStatement, edit: PropertyEdit): Change[] => {

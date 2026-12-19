@@ -1,16 +1,15 @@
 /**
- * Every attribute of an object (a Node), defined once: which places accept it,
+ * Every attribute of a Node, defined once: which places accept it,
  * its value rule and error message, where it goes in the Map, and how an Edit
  * writes it or takes it away. Also the one way to add, change and remove an
  * item in a comma-separated list.
  */
-import type { Change, Edit } from "./edit.ts";
+import type { Change, Edit, PropertyEdit } from "./edit-types.ts";
 import { type EntityType, getEntityType, type Registry } from "./entities.ts";
 import { EditError } from "./errors.ts";
 import { COLOUR, LOOK_ATTRIBUTES, lookKey, lookOf, lookProblem, type LookKey, type SharedLookKey } from "./look.ts";
 import type { MapLink, MapNode } from "./map.ts";
 import { type Camera, NODE_SIDES, type NodeSide, TRAFFIC, type Traffic } from "./renderer.ts";
-import type { PropertyEdit } from "./properties.ts";
 import type { Attribute, Icon, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
 export type Fail = (message: string, at: number) => never;
@@ -20,7 +19,7 @@ export type Place = "node" | "link" | "header";
 
 // --- Value rules, used both reading the Source and writing an Edit ---
 
-/** A palette name or a hex value: an object's colours refuse opacity. */
+/** A palette name or a hex value: a Node's colours refuse opacity. */
 export const OBJECT_COLOUR = /^([\w-]+|#([\da-f]{3}){1,2})$/i;
 
 /** Units between two nodes placed beside each other: room for a cable. */
@@ -51,7 +50,7 @@ export const hundredths = (value: number): string => String(Math.round(value * 1
 export const replace = ({ start, end }: Token, text: string): Change => ({ start, end, text });
 
 /** Where the spaces leading up to `at` begin. */
-export const before = (source: string, at: number) => {
+export const spaceStart = (source: string, at: number) => {
   while (source[at - 1] === " " || source[at - 1] === "\t") at--;
   return at;
 };
@@ -66,21 +65,25 @@ export const without = (items: readonly { readonly start: number; readonly end: 
   return [...leading, ...later];
 };
 
+const spansOf = (attributes: readonly Attribute[]) => attributes.map((attribute) => ({ start: attribute.key.start, end: endOf(attribute) }));
+
+/** Takes the `[ ]` out, with the space before them. */
+const bracketsOut = (source: string, brackets: { start: number; end: number }): Change => ({ start: spaceStart(source, brackets.start), end: brackets.end, text: "" });
+
 /** Takes attributes out, each along with its comma, and the `[ ]` if none are left. */
-export const drop = (source: string, { attributes, brackets }: NodeStatement, gone: readonly Attribute[]): Change[] => {
-  if (attributes.every((attribute) => gone.includes(attribute))) return [{ start: before(source, brackets!.start), end: brackets!.end, text: "" }];
-  const spans = attributes.map((attribute) => ({ start: attribute.key.start, end: endOf(attribute) }));
-  return without(spans, (index) => gone.includes(attributes[index]!));
+export const dropAttributes = (source: string, { attributes, brackets }: NodeStatement, gone: readonly Attribute[]): Change[] => {
+  if (attributes.every((attribute) => gone.includes(attribute))) return [bracketsOut(source, brackets!)];
+  return without(spansOf(attributes), (index) => gone.includes(attributes[index]!));
 };
 
 /** Changes the value of one of the node's attributes, or (`null`) takes it out. */
-export const change = (source: string, node: NodeStatement, attribute: Attribute, value: string | null): Change[] => {
-  if (value === null) return drop(source, node, [attribute]);
+export const changeValue = (source: string, node: NodeStatement, attribute: Attribute, value: string | null): Change[] => {
+  if (value === null) return dropAttributes(source, node, [attribute]);
   return value === attribute.value?.text ? [] : [replace(attribute.value!, value)];
 };
 
 /** Adds an attribute after the others, giving the node `[ ]` if it has none. */
-export const add = ({ id, label, attributes }: NodeStatement, text: string): Change[] => {
+export const addAttribute = ({ id, label, attributes }: NodeStatement, text: string): Change[] => {
   const last = attributes.at(-1);
   const at = last ? endOf(last) : (label ?? id).end;
   return [{ start: at, end: at, text: last ? `, ${text}` : ` [${text}]` }];
@@ -131,8 +134,9 @@ export interface NodeAttribute {
   /** Checks one written attribute and records it, as the Source is read in order. */
   readonly check?: (attribute: Attribute, reading: Reading) => void;
   /** Checked once every attribute has been read, in the order of this list. */
-  readonly late?: (attribute: Attribute, reading: Reading) => void;
-  readonly finish?: (reading: Reading) => void;
+  readonly checkAfter?: (attribute: Attribute, reading: Reading) => void;
+  /** Settles what the others read, once all are checked. */
+  readonly resolve?: (reading: Reading) => void;
   /** What this attribute adds to the node in the Map. */
   readonly toMap?: (node: NodeStatement) => Partial<MapNode>;
   readonly example: Example;
@@ -164,7 +168,7 @@ const distance = (attribute: Attribute, fail: Fail) => {
 };
 
 /** A node's spot is decided by `at`, or by a side and `nudge`, either of which may be missing. */
-const only = ({ text, start }: Token, { placement, fail }: Reading) => {
+const checkNotCombined = ({ text, start }: Token, { placement, fail }: Reading) => {
   const others = [
     placement.at && "at",
     text !== "nudge" && placement.beside?.side,
@@ -181,7 +185,7 @@ const offset = (name: "at" | "nudge", shape: string, example: Example) =>
   define(name, {
     placing: true,
     check: (attribute, reading) => {
-      only(attribute.key, reading);
+      checkNotCombined(attribute.key, reading);
       const [x, y] = units(attribute, 2, shape, reading.fail);
       reading.placement[name] = { x: x!, y: y! };
     },
@@ -194,7 +198,7 @@ const side = (name: Side, example: Example) =>
   define(name, {
     placing: true,
     check: ({ key, value }, reading) => {
-      only(key, reading);
+      checkNotCombined(key, reading);
       if (!value || !/^[A-Za-z_][\w-]*$/.test(value.text)) reading.fail(`Expected "${key.text}: <id>"`, value?.start ?? key.end);
       reading.placement.beside = { side: name, target: value!, gap: DEFAULT_GAP };
     },
@@ -234,19 +238,25 @@ const LOOK_EXAMPLES: Readonly<Record<LookKey, { text: string; expect: NonNullabl
 
 const LOOK_KEYS = Object.keys(LOOK_ATTRIBUTES) as LookKey[];
 
-/** Where a label attribute may be written: all but where a label leads can be set for every label in the Header. */
-const lookPlaces = (key: LookKey): readonly Place[] => (key === "href" ? ["node", "link"] : ["node", "link", "header"]);
+/** Each part of a label's look, as every place that takes one defines it: where it may be written, its name and its example. */
+const LOOKS = LOOK_KEYS.map((key) => ({
+  key,
+  name: LOOK_ATTRIBUTES[key],
+  // All but where a label leads can be set for every label in the Header.
+  places: (key === "href" ? ["node", "link"] : ["node", "link", "header"]) as readonly Place[],
+  ...LOOK_EXAMPLES[key],
+}));
 
-const looks = LOOK_KEYS.map((key) =>
-  define(LOOK_ATTRIBUTES[key], {
-    places: lookPlaces(key),
+const looks = LOOKS.map(({ key, name, places, text, expect }) =>
+  define(name, {
+    places,
     check: (attribute, { fail }) => void lookValue(attribute, fail),
     toMap: (node) => {
-      const written = node.attributes.find((a) => a.key.text === LOOK_ATTRIBUTES[key]);
+      const written = node.attributes.find((a) => a.key.text === name);
       const look = written?.value && lookOf({ [written.key.text]: written.value.text });
       return look ? { look } : {};
     },
-    example: { text: LOOK_EXAMPLES[key].text, expect: { look: LOOK_EXAMPLES[key].expect }, remove: { type: "look", kind: "node", key, value: "" } },
+    example: { text, expect: { look: expect }, remove: { type: "look", kind: "node", key, value: "" } },
   }),
 );
 
@@ -260,7 +270,7 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
   define("gap", {
     placing: true,
     check: (attribute, reading) => void (reading.gap = { key: attribute.key, units: distance(attribute, reading.fail) }),
-    finish: ({ gap, placement, fail }) => {
+    resolve: ({ gap, placement, fail }) => {
       if (!gap) return;
       if (!placement.beside) fail('"gap" needs "right-of", "left-of", "above" or "below"', gap.key.start);
       placement.beside = { ...placement.beside!, gap: gap.units };
@@ -314,7 +324,7 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
   CRISP,
   define("color", {
     claims: isColourKey,
-    late: (attribute, { type, entityType, colors, fail }) => {
+    checkAfter: (attribute, { type, entityType, colors, fail }) => {
       const { key } = attribute;
       const role = key.text === "color" ? entityType.colourRoles[0] : key.text.slice("color.".length);
       if (role === undefined || !entityType.colourRoles.includes(role)) {
@@ -328,7 +338,7 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
   }),
   define("icon", {
     repeats: true,
-    late: ({ key, value }, { type, registry, icons, fail }) => {
+    checkAfter: ({ key, value }, { type, registry, icons, fail }) => {
       const slots = registry.type(type)!.iconSlots?.map((slot) => slot.name) ?? [];
       const match = /^(.*\S)\s+on\s+([\w-]+)$/.exec(value?.text ?? "");
       if (!match) fail('Expected "icon: <name, path or URL> on <slot or face>"', value?.start ?? key.end);
@@ -346,6 +356,13 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
   }),
   ...looks,
 ];
+
+/** The definition that claims an attribute's key, or a failure for an unknown one. */
+const claimedBy = <T extends { readonly claims: (key: string) => boolean }>(definitions: readonly T[], { key }: Attribute, kind: string, fail: Fail): T => {
+  const definition = definitions.find((one) => one.claims(key.text));
+  if (!definition) fail(`Unknown ${kind} attribute "${key.text}"`, key.start);
+  return definition!;
+};
 
 /** Faces that take an icon whether or not the entity type has slots. */
 const FACES = ["top", "front", "left", "right"];
@@ -369,17 +386,16 @@ export const readNodeAttributes = (attributes: readonly Attribute[], type: strin
   const seen = new Set<string>();
   for (const attribute of attributes) {
     const { key } = attribute;
-    const definition = NODE_ATTRIBUTES.find((one) => one.claims(key.text));
-    if (!definition) fail(`Unknown node attribute "${key.text}"`, key.start);
-    if (!definition!.repeats) {
+    const definition = claimedBy(NODE_ATTRIBUTES, attribute, "node", fail);
+    if (!definition.repeats) {
       if (seen.has(key.text)) fail(`Duplicate attribute "${key.text}"`, key.start);
       seen.add(key.text);
     }
-    definition!.check?.(attribute, reading);
+    definition.check?.(attribute, reading);
   }
-  for (const definition of NODE_ATTRIBUTES) definition.finish?.(reading);
-  for (const definition of NODE_ATTRIBUTES.filter((one) => one.late)) {
-    for (const attribute of attributes.filter(({ key }) => definition.claims(key.text))) definition.late!(attribute, reading);
+  for (const definition of NODE_ATTRIBUTES) definition.resolve?.(reading);
+  for (const definition of NODE_ATTRIBUTES.filter((one) => one.checkAfter)) {
+    for (const attribute of attributes.filter(({ key }) => definition.claims(key.text))) definition.checkAfter!(attribute, reading);
   }
   return {
     placement: reading.placement,
@@ -401,14 +417,14 @@ export const nodeFields = (node: NodeStatement): Partial<MapNode> => {
 
 // --- Writing and removing, for the properties an Edit changes ---
 
-const written = (node: NodeStatement, definition: NodeAttribute) => node.attributes.filter(({ key }) => definition.claims(key.text));
+const attributesOf = (node: NodeStatement, definition: NodeAttribute) => node.attributes.filter(({ key }) => definition.claims(key.text));
 
 export const setOpacity = (source: string, node: NodeStatement, value: number): Change[] => {
   if (!(value >= 0 && value <= 1)) throw new EditError("Opacity is a number from 0 to 1");
   const text = value === 1 ? null : hundredths(value);
-  const [attribute] = written(node, named("opacity"));
-  if (attribute) return change(source, node, attribute, text);
-  return text === null ? [] : add(node, `opacity: ${text}`);
+  const [attribute] = attributesOf(node, named("opacity"));
+  if (attribute) return changeValue(source, node, attribute, text);
+  return text === null ? [] : addAttribute(node, `opacity: ${text}`);
 };
 
 export const setColour = (source: string, node: NodeStatement, role: string, value: string): Change[] => {
@@ -418,8 +434,8 @@ export const setColour = (source: string, node: NodeStatement, role: string, val
   const token = node.colors?.[role];
   const attribute = token && node.attributes.find((a) => a.value?.start === token.start);
   if (value && !OBJECT_COLOUR.test(value)) throw new EditError(`Invalid color "${value}"`);
-  if (attribute) return change(source, node, attribute, value || null);
-  return value ? add(node, `color.${role}: ${value}`) : [];
+  if (attribute) return changeValue(source, node, attribute, value || null);
+  return value ? addAttribute(node, `color.${role}: ${value}`) : [];
 };
 
 export const setIcon = (source: string, node: NodeStatement, index: number | undefined, icon: Icon | undefined): Change[] => {
@@ -428,48 +444,48 @@ export const setIcon = (source: string, node: NodeStatement, index: number | und
     throw new EditError(`Can't write "${icon.source}" as an icon`);
   }
   const value = icon ? `${icon.source.trim()} on ${icon.on}` : null;
-  if (index === undefined) return value ? add(node, `icon: ${value}`) : [];
-  const icons = written(node, named("icon"));
+  if (index === undefined) return value ? addAttribute(node, `icon: ${value}`) : [];
+  const icons = attributesOf(node, named("icon"));
   const attribute = icons[index];
   if (!attribute) return [];
-  if (value !== null || icons.length > 1) return change(source, node, attribute, value);
+  if (value !== null || icons.length > 1) return changeValue(source, node, attribute, value);
   // `crisp` says nothing without an icon.
-  return drop(source, node, [attribute, ...written(node, CRISP)]);
+  return dropAttributes(source, node, [attribute, ...attributesOf(node, CRISP)]);
 };
 
 export const setFlag = (source: string, node: NodeStatement, name: "collapsed" | "crisp", set: boolean): Change[] => {
-  const [attribute] = written(node, named(name));
-  if (set) return attribute ? [] : add(node, name);
-  return attribute ? change(source, node, attribute, null) : [];
+  const [attribute] = attributesOf(node, named(name));
+  if (set) return attribute ? [] : addAttribute(node, name);
+  return attribute ? changeValue(source, node, attribute, null) : [];
 };
 
 /** Whether the node says it is collapsed. */
-export const isCollapsed = (node: NodeStatement): boolean => written(node, named("collapsed")).length > 0;
+export const isCollapsed = (node: NodeStatement): boolean => attributesOf(node, named("collapsed")).length > 0;
 
 export const setLook = (source: string, node: NodeStatement, key: LookKey | undefined, value: string): Change[] => {
   if (key === undefined) {
     const all = node.attributes.filter((a) => lookKey(a.key.text));
-    return all.length ? drop(source, node, all) : [];
+    return all.length ? dropAttributes(source, node, all) : [];
   }
   const problem = value && lookProblem(key, value);
   if (problem) throw new EditError(problem);
   const attribute = node.attributes.find((a) => a.key.text === LOOK_ATTRIBUTES[key]);
-  if (attribute) return change(source, node, attribute, value || null);
-  return value ? add(node, `${LOOK_ATTRIBUTES[key]}: ${value}`) : [];
+  if (attribute) return changeValue(source, node, attribute, value || null);
+  return value ? addAttribute(node, `${LOOK_ATTRIBUTES[key]}: ${value}`) : [];
 };
 
 /** Takes away how a node's label looks, but not where it leads. */
 export const unstyled = (source: string, node: NodeStatement): Change[] => {
   const all = node.attributes.filter((a) => lookKey(a.key.text) && a.key.text !== LOOK_ATTRIBUTES.href);
-  return all.length ? drop(source, node, all) : [];
+  return all.length ? dropAttributes(source, node, all) : [];
 };
 
 /** Takes away all of a node's colours, and its opacity. */
 export const resetStyle = (source: string, node: NodeStatement): Change[] => {
-  const all = [...written(node, named("color")), ...written(node, named("opacity"))];
+  const all = [...attributesOf(node, named("color")), ...attributesOf(node, named("opacity"))];
   // Kept in the order the node has them.
   const gone = node.attributes.filter((attribute) => all.includes(attribute));
-  return gone.length ? drop(source, node, gone) : [];
+  return gone.length ? dropAttributes(source, node, gone) : [];
 };
 
 /** Gives a node each of `colors` that its type has a role for. */
@@ -486,12 +502,12 @@ export const paintChanges = (node: NodeStatement, colors: Readonly<Record<string
   }
   if (next !== undefined) {
     // Written even when solid, where there is one already: taking it out could collide with what is added.
-    const token = written(node, named("opacity"))[0]?.value;
+    const token = attributesOf(node, named("opacity"))[0]?.value;
     const value = hundredths(next);
     if (token && token.text !== value) changes.push(replace(token, value));
     else if (!token && next < 1) added.push(`opacity: ${value}`);
   }
-  return added.length ? [...changes, ...add(node, added.join(", "))] : changes;
+  return added.length ? [...changes, ...addAttribute(node, added.join(", "))] : changes;
 };
 
 // --- Links ---
@@ -551,13 +567,15 @@ export interface LinkAttribute {
   };
 }
 
+const defineLink = (
+  name: string,
+  rest: Omit<LinkAttribute, "name" | "places" | "claims"> & { places?: readonly Place[] },
+): LinkAttribute => ({ name, places: ["link"], claims: (key) => key === name, ...rest });
+
 /** `reshape` rewrites a side from where the line runs: it never leaves the side unwritten. */
 const SIDES_STAY = "a side is rewritten by reshape, never removed";
 
-const linkSide = (name: "from" | "to", example: LinkAttribute["example"]): LinkAttribute => ({
-  name,
-  places: ["link"],
-  claims: (key) => key === name,
+const linkSide = (name: "from" | "to", example: LinkAttribute["example"]): LinkAttribute => defineLink(name, {
   check: ({ key, value }, { fail, loose, sides, offsets }) => {
     const [, written, at] = SIDE_VALUE.exec(value?.text ?? "") ?? [];
     const side = NODE_SIDES.find((one) => one === written);
@@ -574,11 +592,8 @@ const linkSide = (name: "from" | "to", example: LinkAttribute["example"]): LinkA
   example,
 });
 
-const linkColour = (name: "traffic-color" | "traffic-opacity", field: "trafficColor" | "trafficOpacity", example: LinkAttribute["example"]): LinkAttribute => ({
-  name,
-  places: ["link"],
-  claims: (key) => key === name,
-  // Only a line may have opacity in its colour: an object has its own attribute for it.
+const linkColour = (name: "traffic-color" | "traffic-opacity", field: "trafficColor" | "trafficOpacity", example: LinkAttribute["example"]): LinkAttribute => defineLink(name, {
+  // Only a line may have opacity in its colour: a Node has its own attribute for it.
   check: (attribute, reading) => {
     reading[field] = name === "traffic-color" ? colourValue(attribute, reading.fail, COLOUR) : opacityValue(attribute, reading.fail);
   },
@@ -586,34 +601,22 @@ const linkColour = (name: "traffic-color" | "traffic-opacity", field: "trafficCo
   example,
 });
 
-const linkLooks: LinkAttribute[] = LOOK_KEYS.map((key) => ({
-  name: LOOK_ATTRIBUTES[key],
-  places: lookPlaces(key),
-  claims: (written) => written === LOOK_ATTRIBUTES[key],
+const linkLooks: LinkAttribute[] = LOOKS.map(({ key, name, places, text, expect }) => defineLink(name, {
+  places,
   check: (attribute, { fail, look }) => void (look[attribute.key.text] = lookValue(attribute, fail)),
   // All the look attributes a link has, in the order it has them.
   write: (values) => (key === LOOK_KEYS[0] ? Object.entries(values.look ?? {}).map(([name, value]) => `${name}: ${value}`) : []),
-  example: {
-    text: LOOK_EXAMPLES[key].text,
-    expect: { look: LOOK_EXAMPLES[key].expect },
-    remove: { type: "look", kind: "link", key, value: "" },
-  },
+  example: { text, expect: { look: expect }, remove: { type: "look", kind: "link", key, value: "" } },
 }));
 
 export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
-  {
-    name: "color",
-    places: ["link"],
-    claims: (key) => key === "color",
+  defineLink("color", {
     check: (attribute, reading) => void (reading.color = colourValue(attribute, reading.fail, COLOUR)),
     write: ({ color }) => (color ? [`color: ${color}`] : []),
     example: { text: "color: red", expect: { color: "red" }, remove: { type: "restyle", color: "" } },
-  },
+  }),
   ...linkLooks,
-  {
-    name: "traffic",
-    places: ["link"],
-    claims: (key) => key === "traffic",
+  defineLink("traffic", {
     check: ({ key, value }, reading) => {
       const traffic = TRAFFIC.find((one) => one === value?.text);
       if (!traffic) reading.fail(`Expected "traffic: ${TRAFFIC.join(", ")}"`, value?.start ?? key.end);
@@ -621,7 +624,7 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
     },
     write: ({ traffic }) => (traffic ? [`traffic: ${traffic}`] : []),
     example: { text: "traffic: comet", expect: { traffic: "comet" }, remove: { type: "restyle", traffic: "" } },
-  },
+  }),
   linkColour("traffic-color", "trafficColor", {
     text: "traffic-color: red",
     expect: { trafficStyle: { color: "red" } },
@@ -634,26 +637,21 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
   }),
   linkSide("from", { text: "from: top 2", expect: { fromSide: "top", fromAt: 2 }, noRemoval: SIDES_STAY }),
   linkSide("to", { text: "to: left", expect: { toSide: "left" }, noRemoval: SIDES_STAY }),
-  {
-    name: "via",
-    places: ["link"],
-    claims: (key) => key === "via",
+  defineLink("via", {
     check: ({ key, value }, reading) => {
       if (!POINTS.test(value?.text ?? "")) reading.fail('Expected "via: x,y x,y" in whole units', value?.start ?? key.end);
       reading.via = [...value!.text.matchAll(/(-?\d+)\s*,\s*(-?\d+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
     },
     write: ({ via }) => (via?.length ? [`via: ${via.map(({ x, y }) => `${x},${y}`).join(" ")}`] : []),
     example: { text: "via: 4,4 6,4", expect: { via: [{ x: 4, y: 4 }, { x: 6, y: 4 }] }, remove: { type: "reshape", via: [] } },
-  },
+  }),
 ];
 
 /** What a link's attributes say; `loose` if it ends at a point. Fails at the first mistake. */
 export const readLinkAttributes = (attributes: readonly Attribute[], loose: boolean, fail: Fail) => {
   const reading: LinkReading = { fail, loose, look: {}, sides: {}, offsets: {} };
   for (const attribute of attributes) {
-    const definition = LINK_ATTRIBUTES.find((one) => one.claims(attribute.key.text));
-    if (!definition) fail(`Unknown link attribute "${attribute.key.text}"`, attribute.key.start);
-    definition!.check(attribute, reading);
+    claimedBy(LINK_ATTRIBUTES, attribute, "link", fail).check(attribute, reading);
   }
   const { color, look, traffic, trafficColor, trafficOpacity, sides, offsets, via } = reading;
   return {
@@ -732,9 +730,9 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
     check: cameraValue,
     example: { text: `${CAMERA}: 1,2,3,45`, expect: { camera: { panX: 1, panY: 2, zoom: 3, yaw: 45 } }, noRemoval: "save-view only writes a camera, never takes it away" },
   },
-  ...LOOK_KEYS.filter((key) => lookPlaces(key).includes("header")).map(
-    (key): HeaderSetting => ({
-      name: LOOK_ATTRIBUTES[key],
+  ...LOOKS.filter(({ places }) => places.includes("header")).map(
+    ({ key, name, text, expect }): HeaderSetting => ({
+      name,
       places: ["header"],
       shape: "name",
       runs: true,
@@ -744,7 +742,7 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
         if (problem) fail(problem, start);
         return undefined;
       },
-      example: { text: LOOK_EXAMPLES[key].text, expect: { look: LOOK_EXAMPLES[key].expect }, remove: { type: "label-defaults", key: key as SharedLookKey, value: "" } },
+      example: { text, expect: { look: expect }, remove: { type: "label-defaults", key: key as SharedLookKey, value: "" } },
     }),
   ),
 ];
@@ -803,10 +801,9 @@ export const linkAttributeChanges = (
   const text = added.join(", ");
   if (!kept.length) {
     if (!gone.length) return [];
-    if (!added.length) return [{ start: before(source, brackets.start), end: brackets.end, text: "" }];
+    if (!added.length) return [bracketsOut(source, brackets)];
     return [{ start: attributes[0]!.key.start, end: endOf(attributes.at(-1)!), text }];
   }
-  const spans = attributes.map((attribute) => ({ start: attribute.key.start, end: endOf(attribute) }));
   const insert = added.length ? [{ start: endOf(kept.at(-1)!), end: endOf(kept.at(-1)!), text: `, ${text}` }] : [];
-  return [...changes, ...insert, ...without(spans, (index) => gone.includes(attributes[index]!))];
+  return [...changes, ...insert, ...without(spansOf(attributes), (index) => gone.includes(attributes[index]!))];
 };

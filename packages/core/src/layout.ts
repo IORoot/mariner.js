@@ -136,14 +136,21 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
 
   const { boxes, shifts, anchors } = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
 
-  const placed: MapNode[] = nodes.map((node) => ({
-    id: node.id.text,
-    type: node.type.text,
-    ...(node.label && { label: readLabel(node.label.text) }),
-    ...(node.parent !== undefined && { parent: node.parent }),
-    ...nodeFields(node),
-    ...boxes.get(node.id.text)!,
-  }));
+  // Keys go in this order, so the Map's raw JSON reads the same as it always has.
+  const only = (fields: Partial<MapNode>, keys: (keyof MapNode)[]) => Object.fromEntries(keys.filter((key) => key in fields).map((key) => [key, fields[key]]));
+  const placed: MapNode[] = nodes.map((node) => {
+    const fields = nodeFields(node);
+    return {
+      id: node.id.text,
+      type: node.type.text,
+      ...(node.label && { label: readLabel(node.label.text) }),
+      ...only(fields, ["look"]),
+      ...(node.parent !== undefined && { parent: node.parent }),
+      ...only(fields, ["colors", "opacity"]),
+      ...boxes.get(node.id.text)!,
+      ...only(fields, ["icons", "collapsed", "alsoIn"]),
+    };
+  });
   return { nodes: placed, shifts, anchors };
 };
 

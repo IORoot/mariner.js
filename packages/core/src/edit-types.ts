@@ -1,0 +1,62 @@
+/** The shapes of an Edit and of a Change to the Source: types only, so that definitions and the engine can both name them. */
+import type { LookKey, SharedLookKey } from "./look.ts";
+import type { Camera, ElementRef, LinkShape, NewLink, NodeMove, NodeResize, NodeScale, NodeTurn, Traffic } from "./renderer.ts";
+import type { LinkOperator, Offset } from "./syntax.ts";
+
+/** Replaces `start` to `end` of the Source with `text`. */
+export interface Change {
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+}
+
+export type PropertyEdit =
+  /** Gives the node a new id, everywhere it is referred to. */
+  | { readonly type: "rename"; readonly id: string; readonly to: string }
+  /** An empty `label` takes it away. */
+  | { readonly type: "label"; readonly id: string; readonly label: string }
+  /** An empty `color` goes back to the renderer's; without a `role`, every role does. */
+  | { readonly type: "color"; readonly id: string; readonly role: string; readonly color: string }
+  /** One part of how a node's label is set; an empty `value` takes it away, and without a `key`, all of them. */
+  | { readonly type: "look"; readonly kind: "node" | "link"; readonly id: string; readonly key?: LookKey; readonly value: string }
+  /** Replaces the icon at `index` (counting the node's icons), or takes it away; without `index`, adds one. */
+  | {
+      readonly type: "icon";
+      readonly id: string;
+      readonly index?: number;
+      readonly icon?: { readonly source: string; readonly on: string };
+    }
+  | { readonly type: "opacity"; readonly id: string; readonly opacity: number }
+  /** Takes away all of a node's colours, and its opacity. */
+  | { readonly type: "reset-style"; readonly id: string }
+  | { readonly type: "flag"; readonly id: string; readonly flag: "collapsed" | "crisp"; readonly set: boolean };
+
+export type Edit =
+  | ({ readonly type: "move" } & NodeMove)
+  | ({ readonly type: "resize" } & NodeResize)
+  | ({ readonly type: "scale" } & NodeScale)
+  | ({ readonly type: "rotate" } & NodeTurn)
+  /** A new node of an entity type, inside `parent`. `at` is in the Map's coordinates, like a node's position. */
+  | { readonly type: "add"; readonly entity: string; readonly parent?: string; readonly at?: Offset }
+  | ({ readonly type: "link"; readonly operator: LinkOperator } & NewLink)
+  | ({ readonly type: "reshape" } & LinkShape)
+  /** A line's type, label and colour; an empty label or colour takes it away. */
+  | { readonly type: "restyle"; readonly id: string; readonly operator?: LinkOperator; readonly label?: string; readonly color?: string; readonly traffic?: Traffic | ""; readonly trafficColor?: string; readonly trafficOpacity?: number | "" }
+  /** The colours of several nodes at once: each takes those its type has a role for. Without `colors`, all of theirs go. */
+  | { readonly type: "paint"; readonly ids: readonly string[]; readonly colors?: Readonly<Record<string, string>>; readonly opacity?: number }
+  /** A node goes with its contents and every link to any of them. */
+  | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
+  /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */
+  | { readonly type: "label-defaults"; readonly key?: SharedLookKey; readonly value: string }
+  /** Takes each label's own look away, so that all look alike. Links stay. */
+  | { readonly type: "clear-label-styles" }
+  /** Writes the view state: the camera into the header, `[collapsed]` onto just these nodes. */
+  | { readonly type: "save-view"; readonly camera: Camera; readonly collapsed: readonly string[] }
+  | PropertyEdit;
+
+/** Replaces `start` to `end` of the Source with `text`. */
+export interface Change {
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+}

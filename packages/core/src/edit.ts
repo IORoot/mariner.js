@@ -9,44 +9,17 @@ import type { MarinerMap } from "./map.ts";
 import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
-import { type PropertyEdit, propertyChanges } from "./properties.ts";
-import { before, CAMERA, cameraText, hundredths, isCollapsed, isPlacing, LABEL_SETTINGS, linkAttributeChanges, type LinkValues, paintChanges, replace, setFlag, settingText, unstyled, without, writeLinkAttributes } from "./attributes.ts";
+import type { Change, Edit } from "./edit-types.ts";
+import { propertyChanges } from "./properties.ts";
+
+export type { Change, Edit };
+import { spaceStart, CAMERA, cameraText, hundredths, isCollapsed, isPlacing, LABEL_SETTINGS, linkAttributeChanges, type LinkValues, paintChanges, replace, setFlag, settingText, unstyled, without, writeLinkAttributes } from "./attributes.ts";
 import { type Camera, type ElementRef, type LinkShape, type NewLink, NODE_SIDES, type NodeMove, type NodeResize, type NodeScale, type NodeSide, type NodeTurn } from "./renderer.ts";
 import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
 import { getEntityType } from "./entities.ts";
 import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Offset } from "./syntax.ts";
 import { clearShift, type Item, itemsOf, resized, settle, shifted, subtree, turnedBy } from "./world.ts";
-
-export type Edit =
-  | ({ readonly type: "move" } & NodeMove)
-  | ({ readonly type: "resize" } & NodeResize)
-  | ({ readonly type: "scale" } & NodeScale)
-  | ({ readonly type: "rotate" } & NodeTurn)
-  /** A new node of an entity type, inside `parent`. `at` is in the Map's coordinates, like a node's position. */
-  | { readonly type: "add"; readonly entity: string; readonly parent?: string; readonly at?: Offset }
-  | ({ readonly type: "link"; readonly operator: LinkOperator } & NewLink)
-  | ({ readonly type: "reshape" } & LinkShape)
-  /** A line's type, label and colour; an empty label or colour takes it away. */
-  | { readonly type: "restyle"; readonly id: string; readonly operator?: LinkOperator; readonly label?: string; readonly color?: string; readonly traffic?: Traffic | ""; readonly trafficColor?: string; readonly trafficOpacity?: number | "" }
-  /** The colours of several nodes at once: each takes those its type has a role for. Without `colors`, all of theirs go. */
-  | { readonly type: "paint"; readonly ids: readonly string[]; readonly colors?: Readonly<Record<string, string>>; readonly opacity?: number }
-  /** A node goes with its contents and every link to any of them. */
-  | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
-  /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */
-  | { readonly type: "label-defaults"; readonly key?: SharedLookKey; readonly value: string }
-  /** Takes each label's own look away, so that all look alike. Links stay. */
-  | { readonly type: "clear-label-styles" }
-  /** Writes the view state: the camera into the header, `[collapsed]` onto just these nodes. */
-  | { readonly type: "save-view"; readonly camera: Camera; readonly collapsed: readonly string[] }
-  | PropertyEdit;
-
-/** Replaces `start` to `end` of the Source with `text`. */
-export interface Change {
-  readonly start: number;
-  readonly end: number;
-  readonly text: string;
-}
 
 /** Changes mustn't overlap. Insertions at one spot go in the order given. */
 const apply = (source: string, changes: readonly Change[]) => {
@@ -161,7 +134,7 @@ const linkChanges = (source: string, statement: LinkStatement, was: Written, nex
     else if (next.label) changes.push({ start: target.end, end: target.end, text: ` : ${next.label}` });
     else if (label) {
       const colon = source.lastIndexOf(":", label.start);
-      changes.push({ start: before(source, colon), end: label.end, text: "" });
+      changes.push({ start: spaceStart(source, colon), end: label.end, text: "" });
     }
   }
   return [...changes, ...linkAttributeChanges(source, statement, was, typeof was.to !== "string", next, typeof next.to !== "string")];

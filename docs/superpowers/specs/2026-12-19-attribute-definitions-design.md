@@ -89,7 +89,12 @@ A good test goes through the public interface, text in and Map or text out, and 
 
 **Seam: the two existing public entry points**, parsing a Source into a Map and applying an Edit to a Source. No new seam.
 
-- **One round-trip test over every definition.** Each definition has an example value. For each place that accepts it: the Source parses, the value appears in the Map, an unrelated Edit leaves it in the text, and removing it restores the original Source. A definition without an example fails the test. This may read the module's list of definitions to know what to cover; it asserts only on text and Maps.
+- **One round-trip test over every definition.** Each definition has an example value. For each place that accepts it: the Source parses, the value appears in the Map, an unrelated Edit leaves it in the text, and removing it restores the original Source, except for the exemptions below. A definition without an example fails the test; one with neither a `remove` Edit nor a `noRemoval` reason fails it too. This may read the module's list of definitions to know what to cover; it asserts only on text and Maps.
+- **Removal exemptions.** No Edit takes these away, so each states a `noRemoval` reason and the test checks only that it parses and survives an unrelated Edit:
+  - Node geometry, rewritten by move, resize and rotate and never removed: `at`, `nudge`, `right-of`, `left-of`, `above`, `below`, `gap`, `z`, `rotate`, `size`, `also-in`.
+  - Link `from` and `to`: `reshape` rewrites a side from where the line runs and never leaves it unwritten.
+  - Header `renderer` (no Edit exists for it) and `camera` (save-view only writes one).
+  - `crisp` is removable, but removing it restores a remainder (`icon: cloud on top`), not the original Source, so its example states what is `left`.
 - **Surgical Link Edits:** extend the existing Link text-edit tests with unusual order and spacing that must survive.
 - **Unchanged behaviour:** the existing Map snapshot tests and text-edit tests pass untouched after step 1.
 - **Pruning:** delete the attribute-by-attribute cases in the text-edit tests that the round-trip test covers. Keep those testing geometry, such as moving, resizing and routing.
@@ -105,6 +110,8 @@ Prior art: the Map snapshot tests in `core`'s parse tests, and the text-in, Edit
 - The other candidates in the architecture review: editing the on-screen Source, the drawing contract, the node walk, Look resolution, redraw bookkeeping and the Platform check.
 
 ## Further Notes
+
+- Known limits of this step. Each definition's `places` is documentation: nothing reads it to accept or refuse an Attribute. The Look is defined once as a list of keys with their places and examples, but is still a separate definition for Nodes, Links and the Header, sharing that list. A Link's attribute is still restated in `LinkValues` and in the Edit that writes it.
 
 - The rule that edits keep the writer's formatting is already in the main design spec (§4.5 and §10); step 2 brings Links up to it.
 - Value rules that accept commas (`via`, `text-padding`, `text-offset`, `camera`) rely on a comma only starting a new item when a name follows it. That rule must survive the restructure.

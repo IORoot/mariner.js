@@ -79,9 +79,8 @@ const restingPlaces = ({ map, nudges, shifts, anchors }: Previous): Map<string, 
 const textsOf = (tokens: Readonly<Record<string, Token>>) =>
   Object.fromEntries(Object.entries(tokens).map(([key, token]) => [key, token.text]));
 
-const settingsOf = ({ renderer, theme, camera }: NonNullable<Document["header"]>): MapHeader => ({
+const settingsOf = ({ renderer, camera }: NonNullable<Document["header"]>): MapHeader => ({
   ...(renderer && { renderer: renderer.text }),
-  ...(theme && { theme: theme.text }),
   ...(camera && { camera: camera.value }),
 });
 

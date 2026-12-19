@@ -1,4 +1,4 @@
-/** What a style is: its themes, its own models and how it paints them. */
+/** What a style is: its colours, its own models and how it paints them. */
 import type { InfraMap, MapLink, MapNode, StyleSize, Theme } from "@infrastructuremap/core";
 import type { LabelStyle } from "@infrastructuremap/renderer-three-base";
 import type { TrafficLook } from "@infrastructuremap/renderer-three-base";
@@ -14,8 +14,8 @@ export type Model = (kit: Kit, colours: Colours, theme: Theme, size: Required<St
 export interface Style {
   /** The renderer's name in the text's header. */
   readonly name: string;
-  /** The first is the default. */
-  readonly themes: readonly [Theme, ...Theme[]];
+  /** The colours it draws in. */
+  readonly theme: Theme;
   /** By type name. A type without one is drawn as a plain box. */
   readonly models: Readonly<Record<string, Model>>;
   /** Where a type's footprint isn't the usual one: within 50% of it. */

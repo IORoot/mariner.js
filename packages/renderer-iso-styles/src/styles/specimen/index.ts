@@ -70,7 +70,7 @@ const tubing = (link: Parameters<typeof cable>[0]) => {
 export const specimen: Style = {
   traffic: (shown) => ({ kind: "pulses", colour: shown.palette["dark-blue"]!, width: 1.1, lift: 0.3 }),
   name: "specimen",
-  themes: [cabinet],
+  theme: cabinet,
   models,
   // Room in the low ones for a case above the plinth.
   footprints: {

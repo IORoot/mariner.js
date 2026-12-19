@@ -83,7 +83,7 @@ const finish = (): Finish => {
 export const scifi: Style = {
   traffic: (shown) => ({ kind: "comet", colour: shown.palette.green!, second: "#ffffff", width: 2.4, lift: 0.35 }),
   name: "scifi",
-  themes: [hangar],
+  theme: hangar,
   models,
   footprints: {
     cache: { width: 12, depth: 6, height: 10 },

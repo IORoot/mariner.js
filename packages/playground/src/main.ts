@@ -1,12 +1,14 @@
 import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { DEFAULT_CAMERA, type Edit, editSource, type InfraMap, parse, ParseError, previousFor, render, sourceSpans, type View } from "inframap";
+import { type Camera, DEFAULT_CAMERA, type Edit, editSource, type InfraMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, type View } from "inframap";
+import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createLibrary } from "./library.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.inframap?raw";
+import { createColourThemes } from "./colour-themes.ts";
 import { createAutoRelayout } from "./relayout.ts";
 import { shareHash, sharedText } from "./share.ts";
 import { createSplitter } from "./splitter.ts";
@@ -81,14 +83,15 @@ const refresh = async (source: string, { fresh = false } = {}) => {
     if (stale()) return;
     if (view) view.setMap(map, toolbar.settings());
     else {
-      view = await render(source, element("view"), { ...toolbar.settings(), meter: true, editable: true });
+      view = await render(source, element("view"), { ...toolbar.settings(), editable: true });
       view?.on("edit", apply);
+      view?.on("camera", showCamera);
       // A double click closes a platform, which leaves nothing selected.
       view?.on("click", showSelected);
       view?.on("doubleClick", showSelected);
     }
     shown = map;
-    toolbar.textRenderer(map.header?.renderer);
+    if (view) showCamera(view.getViewState().camera);
     shownText = source;
     layouts.delete(source);
     layouts.set(source, map);
@@ -299,8 +302,8 @@ const library = createLibrary({
   diagram: element("view"),
   view: () => view,
   look: () => {
-    const { renderer = shown?.header?.renderer, theme = shown?.header?.theme } = toolbar.settings();
-    return { ...(renderer !== undefined && { renderer }), ...(typeof theme === "string" && { theme }) };
+    const { renderer = shown?.header?.renderer } = toolbar.settings();
+    return renderer === undefined ? {} : { renderer };
   },
   add(edit) {
     if (editor.state.doc.toString() === shownText) apply(edit);
@@ -309,7 +312,42 @@ const library = createLibrary({
 });
 const onLibrary = () => !element("library").hidden;
 element("tab-library").addEventListener("click", () => library.refresh());
-element("reset").addEventListener("click", () => view?.setCamera(DEFAULT_CAMERA));
+/** Moves the camera, which the view doesn't announce, so the buttons are told. */
+const look = (camera: Camera) => {
+  view?.setCamera(camera);
+  showCamera(camera);
+};
+element("reset").addEventListener("click", () => look(DEFAULT_CAMERA));
+for (const from of ["iso", "top"] as const) {
+  element(`view-${from}`).addEventListener("click", () => {
+    if (view) look(viewedAs(from, view.getViewState().camera));
+  });
+}
+createColourThemes(element("colour-themes"), element("add-theme"), ({ colors }, scope) => {
+  if (!view || !shown) return;
+  const { selection } = view.getViewState();
+  // All objects, not the platforms under them; one picked out may be either.
+  const ids =
+    scope === "all"
+      ? shown.nodes.filter((node) => !getEntityType(node.type)?.platform).map((node) => node.id)
+      : selection?.kind === "node"
+        ? [selection.id]
+        : [];
+  if (!ids.length) report(new Error("Select an object on the diagram first"));
+  else if (editor.state.doc.toString() !== shownText) report(new Error("The diagram is behind the text: fix or finish the text first"));
+  else apply({ type: "paint", ids, colors });
+});
+element("reset-colours").addEventListener("click", () => {
+  if (!shown) return;
+  if (editor.state.doc.toString() !== shownText) report(new Error("The diagram is behind the text: fix or finish the text first"));
+  else apply({ type: "paint", ids: shown.nodes.map((node) => node.id) });
+});
+element("save-view").addEventListener("click", () => {
+  if (!view) return;
+  const { camera, collapsed } = view.getViewState();
+  if (editor.state.doc.toString() === shownText) apply({ type: "save-view", camera, collapsed });
+  else report(new Error("The diagram is behind the text: fix or finish the text first"));
+});
 const interval = element("interval") as HTMLSelectElement;
 interval.addEventListener("change", () => auto.every(Number(interval.value) * 1000));
 // The browser may restore the choice on reload.

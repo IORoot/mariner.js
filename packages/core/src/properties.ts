@@ -1,5 +1,6 @@
 /** The text changes behind renaming a node and editing its properties. */
 import type { Change } from "./edit.ts";
+import { getEntityType } from "./entities.ts";
 import { EditError } from "./errors.ts";
 import type { Attribute, Document, NodeStatement, Token } from "./syntax.ts";
 
@@ -8,8 +9,8 @@ export type PropertyEdit =
   | { readonly type: "rename"; readonly id: string; readonly to: string }
   /** An empty `label` takes it away. */
   | { readonly type: "label"; readonly id: string; readonly label: string }
-  /** An empty `color` goes back to the theme's. */
-  | { readonly type: "color"; readonly id: string; readonly role: string; readonly color: string }
+  /** An empty `color` goes back to the renderer's; without a `role`, every role does. */
+  | { readonly type: "color"; readonly id: string; readonly role?: string; readonly color: string }
   /** Replaces the icon at `index` (counting the node's icons), or takes it away; without `index`, adds one. */
   | {
       readonly type: "icon";
@@ -78,7 +79,12 @@ const add = ({ id, label, attributes }: NodeStatement, text: string): Change[] =
   return [{ start: at, end: at, text: last ? `, ${text}` : ` [${text}]` }];
 };
 
-const color = (source: string, node: NodeStatement, role: string, value: string): Change[] => {
+const color = (source: string, node: NodeStatement, role: string | undefined, value: string): Change[] => {
+  if (role === undefined) {
+    if (value) throw new EditError("A colour needs a role to go on");
+    const written = node.attributes.filter(({ key }) => key.text === "color" || key.text.startsWith("color."));
+    return written.length ? drop(source, node, written) : [];
+  }
   // The parser has checked that `color.<role>` names one of the type's roles,
   // so a plain `color` is for this one if the Map gives it no other key.
   const written = node.colors?.[role];
@@ -107,6 +113,21 @@ const flag = (source: string, node: NodeStatement, name: string, set: boolean): 
   const attribute = node.attributes.find(({ key }) => key.text === name);
   if (set) return attribute ? [] : add(node, name);
   return attribute ? change(source, node, attribute, null) : [];
+};
+
+/** Gives a node each of `colors` that its type has a role for. */
+export const paintChanges = (node: NodeStatement, colors: Readonly<Record<string, string>>): Change[] => {
+  const roles = getEntityType(node.type.text)?.colourRoles.filter((role) => colors[role]) ?? [];
+  const changes: Change[] = [];
+  const added: string[] = [];
+  for (const role of roles) {
+    const value = colors[role]!;
+    if (!/^([\w-]+|#([\da-f]{3}){1,2})$/i.test(value)) throw new EditError(`Invalid color "${value}"`);
+    const written = node.colors?.[role];
+    if (!written) added.push(`color.${role}: ${value}`);
+    else if (written.text !== value) changes.push(replace(written, value));
+  }
+  return added.length ? [...changes, ...add(node, added.join(", "))] : changes;
 };
 
 export const propertyChanges = (source: string, document: Document, node: NodeStatement, edit: PropertyEdit): Change[] => {

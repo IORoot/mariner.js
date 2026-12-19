@@ -19,7 +19,6 @@ export interface InfraMap {
 
 export interface MapHeader {
   readonly renderer?: string;
-  readonly theme?: string;
   /** The saved view. */
   readonly camera?: Camera;
 }

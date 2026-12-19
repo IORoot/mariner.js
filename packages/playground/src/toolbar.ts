@@ -1,5 +1,5 @@
-/** The renderer and theme pickers, the animation switch, and PNG export. */
-import { rendererNames, type RenderOptions, themeNames } from "inframap";
+/** The renderer picker, the animation and performance panel switches, and PNG export. */
+import { rendererNames, type RenderOptions } from "inframap";
 
 const element = (id: string) => document.getElementById(id)!;
 
@@ -8,6 +8,15 @@ const picker = (id: string, names: string[], onPick: () => void) => {
   select.append(...names.map((name) => new Option(name)));
   select.addEventListener("change", onPick);
   return select;
+};
+
+/** Where the choice of showing the performance panel is kept between visits. */
+const METER_KEY = "inframap.meter";
+
+/** `P` types a letter here, so the diagram leaves the performance panel alone. */
+const isTyping = (target: EventTarget | null) => {
+  const at = target as HTMLElement | null;
+  return !!at && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName));
 };
 
 const download = (blob: Blob, name: string) => {
@@ -28,37 +37,38 @@ export interface ToolbarOptions {
 }
 
 export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) => {
-  const renderer = picker("renderer", rendererNames(), () => {
-    offer();
-    onPick();
-  });
-  const theme = picker("theme", themeNames(), onPick);
-  /** The renderer the text asks for, used while the picker says "from text". */
-  let fromText: string | undefined;
-  /** Lists the themes of the renderer in use, unpicking one it doesn't have. */
-  const offer = () => {
-    const names = themeNames(renderer.value || fromText);
-    const picked = theme.value;
-    theme.replaceChildren(theme.options[0]!, ...names.map((name) => new Option(name)));
-    theme.value = names.includes(picked) ? picked : "";
-  };
+  const renderer = picker("renderer", rendererNames(), onPick);
   const animate = element("animate") as HTMLInputElement;
   animate.addEventListener("change", onPick);
+  element("reset-style").addEventListener("click", () => {
+    renderer.value = "";
+    onPick();
+  });
+  const meter = element("meter") as HTMLInputElement;
+  meter.checked = localStorage.getItem(METER_KEY) !== "off";
+  const keepMeter = () => localStorage.setItem(METER_KEY, meter.checked ? "on" : "off");
+  meter.addEventListener("change", () => {
+    keepMeter();
+    onPick();
+  });
+  // The diagram toggles its panel on `P` by itself: the switch and the settings have to keep up.
+  document.addEventListener("keydown", (event) => {
+    if (event.key.toLowerCase() !== "p" || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isTyping(event.target)) return;
+    meter.checked = !meter.checked;
+    keepMeter();
+    onPick();
+  });
   element("export").addEventListener("click", () => {
     exportPng().then((blob) => download(blob, "diagram.png"), onError);
   });
 
   return {
-    /** Call with the renderer named by the diagram's header. */
-    textRenderer(name: string | undefined) {
-      fromText = name;
-      offer();
-    },
     /** What is picked, to override the text's header with. */
     settings: (): RenderOptions => ({
       ...(renderer.value && { renderer: renderer.value }),
-      ...(theme.value && { theme: theme.value }),
       animate: animate.checked,
+      meter: meter.checked,
     }),
   };
 };

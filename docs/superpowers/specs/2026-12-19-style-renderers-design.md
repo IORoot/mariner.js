@@ -1,7 +1,7 @@
 # Ten style renderers
 
 ## Styles (reference images in the request)
-`sketch` (ink line art; themes `mono`, `colour-pencil`), `minimal` (flat vector), `storybook`, `specimen` (pencil, glass cases), `anime` (ink outline, cel colour), `clean` (flat 3D), `duotone` (yellow/black plus one other pair), `scifi`, `biodome`, `tech` (glossy white, glowing lines).
+`sketch` and `colour-pencil` (ink line art), `minimal` (flat vector), `storybook`, `specimen` (pencil, glass cases), `anime` (ink outline, cel colour), `clean` (flat 3D), `duotone` (yellow/black plus one other pair), `scifi`, `biodome`, `tech` (glossy white, glowing lines).
 
 All ten are built: `sketch`, `minimal` and `tech` first, then the rest.
 

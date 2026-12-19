@@ -4,6 +4,8 @@
 - **Status:** Agreed design (grilling session); not yet implemented
 - **Code-block language:** ` ```inframap `
 
+> **Changed 2026-12-19:** there is no theme setting. Each renderer has one look (its `Theme` is internal colour data), and what were second themes are renderers of their own (`colour-pencil`, `cobalt`, `gameboy`). Read "theme" below in that sense.
+
 ## 1. Summary
 
 infrastructuremap is an open-source (MIT) TypeScript library, similar in spirit to mermaid.js, that turns a text DSL written in Markdown fenced blocks into interactive diagrams of infrastructure, network and topology layouts.
@@ -54,7 +56,7 @@ The first real-world test is documenting the author's own infrastructure.
 
 ### 4.1 Shape
 ```
-%%{ renderer: iso-pixel, theme: pico8 }%%
+%%{ renderer: iso-pixel }%%
 %% comments start with %%
 
 cloud internet "Internet"

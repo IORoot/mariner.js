@@ -66,7 +66,7 @@ export const canopy: Theme = theme({
 export const biodome: Style = {
   traffic: (shown) => ({ kind: "gradient", colour: shown.palette.teal!, second: "#ffffff", width: 1.6, lift: 0.12 }),
   name: "biodome",
-  themes: [canopy],
+  theme: canopy,
   models,
   footprints: {
     container: { width: 10, depth: 5, height: 7 },

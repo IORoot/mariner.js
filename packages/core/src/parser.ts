@@ -318,7 +318,7 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
 };
 
 const HEADER = /^(\s*%%\{)(.*)\}%%\s*(%%.*)?$/;
-const HEADER_SETTINGS: readonly string[] = ["renderer", "theme", "camera"] satisfies (keyof Header)[];
+const HEADER_SETTINGS: readonly string[] = ["renderer", "camera"] satisfies (keyof Header)[];
 const NUMBER = /^-?\d+(\.\d+)?$/;
 
 const cameraValue = ({ text, start }: Token, fail: Fail): Camera => {

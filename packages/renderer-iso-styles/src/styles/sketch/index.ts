@@ -1,4 +1,5 @@
 /** Ink line art with hatched shade, in black and white or coloured pencil. */
+import type { Theme } from "@infrastructuremap/core";
 import { cable } from "@infrastructuremap/renderer-three-base";
 import { inkLines, type Ink } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
@@ -37,10 +38,11 @@ const pen = (colour: string): Ink => ({
   fine: { colour: mix(colour, PAPER, 0.2), width: 1.1 },
 });
 
-export const sketch: Style = {
+/** The same hand in either of its two papers-and-pencils. */
+const drawnIn = (name: string, colours: Theme): Style => ({
   traffic: (shown) => ({ kind: "dashes", colour: shown.palette.red!, width: 2.4, lift: 0.3 }),
-  name: "sketch",
-  themes: [mono, colourPencil],
+  name,
+  theme: colours,
   models,
   finish(shown) {
     const streaks = shown.name === "mono" ? 0.08 : 0.3;
@@ -100,4 +102,7 @@ export const sketch: Style = {
     }
     return group;
   },
-};
+});
+
+export const sketch = drawnIn("sketch", mono);
+export const pencil = drawnIn("colour-pencil", colourPencil);

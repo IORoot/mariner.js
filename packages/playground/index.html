@@ -22,32 +22,22 @@
 
         <div id="toolbar" class="card card-border m-3 mb-0 bg-base-100">
           <div class="card-body gap-3 p-3">
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-[1fr_auto] gap-2">
               <label class="select select-sm w-full">
                 <span class="label">Renderer</span>
                 <select id="renderer"><option value="">from text</option></select>
               </label>
-              <label class="select select-sm w-full">
-                <span class="label">Theme</span>
-                <select id="theme"><option value="">from text</option></select>
-              </label>
+              <button id="reset-style" type="button" class="btn btn-sm btn-ghost px-2" aria-label="Reset style" title="Back to the renderer the text asks for">Reset</button>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="join">
-                <button id="relayout" type="button" class="btn btn-sm join-item">Re-layout</button>
-                <select id="interval" class="select select-sm join-item w-28" aria-label="Re-layout automatically">
-                  <option value="0">manually</option>
-                  <option value="3">every 3s</option>
-                  <option value="5">every 5s</option>
-                  <option value="10">every 10s</option>
-                  <option value="30">every 30s</option>
-                  <option value="60">every 1m</option>
-                </select>
+              <div class="join" role="group" aria-label="View">
+                <button id="view-iso" type="button" class="btn btn-sm join-item btn-active" aria-pressed="true">Iso</button>
+                <button id="view-top" type="button" class="btn btn-sm join-item" aria-pressed="false">Top</button>
               </div>
-              <label class="label cursor-pointer gap-2 text-sm">
-                <input id="animate" type="checkbox" class="toggle toggle-sm toggle-primary" checked /> Animation
-              </label>
-              <button id="reset" type="button" class="btn btn-sm btn-ghost">Reset view</button>
+              <div class="flex gap-2">
+                <button id="save-view" type="button" class="btn btn-sm" title="Write the camera and what is closed into the text">Save view</button>
+                <button id="reset" type="button" class="btn btn-sm btn-ghost">Reset view</button>
+              </div>
             </div>
           </div>
         </div>
@@ -56,12 +46,49 @@
           <button id="tab-editor" type="button" role="tab" class="tab flex-1" aria-controls="editor" aria-selected="true">Code</button>
           <button id="tab-library" type="button" role="tab" class="tab flex-1" aria-controls="library" aria-selected="false">Library</button>
           <button id="tab-history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false">History</button>
+          <button id="tab-settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false">Settings</button>
         </div>
         <div id="editor" role="tabpanel" class="panel"></div>
         <div id="library" role="tabpanel" class="panel p-3" hidden>
           <p class="col-span-full text-xs opacity-60">Drag one onto the diagram.</p>
         </div>
         <ol id="history" role="tabpanel" class="panel menu menu-sm w-auto flex-nowrap" hidden></ol>
+        <div id="settings" role="tabpanel" class="panel p-3" hidden>
+          <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+            Performance panel
+            <input id="meter" type="checkbox" class="toggle toggle-sm toggle-primary" />
+          </label>
+          <p class="text-xs opacity-60">Press P on the diagram to show or hide it.</p>
+          <label class="label mt-4 w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+            Animation
+            <input id="animate" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
+          </label>
+          <div class="mt-4 flex items-center justify-between gap-2 text-sm">
+            Re-layout
+            <div class="join">
+              <button id="relayout" type="button" class="btn btn-sm join-item">Now</button>
+              <select id="interval" class="select select-sm join-item w-28" aria-label="Re-layout automatically">
+                <option value="0">manually</option>
+                <option value="3">every 3s</option>
+                <option value="5">every 5s</option>
+                <option value="10">every 10s</option>
+                <option value="30">every 30s</option>
+                <option value="60">every 1m</option>
+              </select>
+            </div>
+          </div>
+          <div class="divider my-2 text-xs">Keyboard</div>
+          <dl class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
+            <dt><kbd class="kbd kbd-xs">←↑→↓</kbd></dt><dd>Move the selected object (with Shift, four units)</dd>
+            <dt><kbd class="kbd kbd-xs">Delete</kbd></dt><dd>Remove what is selected</dd>
+            <dt><kbd class="kbd kbd-xs">⌘Z</kbd></dt><dd>Undo (with Shift, redo)</dd>
+          </dl>
+          <div class="divider my-2 text-xs">Colour themes</div>
+          <ul id="colour-themes" class="flex flex-col gap-2"></ul>
+          <button id="add-theme" type="button" class="btn btn-sm btn-block mt-2">New theme</button>
+          <button id="reset-colours" type="button" class="btn btn-sm btn-block mt-2">Reset all objects to default</button>
+          <p class="mt-2 text-xs opacity-60">Applying writes the colours into the code. Undo or Reset style takes them off.</p>
+        </div>
         <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
       </section>
       <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" class="bg-base-300 hover:bg-primary focus-visible:bg-primary"></div>

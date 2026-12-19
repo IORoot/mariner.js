@@ -20,16 +20,16 @@ const fake = () => {
   } as Partial<Renderer> as Renderer;
 };
 registerRenderer("fake", fake);
-registerRenderer("themed", fake, [extendTheme(pico8, { name: "own" })]);
+registerRenderer("coloured", fake, extendTheme(pico8, { name: "own" }));
 
 test("draws every inframap block, read-only, with embed settings over the header", async () => {
   document.body.innerHTML = `
-    <pre class="inframap">%%{ renderer: iso-pixel, theme: gameboy }%%
+    <pre class="inframap">%%{ renderer: iso-pixel }%%
 server a</pre>
     <pre><code class="language-inframap">server b</code></pre>
     <pre><code class="language-js">let c</code></pre>`;
 
-  const views = await run({ renderer: "fake", theme: "pico8" });
+  const views = await run({ renderer: "fake" });
 
   expect(views).toHaveLength(2);
   expect(drawn).toMatchObject([
@@ -39,11 +39,11 @@ server a</pre>
   expect(document.querySelectorAll("pre")).toHaveLength(1);
   await expect(run({ renderer: "fake" })).resolves.toEqual([]);
 
-  // A renderer offers only its own themes: another's gives way to its default.
-  document.body.innerHTML = `<pre class="inframap">%%{ theme: gameboy }%%
+  // A renderer's colours come with it.
+  document.body.innerHTML = `<pre class="inframap">%%{ renderer: coloured }%%
 server a</pre>`;
   drawn.length = 0;
-  await run({ renderer: "themed" });
+  await run();
   expect(drawn).toMatchObject([{ theme: "own" }]);
 });
 

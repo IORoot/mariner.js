@@ -19,6 +19,7 @@ import { removeErrorBox, showErrorBox } from "./error-box.ts";
 import { createPropertiesPanel, type PropertiesPanel } from "./properties-panel.ts";
 
 export {
+  type Camera,
   DEFAULT_CAMERA,
   entityTypeNames,
   getEntityType,
@@ -45,6 +46,7 @@ export {
 export { navy } from "@infrastructuremap/renderer-iso-lowpoly";
 export { gameboy, pico8, type VoxelSkin, voxSkin } from "@infrastructuremap/renderer-iso-pixel";
 
+export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
 
 registerEntities(basicEntities);
@@ -59,51 +61,34 @@ type CreateRenderer = (options?: {
 
 interface Registered {
   readonly create: CreateRenderer;
-  /** By name; the first is the renderer's default. */
-  readonly themes: Map<string, Theme>;
+  /** The colours it draws in. */
+  readonly theme: Theme;
 }
-
-const byName = (themes: readonly Theme[]) => new Map(themes.map((theme) => [theme.name, theme]));
-
-const pixelThemes = byName([pico8, gameboy]);
 
 /** What draws a Source whose header names no renderer. */
 const DEFAULT_RENDERER = "iso-lowpoly";
 
 const renderers = new Map<string, Registered>([
-  ["iso-pixel", { create: createIsoPixelRenderer, themes: pixelThemes }],
-  ["iso-lowpoly", { create: createIsoLowpolyRenderer, themes: byName([navy]) }],
+  ["iso-pixel", { create: createIsoPixelRenderer, theme: pico8 }],
+  ["gameboy", { create: createIsoPixelRenderer, theme: gameboy }],
+  ["iso-lowpoly", { create: createIsoLowpolyRenderer, theme: navy }],
   ...styles.map((style): [string, Registered] => [
     style.name,
-    { create: (options) => createStyleRenderer(style, options), themes: byName(style.themes) },
+    { create: (options) => createStyleRenderer(style, options), theme: style.theme },
   ]),
 ]);
 
 /**
- * Adds a renderer, which the Source's header can then name. `themes` are those
- * it offers, its default first; without any it shares iso-pixel's.
+ * Adds a renderer, which the Source's header can then name. `theme` is the
+ * colours it draws in; without one it takes iso-pixel's.
  */
-export const registerRenderer = (name: string, create: CreateRenderer, themes?: readonly Theme[]): void =>
-  void renderers.set(name, { create, themes: themes?.length ? byName(themes) : pixelThemes });
+export const registerRenderer = (name: string, create: CreateRenderer, theme: Theme = pico8): void =>
+  void renderers.set(name, { create, theme });
 export const rendererNames = (): string[] => [...renderers.keys()];
-
-/** Adds a theme to a renderer, which the Source's header can then name. */
-export const registerTheme = (theme: Theme, renderer = DEFAULT_RENDERER): void => {
-  const registered = renderers.get(renderer);
-  if (!registered) throw new Error(`Unknown renderer "${renderer}"`);
-  registered.themes.set(theme.name, theme);
-};
-/** The themes a renderer offers, its default first. */
-export const themeNames = (renderer = DEFAULT_RENDERER): string[] => [...(renderers.get(renderer)?.themes.keys() ?? [])];
 
 export interface RenderOptions {
   /** A registered renderer's name. Wins over the Source's header. */
   readonly renderer?: string;
-  /**
-   * A theme, or a registered theme's name. Wins over the Source's header. One
-   * belonging to another renderer gives that renderer's default.
-   */
-  readonly theme?: Theme | string;
   /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
   readonly meter?: boolean;
   /** Whether names are drawn over the diagram (default true), fixed when the view is made. */
@@ -137,7 +122,7 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
   on<E extends keyof ViewEvents>(event: E, listener: (payload: ViewEvents[E]) => void): () => void;
   /**
    * `options` replace those the view was drawn with; camera and collapse state
-   * stay. Throws, changing nothing, if there is no such renderer or theme.
+   * stay. Throws, changing nothing, if there is no such renderer.
    */
   setMap(map: InfraMap, options?: RenderOptions): void;
 }
@@ -150,24 +135,7 @@ const rendererFor = ({ header }: InfraMap, { renderer: setting }: RenderOptions)
   return { name, ...registered };
 };
 
-/**
- * The renderer's theme that was asked for. Another renderer's theme gives way to
- * this one's default; a name no renderer has throws. A theme object that was
- * never registered is used as it is.
- */
-const themeFor = (map: InfraMap, settings: RenderOptions): Theme => {
-  const { themes } = rendererFor(map, settings);
-  const fallback = themes.values().next().value!;
-  const wanted = settings.theme ?? map.header?.theme;
-  if (wanted === undefined) return fallback;
-  const others = [...renderers.values()].flatMap((registered) => [...registered.themes.values()]);
-  if (typeof wanted !== "string") {
-    return others.includes(wanted) && ![...themes.values()].includes(wanted) ? fallback : wanted;
-  }
-  const theme = themes.get(wanted) ?? (others.some(({ name }) => name === wanted) ? fallback : undefined);
-  if (!theme) throw new Error(`Unknown theme "${wanted}"`);
-  return theme;
-};
+const themeFor = (map: InfraMap, settings: RenderOptions): Theme => rendererFor(map, settings).theme;
 
 /**
  * Draws Source into `element`, which needs a size. Never rejects: if the diagram
@@ -186,9 +154,8 @@ export const render = async (
     let settings = options;
     const initial = rendererFor(map, settings);
     let { name } = initial;
-    const meter = options.meter ?? false;
     const labels = options.labels ?? true;
-    const make = (create: CreateRenderer) => create({ meter, animate: settings.animate ?? true, labels });
+    const make = (create: CreateRenderer) => create({ meter: settings.meter ?? false, animate: settings.animate ?? true, labels });
     renderer = make(initial.create);
     const editable = options.editable ?? false;
     const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable });
@@ -211,7 +178,7 @@ export const render = async (
       view.on("scale", (scale) => emit({ type: "scale", ...scale }));
       view.on("connect", (link) => emit({ type: "link", operator: "-->", ...link }));
       view.on("reshape", (shape) => emit({ type: "reshape", ...shape }));
-      ui = createEditUi(element, { view, emit, theme: () => themeFor(shown, settings) });
+      ui = createEditUi(element, { view, emit });
       panel = createPropertiesPanel(element, (edit) => {
         if (edit.type === "rename") renaming = edit;
         try {
@@ -234,7 +201,6 @@ export const render = async (
       },
       setSelection(selection) {
         view.setSelection(selection);
-        ui?.update();
         showPanel();
       },
       dispose() {
@@ -247,9 +213,10 @@ export const render = async (
         themeFor(next, nextSettings);
         const wanted = rendererFor(next, nextSettings);
         const animationChanged = (nextSettings.animate ?? true) !== (settings.animate ?? true);
+        const meterChanged = (nextSettings.meter ?? false) !== (settings.meter ?? false);
         settings = nextSettings;
-        // Animation is fixed when a renderer is made; the view keeps its state across the swap.
-        if (wanted.name !== name || animationChanged) {
+        // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
+        if (wanted.name !== name || animationChanged || meterChanged) {
           view.setRenderer(make(wanted.create));
           name = wanted.name;
         }
@@ -265,7 +232,6 @@ export const render = async (
           view.setSelection({ kind: "node", id: renaming.to });
           renaming = undefined;
         }
-        ui?.update();
         showPanel();
       },
     };

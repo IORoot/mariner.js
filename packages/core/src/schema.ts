@@ -46,7 +46,6 @@ export const MapSchema: Schema.Codec<InfraMap> = Schema.Struct({
   header: Schema.optionalKey(
     Schema.Struct({
       renderer: Schema.optionalKey(Schema.String),
-      theme: Schema.optionalKey(Schema.String),
       camera: Schema.optionalKey(
         Schema.Struct({
           panX: Schema.Finite,

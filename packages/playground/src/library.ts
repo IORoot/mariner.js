@@ -103,8 +103,7 @@ export const createLibrary = ({ list, diagram, view, add, look }: LibraryOptions
   return {
     /** Takes the pictures again if the diagram's look has changed. Call when the list is on show. */
     refresh() {
-      const { renderer, theme } = look();
-      const options = { ...(renderer !== undefined && { renderer }), ...(theme !== undefined && { theme }) };
+      const options = look();
       const wanted = JSON.stringify(options);
       if (wanted === taken) return;
       taken = wanted;

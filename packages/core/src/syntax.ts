@@ -11,7 +11,6 @@ export interface Document {
 /** The settings of `%%{ ... }%%`. */
 export interface Header {
   readonly renderer?: Token;
-  readonly theme?: Token;
   /** `camera: panX,panY,zoom,yaw`, checked. */
   readonly camera?: Token & { readonly value: Camera };
   /** Where another setting would be written: after the last one, or just inside an empty header. */

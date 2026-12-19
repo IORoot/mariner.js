@@ -71,10 +71,10 @@ const SHADES: Readonly<Record<string, Shade>> = {
 /** The theme in use, which `lights` is not told. It can briefly be another renderer's. */
 let shown = hazard;
 
-export const duotone: Style = {
+const paintedIn = (name: string, colours: Theme): Style => ({
   traffic: (shown) => ({ kind: "packets", colour: shown.palette[shown.roles.body as PaletteName]!, width: 1.15, lift: 0.55 }),
-  name: "duotone",
-  themes: [hazard, cobalt],
+  name,
+  theme: colours,
   models,
   footprints: {
     cache: { width: 10, depth: 8, height: 11 },
@@ -95,4 +95,7 @@ export const duotone: Style = {
   },
   lights: (map) => lights(map, SHADES[shown.name] ?? SHADES.hazard!),
   cable: (link, colour) => conveyor(link, colour, shown.background),
-};
+});
+
+export const duotone = paintedIn("duotone", hazard);
+export const duotoneCobalt = paintedIn("cobalt", cobalt);

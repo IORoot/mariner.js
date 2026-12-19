@@ -41,7 +41,7 @@ const bench = theme({
 export const clean: Style = {
   traffic: (shown) => ({ kind: "packets", colour: shown.palette.orange!, width: 0.7, lift: 0.15 }),
   name: "clean",
-  themes: [bench],
+  theme: bench,
   models,
   footprints: {
     container: { width: 10, depth: 5, height: 6 },

@@ -307,7 +307,7 @@ test.each([
   ["server a [color.trim: red]", 1, 11, 'Entity type "server" has no colour role "trim"'],
   ["server a [color: red, color.body: blue]", 1, 23, 'Duplicate colour for role "body"'],
   ["server a [color: #12]", 1, 18, 'Invalid color "#12"'],
-  ["server a\n%%{ theme: gameboy }%%", 2, 1, "The header must come before any statement"],
+  ["server a\n%%{ renderer: gameboy }%%", 2, 1, "The header must come before any statement"],
   ["%%{ them: gameboy }%%", 1, 5, 'Unknown header setting "them"'],
   ["%%{ camera: 1,2,0,4 }%%", 1, 13, 'Expected "camera: panX,panY,zoom,yaw"'],
 ])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {

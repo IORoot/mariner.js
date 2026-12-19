@@ -8,7 +8,7 @@ import type { InfraMap } from "./map.ts";
 import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
-import { type PropertyEdit, propertyChanges } from "./properties.ts";
+import { type PropertyEdit, paintChanges, propertyChanges } from "./properties.ts";
 import { type Camera, type ElementRef, type LinkShape, type NewLink, NODE_SIDES, type NodeMove, type NodeResize, type NodeScale, type NodeSide, type NodeTurn } from "./renderer.ts";
 import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
@@ -27,6 +27,8 @@ export type Edit =
   | ({ readonly type: "reshape" } & LinkShape)
   /** A line's type, label and colour; an empty label or colour takes it away. */
   | { readonly type: "restyle"; readonly id: string; readonly operator?: LinkOperator; readonly label?: string; readonly color?: string; readonly traffic?: Traffic | "" }
+  /** The colours of several nodes at once: each takes those its type has a role for. Without `colors`, all of theirs go. */
+  | { readonly type: "paint"; readonly ids: readonly string[]; readonly colors?: Readonly<Record<string, string>> }
   /** A node goes with its contents and every link to any of them. */
   | ({ readonly type: "delete" } & ElementRef)
   /** Writes the view state: the camera into the header, `[collapsed]` onto just these nodes. */
@@ -560,6 +562,14 @@ const edited = (source: string, map: InfraMap, edit: Edit): string => {
       return reshape(source, map, edit);
     case "restyle":
       return restyle(source, map, edit);
+    case "paint": {
+      const painted = document.nodes.filter(({ id }) => edit.ids.includes(id.text));
+      const { colors } = edit;
+      const changes = painted.flatMap((node) =>
+        colors ? paintChanges(node, colors) : propertyChanges(source, document, node, { type: "color", id: node.id.text, color: "" }),
+      );
+      return apply(source, changes);
+    }
     case "save-view":
       return apply(source, saveView(source, document, edit));
     case "delete":

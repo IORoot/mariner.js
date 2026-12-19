@@ -1,0 +1,112 @@
+/**
+ * The colour themes of the Settings tab: named colours for an object's body,
+ * accent and light, kept in the browser and painted onto the text on request.
+ */
+import { createColourPicker } from "inframap";
+
+export interface ColourTheme {
+  name: string;
+  colors: Record<"body" | "accent" | "light", string>;
+}
+
+const KEY = "inframap.colourThemes";
+const ROLES = ["body", "accent", "light"] as const;
+
+const STARTERS: ColourTheme[] = [
+  { name: "Ocean", colors: { body: "#2563eb", accent: "#14b8a6", light: "#bae6fd" } },
+  { name: "Sunset", colors: { body: "#ea580c", accent: "#be185d", light: "#fde047" } },
+  { name: "Slate", colors: { body: "#475569", accent: "#94a3b8", light: "#f8fafc" } },
+];
+
+const SWATCHES = [
+  "#0f172a", "#475569", "#94a3b8", "#f8fafc", "#dc2626", "#ea580c", "#f59e0b", "#fde047",
+  "#16a34a", "#14b8a6", "#0ea5e9", "#2563eb", "#7c3aed", "#c026d3", "#be185d", "#92400e",
+].map((hex) => [hex, hex] as const);
+
+const load = (): ColourTheme[] => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "null") ?? structuredClone(STARTERS);
+  } catch {
+    return structuredClone(STARTERS);
+  }
+};
+
+export type Scope = "selected" | "all";
+
+export const createColourThemes = (list: HTMLElement, add: HTMLElement, apply: (theme: ColourTheme, scope: Scope) => void) => {
+  const themes = load();
+  const keep = () => localStorage.setItem(KEY, JSON.stringify(themes));
+  /** The pickers left open, so that picking a colour doesn't close one. */
+  const open = new Set<string>();
+
+  const button = (text: string, style: string, onClick: () => void) => {
+    const made = document.createElement("button");
+    made.type = "button";
+    made.className = `btn btn-xs ${style}`;
+    made.textContent = text;
+    made.addEventListener("click", onClick);
+    return made;
+  };
+
+  const show = () => {
+    list.replaceChildren(
+      ...themes.map((theme, index) => {
+        const card = document.createElement("li");
+        card.className = "card card-border bg-base-100 gap-1 p-2";
+
+        const name = document.createElement("input");
+        name.className = "input input-xs w-full font-semibold";
+        name.value = theme.name;
+        name.setAttribute("aria-label", "Theme name");
+        name.addEventListener("change", () => {
+          theme.name = name.value;
+          keep();
+        });
+        const remove = button("×", "btn-ghost", () => {
+          themes.splice(index, 1);
+          open.clear();
+          keep();
+          show();
+        });
+        remove.setAttribute("aria-label", `Delete ${theme.name}`);
+        const head = document.createElement("div");
+        head.className = "flex gap-1";
+        head.append(name, remove);
+
+        const pickers = ROLES.map((role) => {
+          const key = `${index}.${role}`;
+          const picker = createColourPicker(document, {
+            label: role,
+            name: `theme.${key}`,
+            value: theme.colors[role],
+            swatches: SWATCHES,
+            onPick(value) {
+              theme.colors[role] = value;
+              keep();
+              show();
+            },
+          }) as HTMLDetailsElement;
+          picker.open = open.has(key);
+          picker.addEventListener("toggle", () => void (picker.open ? open.add(key) : open.delete(key)));
+          return picker;
+        });
+
+        const actions = document.createElement("div");
+        actions.className = "mt-1 grid grid-cols-2 gap-1";
+        actions.append(
+          button("Apply to selected", "", () => apply(theme, "selected")),
+          button("Apply to all", "btn-primary", () => apply(theme, "all")),
+        );
+        card.append(head, ...pickers, actions);
+        return card;
+      }),
+    );
+  };
+
+  add.addEventListener("click", () => {
+    themes.push({ name: `Theme ${themes.length + 1}`, colors: { ...STARTERS[0]!.colors } });
+    keep();
+    show();
+  });
+  show();
+};

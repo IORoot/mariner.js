@@ -92,7 +92,7 @@ const platform = (kit: Kit, width: number, depth: number, height: number, colour
 export const minimal: Style = {
   traffic: (shown) => ({ kind: "packets", colour: shown.palette.yellow!, lift: 0.2 }),
   name: "minimal",
-  themes: [paper],
+  theme: paper,
   models,
   // The cache's bolt and the bucket needn't stand as tall as the plain ones.
   footprints: {

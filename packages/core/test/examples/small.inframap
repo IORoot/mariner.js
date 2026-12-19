@@ -1,4 +1,4 @@
-%%{ renderer: iso-pixel, theme: gameboy }%%
+%%{ renderer: gameboy }%%
 %% A small web stack
 cloud internet [z: 2]
 region eu "EU West" {

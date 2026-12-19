@@ -20,19 +20,17 @@ describe.each(styles.map((style) => [style.name, style] as const))("%s", (_name,
     }
     const drawing = createStyleDrawing(style);
     const map = refit(await parse(source), drawing.footprint!);
-    for (const theme of style.themes) {
-      const built = drawing.build(map, theme);
-      built.updateMatrixWorld(true);
-      for (const node of map.nodes.filter((n) => n.parent)) {
-        const object = built.children.find((child: Object3D) => child.userData.ref?.id === node.id)!;
-        const bounds = new Box3().setFromObject(object);
-        const { position: at, size } = node;
-        // Lines and moving parts may stray a little.
-        expect(bounds.min.x, node.type).toBeGreaterThan(at.x - 1);
-        expect(bounds.max.x, node.type).toBeLessThan(at.x + size.width + 1);
-        expect(bounds.max.z, node.type).toBeLessThan(at.y + size.depth + 1);
-        expect(bounds.max.y, node.type).toBeLessThan(at.z + size.height + 2);
-      }
+    const built = drawing.build(map, style.theme);
+    built.updateMatrixWorld(true);
+    for (const node of map.nodes.filter((n) => n.parent)) {
+      const object = built.children.find((child: Object3D) => child.userData.ref?.id === node.id)!;
+      const bounds = new Box3().setFromObject(object);
+      const { position: at, size } = node;
+      // Lines and moving parts may stray a little.
+      expect(bounds.min.x, node.type).toBeGreaterThan(at.x - 1);
+      expect(bounds.max.x, node.type).toBeLessThan(at.x + size.width + 1);
+      expect(bounds.max.z, node.type).toBeLessThan(at.y + size.depth + 1);
+      expect(bounds.max.y, node.type).toBeLessThan(at.z + size.height + 2);
     }
   });
 });

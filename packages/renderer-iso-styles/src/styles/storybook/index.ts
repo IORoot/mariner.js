@@ -90,7 +90,7 @@ const road = (link: MapLink) => {
 export const storybook: Style = {
   traffic: (shown) => ({ kind: "dots", colour: shown.palette["dark-blue"]!, lift: 0.2 }),
   name: "storybook",
-  themes: [meadow],
+  theme: meadow,
   models,
   footprints: {
     cache: { width: 12, depth: 6, height: 10 },

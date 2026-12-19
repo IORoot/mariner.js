@@ -51,7 +51,7 @@ const light = theme({
 export const standard: Style = {
   traffic: (shown) => ({ kind: "chevrons", colour: shown.palette.blue!, width: 0.8, lift: 0.15 }),
   name: "standard",
-  themes: [light],
+  theme: light,
   models,
   footprints: {
     server: { width: 7, depth: 6, height: 9 },

@@ -92,7 +92,17 @@ describe("editing properties", () => {
     expect(await after("server a [color: red]", color("body", "blue"))).toBe("server a [color: blue]");
     expect(await after(coloured, color("body", ""), color("light", ""))).toBe(source);
     expect(await after("server a [color: red]", color("body", ""))).toBe("server a");
+    // Without a role, every colour goes and the rest stays.
+    expect(await after(coloured, { type: "color", color: "" })).toBe(source);
     await expect(after(source, color("body", "not a colour"))).rejects.toThrow("Invalid color");
+    // Several nodes at once; what is written is changed, and what is not is added.
+    const paint = { type: "paint", ids: ["a", "v"], colors: { body: "#f00", light: "green" } } as const;
+    expect(await after("server a [color: red, at: 0,0]\nserver b [color: red]\n", { type: "paint", ids: ["a", "b"] })).toBe(
+      "server a [at: 0,0]\nserver b\n",
+    );
+    expect(await after("server a [color: red]\nvpc v {\n  server b\n}\n", paint)).toBe(
+      "server a [color: #f00, color.light: green]\nvpc v [color.body: #f00, color.light: green] {\n  server b\n}\n",
+    );
     await expect(after(source, color("roof", "red"))).rejects.toThrow('no colour role "roof"');
   });
 
@@ -329,8 +339,8 @@ describe("saving the view", () => {
     const body = "server a   %% first\n";
     for (const [header, saved] of [
       ["", `%%{ ${camera} }%%\n`],
-      ["%%{ theme: gameboy }%% %% look\n", `%%{ theme: gameboy, ${camera} }%% %% look\n`],
-      ["%%{ camera: 0, 0, 2, 45 , theme: gameboy }%%\n", `%%{ ${camera} , theme: gameboy }%%\n`],
+      ["%%{ renderer: gameboy }%% %% look\n", `%%{ renderer: gameboy, ${camera} }%% %% look\n`],
+      ["%%{ camera: 0, 0, 2, 45 , renderer: gameboy }%%\n", `%%{ ${camera} , renderer: gameboy }%%\n`],
       ["%%{}%%\n", `%%{ ${camera} }%%\n`],
     ]) {
       expect(await save(header + body, [])).toBe(saved + body);

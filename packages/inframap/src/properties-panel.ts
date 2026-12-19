@@ -4,6 +4,7 @@
  * changes for good once the edited text has been parsed.
  */
 import { type Edit, type ElementRef, getEntityType, type InfraMap, type LinkOperator, type MapLink, type MapNode, type Theme, TRAFFIC, type Traffic } from "@infrastructuremap/core";
+import { createColourPicker } from "./colour-picker.ts";
 
 /** Faces that take an icon whether or not the entity type has slots. */
 const FACES = ["top", "front", "left", "right"];
@@ -49,6 +50,10 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
   const fill = (node: MapNode | undefined, link: MapLink | undefined, container: boolean, theme: Theme) => {
     const { text, textBackground } = theme;
     Object.assign(panel.style, { color: text, background: textBackground, border: `2px solid ${text}` });
+    const open = [...panel.querySelectorAll<HTMLDetailsElement>("details[open]")].map((picker) => picker.querySelector("input")!.name);
+    const reopen = () => {
+      for (const name of open) panel.querySelector(`[name="${name}"]`)?.closest("details")?.setAttribute("open", "");
+    };
     const focused = panel.contains(document.activeElement) ? document.activeElement?.getAttribute("name") : null;
     const problem = create("div", "margin-top:8px;font-weight:bold");
     problem.setAttribute("role", "alert");
@@ -75,6 +80,13 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       made.addEventListener("click", onClick);
       return made;
     };
+    /** A full-width button for something done to the whole selection; a host page restyles it by its hook. */
+    const action = (label: string, onClick: () => void, enabled = true) => {
+      const made = button(label, `display:block;width:100%;margin-top:8px;padding:4px 8px;opacity:${enabled ? 1 : 0.5}`, onClick);
+      made.disabled = !enabled;
+      made.dataset["inframap"] = "action";
+      return made;
+    };
     const field = (title: string, ...controls: HTMLElement[]) => {
       const made = create("label", "display:block;margin-top:8px");
       made.append(title, ...controls);
@@ -90,23 +102,23 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       return made;
     };
 
+    /** Back to how the renderer draws it; greyed out when nothing says otherwise. */
+    const resetStyle = (changed: boolean, edit: Edit) => action("Reset style", () => void attempt(edit), changed);
+
     if (link) {
       const { id } = link;
       const type = create("select", `${control};width:100%`, { name: "operator" });
       type.append(...LINK_TYPES.map(([value, name]) => create("option", "", { value, textContent: `${value}  ${name}` })));
       type.value = operatorOf(link);
       type.addEventListener("change", () => void attempt({ type: "restyle", id, operator: type.value as LinkOperator }));
-      const set = (color: string) => void attempt({ type: "restyle", id, color });
-      const swatches = create("div", "display:flex;flex-wrap:wrap;gap:2px;margin-top:2px");
-      for (const [name, hex] of Object.entries(theme.palette)) {
-        const swatch = button("", `width:14px;height:14px;padding:0`, () => set(name));
-        swatch.style.background = hex;
-        swatch.title = name;
-        swatch.setAttribute("aria-label", name);
-        swatches.append(swatch);
-      }
-      const colour = create("div");
-      colour.append(field("Colour", input("color", link.color ?? "", (value) => set(value.trim()), "theme default")), swatches);
+      const colour = createColourPicker(document, {
+        label: "Colour",
+        name: "color",
+        value: link.color ?? "",
+        swatches: Object.entries(theme.palette),
+        clearable: true,
+        onPick: (color) => void attempt({ type: "restyle", id, color }),
+      });
       const moving = create("select", `${control};width:100%`, { name: "traffic" });
       moving.append(create("option", "", { value: "", textContent: "the style's own" }), ...TRAFFIC.map((value) => create("option", "", { value, textContent: value })));
       moving.value = link.traffic ?? "";
@@ -117,9 +129,11 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         field("Traffic", moving),
         field("Label", input("label", link.label ?? "", (label) => void attempt({ type: "restyle", id, label }))),
         colour,
+        resetStyle(Boolean(link.color || link.traffic), { type: "restyle", id, color: "", traffic: "" }),
       ];
-      if (link.via) rows.push(button("Reset route", "margin-top:8px", () => void attempt({ type: "reshape", id, via: [] })));
+      if (link.via) rows.push(action("Reset route", () => void attempt({ type: "reshape", id, via: [] })));
       panel.replaceChildren(...rows, problem);
+      reopen();
       if (focused) panel.querySelector<HTMLElement>(`[name="${focused}"]`)?.focus();
       return;
     }
@@ -133,22 +147,19 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     ];
 
     for (const role of type?.colourRoles ?? []) {
-      const set = (color: string) => void attempt({ type: "color", id, role, color });
-      const swatches = create("div", "display:flex;flex-wrap:wrap;gap:2px;margin-top:2px");
-      for (const [name, hex] of Object.entries(theme.palette)) {
-        const swatch = button("", `width:14px;height:14px;padding:0`, () => set(name));
-        swatch.style.background = hex;
-        swatch.title = name;
-        swatch.setAttribute("aria-label", `${role} ${name}`);
-        swatches.append(swatch);
-      }
-      // Not a <label> round the swatches: clicking its text would press the first.
-      const group = create("div");
-      group.append(
-        field(`Colour: ${role}`, input(`color.${role}`, node!.colors?.[role] ?? "", (value) => set(value.trim()), "theme default")),
-        swatches,
+      rows.push(
+        createColourPicker(document, {
+          label: `Colour: ${role}`,
+          name: `color.${role}`,
+          value: node!.colors?.[role] ?? "",
+          swatches: Object.entries(theme.palette),
+          clearable: true,
+          onPick: (color) => void attempt({ type: "color", id, role, color }),
+        }),
       );
-      rows.push(group);
+    }
+    if (type?.colourRoles.length) {
+      rows.push(resetStyle(Object.keys(node!.colors ?? {}).length > 0, { type: "color", id, color: "" }));
     }
 
     const places = [...new Set([...(type?.iconSlots ?? []).map((slot) => slot.name), ...FACES])];
@@ -184,6 +195,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     if (container) rows.push(checkbox("Collapsed", "collapsed", Boolean(node!.collapsed)));
 
     panel.replaceChildren(...rows, problem);
+    reopen();
     if (focused) panel.querySelector<HTMLElement>(`[name="${focused}"]`)?.focus();
   };
 

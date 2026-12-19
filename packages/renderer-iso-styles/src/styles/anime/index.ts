@@ -69,7 +69,7 @@ export const fieldKit = theme({
 export const anime: Style = {
   traffic: (shown) => ({ kind: "chevrons", colour: shown.palette.orange!, lift: 0.2 }),
   name: "anime",
-  themes: [fieldKit],
+  theme: fieldKit,
   models,
   footprints: {
     cache: { width: 12, depth: 6, height: 10 },

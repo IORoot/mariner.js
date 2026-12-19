@@ -49,6 +49,7 @@ export const createLibrary = ({ list, diagram, view, add, look }: LibraryOptions
   for (const entity of entityTypeNames()) {
     const item = document.createElement("button");
     item.type = "button";
+    item.className = "tile";
     const picture = document.createElement("img");
     picture.alt = "";
     picture.draggable = false;
@@ -59,7 +60,7 @@ export const createLibrary = ({ list, diagram, view, add, look }: LibraryOptions
       down.preventDefault();
       item.setPointerCapture(down.pointerId);
       const ghost = document.createElement("div");
-      ghost.className = "ghost";
+      ghost.className = "ghost badge badge-outline bg-base-100 font-mono shadow-md";
       ghost.textContent = entity;
       const follow = ({ clientX, clientY }: PointerEvent) =>
         Object.assign(ghost.style, { left: `${clientX + 8}px`, top: `${clientY + 8}px` });

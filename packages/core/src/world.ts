@@ -16,11 +16,14 @@ export interface Item extends Rect {
   readonly platform: boolean;
   /** Closed: nothing can be dropped into it. */
   readonly closed: boolean;
+  /** An object's footprint as its type has it, before it is turned. */
+  readonly natural?: { readonly width: number; readonly depth: number };
 }
 
 export const itemsOf = ({ nodes }: InfraMap): Item[] => {
   const parents = new Set(nodes.map((node) => node.parent));
   return nodes.map((node) => ({
+    ...(getEntityType(node.type) && { natural: getEntityType(node.type)!.size }),
     id: node.id,
     ...(node.parent !== undefined && { parent: node.parent }),
     alsoIn: node.alsoIn ?? [],

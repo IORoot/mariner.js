@@ -105,7 +105,7 @@ const traffic = (route: Leg[], total: number, both: boolean, width: number, mate
 };
 
 /** `colour` is CSS hex. With a `pulse` colour, a link with arrows carries traffic. */
-export const cable = ({ id, style, arrows, label, path }: MapLink, colour: string, pulse?: string): Object3D => {
+export const cable = ({ id, style, arrows, label, path, to }: MapLink, colour: string, pulse?: string): Object3D => {
   const group = new Group();
   group.userData.ref = { kind: "link", id };
   const material = new MeshBasicMaterial({
@@ -161,8 +161,10 @@ export const cable = ({ id, style, arrows, label, path }: MapLink, colour: strin
     const tip = plot(centre, u, size / 2, leg.across, 0);
     for (const p of [tip, plot(centre, u, -size / 2, leg.across, size / 2), plot(centre, u, -size / 2, leg.across, -size / 2)]) vertex(p);
   };
+  // Nothing stands at a loose end to hide its arrowhead.
   const setback = Math.min(ARROW_SETBACK, total / 3);
-  if (arrows !== "none") arrowAt(total - setback, true);
+  const atEnd = to === undefined ? Math.min(ARROW.least / 2, setback) : setback;
+  if (arrows !== "none") arrowAt(total - atEnd, true);
   if (arrows === "both") arrowAt(setback, false);
 
   const geometry = new BufferGeometry();

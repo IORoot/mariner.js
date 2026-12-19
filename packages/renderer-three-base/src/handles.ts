@@ -3,7 +3,7 @@
  * quarter clockwise and, on a container, an arrow on each side that drags it in or out.
  * HTML over the canvas, so they stay the same size at any zoom.
  */
-import { type InfraMap, type MapNode, type NodeResize, type NodeSide, type NodeTurn, resizeLimit } from "@infrastructuremap/core";
+import { type InfraMap, type MapNode, type NodeResize, type NodeScale, type NodeSide, type NodeTurn, resizeLimit } from "@infrastructuremap/core";
 import { BufferGeometry, type Camera, Line, LineBasicMaterial, type Object3D, Vector3 } from "three";
 import { isPlatform } from "./overlaps.ts";
 
@@ -18,6 +18,8 @@ const SIDES: Record<NodeSide, { readonly x: number; readonly y: number; readonly
 const ICONS = {
   // Three quarters of a circle and its head, moved down to balance the head's overhang.
   turn: '<path transform="translate(0 1.25)" d="M5 0A5 5 0 1 1 0-5M-1-7.5L2-5L-1-2.5"/>',
+  smaller: '<path d="M-4.5 0H4.5"/>',
+  bigger: '<path d="M-4.5 0H4.5M0-4.5V4.5"/>',
   stretch: '<path d="M-6 0H6M-3-3L-6 0L-3 3M3-3L6 0L3 3"/>',
 };
 const icon = (paths: string) =>
@@ -39,6 +41,8 @@ const stretched = ({ position, size }: MapNode, side: NodeSide, by: number) => {
 /** Px between a platform's edge and its arrow, and between a node's top and its turn buttons. */
 const ARROW_GAP = 18;
 const TURN_GAP = 34;
+/** Px from the turn button to the ones either side of it. */
+const BESIDE = 28;
 
 export interface HandlesOptions {
   readonly document: Document;
@@ -50,9 +54,10 @@ export interface HandlesOptions {
   redraw(): void;
   resize(resize: NodeResize): void;
   turn(turn: NodeTurn): void;
+  scale(scale: NodeScale): void;
 }
 
-export const createHandles = ({ document, camera, size, scene, redraw, resize, turn }: HandlesOptions) => {
+export const createHandles = ({ document, camera, size, scene, redraw, resize, turn, scale }: HandlesOptions) => {
   const element = document.createElement("div");
   element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
 
@@ -68,6 +73,8 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
     return made;
   };
   const turner = button(ICONS.turn, "Turn 90°");
+  const smaller = button(ICONS.smaller, "Smaller");
+  const bigger = button(ICONS.bigger, "Bigger");
   const arrows = Object.fromEntries(
     SIDE_NAMES.map((side) => {
       const arrow = button(ICONS.stretch, "Drag to resize");
@@ -101,7 +108,7 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
 
   /** Call after every draw: the camera or the selection may have moved. */
   const place = () => {
-    for (const handle of [turner, ...Object.values(arrows)]) handle.style.display = "none";
+    for (const handle of [turner, smaller, bigger, ...Object.values(arrows)]) handle.style.display = "none";
     outline.visible = false;
     if (!node) return;
     const { position, size: footprint } = node;
@@ -112,7 +119,11 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
       ? project(rect.x, rect.y, top)
       : project(rect.x + rect.width / 2, rect.y + rect.depth / 2, top);
     put(turner, { x: middle.x, y: middle.y - TURN_GAP });
-    if (!container) return;
+    if (!container) {
+      put(smaller, { x: middle.x - BESIDE, y: middle.y - TURN_GAP });
+      put(bigger, { x: middle.x + BESIDE, y: middle.y - TURN_GAP });
+      return;
+    }
 
     for (const side of SIDE_NAMES) {
       const { x, y, at } = SIDES[side];
@@ -175,6 +186,8 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
     });
   }
   turner.addEventListener("click", () => node && turn({ id: node.id, by: 90 }));
+  smaller.addEventListener("click", () => node && scale({ id: node.id, by: -1 }));
+  bigger.addEventListener("click", () => node && scale({ id: node.id, by: 1 }));
 
   return {
     element,

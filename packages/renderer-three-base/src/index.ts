@@ -24,6 +24,8 @@ import { exportPng } from "./export.ts";
 import { createHandles } from "./handles.ts";
 import { showHighlight } from "./highlight.ts";
 import { createLabelOverlay } from "./labels.ts";
+import { createLineHandles } from "./line-handles.ts";
+import { isPlatform } from "./overlaps.ts";
 import { createMeter } from "./meter.ts";
 import { createMotion } from "./motion.ts";
 import { createResolution } from "./resolution.ts";
@@ -33,7 +35,7 @@ import { createTooltip, tooltipLines } from "./tooltip.ts";
 export { cable } from "./cables.ts";
 export type { Animate } from "./clock.ts";
 export { isPlatform, platformOverlaps } from "./overlaps.ts";
-export { turned, unturned } from "./turned.ts";
+export { natural, scaled, turned, unturned } from "./turned.ts";
 export { boxName, roleName } from "./colours.ts";
 export { createIconPainter, faceGeometry, facePoint, type FaceSquare, fitted, type IconRect, type IconStyle } from "./icons.ts";
 
@@ -114,6 +116,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     move: new Set(),
     resize: new Set(),
     rotate: new Set(),
+    scale: new Set(),
+    connect: new Set(),
+    reshape: new Set(),
   };
   scene.add(content);
 
@@ -226,6 +231,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     gl.setSize(columns, rows, false);
     unitsPerPixel = (2 * halfWidth) / columns;
     handles?.place();
+    lineHandles?.place();
     paint(false);
     labels?.draw(camera, gl.domElement);
     meter?.end();
@@ -251,7 +257,14 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     return new Vector2(((x - bounds.left) / bounds.width) * 2 - 1, 1 - ((y - bounds.top) / bounds.height) * 2);
   };
 
-  const pick = (x: number, y: number): ElementRef | null => pickRef(content, camera, toDevice(x, y));
+  const pick = (x: number, y: number): ElementRef | null => {
+    const hit = pickRef(content, camera, toDevice(x, y));
+    // A cable is too thin to hit: near one counts, unless an object or another cable is under the pointer.
+    const node = hit?.kind === "node" ? shown?.nodes.find((n) => n.id === hit.id) : undefined;
+    if (hit && (hit.kind === "link" || (node && !isPlatform(shown!, node)))) return hit;
+    const near = lineHandles?.lineAt(x, y);
+    return near === undefined ? hit : { kind: "link", id: near };
+  };
 
   const hover = (next: ElementRef | null) => {
     if (next?.kind === hovered?.kind && next?.id === hovered?.id) return;
@@ -270,9 +283,11 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   };
 
   let handles: ReturnType<typeof createHandles> | undefined;
+  let lineHandles: ReturnType<typeof createLineHandles> | undefined;
   let editable = false;
   const showHandles = () =>
     handles?.show(shown, editable && selection?.kind === "node" ? selection.id : undefined);
+  const showLines = () => lineHandles?.show(editable ? shown : undefined, selection);
   /** By node id, the scene vectors that go where it goes: its objects and label. */
   let followers = new Map<string, Vector3[]>();
   /** A node shown where it was dropped, until the next Map says where it is. */
@@ -298,6 +313,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       by = { dx, dy };
       // The handles don't travel with the node: they come back once it is put down.
       handles?.show(undefined, undefined);
+      lineHandles?.show(undefined, null);
       // Map x, y are three x, z.
       for (const [point, start] of resting) point.set(start.x + dx, start.y, start.z + dy);
       draw();
@@ -315,6 +331,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       cancel() {
         if (resting) place(0, 0);
         showHandles();
+      showLines();
         draw();
       },
     };
@@ -372,6 +389,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         // The tooltip gets out of the way of a drag.
         pointer = controls.isDragging() ? undefined : { x: event.clientX, y: event.clientY };
         point();
+        if (pointer) lineHandles?.hover(pointer.x, pointer.y, hovered);
       });
       canvas.addEventListener("pointerleave", () => {
         pointer = undefined;
@@ -403,9 +421,21 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         redraw: draw,
         resize: (resize) => emit("resize", resize),
         turn: (turn) => emit("rotate", turn),
+        scale: (scale) => emit("scale", scale),
       });
       // Over the labels, under the other controls.
       labels.element.after(handles.element);
+      lineHandles = createLineHandles({
+        document: element.ownerDocument,
+        camera,
+        size: () => ({ width: parseFloat(canvas.style.width), height: parseFloat(canvas.style.height) }),
+        origin: () => canvas.getBoundingClientRect(),
+        locate: (x, y) => (shown ? locatePoint(content, camera, toDevice(x, y)) : undefined),
+        connect: (link) => emit("connect", link),
+        reshape: (shape) => emit("reshape", shape),
+      });
+      // Ahead of the size and turn buttons, which therefore lie over it.
+      labels.element.after(lineHandles.element);
       resizeObserver = new ResizeObserver(draw);
       resizeObserver.observe(element);
       watch(element);
@@ -460,6 +490,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       selection = viewState.selection;
       highlight();
       showHandles();
+      showLines();
 
       meter?.setMap(map);
       const anchors = labels?.update(map, content, theme);
@@ -484,6 +515,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     setEditable(next) {
       editable = next;
       showHandles();
+      showLines();
     },
 
     async exportPng() {
@@ -508,6 +540,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       selection = next;
       highlight();
       showHandles();
+      showLines();
       draw();
     },
 
@@ -525,6 +558,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       resizeObserver?.disconnect();
       clearHighlight();
       handles?.dispose();
+      lineHandles?.dispose();
+      lineHandles = undefined;
       handles = undefined;
       meter?.dispose();
       meter = undefined;

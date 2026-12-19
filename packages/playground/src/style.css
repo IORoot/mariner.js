@@ -1,23 +1,57 @@
-body { margin: 0; font-family: system-ui, sans-serif; }
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: light --default;
+}
+
+/* Layout */
 main { display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; }
 #source { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-#splitter { cursor: col-resize; background: #ddd; touch-action: none; }
-#splitter:hover, #splitter:focus-visible { background: #888; }
-#toolbar { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 4px 8px; border-bottom: 1px solid #ccc; font-size: 13px; }
-#tabs { display: flex; border-bottom: 1px solid #ccc; }
-#tabs button { border: 0; border-bottom: 2px solid transparent; background: none; padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer; }
-#tabs button[aria-selected="true"] { border-bottom-color: #2962ff; font-weight: 600; }
-#library, #history { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 8px; font-size: 13px; }
-#library:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; align-content: start; }
-#library p { grid-column: 1 / -1; margin: 0; color: #666; }
-#library button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; font: 12px monospace; cursor: grab; touch-action: none; }
-#library img { width: 100%; aspect-ratio: 128 / 104; object-fit: contain; }
-#history { list-style: none; }
-#history button { width: 100%; text-align: left; padding: 4px 8px; border: 0; background: none; font: 12px monospace; cursor: pointer; }
-#history button:hover { background: #eee; }
-#history button[aria-current="true"] { background: #2962ff; color: #fff; }
-.ghost { position: fixed; z-index: 10; pointer-events: none; padding: 4px 8px; font: 12px monospace; background: #fff; border: 1px dashed #222; }
-#editor { flex: 1; min-height: 0; }
-#editor .cm-editor { height: 100%; }
-#status { padding: 4px 8px; color: #b00020; min-height: 1.4em; }
+#splitter { cursor: col-resize; touch-action: none; }
 #view { min-width: 0; min-height: 0; overflow: hidden; }
+
+/* Sidebar */
+@layer components {
+  .panel { flex: 1; min-height: 0; overflow: auto; margin: 0.5rem 0.75rem 0.75rem; border: 1px solid var(--color-base-300); border-radius: var(--radius-box); background: var(--color-base-100); }
+  .tile { @apply btn h-auto flex-col gap-1 bg-base-100 p-2 font-mono text-xs font-normal; cursor: grab; touch-action: none; }
+  .tile:hover { border-color: var(--color-primary); }
+}
+.panel[hidden] { display: none; }
+#editor { overflow: hidden; }
+#editor .cm-editor { height: 100%; }
+#editor .cm-editor.cm-focused { outline: none; }
+#library:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0.5rem; align-content: start; }
+#library img { width: 100%; aspect-ratio: 128 / 104; object-fit: contain; }
+#history button { font-family: var(--font-mono); }
+#status:empty { display: none; }
+.ghost { position: fixed; z-index: 10; pointer-events: none; }
+
+/*
+ * The diagram's own controls, which the library styles inline so that it needs
+ * no stylesheet: hence `!important`.
+ */
+#view [data-inframap="meter"] {
+  top: 12px !important; left: 12px !important; max-width: calc(100% - 24px) !important;
+  border: 1px solid var(--color-base-300); border-radius: var(--radius-box) !important;
+  background: color-mix(in oklab, var(--color-base-100) 92%, transparent) !important; color: var(--color-base-content) !important;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); font-family: var(--font-sans) !important; padding: 8px 14px !important;
+}
+#view [data-inframap="meter"] b { font-variant-numeric: tabular-nums; }
+/* The sidebar has one. */
+#view [data-inframap="reset"] { display: none; }
+#view [data-inframap="actions"] button {
+  @apply btn btn-sm shadow-sm;
+  font-family: var(--font-sans) !important;
+}
+#view [data-inframap="actions"] button:not(:hover) { background: var(--color-base-100) !important; color: var(--color-base-content) !important; border-color: var(--color-base-300) !important; }
+#view [data-inframap="palette"] { border-color: var(--color-base-300) !important; border-radius: var(--radius-box); background: var(--color-base-100) !important; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+#view [data-inframap="properties"] {
+  top: 76px !important; max-height: calc(100% - 140px) !important; width: 240px !important;
+  border: 1px solid var(--color-base-300) !important; border-radius: var(--radius-box); padding: 14px !important;
+  background: var(--color-base-100) !important; color: var(--color-base-content) !important;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); font-family: var(--font-sans) !important;
+}
+#view [data-inframap="properties"] :is(input:not([type="checkbox"]), select) {
+  border: 1px solid var(--color-base-300) !important; border-radius: var(--radius-field); padding: 4px 8px;
+  background: var(--color-base-100) !important; color: var(--color-base-content) !important;
+}
+#view [data-inframap="properties"] button { border-radius: var(--radius-selector); border-color: var(--color-base-300) !important; }

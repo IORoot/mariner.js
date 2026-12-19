@@ -9,6 +9,8 @@ import {
   roleName,
   type ThreeDrawing,
   type ThreeRendererOptions,
+  natural,
+  scaled,
   turned,
   unturned,
 } from "@infrastructuremap/renderer-three-base";
@@ -168,13 +170,13 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
       for (const [index, placed] of map.nodes.entries()) {
         let node = placed;
         const isContainer = node.childCount !== undefined || isPlatform(map, placed);
-        if (!isContainer) node = unturned(placed);
+        if (!isContainer) node = natural(unturned(placed));
         const mesh = isContainer
           ? shadowed(platform(node, theme))
           : (skinned(node, theme) ?? shadowed(box(node, theme)));
         animateParts(mesh, index);
         icons.add(mesh, node, isContainer, theme, redraw);
-        const object = isContainer ? mesh : turned(placed, mesh);
+        const object = isContainer ? mesh : turned(placed, scaled(unturned(placed), mesh));
         object.position.set(node.position.x, node.position.z, node.position.y);
         object.userData.ref = { kind: "node", id: node.id };
         group.add(object);

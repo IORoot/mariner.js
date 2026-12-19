@@ -25,7 +25,8 @@ export const highlighted = (map: InfraMap, selection: ElementRef | null): Highli
     const lit = selection?.kind === "node" ? from === selection.id || to === selection.id : selection?.id === id;
     if (!lit) continue;
     links.add(id);
-    nodes.add(from).add(to);
+    nodes.add(from);
+    if (to !== undefined) nodes.add(to);
   }
   return { nodes, links };
 };

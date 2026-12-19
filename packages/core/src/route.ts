@@ -4,8 +4,10 @@
  * Containers are platforms, not obstacles: a cable lies on whatever is under it
  * and climbs or drops where it crosses a platform's edge.
  */
-import type { Anchor, Side } from "./entities.ts";
-import type { MapNode, Position } from "./map.ts";
+import { type Anchor, getEntityType, type Side } from "./entities.ts";
+import type { MapLink, MapNode, Position } from "./map.ts";
+import { axisOf, sideOf, sidePoint, squared } from "./lines.ts";
+import type { NodeSide } from "./renderer.ts";
 import { turnSize, turnsOf } from "./turn.ts";
 
 /** How far outside the outermost nodes a cable may run. */
@@ -79,7 +81,10 @@ const ends = ({ position: { x, y }, size }: MapNode, anchors: readonly Anchor[],
   }));
 };
 
-const beyond = ({ x, y, out, lead }: End) => [x + STEPS[out]![0] * lead, y + STEPS[out]![1] * lead] as const;
+const beyond = ({ x, y, out, lead }: End) =>
+  lead ? ([x + STEPS[out]![0] * lead, y + STEPS[out]![1] * lead] as const) : ([x, y] as const);
+
+const FACING: Record<NodeSide, Side> = { left: "left", top: "back", right: "right", bottom: "front" };
 
 const covers = ({ position, size }: MapNode, x: number, y: number) =>
   x >= position.x && x <= position.x + size.width && y >= position.y && y <= position.y + size.depth;
@@ -159,28 +164,32 @@ const drape = (points: readonly Point[], platforms: readonly MapNode[]): Positio
 };
 
 /** A node raised above what the cable lies on is reached by climbing at its edge. */
-const reach = (path: Position[], from: MapNode, to: MapNode): Position[] => {
+const reach = (path: Position[], from: MapNode, to: MapNode | undefined): Position[] => {
   const [first, last] = [path[0]!, path.at(-1)!];
   return corners([
     ...(from.position.z > first.z ? [{ ...first, z: from.position.z }] : []),
     ...path,
-    ...(to.position.z > last.z ? [{ ...last, z: to.position.z }] : []),
+    ...(to && to.position.z > last.z ? [{ ...last, z: to.position.z }] : []),
   ]);
 };
+
+/** What of a link decides where it runs. */
+export type Routed = Pick<MapLink, "from" | "to" | "toPoint" | "fromSide" | "toSide" | "fromAt" | "toAt" | "via">;
 
 /** One path per link, in order. */
 export const route = (
   nodes: readonly MapNode[],
-  links: readonly { readonly from: string; readonly to: string }[],
+  links: readonly Routed[],
   anchorsOf: (type: string) => readonly Anchor[] | undefined,
 ): Position[][] => {
   if (links.length === 0) return [];
 
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const left = Math.min(...nodes.map((n) => n.position.x)) - MARGIN;
-  const top = Math.min(...nodes.map((n) => n.position.y)) - MARGIN;
-  const columns = Math.max(...nodes.map((n) => n.position.x + n.size.width)) + MARGIN - left + 1;
-  const rows = Math.max(...nodes.map((n) => n.position.y + n.size.depth)) + MARGIN - top + 1;
+  const loose = links.flatMap(({ toPoint }) => (toPoint ? [toPoint] : []));
+  const left = Math.min(...nodes.map((n) => n.position.x), ...loose.map((p) => p.x)) - MARGIN;
+  const top = Math.min(...nodes.map((n) => n.position.y), ...loose.map((p) => p.y)) - MARGIN;
+  const columns = Math.max(...nodes.map((n) => n.position.x + n.size.width), ...loose.map((p) => p.x)) + MARGIN - left + 1;
+  const rows = Math.max(...nodes.map((n) => n.position.y + n.size.depth), ...loose.map((p) => p.y)) + MARGIN - top + 1;
   const cellAt = (x: number, y: number) => (y - top) * columns + (x - left);
 
   const parents = new Set(nodes.map((node) => node.parent));
@@ -189,7 +198,14 @@ export const route = (
   const anchors = (node: MapNode) => {
     // Nor to the block of a collapsed container, which is not its type's size.
     const own = parents.has(node.id) || node.childCount !== undefined ? undefined : anchorsOf(node.type);
-    return own?.length ? turnAnchors(own, node) : middles(node.size);
+    if (!own?.length) return middles(node.size);
+    // A resized object's anchors go where they were along each side.
+    const natural = turnSize(getEntityType(node.type)?.size ?? node.size, turnsOf(node));
+    const scaled = turnAnchors(own, { ...node, size: { ...node.size, ...natural } }).map(({ side, offset }) => {
+      const length = side === "front" || side === "back" ? "width" : "depth";
+      return { side, offset: Math.round((offset * node.size[length]) / natural[length]) };
+    });
+    return scaled;
   };
   const isInside = (id: string, container: string) => {
     for (let at = byId.get(id)!.parent; at !== undefined; at = byId.get(at)!.parent) if (at === container) return true;
@@ -220,18 +236,46 @@ export const route = (
     }
   }
 
-  return links.map(({ from, to }) => {
-    const [source, target] = [byId.get(from)!, byId.get(to)!];
+  /** The node's ends, or just those on `side` if the link says, at `at` along it if it says that too. */
+  const endsOf = (node: MapNode, side: NodeSide | undefined, inward: boolean, at?: number) => {
+    if (!side) return ends(node, anchors(node), inward);
+    const facing = anchors(node).filter((anchor) => anchor.side === FACING[side]);
+    let own: readonly Anchor[] = facing.length ? facing : middles(node.size).filter((anchor) => anchor.side === FACING[side]);
+    if (at !== undefined) {
+      const length = side === "left" || side === "right" ? node.size.depth : node.size.width;
+      own = [{ side: FACING[side], offset: Math.max(0, Math.min(length, at)) }];
+    }
+    return ends(node, own, inward);
+  };
+  const rectOf = ({ position, size }: MapNode) => ({ ...position, width: size.width, depth: size.depth });
+
+  /** Right angles through the corners as written, from the side of one node to the other end. */
+  const shaped = ({ fromSide, toSide, fromAt, toAt, toPoint, via = [] }: Routed, source: MapNode, target: MapNode | undefined) => {
+    const leaving = fromSide ?? sideOf(rectOf(source), via[0]!);
+    const arriving = target && (toSide ?? sideOf(rectOf(target), via.at(-1)!));
+    const start = endsOf(source, leaving, false, fromAt)[0] ?? sidePoint(rectOf(source), leaving);
+    const goal = target ? (endsOf(target, arriving, false, toAt)[0] ?? sidePoint(rectOf(target), arriving!)) : toPoint!;
+    const corners = squared([start, ...via, goal], axisOf(leaving), arriving && axisOf(arriving));
+    return reach(drape(corners, containers), source, target);
+  };
+
+  return links.map((link) => {
+    const { from, to, toPoint, fromSide, toSide, fromAt, toAt } = link;
+    const [source, target] = [byId.get(from)!, to === undefined ? undefined : byId.get(to)!];
+    if (link.via?.length) return shaped(link, source, target);
     // A self link leaves by one side and comes back by another.
-    const sourceEnds = ends(source, anchors(source), isInside(to, from));
-    const targetEnds = ends(target, anchors(target), isInside(from, to));
+    const sourceEnds = endsOf(source, fromSide, to !== undefined && isInside(to, from), fromAt);
+    // A loose end is a spot to arrive at from anywhere.
+    const targetEnds: End[] = target
+      ? endsOf(target, toSide, isInside(from, target.id), toAt)
+      : [{ x: toPoint!.x, y: toPoint!.y, out: -1, lead: 0 }];
     const starts = from === to ? [sourceEnds[0]!] : sourceEnds;
     const goals = from === to ? [targetEnds[1] ?? targetEnds[0]!] : targetEnds;
     const goalAt = new Map(goals.map((end) => [cellAt(...beyond(end)), end]));
 
     // A container this link meets from outside is solid to it, and no platform to climb.
     const solid = containers.filter(
-      ({ id }) => (id === from && !isInside(to, from)) || (id === to && !isInside(from, to)),
+      ({ id }) => (id === from && !(to !== undefined && isInside(to, from))) || (id === to && !isInside(from, id)),
     );
     const platforms = containers.filter((container) => !solid.includes(container));
     const blocked = entities.slice();
@@ -239,7 +283,7 @@ export const route = (
     const trespass = new Uint8Array(columns * rows);
     for (const container of platforms) {
       const { id } = container;
-      if (id === from || id === to || isInside(from, id) || isInside(to, id)) continue;
+      if (id === from || id === to || isInside(from, id) || (to !== undefined && isInside(to, id))) continue;
       footprint(container, (cell) => (trespass[cell] = 1));
     }
     const estimate = (x: number, y: number) =>
@@ -276,9 +320,10 @@ export const route = (
       // Arriving must not mean doubling back into the node.
       const [x, y] = [(cell % columns) + left, Math.floor(cell / columns) + top];
       // The turn into the node is a turn too, so such a path waits its turn.
-      if (goal && !turned && goal.out !== heading && heading !== (goal.out ^ 2)) {
+      const anyWay = goal?.out === -1;
+      if (goal && !anyWay && !turned && goal.out !== heading && heading !== (goal.out ^ 2)) {
         queue.push(cost[state]! + turnCost(x, y) + estimate(x, y), ~state);
-      } else if (goal && goal.out !== heading) {
+      } else if (goal && (anyWay || goal.out !== heading)) {
         const cells = [cell];
         let first = state;
         for (; previous[first]! >= 0; first = previous[first]!) cells.push(previous[first]! >> 2);

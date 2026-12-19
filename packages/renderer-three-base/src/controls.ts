@@ -329,6 +329,7 @@ export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus
   const resetButton = canvas.ownerDocument.createElement("button");
   resetButton.type = "button";
   resetButton.textContent = "Reset view";
+  resetButton.dataset["inframap"] = "reset";
   resetButton.style.cssText = "position:absolute;top:8px;right:8px;font:12px monospace;cursor:pointer";
   resetButton.addEventListener("click", () => onChange(DEFAULT_CAMERA));
 

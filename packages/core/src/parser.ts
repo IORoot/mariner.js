@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { EntityRegistry, type EntityType, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
-import type { Camera } from "./renderer.ts";
+import { type Camera, NODE_SIDES, type NodeSide } from "./renderer.ts";
 import type { Attribute, Document, Header, Icon, LinkOperator, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
@@ -211,7 +211,7 @@ const checkPlacements = (nodes: readonly NodeStatement[], fails: ReadonlyMap<str
   }
 };
 
-/** `size` is a platform's, `also-in` an object's, and it names other platforms. */
+/** `also-in` is an object's, and it names platforms. */
 const checkPlatforms = (nodes: readonly NodeStatement[], registry: Registry, fails: ReadonlyMap<string, Fail>) => {
   const byId = new Map(nodes.map((node) => [node.id.text, node]));
   const parents = new Set(nodes.map((node) => node.parent));
@@ -220,8 +220,6 @@ const checkPlatforms = (nodes: readonly NodeStatement[], registry: Registry, fai
     parents.has(id.text) || Boolean(braces) || Boolean(registry.type(type.text)?.platform);
   for (const node of nodes) {
     const fail = fails.get(node.id.text)!;
-    const size = node.attributes.find(({ key }) => key.text === "size");
-    if (size && !isPlatform(node)) fail('"size" is only for platforms', size.key.start);
     const within = new Set<string>();
     for (let at: NodeStatement | undefined = node; at; at = byId.get(at.parent ?? "")) within.add(at.id.text);
     for (const target of node.alsoIn ?? []) {
@@ -233,13 +231,26 @@ const checkPlatforms = (nodes: readonly NodeStatement[], registry: Registry, fai
   }
 };
 
-/** `<from> <operator> <to> [: label] [[color: value]]` */
-const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): LinkStatement => {
-  const [from, operator, to, ...rest] = lexemes as [Lexeme, Lexeme, ...Lexeme[]];
-  if (from.kind !== "word") fail(`Expected an id before "${operator.text}"`, from.start);
-  if (!to || to.kind !== "word") fail(`Expected an id after "${operator.text}"`, to?.start ?? operator.end);
+const POINT = /^(-?\d+)\s*,\s*(-?\d+)$/;
+const POINTS = /^-?\d+\s*,\s*-?\d+(\s+-?\d+\s*,\s*-?\d+)*$/;
 
-  let next = 0;
+/** `<from> <operator> <to or x,y> [: label] [[color: value, from: side, to: side, via: x,y x,y]]` */
+const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): LinkStatement => {
+  const [from, operator, ...rest] = lexemes as [Lexeme, Lexeme, ...Lexeme[]];
+  if (from.kind !== "word") fail(`Expected an id before "${operator.text}"`, from.start);
+
+  let next = 1;
+  let to: Lexeme | undefined;
+  let point: { x: number; y: number } | undefined;
+  if (rest[0]?.kind === "word") to = rest[0];
+  else {
+    while (rest[next] && rest[next]!.text !== "[" && rest[next]!.text !== ":") next++;
+    const written = rest[0] && source.slice(rest[0].start, rest[next - 1]!.end);
+    const match = POINT.exec(written ?? "");
+    if (!match) fail(`Expected an id or "x,y" after "${operator.text}"`, rest[0]?.start ?? operator.end);
+    point = { x: Number(match![1]), y: Number(match![2]) };
+  }
+
   let label: Token | undefined;
   if (rest[next]?.text === ":") {
     const colon = rest[next++]!;
@@ -257,14 +268,29 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
   }
 
   let color: Token | undefined;
+  const sides: { from?: NodeSide; to?: NodeSide } = {};
+  const offsets: { from?: number; to?: number } = {};
+  let via: { x: number; y: number }[] | undefined;
+  let end = rest[next - 1]!.end;
   let left = rest.slice(next);
   if (left[0]?.text === "[") {
     const parsed = parseAttributes(source, left, fail);
     for (const attribute of parsed.attributes) {
-      const { key } = attribute;
-      if (key.text !== "color") fail(`Unknown link attribute "${key.text}"`, key.start);
-      color = colourValue(attribute, fail);
+      const { key, value } = attribute;
+      if (key.text === "color") color = colourValue(attribute, fail);
+      else if (key.text === "from" || key.text === "to") {
+        const [, name, at] = /^(\w+)(?:\s+(\d+))?$/.exec(value?.text ?? "") ?? [];
+        const side = NODE_SIDES.find((one) => one === name);
+        if (!side) fail(`Expected "${key.text}: left, top, right or bottom"`, value?.start ?? key.end);
+        if (at !== undefined) offsets[key.text] = Number(at);
+        if (key.text === "to" && point) fail('A loose end has no side', key.start);
+        sides[key.text] = side!;
+      } else if (key.text === "via") {
+        if (!POINTS.test(value?.text ?? "")) fail('Expected "via: x,y x,y" in whole units', value?.start ?? key.end);
+        via = [...value!.text.matchAll(/(-?\d+)\s*,\s*(-?\d+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
+      } else fail(`Unknown link attribute "${key.text}"`, key.start);
     }
+    end = parsed.brackets.end;
     left = parsed.rest;
   }
   if (left[0]) fail(`Unexpected "${left[0].text}"`, left[0].start);
@@ -272,9 +298,16 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
   return {
     from: token(from),
     operator: token(operator) as LinkStatement["operator"] & { text: LinkOperator },
-    to: token(to!),
+    ...(to && { to: token(to) }),
+    ...(point && { point }),
     ...(label && { label }),
     ...(color && { color }),
+    ...(sides.from && { fromSide: sides.from }),
+    ...(sides.to && { toSide: sides.to }),
+    ...(offsets.from !== undefined && { fromAt: offsets.from }),
+    ...(offsets.to !== undefined && { toAt: offsets.to }),
+    ...(via && { via }),
+    end,
   };
 };
 
@@ -354,7 +387,8 @@ const parseStatements = (source: string, registry: Registry): Document => {
     } else if (id?.kind === "operator") {
       const link = parseLink(source, lexemes, fail);
       links.push(link);
-      targets.push({ id: link.from, fail }, { id: link.to, fail });
+      targets.push({ id: link.from, fail });
+      if (link.to) targets.push({ id: link.to, fail });
     } else if (type) {
       if (type.kind !== "word") fail("Expected an entity type", type.start);
       if (!id || id.kind !== "word") fail(`Expected an id after "${type.text}"`, id?.start ?? type.end);

@@ -48,9 +48,13 @@ export const collapse = (map: InfraMap, collapsed: readonly string[]): InfraMap 
     .filter(({ id }) => (standIn.get(id) ?? id) === id)
     .map((node) => (standIn.has(node.id) ? block(node, childCounts.get(node.id)!) : node));
   const links = map.links.flatMap((link) => {
-    const [from, to] = [standIn.get(link.from) ?? link.from, standIn.get(link.to) ?? link.to];
-    // Both ends inside one block: nothing to see, unless the link is the container's to itself.
-    return from === to && (from !== link.from || to !== link.to) ? [] : [{ ...link, from, to }];
+    const from = standIn.get(link.from) ?? link.from;
+    const to = link.to === undefined ? undefined : (standIn.get(link.to) ?? link.to);
+    if (from === link.from && to === link.to) return [link];
+    // A route shaped for what is now hidden no longer fits: it finds its own.
+    const { fromSide, toSide, fromAt, toAt, via, ...rest } = link;
+    // Both ends inside one block: nothing to see.
+    return from === to ? [] : [{ ...rest, from, ...(to !== undefined && { to }) }];
   });
   const paths = route(nodes, links, (type) => getEntityType(type)?.anchors);
 

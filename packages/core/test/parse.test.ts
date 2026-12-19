@@ -169,7 +169,7 @@ test("routes cables at right angles, node to node, around entities and over plat
   for (const link of map.links) {
     const points = walk(link);
     for (const [end, id] of [[points[0]!, link.from], [points.at(-1)!, link.to]] as const) {
-      const node = byId.get(id)!;
+      const node = byId.get(id!)!;
       expect(covers(node, end) && !covers(node, end, 1)).toBe(true);
       // The cable reaches a raised node by climbing to it.
       if (entities.includes(node)) expect(end.z).toBe(node.position.z);

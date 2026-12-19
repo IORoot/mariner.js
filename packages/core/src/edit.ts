@@ -4,22 +4,28 @@
  */
 import { Effect } from "effect";
 import type { InfraMap } from "./map.ts";
+import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
 import { type PropertyEdit, propertyChanges } from "./properties.ts";
-import type { Camera, ElementRef, NodeMove, NodeResize, NodeTurn } from "./renderer.ts";
+import { type Camera, type ElementRef, type LinkShape, type NewLink, NODE_SIDES, type NodeMove, type NodeResize, type NodeScale, type NodeSide, type NodeTurn } from "./renderer.ts";
+import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
 import { getEntityType } from "./entities.ts";
-import type { Attribute, Document, LinkOperator, NodeStatement, Offset } from "./syntax.ts";
+import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Offset } from "./syntax.ts";
 import { clearShift, type Item, itemsOf, resized, settle, shifted, subtree, turnedBy } from "./world.ts";
 
 export type Edit =
   | ({ readonly type: "move" } & NodeMove)
   | ({ readonly type: "resize" } & NodeResize)
+  | ({ readonly type: "scale" } & NodeScale)
   | ({ readonly type: "rotate" } & NodeTurn)
   /** A new node of an entity type, inside `parent`. `at` is in the Map's coordinates, like a node's position. */
   | { readonly type: "add"; readonly entity: string; readonly parent?: string; readonly at?: Offset }
-  | { readonly type: "link"; readonly from: string; readonly to: string; readonly operator: LinkOperator }
+  | ({ readonly type: "link"; readonly operator: LinkOperator } & NewLink)
+  | ({ readonly type: "reshape" } & LinkShape)
+  /** A line's type, label and colour; an empty label or colour takes it away. */
+  | { readonly type: "restyle"; readonly id: string; readonly operator?: LinkOperator; readonly label?: string; readonly color?: string }
   /** A node goes with its contents and every link to any of them. */
   | ({ readonly type: "delete" } & ElementRef)
   /** Writes the view state: the camera into the header, `[collapsed]` onto just these nodes. */
@@ -118,12 +124,127 @@ const insert = (source: string, { nodes }: Document, parent: string | undefined,
   return end === block.start ? [{ ...block, text: ` {${block.text}` }] : [{ start: end, end, text: " {" }, block];
 };
 
-const link = (source: string, { links }: Document, { from, to, operator }: Edit & { type: "link" }): Change[] => {
-  const statement = `${from} ${operator} ${to}`;
+/** The parts of a link statement, as `writeLink` puts them together. */
+interface Written {
+  readonly from: string;
+  readonly operator: LinkOperator;
+  readonly to: string | Point;
+  /** As the Source has it, quotes and all. */
+  readonly label?: string;
+  readonly color?: string;
+  readonly fromSide?: NodeSide | undefined;
+  readonly toSide?: NodeSide | undefined;
+  readonly fromAt?: number | undefined;
+  readonly toAt?: number | undefined;
+  readonly via?: readonly Point[] | undefined;
+}
+
+const writtenIn = (source: string, { from, operator, to, point, label, color, fromSide, toSide, fromAt, toAt, via }: LinkStatement): Written => ({
+  from: from.text,
+  operator: operator.text,
+  to: to ? to.text : point!,
+  ...(label && { label: source.slice(label.start, label.end) }),
+  ...(color && { color: color.text }),
+  fromSide,
+  toSide,
+  fromAt,
+  toAt,
+  via,
+});
+
+const writeLink = ({ from, operator, to, label, color, fromSide, toSide, fromAt, toAt, via }: Written): string => {
+  const spot = ({ x, y }: Point) => `${x},${y}`;
+  const side = (name: NodeSide, at: number | undefined) => (at === undefined ? name : `${name} ${at}`);
+  const attributes = [
+    color && `color: ${color}`,
+    fromSide && `from: ${side(fromSide, fromAt)}`,
+    toSide && typeof to === "string" && `to: ${side(toSide, toAt)}`,
+    via?.length && `via: ${via.map(spot).join(" ")}`,
+  ].filter(Boolean);
+  const target = typeof to === "string" ? to : spot(to);
+  return `${from} ${operator} ${target}${label ? ` : ${label}` : ""}${attributes.length ? ` [${attributes.join(", ")}]` : ""}`;
+};
+
+/** Replaces the statement of the Map's link `id` with what `change` makes of it. */
+const rewriteLink = (source: string, map: InfraMap, id: string, change: (was: Written) => Written): string => {
+  const statement = documentOf(source).links[map.links.findIndex((link) => link.id === id)];
+  if (!statement) return source;
+  const next = writeLink(change(writtenIn(source, statement)));
+  return apply(source, [{ start: statement.from.start, end: statement.end, text: next }]);
+};
+
+/** A line placed by hand is in the diagram's coordinates, so everything has to stay put around it. */
+const pinned = (source: string, map: InfraMap) => write(source, itemsOf(map));
+
+const connect = (source: string, map: InfraMap, { from, fromSide, to, toSide, operator }: Edit & { type: "link" }): string => {
+  if (fromSide || toSide || typeof to !== "string") source = pinned(source, map);
+  const { links } = documentOf(source);
+  const statement = writeLink({ from, operator, to, fromSide, toSide });
   const last = links.at(-1);
-  if (!last) return [lastLine(source, statement)];
+  if (!last) return apply(source, [lastLine(source, statement)]);
   const indent = indentOf(source, last.from.start);
-  return [lineAfter(source, last.from.start, `${indent}${statement}`)];
+  return apply(source, [lineAfter(source, last.from.start, `${indent}${statement}`)]);
+};
+
+const reshape = (source: string, map: InfraMap, { id, from, fromSide, fromAt, to, toSide, toAt, via }: LinkShape): string =>
+  rewriteLink(pinned(source, map), map, id, (was) => ({
+    ...was,
+    ...(from !== undefined && { from }),
+    ...((from !== undefined || fromSide) && { fromSide, fromAt }),
+    ...(to !== undefined && { to }),
+    ...((to !== undefined || toSide) && { toSide, toAt }),
+    ...(via && { via }),
+    // Handed back to automatic, it finds its own places on the sides too.
+    ...(via?.length === 0 && { fromAt: undefined, toAt: undefined }),
+  }));
+
+const restyle = (source: string, map: InfraMap, { id, operator, label, color }: Edit & { type: "restyle" }): string => {
+  if (label?.includes('"') || label?.includes("\n")) throw new EditError("A label cannot contain quotes or line breaks");
+  return rewriteLink(source, map, id, (was) => {
+    const { label: written, color: coloured, ...rest } = was;
+    const nextLabel = label === undefined ? written : label && `"${label}"`;
+    const nextColor = color === undefined ? coloured : color;
+    return { ...rest, ...(operator && { operator }), ...(nextLabel && { label: nextLabel }), ...(nextColor && { color: nextColor }) };
+  });
+};
+
+/**
+ * Takes the hand-placed points of lines along with what carries them: a loose end
+ * goes with the platform it is on, and the corners when both ends travel. Sides
+ * turn with their node.
+ */
+const carry = (
+  source: string,
+  map: InfraMap,
+  items: readonly Item[],
+  moving: ReadonlySet<string>,
+  place: (point: Point) => Point,
+  turns = 0,
+): string => {
+  const under = (p: Point) =>
+    items
+      .filter((i) => i.platform && !i.closed && p.x >= i.x && p.x <= i.x + i.width && p.y >= i.y && p.y <= i.y + i.depth)
+      .sort((a, b) => a.width * a.depth - b.width * b.depth)[0]?.id;
+  const turned = (side: NodeSide | undefined, travels: boolean) =>
+    side && travels ? NODE_SIDES[(NODE_SIDES.indexOf(side) + turns + 4) % 4] : side;
+  for (const link of map.links) {
+    const first = moving.has(link.from);
+    const loose = link.toPoint && moving.has(under(link.toPoint) ?? "");
+    const second = link.to === undefined ? Boolean(loose) : moving.has(link.to);
+    const corners = Boolean(first && second && link.via);
+    if (!loose && !corners && !(turns && ((first && link.fromSide) || (second && link.toSide)))) continue;
+    source = rewriteLink(source, map, link.id, (was) => ({
+      ...was,
+      ...(loose && { to: place(link.toPoint!) }),
+      ...(corners && { via: link.via!.map(place) }),
+      fromSide: turned(was.fromSide, first),
+      toSide: turned(was.toSide, second),
+      // Along a side that has turned, the old offset means nothing.
+      ...(turns && first && { fromAt: undefined }),
+      ...(turns && second && { toAt: undefined }),
+    }));
+  }
+  return source;
 };
 
 /** Takes out whole lines, from the one `first` is on to the one `last` is on. */
@@ -200,7 +321,11 @@ const describeAll = (source: string, wanted: ReadonlyMap<string, Item>, shared: 
       const turns = (item.turns - (parent?.turns ?? 0) + 4) % 4;
       return restate(source, node, {
         at: `${local.x},${local.y}`,
-        size: item.platform ? `${own.width}x${own.depth}` : undefined,
+        // An object's size is written only when it isn't its type's.
+        size:
+          item.platform || (item.natural && (own.width !== item.natural.width || own.depth !== item.natural.depth))
+            ? `${own.width}x${own.depth}`
+            : undefined,
         rotate: turns ? `${turns * 90}` : undefined,
         "also-in": shared && item.alsoIn.length ? item.alsoIn.join(" ") : undefined,
       });
@@ -239,7 +364,10 @@ const move = (source: string, map: InfraMap, { id, dx, dy }: NodeMove): string =
   const moving = subtree(items, id);
   const next = drop(shifted(items, moving, dx, dy), moving);
   const same = next.every((item, i) => item.x === items[i]!.x && item.y === items[i]!.y);
-  return same ? source : write(source, next);
+  if (same) return source;
+  const [was, now] = [items.find((item) => item.id === id)!, next.find((item) => item.id === id)!];
+  source = carry(source, map, items, moving, ({ x, y }) => ({ x: x + now.x - was.x, y: y + now.y - was.y }));
+  return write(source, next);
 };
 
 const resize = (source: string, map: InfraMap, { id, side, by }: NodeResize): string => {
@@ -250,10 +378,39 @@ const resize = (source: string, map: InfraMap, { id, side, by }: NodeResize): st
   return same ? source : write(source, settle(next));
 };
 
+/** The smallest and largest an object can be across. */
+const SCALE = { least: 2, most: 64 };
+
+const scale = (source: string, map: InfraMap, { id, by }: NodeScale): string => {
+  const items = itemsOf(map);
+  const item = items.find((one) => one.id === id);
+  if (!item?.natural || item.platform) return source;
+  const own = turnSize(item, item.turns);
+  const width = Math.max(SCALE.least, Math.min(SCALE.most, own.width + by));
+  if (width === own.width) return source;
+  const depth = Math.max(1, Math.round((width * item.natural.depth) / item.natural.width));
+  const next = turnSize({ width, depth }, item.turns);
+  // Grows about its middle.
+  const resizedItem = {
+    ...item,
+    ...next,
+    x: item.x - Math.round((next.width - item.width) / 2),
+    y: item.y - Math.round((next.depth - item.depth) / 2),
+  };
+  return write(source, drop(items.map((one) => (one.id === id ? resizedItem : one)), new Set([id])));
+};
+
 const rotate = (source: string, map: InfraMap, { id, by }: NodeTurn): string => {
   const items = itemsOf(map);
   if (!items.some((item) => item.id === id)) return source;
-  return write(source, drop(turnedBy(items, id, by / 90), subtree(items, id)));
+  const moving = subtree(items, id);
+  const next = drop(turnedBy(items, id, by / 90), moving);
+  const [was, now] = [items.find((item) => item.id === id)!, next.find((item) => item.id === id)!];
+  const place = (p: Point) => {
+    const spot = turnRect({ x: p.x - was.x, y: p.y - was.y, width: 0, depth: 0 }, was, by / 90);
+    return { x: now.x + spot.x, y: now.y + spot.y };
+  };
+  return write(carry(source, map, items, moving, place, by / 90), next);
 };
 
 const add = (source: string, map: InfraMap, { entity, parent, at }: Edit & { type: "add" }): string => {
@@ -315,7 +472,7 @@ const deleteNode = (source: string, map: InfraMap, id: string): string => {
   const node = nodes.find((n) => n.id.text === id)!;
   const [first, last] = [node.type.start, endOf(node)];
   const inBlock = (at: number) => at > first && at < last;
-  const dead = links.filter(({ from, to }) => doomed.has(from.text) || doomed.has(to.text));
+  const dead = links.filter(({ from, to }) => doomed.has(from.text) || doomed.has(to?.text ?? ""));
   // Links between other nodes may be written inside the block: they stay.
   const kept = links
     .filter((link) => inBlock(link.from.start) && !dead.includes(link))
@@ -386,12 +543,18 @@ const edited = (source: string, map: InfraMap, edit: Edit): string => {
       return move(source, map, edit);
     case "resize":
       return resize(source, map, edit);
+    case "scale":
+      return scale(source, map, edit);
     case "rotate":
       return rotate(source, map, edit);
     case "add":
       return add(source, map, edit);
     case "link":
-      return apply(source, link(source, document, edit));
+      return connect(source, map, edit);
+    case "reshape":
+      return reshape(source, map, edit);
+    case "restyle":
+      return restyle(source, map, edit);
     case "save-view":
       return apply(source, saveView(source, document, edit));
     case "delete":
@@ -433,7 +596,7 @@ export const previousFor = (map: InfraMap, edit: Edit): InfraMap => {
       ...(node.parent !== undefined && { parent: renamed(node.parent) }),
       ...(node.alsoIn && { alsoIn: node.alsoIn.map(renamed) }),
     })),
-    links: map.links.map((link) => ({ ...link, from: renamed(link.from), to: renamed(link.to) })),
+    links: map.links.map((link) => ({ ...link, from: renamed(link.from), ...(link.to !== undefined && { to: renamed(link.to) }) })),
   };
   const { nudges, shifts, anchors } = memoryOf(map);
   const rekey = <T>(entries: ReadonlyMap<string, T>) => new Map([...entries].map(([id, value]) => [renamed(id), value]));

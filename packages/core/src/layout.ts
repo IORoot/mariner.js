@@ -94,8 +94,13 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
   // The parser has already rejected types that aren't registered.
   const sizeOf = new Map(
     nodes.map(({ id, type, placement }) => {
-      const own = registry.type(type.text)!.size;
-      return [id.text, turnSize({ ...own, ...placement.size }, placement.turns ?? 0)];
+      const { size: own, platform } = registry.type(type.text)!;
+      const written = { ...own, ...placement.size };
+      // A resized object keeps its proportions upwards; a platform is just a slab.
+      if (placement.size && !platform && !nodes.some((node) => node.parent === id.text)) {
+        written.height = Math.max(1, Math.round(own.height * Math.min(written.width / own.width, written.depth / own.depth)));
+      }
+      return [id.text, turnSize(written, placement.turns ?? 0)];
     }),
   );
   const childrenOf = new Map<string | undefined, NodeStatement[]>();
@@ -113,7 +118,7 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     // elk can't also honour model order then.
     layoutOptions: childrenOf.size > 1 ? { ...OPTIONS, "elk.hierarchyHandling": "INCLUDE_CHILDREN" } : FLAT_OPTIONS,
     children: (childrenOf.get(undefined) ?? []).map(elkNode),
-    edges: links.map(({ from, to }, index) => ({ id: `${index}`, sources: [from.text], targets: [to.text] })),
+    edges: links.flatMap(({ from, to }, index) => (to ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }] : [])),
   });
 
   // elk's positions are relative to the parent; its y is our ground-plane y.
@@ -151,18 +156,33 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
     nodes,
-    document.links.map(({ from, to }) => ({ from: from.text, to: to.text })),
+    document.links.map(({ from, to, point, fromSide, toSide, fromAt, toAt, via }) => ({
+      from: from.text,
+      ...(to && { to: to.text }),
+      ...(point && { toPoint: point }),
+      ...(fromSide && { fromSide }),
+      ...(toSide && { toSide }),
+      ...(fromAt !== undefined && { fromAt }),
+      ...(toAt !== undefined && { toAt }),
+      ...(via && { via }),
+    })),
     (type) => registry.type(type)?.anchors,
   );
   const seen = new Map<string, number>();
-  const links = document.links.map(({ from, operator, to, label, color }, index): MapLink => {
-    const pair = `${from.text}>${to.text}`;
+  const links = document.links.map(({ from, operator, to, point, fromSide, toSide, fromAt, toAt, via, label, color }, index): MapLink => {
+    const pair = `${from.text}>${to?.text ?? ""}`;
     const count = (seen.get(pair) ?? 0) + 1;
     seen.set(pair, count);
     return {
       id: count === 1 ? pair : `${pair}#${count}`,
       from: from.text,
-      to: to.text,
+      ...(to && { to: to.text }),
+      ...(point && { toPoint: point }),
+      ...(fromSide && { fromSide }),
+      ...(toSide && { toSide }),
+      ...(fromAt !== undefined && { fromAt }),
+      ...(toAt !== undefined && { toAt }),
+      ...(via && { via }),
       ...LINK_KINDS[operator.text],
       ...(label && { label: label.text }),
       ...(color && { color: color.text }),

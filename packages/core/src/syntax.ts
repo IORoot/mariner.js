@@ -1,5 +1,5 @@
 /** What the parser produces: the Source's statements, before layout. */
-import type { Camera } from "./renderer.ts";
+import type { Camera, NodeSide } from "./renderer.ts";
 
 export interface Document {
   readonly header?: Header;
@@ -74,10 +74,21 @@ export type Side = "right-of" | "left-of" | "above" | "below";
 export interface LinkStatement {
   readonly from: Token;
   readonly operator: Token & { readonly text: LinkOperator };
-  readonly to: Token;
+  /** The node at the far end; absent for a loose end, which `point` places. */
+  readonly to?: Token;
+  readonly point?: Offset;
   /** As for `NodeStatement.label`; the quotes are optional on links. */
   readonly label?: Token;
   readonly color?: Token;
+  readonly fromSide?: NodeSide;
+  readonly toSide?: NodeSide;
+  /** Units along that side from its minimum corner; the middle if absent. */
+  readonly fromAt?: number;
+  readonly toAt?: number;
+  /** The corners of a hand-shaped route. */
+  readonly via?: readonly Offset[];
+  /** Where the statement ends, ahead of any comment. */
+  readonly end: number;
 }
 
 export type LinkOperator = "-->" | "<-->" | "---" | "-.->" | "==>";

@@ -40,7 +40,7 @@ export const platformOverlaps = (
       for (let at = 0; at <= depth; at = at < depth ? Math.min(depth, at + GRID) : at + 1) line(0, at, width, at);
       const lines = new LineSegments(
         new BufferGeometry().setFromPoints(points),
-        new LineBasicMaterial({ color: colour.clone().multiplyScalar(0.6) }),
+        new LineBasicMaterial({ color: colour.clone().multiplyScalar(0.85) }),
       );
       patch.add(lines);
       // A click goes through to the platform or object there.

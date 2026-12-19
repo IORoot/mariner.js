@@ -7,7 +7,7 @@ const OFFSET = 12;
 
 const linkLine = (id: string, { from, to, arrows, label }: MapLink) => {
   const out = from === id;
-  return `${ARROWS[arrows][out ? 0 : 1]} ${out ? to : from}${label === undefined ? "" : ` : ${label}`}`;
+  return `${ARROWS[arrows][out ? 0 : 1]} ${out ? (to ?? "(loose end)") : from}${label === undefined ? "" : ` : ${label}`}`;
 };
 
 /** Type and id, then the label if there is one, then a line per link. Empty for an unknown id. */

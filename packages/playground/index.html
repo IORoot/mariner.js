@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,51 +7,64 @@
   </head>
   <body>
     <main>
-      <section id="source">
-        <div id="toolbar">
-          <button id="relayout" type="button">Re-layout</button>
-          <label>
-            Automatically
-            <select id="interval">
-              <option value="0">off</option>
-              <option value="3">every 3s</option>
-              <option value="5">every 5s</option>
-              <option value="10">every 10s</option>
-              <option value="30">every 30s</option>
-              <option value="60">every 1m</option>
-            </select>
-          </label>
-          <label>
-            Renderer
-            <select id="renderer">
-              <option value="">from text</option>
-            </select>
-          </label>
-          <label>
-            Theme
-            <select id="theme">
-              <option value="">from text</option>
-            </select>
-          </label>
-          <label><input id="animate" type="checkbox" checked /> Animation</label>
-          <button id="undo" type="button">Undo</button>
-          <button id="redo" type="button">Redo</button>
-          <button id="reset" type="button">Reset view</button>
-          <button id="export" type="button">Export PNG</button>
+      <section id="source" class="bg-base-200">
+        <header class="navbar min-h-0 gap-2 border-b border-base-300 bg-base-100 px-3 py-2">
+          <div class="flex min-w-0 flex-1 items-center gap-2">
+            <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-content">i</span>
+            <h1 class="truncate text-sm font-semibold">inframap</h1>
+          </div>
+          <div class="join">
+            <button id="undo" type="button" class="btn btn-sm join-item">Undo</button>
+            <button id="redo" type="button" class="btn btn-sm join-item">Redo</button>
+          </div>
+          <button id="export" type="button" class="btn btn-sm btn-primary">Export PNG</button>
+        </header>
+
+        <div id="toolbar" class="card card-border m-3 mb-0 bg-base-100">
+          <div class="card-body gap-3 p-3">
+            <div class="grid grid-cols-2 gap-2">
+              <label class="select select-sm w-full">
+                <span class="label">Renderer</span>
+                <select id="renderer"><option value="">from text</option></select>
+              </label>
+              <label class="select select-sm w-full">
+                <span class="label">Theme</span>
+                <select id="theme"><option value="">from text</option></select>
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="join">
+                <button id="relayout" type="button" class="btn btn-sm join-item">Re-layout</button>
+                <select id="interval" class="select select-sm join-item w-28" aria-label="Re-layout automatically">
+                  <option value="0">manually</option>
+                  <option value="3">every 3s</option>
+                  <option value="5">every 5s</option>
+                  <option value="10">every 10s</option>
+                  <option value="30">every 30s</option>
+                  <option value="60">every 1m</option>
+                </select>
+              </div>
+              <label class="label cursor-pointer gap-2 text-sm">
+                <input id="animate" type="checkbox" class="toggle toggle-sm toggle-primary" checked /> Animation
+              </label>
+              <button id="reset" type="button" class="btn btn-sm btn-ghost">Reset view</button>
+            </div>
+          </div>
         </div>
-        <div id="tabs" role="tablist">
-          <button id="tab-editor" type="button" role="tab" aria-controls="editor" aria-selected="true">Code</button>
-          <button id="tab-library" type="button" role="tab" aria-controls="library" aria-selected="false">Library</button>
-          <button id="tab-history" type="button" role="tab" aria-controls="history" aria-selected="false">History</button>
+
+        <div id="tabs" role="tablist" class="tabs tabs-box mx-3 mt-3 bg-base-300/60">
+          <button id="tab-editor" type="button" role="tab" class="tab flex-1" aria-controls="editor" aria-selected="true">Code</button>
+          <button id="tab-library" type="button" role="tab" class="tab flex-1" aria-controls="library" aria-selected="false">Library</button>
+          <button id="tab-history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false">History</button>
         </div>
-        <div id="editor" role="tabpanel"></div>
-        <div id="library" role="tabpanel" hidden>
-          <p>Drag one onto the diagram.</p>
+        <div id="editor" role="tabpanel" class="panel"></div>
+        <div id="library" role="tabpanel" class="panel p-3" hidden>
+          <p class="col-span-full text-xs opacity-60">Drag one onto the diagram.</p>
         </div>
-        <ol id="history" role="tabpanel" hidden></ol>
-        <output id="status"></output>
+        <ol id="history" role="tabpanel" class="panel menu menu-sm w-auto flex-nowrap" hidden></ol>
+        <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
       </section>
-      <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0"></div>
+      <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" class="bg-base-300 hover:bg-primary focus-visible:bg-primary"></div>
       <section id="view"></section>
     </main>
     <script type="module" src="/src/main.ts"></script>

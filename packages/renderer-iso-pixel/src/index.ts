@@ -9,10 +9,12 @@ import {
   roleName,
   type ThreeDrawing,
   type ThreeRendererOptions,
+  natural,
+  scaled,
   turned,
   unturned,
 } from "@infrastructuremap/renderer-three-base";
-import { Group, Mesh, MeshBasicMaterial } from "three";
+import { Color, Group, Mesh, MeshBasicMaterial } from "three";
 import { createPixelIcons } from "./icons.ts";
 import { createOutlinePass } from "./outline.ts";
 import { contrasting, darker, hexOf, pick } from "./themes.ts";
@@ -38,6 +40,13 @@ const boxSkin = ({ type, size }: MapNode, theme: Theme): { model: VoxelSkin; fal
     fallback: boxName(theme, type),
   };
 };
+
+/** How far a platform's grid lines go towards the next darker colour. */
+const GRID_STRENGTH = 0.22;
+
+/** Barely darker than `name`: a palette step would shout. */
+const faint = (theme: Theme, name: string) =>
+  `#${new Color(hexOf(theme, name)).lerp(new Color(hexOf(theme, darker(theme, name))), GRID_STRENGTH).getHexString()}`;
 
 const faceColours = (theme: Theme, name: string): FaceColours => {
   const front = darker(theme, name);
@@ -66,7 +75,7 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
       for (const placed of map.nodes) {
         // Platforms are drawn as they lie; only what stands on them turns.
         const flat = placed.childCount === undefined && !isPlatform(map, placed);
-        const node = flat ? unturned(placed) : placed;
+        const node = flat ? natural(unturned(placed)) : placed;
         const found = getSkin("iso-pixel", node.type) as Skin | undefined;
         const collapsed = node.childCount !== undefined;
         const isContainer = collapsed || isPlatform(map, placed);
@@ -80,7 +89,7 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
           // A platform's grid and border are shades of its body.
           const shaded = role === "grid" || role === "edge";
           const own = box ? pick(theme, node.colors?.[role], box.fallback) : roleColour(theme, node, shaded ? "body" : role);
-          const name = role === "grid" ? darker(theme, own) : role === "edge" ? contrasting(theme, own) : own;
+          const name = role === "grid" ? faint(theme, own) : role === "edge" ? contrasting(theme, own) : own;
           const colours = faceColours(theme, name);
           // A quarter turn swaps which faces look which way, and so their shading.
           return flat && (node.rotate ?? 0) % 180 ? { top: colours.top, front: colours.side, side: colours.front } : colours;
@@ -90,7 +99,7 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
           const painted = icons.mesh(node, model, icon, isContainer, theme, redraw);
           if (painted) mesh.add(painted);
         }
-        const object = flat ? turned(placed, mesh) : mesh;
+        const object = flat ? turned(placed, scaled(unturned(placed), mesh)) : mesh;
         object.position.set(node.position.x, node.position.z, node.position.y);
         object.userData.ref = { kind: "node", id: node.id };
         group.add(object);

@@ -197,13 +197,15 @@ export const render = async (
     let ui: ReturnType<typeof createEditUi> | undefined;
     let panel: PropertiesPanel | undefined;
     const showPanel = () => {
-      const { selection } = view.getViewState();
-      panel?.show(shown, themeFor(shown, settings), selection?.kind === "node" ? selection.id : undefined);
+      panel?.show(shown, themeFor(shown, settings), view.getViewState().selection);
     };
     if (editable) {
       view.on("move", (move) => emit({ type: "move", ...move }));
       view.on("resize", (resize) => emit({ type: "resize", ...resize }));
       view.on("rotate", (turn) => emit({ type: "rotate", ...turn }));
+      view.on("scale", (scale) => emit({ type: "scale", ...scale }));
+      view.on("connect", (link) => emit({ type: "link", operator: "-->", ...link }));
+      view.on("reshape", (shape) => emit({ type: "reshape", ...shape }));
       ui = createEditUi(element, { view, emit, theme: () => themeFor(shown, settings) });
       panel = createPropertiesPanel(element, (edit) => {
         if (edit.type === "rename") renaming = edit;
@@ -246,7 +248,12 @@ export const render = async (
           view.setRenderer(make(wanted.create));
           name = wanted.name;
         }
+        // A line's id says what it joins, so moving an end renames it: it is still the same statement.
+        const { selection } = view.getViewState();
+        const index = selection?.kind === "link" ? shown.links.findIndex((link) => link.id === selection.id) : -1;
         view.setMap(next);
+        const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;
+        if (moved !== undefined && moved !== selection!.id) view.setSelection({ kind: "link", id: moved });
         shown = next;
         const has = (id: string) => next.nodes.some((node) => node.id === id);
         if (renaming && has(renaming.to) && !has(renaming.id)) {

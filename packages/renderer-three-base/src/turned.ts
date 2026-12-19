@@ -1,5 +1,5 @@
 /** Turning a model a quarter at a time, as a node's `rotate` asks. */
-import type { MapNode } from "@infrastructuremap/core";
+import { getEntityType, type MapNode } from "@infrastructuremap/core";
 import { Group, type Object3D } from "three";
 
 /** The node with its footprint as it was before turning: draw this one, then `turned` it. */
@@ -20,4 +20,23 @@ export const turned = (node: MapNode, drawn: Object3D): Object3D => {
   const group = new Group();
   group.add(drawn);
   return group;
+};
+
+/** An object as its type has it, unturned: draw this one, then `scaled` it to `node`. */
+export const natural = (node: MapNode): MapNode => {
+  const size = getEntityType(node.type)?.size;
+  return size ? { ...node, size } : node;
+};
+
+/** `drawn` (sized as `natural(node)`) stretched to the node's own size. Returned as is if they match. */
+export const scaled = (node: MapNode, drawn: Object3D): Object3D => {
+  const size = getEntityType(node.type)?.size;
+  const { width, depth, height } = node.size;
+  if (!size || (size.width === width && size.depth === depth && size.height === height)) return drawn;
+  const group = new Group();
+  group.add(drawn);
+  group.scale.set(width / size.width, height / size.height, depth / size.depth);
+  const outer = new Group();
+  outer.add(group);
+  return outer;
 };

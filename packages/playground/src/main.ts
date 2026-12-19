@@ -112,7 +112,7 @@ const showSelected = () => {
 };
 
 /** Those the properties panel asks for, which shows why one can't be made. */
-const PROPERTY_EDITS: readonly Edit["type"][] = ["rename", "label", "color", "icon", "flag"];
+const PROPERTY_EDITS: readonly Edit["type"][] = ["rename", "label", "color", "icon", "flag", "restyle"];
 
 /** Writes an edit made in the view into the text, as one step of the editor's history. */
 const apply = (edit: Edit) => {
@@ -175,6 +175,7 @@ const showHistory = () => {
         const entry = document.createElement("button");
         entry.type = "button";
         entry.textContent = label;
+        if (index === versions.at()) entry.classList.add("menu-active");
         entry.setAttribute("aria-current", `${index === versions.at()}`);
         entry.addEventListener("click", () => {
           remember();

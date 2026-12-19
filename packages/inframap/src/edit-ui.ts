@@ -1,27 +1,15 @@
 /**
  * The controls of an editable view, whichever renderer draws it: an entity
- * palette to drag from, linking one node to another, and deleting. They only
+ * palette to drag from, saving the view, and deleting. They only
  * report `Edit`s; whoever owns the Source applies them.
  */
 import {
   type Edit,
   entityTypeNames,
   getEntityType,
-  type LinkOperator,
   type Theme,
   type View,
 } from "@infrastructuremap/core";
-
-const LINK_TYPES: readonly (readonly [LinkOperator, string])[] = [
-  ["-->", "one way"],
-  ["<-->", "two way"],
-  ["---", "no direction"],
-  ["-.->", "dashed"],
-  ["==>", "thick"],
-];
-
-/** Movement below this is still a click. */
-const DRAG_THRESHOLD_PX = 4;
 
 export interface EditUiOptions {
   readonly view: View;
@@ -55,18 +43,10 @@ export const createEditUi = (element: HTMLElement, { view, emit, theme }: EditUi
   );
   const palette = make("div", "display:none;flex-wrap:wrap;gap:4px;padding:6px;max-height:160px;overflow:auto;pointer-events:auto");
   const bar = make("div", "display:flex;gap:4px;pointer-events:auto");
-  const menu = make("div", "position:fixed;z-index:10;display:none;flex-direction:column;gap:2px;padding:4px");
-
-  let linking = false;
   const showPalette = button("+ Add", () => {
     palette.style.display = palette.style.display === "none" ? "flex" : "none";
     paint();
   });
-  const link = button("Link", () => {
-    linking = !linking;
-    paint();
-  });
-  link.title = "Drag from one node to another (or hold Alt)";
   const selected = () => view.getViewState().selection;
   const remove = () => {
     const selection = selected();
@@ -78,7 +58,9 @@ export const createEditUi = (element: HTMLElement, { view, emit, theme }: EditUi
     const { camera, collapsed } = view.getViewState();
     emit({ type: "save-view", camera, collapsed });
   });
-  bar.append(showPalette, link, save, trash);
+  bar.append(showPalette, save, trash);
+  panel.dataset["inframap"] = "actions";
+  palette.dataset["inframap"] = "palette";
   panel.append(palette, bar);
 
   /** Colours follow the theme; a toggle that is on is inverted. */
@@ -90,11 +72,9 @@ export const createEditUi = (element: HTMLElement, { view, emit, theme }: EditUi
         background: on ? text : textBackground,
         border: `1px solid ${text}`,
       });
-    for (const one of [...palette.children, ...menu.children, save, trash]) colour(one as HTMLElement);
+    for (const one of [...palette.children, save, trash]) colour(one as HTMLElement);
     colour(palette);
-    colour(menu);
     colour(showPalette, palette.style.display !== "none");
-    colour(link, linking);
     trash.style.display = selected() ? "" : "none";
   };
 
@@ -151,85 +131,12 @@ export const createEditUi = (element: HTMLElement, { view, emit, theme }: EditUi
     palette.append(item);
   }
 
-  const closeMenu = () => (menu.style.display = "none");
-  let ends: { from: string; to: string } | undefined;
-  for (const [operator, name] of LINK_TYPES) {
-    const item = button(`${operator}  ${name}`, () => {
-      closeMenu();
-      if (ends) emit({ type: "link", ...ends, operator });
-    });
-    item.style.textAlign = "left";
-    item.style.whiteSpace = "pre";
-    menu.append(item);
-  }
-
-  /** A link being dragged is drawn as a line in client px. */
-  const drawLine = (from: PointerEvent) => {
-    const namespace = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(namespace, "svg");
-    svg.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none";
-    const line = document.createElementNS(namespace, "line");
-    const set = (end: string, { clientX, clientY }: PointerEvent) => {
-      line.setAttribute(`x${end}`, `${clientX}`);
-      line.setAttribute(`y${end}`, `${clientY}`);
-    };
-    set("1", from);
-    set("2", from);
-    line.setAttribute("stroke", theme().text);
-    line.setAttribute("stroke-width", "2");
-    line.setAttribute("stroke-dasharray", "6 4");
-    svg.append(line);
-    element.append(svg);
-    return { to: (event: PointerEvent) => set("2", event), remove: () => svg.remove() };
-  };
-
-  let swallowClick = false;
-  // Ahead of the renderer's own listeners, so that a link drag neither moves a node nor pans.
-  element.addEventListener(
-    "pointerdown",
-    (down) => {
-      swallowClick = false;
-      if (!menu.contains(down.target as Node)) closeMenu();
-      if ((down.target as Element).tagName !== "CANVAS" || down.button !== 0 || !(linking || down.altKey)) return;
-      const from = view.locate(down.clientX, down.clientY)?.node;
-      if (from === undefined) return;
-      down.stopPropagation();
-      element.focus({ preventScroll: true });
-      const line = drawLine(down);
-      track(down, line.to, (up) => {
-        line.remove();
-        if (!up) return;
-        swallowClick = Math.hypot(up.clientX - down.clientX, up.clientY - down.clientY) >= DRAG_THRESHOLD_PX;
-        const to = onDiagram(up.clientX, up.clientY) ? view.locate(up.clientX, up.clientY)?.node : undefined;
-        if (to === undefined || to === from) return;
-        ends = { from, to };
-        Object.assign(menu.style, { display: "flex", left: `${up.clientX}px`, top: `${up.clientY}px` });
-        // Kept inside the window.
-        const { width, height } = menu.getBoundingClientRect();
-        menu.style.left = `${Math.max(0, Math.min(up.clientX, window.innerWidth - width))}px`;
-        menu.style.top = `${Math.max(0, Math.min(up.clientY, window.innerHeight - height))}px`;
-      });
-    },
-    { capture: true, signal },
-  );
-  element.addEventListener(
-    "click",
-    (event) => {
-      if (swallowClick) event.stopPropagation();
-      swallowClick = false;
-    },
-    { capture: true, signal },
-  );
   element.addEventListener(
     "keydown",
     (event) => {
       // Keys typed into a field, as in the properties panel, are the field's.
       if ((event.target as Element).closest("input, select, textarea")) return;
-      if (event.key === "Escape") {
-        closeMenu();
-        linking = false;
-        paint();
-      } else if ((event.key === "Delete" || event.key === "Backspace") && selected()) {
+      if ((event.key === "Delete" || event.key === "Backspace") && selected()) {
         event.preventDefault();
         remove();
       }
@@ -240,21 +147,18 @@ export const createEditUi = (element: HTMLElement, { view, emit, theme }: EditUi
 
   // Focusable, so that a click on the diagram gives it the Delete key.
   element.tabIndex = 0;
-  element.append(panel, menu);
+  element.append(panel);
   paint();
 
   return {
     /** Call after the view gets a new Map or theme. */
     update() {
-      // The ends of a half-made link may be gone.
-      closeMenu();
       paint();
     },
     dispose() {
       listening.abort();
       stopSelecting();
       panel.remove();
-      menu.remove();
       element.removeAttribute("tabindex");
     },
   };

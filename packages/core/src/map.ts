@@ -1,4 +1,4 @@
-import type { Camera } from "./renderer.ts";
+import type { Camera, NodeSide } from "./renderer.ts";
 
 /**
  * The Map: the public, renderer-agnostic JSON model of a laid-out diagram.
@@ -63,7 +63,17 @@ export interface MapIcon {
 export interface MapLink {
   readonly id: string;
   readonly from: string;
-  readonly to: string;
+  /** Absent for a loose end, which `toPoint` places. */
+  readonly to?: string;
+  readonly toPoint?: { readonly x: number; readonly y: number };
+  /** The sides it attaches to, where the Source says. */
+  readonly fromSide?: NodeSide;
+  readonly toSide?: NodeSide;
+  /** Units along that side from its minimum corner; the middle if absent. */
+  readonly fromAt?: number;
+  readonly toAt?: number;
+  /** The corners of a hand-shaped route. */
+  readonly via?: readonly { readonly x: number; readonly y: number }[];
   readonly style: "solid" | "dashed" | "thick";
   /** Which ends are directional and so carry an arrowhead: none, `to`, or both. */
   readonly arrows: "none" | "forward" | "both";

@@ -83,6 +83,33 @@ export interface NodeTurn {
   readonly by: 90 | -90;
 }
 
+/** An object made bigger or smaller by `by` units across, keeping its proportions. */
+export interface NodeScale {
+  readonly id: string;
+  readonly by: number;
+}
+
+/** A new line, from the side of a node to another node or to a loose end. */
+export interface NewLink {
+  readonly from: string;
+  readonly fromSide?: NodeSide;
+  readonly to: string | { readonly x: number; readonly y: number };
+  readonly toSide?: NodeSide;
+}
+
+/** A line with an end moved or its corners changed; no corners makes it route itself again. */
+export interface LinkShape {
+  readonly id: string;
+  readonly from?: string;
+  readonly fromSide?: NodeSide;
+  readonly to?: string | { readonly x: number; readonly y: number };
+  readonly toSide?: NodeSide;
+  /** Where along each side; with a side and no offset, its middle. */
+  readonly fromAt?: number;
+  readonly toAt?: number;
+  readonly via?: readonly { readonly x: number; readonly y: number }[];
+}
+
 /** What is at a point of the view. */
 export interface Location {
   /** The topmost node there; absent over the background. */
@@ -111,6 +138,12 @@ export interface RendererEvents {
   resize: NodeResize;
   /** The user pressed a selected node's turn button (only when editable). */
   rotate: NodeTurn;
+  /** The user pressed a selected object's bigger or smaller button (only when editable). */
+  scale: NodeScale;
+  /** The user dragged a line out of a node's side (only when editable). */
+  connect: NewLink;
+  /** The user reshaped the selected line (only when editable). */
+  reshape: LinkShape;
 }
 
 export interface Renderer {

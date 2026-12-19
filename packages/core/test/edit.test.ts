@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Edit, editSource, parse, previousFor, sourceSpans, registerEntities } from "../src/index.ts";
+import { type Edit, editSource, parse, previousFor, sourceSpans, registerEntities, moveStretch, bump, moveCorner, removeCorner } from "../src/index.ts";
 
 const entity = { size: { width: 4, depth: 4, height: 3 }, colourRoles: ["body", "light"] };
 registerEntities({ types: Object.fromEntries(["server", "database", "cache", "queue"].map((name) => [name, entity])) });
@@ -195,15 +195,83 @@ server1 --> v
   });
 });
 
-describe("linking", () => {
+describe("lines", () => {
   it("writes a link of the chosen type after the others", async () => {
     const source = "server a\nserver b\n\na --> b : x  %% first\n\n%% end\n";
     expect(await edited(source, { type: "link", from: "b", to: "a", operator: "-.->" })).toBe(
       source.replace("%% first\n", "%% first\nb -.-> a\n"),
     );
-    expect(await edited("server a\nserver b", { type: "link", from: "a", to: "b", operator: "==>" })).toBe(
-      "server a\nserver b\na ==> b",
+  });
+
+  const source = `vpc v [at: 0,0, size: 40x30] {
+  server a [at: 4,4]
+  server b [at: 24,4]
+}
+`;
+  const pathOf = async (text: string) => (await parse(text)).links[0]!.path.map(({ x, y }) => [x, y]);
+
+  it("draws from a side to another or to a loose end, and reshapes it", async () => {
+    const drawn = await edited(source, { type: "link", from: "a", fromSide: "bottom", to: "b", toSide: "bottom", operator: "-->" });
+    expect(drawn).toBe(`${source}a --> b [from: bottom, to: bottom]\n`);
+    expect(await edited(source, { type: "link", from: "a", fromSide: "right", to: { x: -3, y: 20 }, operator: "-->" })).toBe(
+      `${source}a --> -3,20 [from: right]\n`,
     );
+
+    const id = "a>b";
+    const via = [{ x: 6, y: 16 }, { x: 26, y: 16 }];
+    const shaped = await edited(drawn, { type: "reshape", id, via });
+    expect(shaped).toBe(`${source}a --> b [from: bottom, to: bottom, via: 6,16 26,16]\n`);
+    expect(await pathOf(shaped)).toEqual([[6, 8], [6, 16], [26, 16], [26, 8]]);
+    // No corners hands it back to automatic.
+    expect(await edited(shaped, { type: "reshape", id, via: [] })).toBe(drawn);
+
+    expect(await edited(shaped, { type: "restyle", id, operator: "==>", label: "up", color: "red" })).toBe(
+      shaped.replace("a --> b [", 'a ==> b : "up" [color: red, '),
+    );
+  });
+
+  it("keeps corners where they are unless both ends travel", async () => {
+    const shaped = `${source}a --> b [from: bottom, to: bottom, via: 6,16 26,16]\nb --> 30,20 [from: bottom]\n`;
+    const one = await drag(shaped, "a", 2, 0);
+    expect(one).toContain("via: 6,16 26,16");
+    // The first stretch turns once to reach them.
+    expect(await pathOf(one)).toEqual([[8, 8], [8, 16], [26, 16], [26, 8]]);
+    const both = await drag(shaped, "v", 10, 5);
+    expect(both).toContain("via: 16,21 36,21");
+    // The loose end is on the platform.
+    expect(both).toContain("b --> 40,25");
+  });
+
+  it("takes corners out, and moves and adds them in right angles", () => {
+    const path = [{ x: 0, y: 0 }, { x: 0, y: 8 }, { x: 20, y: 8 }, { x: 20, y: 0 }];
+    expect(moveStretch(path, 1, 2)).toEqual([path[0], { x: 0, y: 10 }, { x: 20, y: 10 }, path[3]]);
+    // An end stays put, with a short leg to the moved stretch.
+    expect(moveStretch(path, 0, 3)).toEqual([path[0], { x: 0, y: 2 }, { x: 3, y: 2 }, { x: 3, y: 8 }, path[2], path[3]]);
+    const bumped = bump(path, 1, 4);
+    expect(bumped.slice(2, 6)).toEqual([{ x: 8, y: 8 }, { x: 8, y: 12 }, { x: 12, y: 12 }, { x: 12, y: 8 }]);
+    expect(removeCorner(bumped, 3)).toEqual(path);
+    // An end that can slide goes along instead.
+    const reach = { x: [0, 8] as const, y: [0, 0] as const };
+    expect(moveStretch(path, 0, 3, { from: reach })).toEqual([{ x: 3, y: 0 }, { x: 3, y: 8 }, path[2], path[3]]);
+    expect(moveCorner(path, 1, { x: 4, y: 12 }, { from: reach })).toEqual([{ x: 4, y: 0 }, { x: 4, y: 12 }, { x: 20, y: 12 }, path[3]]);
+  });
+
+  it("keeps where along a side an end was put", async () => {
+    const shape = { fromSide: "bottom", fromAt: 1, toSide: "bottom", toAt: 3, via: [{ x: 15, y: 16 }] } as const;
+    const placed = await edited(`${source}a --> b\n`, { type: "reshape", id: "a>b", ...shape });
+    expect(placed).toContain("a --> b [from: bottom 1, to: bottom 3, via: 15,16]");
+    expect(await pathOf(placed)).toEqual([[5, 8], [5, 16], [27, 16], [27, 8]]);
+  });
+
+  it("resizes an object by units about its middle, keeping its proportions", async () => {
+    const bigger = await edited(source, { type: "scale", id: "a", by: 2 });
+    const [a] = (await parse(bigger)).nodes.filter((node) => node.id === "a");
+    const [was] = (await parse(source)).nodes.filter((node) => node.id === "a");
+    expect(a!.size.width).toBe(was!.size.width + 2);
+    expect(a!.position.x).toBe(was!.position.x - 1);
+    expect(bigger).toContain("size:");
+    // Back to its type's size, it says nothing about it.
+    expect(await edited(bigger, { type: "scale", id: "a", by: -2 })).not.toContain("size: 4x4");
   });
 });
 

@@ -91,16 +91,19 @@ export interface MeterOptions {
 
 export const createMeter = ({ document, gl, camera, countLabels, redraw, visible }: MeterOptions) => {
   const element = document.createElement("div");
+  // A bar of readings; a host page restyles it by its `data-inframap` hooks.
+  element.dataset["inframap"] = "meter";
   element.style.cssText =
-    "position:absolute;top:8px;left:8px;padding:6px 8px;pointer-events:none;contain:content;" +
+    "position:absolute;top:8px;left:8px;max-width:calc(100% - 130px);display:flex;flex-wrap:wrap;align-items:center;" +
+    "gap:4px 12px;padding:6px 10px;border-radius:8px;pointer-events:none;contain:content;" +
     "font:11px/14px monospace;color:#fff1e8;background:#000c";
-  const text = document.createElement("div");
-  text.style.whiteSpace = "pre";
+  const readings = document.createElement("div");
+  readings.style.cssText = "display:flex;flex-wrap:wrap;gap:4px 12px";
   const graph = document.createElement("canvas");
   graph.width = GRAPH.width;
   graph.height = GRAPH.height;
-  graph.style.cssText = "display:block;margin-top:4px";
-  element.append(text, graph);
+  graph.style.cssText = "display:block;width:90px;height:24px";
+  element.append(readings, graph);
 
   // `gl.info` must cover every pass of a frame, not only the last one.
   gl.info.autoReset = false;
@@ -142,7 +145,7 @@ export const createMeter = ({ document, gl, camera, countLabels, redraw, visible
     const labels = countLabels();
     const timings = map && parseTimings(map);
     const heap = (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
-    text.textContent = [
+    readings.replaceChildren(...[
       ["FPS", frame === undefined ? "-" : String(Math.round(1000 / frame))],
       ["frame", ms(frame)],
       ["CPU", ms(cpuMs)],
@@ -156,8 +159,16 @@ export const createMeter = ({ document, gl, camera, countLabels, redraw, visible
       ["parse", timings ? ms(timings.parseMs) : "n/a"],
       ["layout", timings ? ms(timings.layoutMs) : "n/a"],
     ]
-      .map(([name, value]) => `${name!.padEnd(11)}${value}`)
-      .join("\n");
+      .map(([name, value]) => {
+        const reading = document.createElement("div");
+        const title = document.createElement("span");
+        title.textContent = `${name} `;
+        title.style.opacity = "0.6";
+        const figure = document.createElement("b");
+        figure.textContent = value!;
+        reading.append(title, figure);
+        return reading;
+      }));
 
     const pen = graph.getContext("2d")!;
     pen.clearRect(0, 0, GRAPH.width, GRAPH.height);

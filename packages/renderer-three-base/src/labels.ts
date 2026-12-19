@@ -9,7 +9,7 @@
  * `userData.label` string; the text sits beside the object's position.
  * Labels that would overlap fade out, node labels outlasting the others.
  */
-import { type ElementRef, type LabelLook, type LabelPosition, type MapNode, type MarinerMap, type Theme } from "@mariner/core";
+import { DOWN_COLOUR, type ElementRef, type LabelLook, type LabelPosition, type MapNode, type MarinerMap, type Theme } from "@mariner/core";
 import { type Camera, type Object3D, Vector3 } from "three";
 import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
@@ -126,9 +126,17 @@ export const positioned = (
   return { ...size, ...sides[position] };
 };
 
-/** A node's name, then each live metric's latest value with its unit: `web01 · cpu 42 %`. */
-const nodeText = ({ id, label, live }: { readonly id: string; readonly label?: string | undefined; readonly live?: MapNode["live"] | undefined }): string =>
-  [label ?? id, ...Object.entries(live ?? {}).map(([metric, { value, unit }]) => `${metric} ${value}${unit === undefined ? "" : ` ${unit}`}`)].join(" · ");
+export const UP_COLOUR = "#2f9e44";
+
+/** An Object's name, then each live metric's latest value with its unit: `web01 · cpu 42 %`. `up` is the dot instead. */
+export const nodeText = ({ id, label, live }: { readonly id: string; readonly label?: string | undefined; readonly live?: MapNode["live"] | undefined }): string =>
+  [label ?? id, ...Object.entries(live ?? {}).filter(([metric]) => metric !== "up").map(([metric, { value, unit }]) => `${metric} ${value}${unit === undefined ? "" : ` ${unit}`}`)].join(" · ");
+
+/** The dot an Object's `up` value draws: green when up, red when down, none without a boolean one. */
+export const statusDot = (live: MapNode["live"]): string | undefined => {
+  const up = live?.["up"]?.value;
+  return typeof up !== "boolean" ? undefined : up ? UP_COLOUR : DOWN_COLOUR;
+};
 
 interface Label {
   readonly element: HTMLElement;
@@ -180,7 +188,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
     text: string,
     anchors: readonly Vector3[],
     priority: number,
-    { rich = false, look = {}, badge }: { rich?: boolean; look?: LabelLook | undefined; badge?: string } = {},
+    { rich = false, look = {}, badge, dot }: { rich?: boolean; look?: LabelLook | undefined; badge?: string; dot?: string | undefined } = {},
   ): Label => {
     const pinned = look.position !== undefined || look.offset !== undefined;
     // What the label says for itself wins over what the diagram says for all.
@@ -203,6 +211,12 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
         : look.padding.map((side) => `${side}px`).join(" ");
     if (rich) body.append(richText(document, text, Boolean(look.href)));
     else body.textContent = text;
+    if (dot !== undefined) {
+      const mark = document.createElement("span");
+      mark.textContent = "●";
+      mark.style.cssText = `color:${dot};margin-right:${BADGE_GAP}px`;
+      body.prepend(mark);
+    }
     if (look.href) {
       Object.assign(body, { href: look.href, target: "_blank", rel: "noopener noreferrer", title: look.href });
       body.dataset["mariner"] = "label-link";
@@ -260,8 +274,9 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
           : [new Vector3(x + size.width / 2, y, z + size.depth / 2)];
         // A collapsed container's label says what it is hiding, so it outranks the
         // rest. A platform has other spots to go to, so it gives way to entities.
-        if (childCount !== undefined) return { ...create(text, anchors, 2, { rich: label !== undefined, look, badge: String(childCount) }), below };
-        return { ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look }), below };
+        const dot = statusDot(live);
+        if (childCount !== undefined) return { ...create(text, anchors, 2, { rich: label !== undefined, look, badge: String(childCount), dot }), below };
+        return { ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot }), below };
       });
       content.updateMatrixWorld();
       content.traverse((object) => {

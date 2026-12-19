@@ -180,6 +180,8 @@ export const render = async (
     const editable = options.editable ?? false;
     const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable });
     let shown = map;
+    /** The Map as last set, before live values are put on it. */
+    let unlived = map;
     const live = createLiveStore();
     const edits = new Set<(edit: Edit) => void>();
     const emit = (edit: Edit) => {
@@ -218,6 +220,7 @@ export const render = async (
     }
 
     const setMap = (next: MarinerMap, nextSettings: RenderOptions = settings): void => {
+      unlived = next;
       // Live values outlive the Source: they are put back on whatever Map comes next.
       next = live.applyTo(next);
       // Both are looked up before anything changes, so a throw leaves the view as it was.
@@ -270,7 +273,7 @@ export const render = async (
       setMap,
       update(batch) {
         live.apply(batch);
-        setMap(shown);
+        setMap(unlived);
       },
     };
   } catch (error) {

@@ -7,6 +7,9 @@ import type { LiveValue, MarinerMap } from "./map.ts";
 /** One update: for each Object's id, its metrics' new values by name. */
 export type LiveBatch = Readonly<Record<string, Readonly<Record<string, LiveValue>>>>;
 
+/** What an Object's body, accent and light turn to while its `up` value is false. */
+export const DOWN_COLOUR = "#e03131";
+
 export interface LiveStore {
   /** Replaces each metric it names. The metrics it doesn't name keep their values. */
   apply(batch: LiveBatch): void;
@@ -26,7 +29,11 @@ export const createLiveStore = (): LiveStore => {
         ...map,
         nodes: map.nodes.map((node) => {
           const live = values.get(node.id);
-          return live === undefined ? node : { ...node, live };
+          if (live === undefined) return node;
+          // Derived from the Source's own colours each time, so an Object that comes back up gets them again.
+          const down = live.up?.value === false;
+          const colors = down ? { ...node.colors, body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR } : node.colors;
+          return { ...node, live, ...(colors && { colors }) };
         }),
       };
     },

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vitest";
-import type { MarinerMap, Renderer, RendererEvents } from "@mariner/core";
+import { DOWN_COLOUR, type MarinerMap, type Renderer, type RendererEvents } from "@mariner/core";
 import { extendTheme, pico8, registerRenderer, run } from "../src/index.ts";
 
 /** Draws nothing and remembers what it was told; `run` can't tell, and Node has no WebGL. */
@@ -62,6 +62,20 @@ server b</pre>`;
   view!.update({ a: { cpu: { value: 57, unit: "%" } } });
   expect(nodes()[0]!.live).toEqual({ cpu: { value: 57, unit: "%" } });
   expect(nodes()[1]).not.toHaveProperty("live");
+});
+
+test("an Object that is down takes the down colour in body, accent and light, and back when up", async () => {
+  document.body.innerHTML = `<pre class="mariner">server a</pre>`;
+  drawn.length = 0;
+  const [view] = await run({ renderer: "fake" });
+  const node = () => drawn[0]!.map!.nodes[0]!;
+
+  view!.update({ a: { up: { value: true } } });
+  expect(node().colors).toBeUndefined();
+  view!.update({ a: { up: { value: false } } });
+  expect(node().colors).toEqual({ body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR });
+  view!.update({ a: { up: { value: true } } });
+  expect(node().colors).toBeUndefined();
 });
 
 test("applies edits in an editable diagram to its own text", async () => {

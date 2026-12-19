@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { EntityRegistry, type EntityType, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
 import type { Camera } from "./renderer.ts";
+import { MOST_SHRINK } from "./turn.ts";
 import type { Attribute, Document, Header, Icon, LinkOperator, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
@@ -106,7 +107,7 @@ const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement
   let gap: { key: Token; units: number } | undefined;
 
   /** `count` whole numbers separated by commas. */
-  const units = ({ key, value }: Attribute, count: 1 | 2, shape: string): number[] => {
+  const units = ({ key, value }: Attribute, count: 1 | 2 | 4, shape: string): number[] => {
     const parts = value?.text.split(",").map((part) => part.trim()) ?? [];
     if (parts.length !== count || !parts.every((part) => /^-?\d+$/.test(part))) {
       fail(`Expected "${key.text}: ${shape}" in whole units`, value?.start ?? key.end);
@@ -143,6 +144,14 @@ const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement
       only(key);
       if (!value || !/^[A-Za-z_][\w-]*$/.test(value.text)) fail(`Expected "${key.text}: <id>"`, value?.start ?? key.end);
       placement.beside = { side: key.text as Side, target: value!, gap: DEFAULT_GAP };
+    } else if (key.text === "rotate") {
+      const [degrees] = units(attribute, 1, "degrees");
+      if (![0, 90, 180, 270].includes(degrees!)) fail('"rotate" takes 0, 90, 180 or 270', value!.start);
+      placement.turns = degrees! / 90;
+    } else if (key.text === "grow") {
+      const sides = units(attribute, 4, "left,top,right,bottom");
+      if (sides.some((side) => side < -MOST_SHRINK)) fail(`"grow" cannot be less than -${MOST_SHRINK}`, value!.start);
+      placement.grow = sides as unknown as NonNullable<Placement["grow"]>;
     } else if (key.text === "gap") gap = { key, units: distance(attribute) };
     else if (key.text === "z") placement.z = distance(attribute);
     else if (key.text === "crisp") {
@@ -251,10 +260,11 @@ const NUMBER = /^-?\d+(\.\d+)?$/;
 const cameraValue = ({ text, start }: Token, fail: Fail): Camera => {
   const parts = text.split(",").map((part) => part.trim());
   const [panX, panY, zoom, yaw] = parts.map(Number);
-  if (parts.length !== 4 || !parts.every((part) => NUMBER.test(part)) || !(zoom! > 0)) {
+  const [pitch, roll] = parts.slice(4).map(Number);
+  if ((parts.length !== 4 && parts.length !== 6) || !parts.every((part) => NUMBER.test(part)) || !(zoom! > 0)) {
     fail('Expected "camera: panX,panY,zoom,yaw"', start);
   }
-  return { panX: panX!, panY: panY!, zoom: zoom!, yaw: yaw! };
+  return { panX: panX!, panY: panY!, zoom: zoom!, yaw: yaw!, ...(parts.length === 6 && { pitch: pitch!, roll: roll! }) };
 };
 
 /** `%%{ key: value, ... }%%`, given what is between the braces. */

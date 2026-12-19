@@ -34,8 +34,8 @@ export interface ParseOptions {
 // So that the next layout, or a view edit, can work back from a Map's positions.
 const memories = new WeakMap<InfraMap, Memory>();
 
-/** A Map that `parse` didn't make is taken to have no nudges or shifts. */
-export const memoryOf = (map: InfraMap): Memory => memories.get(map) ?? { nudges: new Map(), shifts: new Map() };
+/** A Map that `parse` didn't make is taken to have no nudges, shifts, anchors or moves. */
+export const memoryOf = (map: InfraMap): Memory => memories.get(map) ?? { nudges: new Map(), shifts: new Map(), anchors: new Map(), moves: new Map() };
 
 export const remember = (map: InfraMap, memory: Memory): void => void memories.set(map, memory);
 
@@ -52,7 +52,7 @@ const pipeline = (source: string, { previous }: ParseOptions) =>
     // A Map that fails its own schema is a bug in the library, not in the Source.
     const map: InfraMap = yield* Effect.orDie(Schema.decodeUnknownEffect(MapSchema)(laidOut.map));
     const nudged = document.nodes.flatMap(({ id, placement: { nudge } }) => (nudge ? [[id.text, nudge] as const] : []));
-    memories.set(map, { nudges: new Map(nudged), shifts: laidOut.shifts });
+    memories.set(map, { nudges: new Map(nudged), shifts: laidOut.shifts, anchors: laidOut.anchors, moves: laidOut.moves });
     timings.set(map, { parseMs, layoutMs });
     return map;
   });

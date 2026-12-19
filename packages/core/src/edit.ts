@@ -3,16 +3,21 @@
  * Source that leaves the user's formatting and comments alone.
  */
 import { Effect } from "effect";
-import { unshifted } from "./layout.ts";
 import type { InfraMap } from "./map.ts";
+import { clearSpot } from "./place.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { DEFAULT_GAP, parseDocument } from "./parser.ts";
 import { type PropertyEdit, propertyChanges } from "./properties.ts";
-import type { Camera, ElementRef, NodeMove } from "./renderer.ts";
+import type { Camera, ElementRef, NodeMove, NodeResize, NodeTurn } from "./renderer.ts";
+import { NODE_SIDES } from "./renderer.ts";
+import { MOST_SHRINK, NO_GROWTH, turnDelta, turnRect, turnSize, turnsOf } from "./turn.ts";
+import { getEntityType } from "./entities.ts";
 import type { Attribute, Document, LinkOperator, NodeStatement, Offset, Placement, Side } from "./syntax.ts";
 
 export type Edit =
   | ({ readonly type: "move" } & NodeMove)
+  | ({ readonly type: "resize" } & NodeResize)
+  | ({ readonly type: "rotate" } & NodeTurn)
   /** A new node of an entity type, inside `parent`. `at` is in the Map's coordinates, like a node's position. */
   | { readonly type: "add"; readonly entity: string; readonly parent?: string; readonly at?: Offset }
   | { readonly type: "link"; readonly from: string; readonly to: string; readonly operator: LinkOperator }
@@ -96,7 +101,7 @@ const follow = (map: InfraMap, node: NodeStatement, { dx, dy }: NodeMove): Chang
   const { axis, sign } = SIDES[side];
   const cross = axis === "x" ? "y" : "x";
   const extent = cross === "x" ? "width" : "depth";
-  const sizeOf = (id: string) => map.nodes.find((n) => n.id === id)!.size[extent];
+  const sizeOf = (id: string) => turnSize(map.nodes.find((n) => n.id === id)!.size, parentTurns(map, node.parent))[extent];
   const drag: Offset = { x: dx, y: dy };
   const nudge = { ...(node.placement.nudge ?? { x: 0, y: 0 }) };
 
@@ -125,19 +130,40 @@ const follow = (map: InfraMap, node: NodeStatement, { dx, dy }: NodeMove): Chang
   return changes;
 };
 
-/** The corner that `at` counts from, for a node inside `parent`. */
-const originOf = (map: InfraMap, parent: string | undefined): Offset =>
-  parent === undefined ? { x: 0, y: 0 } : unshifted(map, memoryOf(map).shifts).get(parent)!;
+const parentTurns = (map: InfraMap, parent: string | undefined): number =>
+  parent === undefined ? 0 : turnsOf(map.nodes.find((n) => n.id === parent)!);
 
-/** `position`, in the Map's coordinates, as `at` inside `parent`: it can't be negative in a container. */
-const atOf = (map: InfraMap, parent: string | undefined, { x, y }: Offset): Offset => {
-  const origin = originOf(map, parent);
-  const within = (n: number) => (parent === undefined ? n : Math.max(0, n));
-  return { x: within(x - origin.x), y: within(y - origin.y) };
+/**
+ * A footprint with its corner at `position`, in the Map's coordinates, as `at`
+ * inside `parent`: counted before the parent is turned, and never negative there.
+ */
+const atOf = (map: InfraMap, parent: string | undefined, position: Offset, size: { width: number; depth: number }): Offset => {
+  if (parent === undefined) return { x: position.x, y: position.y };
+  const container = map.nodes.find((n) => n.id === parent)!;
+  const shift = memoryOf(map).shifts.get(parent) ?? { x: 0, y: 0 };
+  const local = turnRect(
+    { x: position.x - container.position.x, y: position.y - container.position.y, width: size.width, depth: size.depth },
+    container.size,
+    4 - turnsOf(container),
+  );
+  return { x: Math.max(0, local.x + shift.x), y: Math.max(0, local.y + shift.y) };
+};
+
+/** The `at` that keeps a node's corner at `position`: a container that has grown counts it from before it did. */
+const pinnedAt = (
+  map: InfraMap,
+  node: NodeStatement,
+  position: Offset,
+  size: { width: number; depth: number },
+): Offset => {
+  const moved = memoryOf(map).moves.get(node.id.text) ?? { x: 0, y: 0 };
+  const at = atOf(map, node.parent, position, size);
+  return { x: at.x - moved.x, y: at.y - moved.y };
 };
 
 const move = (map: InfraMap, node: NodeStatement, edit: NodeMove): Change[] => {
-  const { dx, dy } = edit;
+  // The drag as the Source counts it, before the parent is turned.
+  const { x: dx, y: dy } = turnDelta({ x: edit.dx, y: edit.dy }, 4 - parentTurns(map, node.parent));
   const { at, beside }: Placement = node.placement;
   // `at` can't be negative inside a container.
   const within = (n: number) => (node.parent === undefined ? n : Math.max(0, n));
@@ -147,11 +173,40 @@ const move = (map: InfraMap, node: NodeStatement, edit: NodeMove): Change[] => {
     const written = node.attributes.find(({ key }) => key.text === "at")!;
     return [renumber(written, within(at.x + dx), within(at.y + dy))];
   }
-  const kept = beside && follow(map, node, edit);
+  const kept = beside && follow(map, node, { id: edit.id, dx, dy });
   if (kept) return kept;
 
-  const { position } = map.nodes.find((n) => n.id === node.id.text)!;
-  return pin(node, atOf(map, node.parent, { x: position.x + dx, y: position.y + dy }));
+  const { position, size } = map.nodes.find((n) => n.id === node.id.text)!;
+  return pin(node, pinnedAt(map, node, { x: position.x + edit.dx, y: position.y + edit.dy }, size));
+};
+
+/** Writes one attribute, or takes it out for `undefined`. */
+const set = (node: NodeStatement, name: string, value: string | undefined): Change[] => {
+  const found = node.attributes.find(({ key }) => key.text === name);
+  if (value === undefined) {
+    if (!found) return [];
+    if (node.attributes.length > 1) return [remove(node, found)];
+    // The last attribute takes its brackets with it.
+    return [{ start: (node.label ?? node.id).end, end: node.brackets!.end, text: "" }];
+  }
+  if (!found) return [append(node, `${name}: ${value}`)];
+  return [{ start: found.value!.start, end: found.value!.end, text: value }];
+};
+
+const resize = (map: InfraMap, node: NodeStatement, { side, by }: NodeResize): Change[] => {
+  // The side as the Source counts it, before any turn.
+  const turns = turnsOf(map.nodes.find((n) => n.id === node.id.text)!);
+  const local = (NODE_SIDES.indexOf(side) - turns + 4) % 4;
+  const grow = [...(node.placement.grow ?? NO_GROWTH)];
+  const next = Math.max(-MOST_SHRINK, grow[local]! + by);
+  if (next === grow[local]) return [];
+  grow[local] = next;
+  return set(node, "grow", grow.some(Boolean) ? grow.join(",") : undefined);
+};
+
+const rotate = (node: NodeStatement, { by }: NodeTurn): Change[] => {
+  const turns = ((node.placement.turns ?? 0) + by / 90 + 4) % 4;
+  return set(node, "rotate", turns ? `${turns * 90}` : undefined);
 };
 
 const lineStart = (source: string, at: number) => source.lastIndexOf("\n", at - 1) + 1;
@@ -183,12 +238,31 @@ const lastLine = (source: string, text: string): Change => {
 /** The last character of a node's statement, or of its block. */
 const endOf = ({ id, label, brackets, braces }: NodeStatement) => braces?.close ?? (brackets ?? label ?? id).end;
 
+/**
+ * The `at` for a new node dropped at `position`: there, or if something is in
+ * the way, the nearest clear spot. Written over another node it would shove that
+ * one aside, however far it had to go.
+ */
+const freeSpot = (map: InfraMap, parent: string | undefined, position: Offset, size: { width: number; depth: number }): Offset => {
+  const turns = parentTurns(map, parent);
+  /** A footprint in the terms `at` is written in. */
+  const local = (corner: Offset, footprint: { width: number; depth: number }) => ({
+    ...atOf(map, parent, corner, footprint),
+    ...turnSize(footprint, turns),
+  });
+  const others = map.nodes.filter((node) => node.parent === parent).map((node) => local(node.position, node.size));
+  const wanted = local(position, turnSize(size, turns));
+  // Its footprint on the ground is its type's, so turning back gives that again.
+  const node = { x: wanted.x, y: wanted.y, width: size.width, depth: size.depth };
+  return clearSpot(node, others, parent === undefined ? -Infinity : 0);
+};
+
 const add = (source: string, { nodes }: Document, map: InfraMap, edit: Edit & { type: "add" }): Change[] => {
   const { entity, parent, at } = edit;
   const ids = new Set(nodes.map(({ id }) => id.text));
   let n = 1;
   while (ids.has(`${entity}${n}`)) n++;
-  const spot = at && atOf(map, parent, at);
+  const spot = at && freeSpot(map, parent, at, getEntityType(entity)?.size ?? { width: 0, depth: 0 });
   const statement = `${entity} ${entity}${n}${spot ? ` [at: ${spot.x},${spot.y}]` : ""}`;
 
   const container = nodes.find(({ id }) => id.text === parent);
@@ -256,8 +330,8 @@ const deleteNode = (source: string, { nodes, links }: Document, map: InfraMap, i
   // Nothing can stay placed beside a node that has gone: pin it where it is.
   for (const other of nodes) {
     if (gone.has(other.id.text) || !gone.has(other.placement.beside?.target.text ?? "")) continue;
-    const { position } = map.nodes.find((n) => n.id === other.id.text)!;
-    changes.push(...pin(other, atOf(map, other.parent, position)));
+    const { position, size } = map.nodes.find((n) => n.id === other.id.text)!;
+    changes.push(...pin(other, pinnedAt(map, other, position, size)));
   }
   return changes;
 };
@@ -268,10 +342,14 @@ const deleteLink = (source: string, { links }: Document, map: InfraMap, id: stri
   return statement ? [cut(source, statement.from.start, statement.from.start)] : [];
 };
 
+/** The isometric elevation, written when only the roll has changed. */
+const DEFAULT_PITCH = 35.3;
+
 const rounded = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
 
-const saveCamera = (source: string, { header }: Document, { panX, panY, zoom, yaw }: Camera): Change => {
-  const value = [rounded(panX, 2), rounded(panY, 2), rounded(zoom, 3), rounded(yaw, 1)].join(",");
+const saveCamera = (source: string, { header }: Document, { panX, panY, zoom, yaw, pitch, roll }: Camera): Change => {
+  const tipped = pitch === undefined && roll === undefined ? [] : [rounded(pitch ?? DEFAULT_PITCH, 1), rounded(roll ?? 0, 1)];
+  const value = [rounded(panX, 2), rounded(panY, 2), rounded(zoom, 3), rounded(yaw, 1), ...tipped].join(",");
   if (header?.camera) return { start: header.camera.start, end: header.camera.end, text: value };
   if (header) {
     const { end } = header;
@@ -295,11 +373,33 @@ const saveView = (source: string, document: Document, { camera, collapsed }: Edi
   return changes;
 };
 
+/**
+ * Where an element is written: a node's statement with its block, or a link's
+ * line. `map` is the Map laid out from this `source`. Nothing if it isn't there.
+ */
+export const sourceSpan = (source: string, map: InfraMap, { kind, id }: ElementRef): { start: number; end: number } | undefined => {
+  const { nodes, links } = Effect.runSync(parseDocument(source));
+  if (kind === "link") {
+    const link = links[map.links.findIndex((one) => one.id === id)];
+    return link && { start: link.from.start, end: lineEnd(source, link.from.start) };
+  }
+  const node = nodes.find((one) => one.id.text === id);
+  return node && { start: node.type.start, end: lineEnd(source, endOf(node)) };
+};
+
 const changesFor = (source: string, document: Document, map: InfraMap, edit: Edit): Change[] => {
   switch (edit.type) {
     case "move": {
       const node = document.nodes.find(({ id }) => id.text === edit.id);
       return !node || (edit.dx === 0 && edit.dy === 0) ? [] : move(map, node, edit);
+    }
+    case "resize": {
+      const node = document.nodes.find(({ id }) => id.text === edit.id);
+      return node ? resize(map, node, edit) : [];
+    }
+    case "rotate": {
+      const node = document.nodes.find(({ id }) => id.text === edit.id);
+      return node ? rotate(node, edit) : [];
     }
     case "add":
       return add(source, document, map, edit);
@@ -347,8 +447,8 @@ export const previousFor = (map: InfraMap, edit: Edit): InfraMap => {
     })),
     links: map.links.map((link) => ({ ...link, from: renamed(link.from), to: renamed(link.to) })),
   };
-  const { nudges, shifts } = memoryOf(map);
+  const { nudges, shifts, anchors, moves } = memoryOf(map);
   const rekey = <T>(entries: ReadonlyMap<string, T>) => new Map([...entries].map(([id, value]) => [renamed(id), value]));
-  remember(next, { nudges: rekey(nudges), shifts: rekey(shifts) });
+  remember(next, { nudges: rekey(nudges), shifts: rekey(shifts), anchors: rekey(anchors), moves: rekey(moves) });
   return next;
 };

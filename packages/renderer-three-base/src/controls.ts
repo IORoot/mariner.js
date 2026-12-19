@@ -1,9 +1,11 @@
 /**
  * Camera controls: turns mouse, trackpad and touch gestures into new `Camera`
- * values. The tilt is not part of `Camera`, so no gesture can change it.
+ * values. Orbit, roll and zoom all act about the selected element, or with
+ * nothing selected, what is under the pointer.
  *
  * A press on something that can be grabbed drags it instead of panning.
- * Mouse: drag pans, right-drag (or Shift/Ctrl + drag) spins, wheel zooms.
+ * Mouse: drag pans (as does Shift + middle drag), right or middle drag (or Shift + drag) orbits (sideways spins,
+ * up and down tips), Ctrl + drag up or down rolls, wheel zooms.
  * Trackpad: two-finger scroll pans, pinch zooms, twist spins (Safari only).
  * Touch: one finger pans; two fingers pan, pinch-zoom and twist to spin.
  */
@@ -11,9 +13,13 @@ import { type Camera, DEFAULT_CAMERA } from "@infrastructuremap/core";
 
 /** Screen px per unit at zoom 1. */
 export const UNIT_PX = 8;
-/** Elevation of the true isometric view (about 35.26°). */
+/** Elevation of the true isometric view (about 35.26°), where the view starts. */
 export const TILT = Math.atan(Math.SQRT1_2);
 export const DEFAULT_YAW = Math.PI / 4;
+const DEFAULT_PITCH = (TILT * 180) / Math.PI;
+/** Lower than this and the ground, with its flat cables, is seen edge on. */
+const MIN_PITCH = 10;
+const MAX_PITCH = 90;
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 16;
@@ -25,35 +31,105 @@ const DRAG_THRESHOLD_PX = 4;
 /** Wheel events closer together than this belong to one gesture. */
 const WHEEL_GESTURE_MS = 200;
 
-/** Moves the view so that the ground follows a drag of (dx, dy) screen px. */
-export const panBy = (camera: Camera, dx: number, dy: number): Camera => {
-  const yaw = DEFAULT_YAW + (camera.yaw * Math.PI) / 180;
-  const across = dx / (UNIT_PX * camera.zoom);
-  // The tilt foreshortens the ground vertically on screen.
-  const along = dy / (UNIT_PX * camera.zoom * Math.sin(TILT));
+/** A point or direction in scene axes: x is Map x, y is up, z is Map y. */
+export interface Vec {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+const dot = (a: Vec, b: Vec) => a.x * b.x + a.y * b.y + a.z * b.z;
+const mix = (a: Vec, b: Vec, s: number, t: number): Vec => ({
+  x: a.x * s + b.x * t,
+  y: a.y * s + b.y * t,
+  z: a.z * s + b.z * t,
+});
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
+
+/** The camera's screen axes, and the direction from its target to it. */
+export const basis = ({ yaw, pitch = DEFAULT_PITCH, roll = 0 }: Camera) => {
+  const [y, p, r] = [DEFAULT_YAW + radians(yaw), radians(pitch), radians(roll)];
+  const back = { x: Math.cos(p) * Math.sin(y), y: Math.sin(p), z: Math.cos(p) * Math.cos(y) };
+  const level = { x: Math.cos(y), y: 0, z: -Math.sin(y) };
+  const rise = { x: -Math.sin(p) * Math.sin(y), y: Math.cos(p), z: -Math.sin(p) * Math.cos(y) };
   return {
-    ...camera,
-    panX: camera.panX - Math.cos(yaw) * across - Math.sin(yaw) * along,
-    panY: camera.panY + Math.sin(yaw) * across - Math.cos(yaw) * along,
+    back,
+    right: mix(level, rise, Math.cos(r), Math.sin(r)),
+    up: mix(level, rise, -Math.sin(r), Math.cos(r)),
   };
 };
 
-/** Scales the zoom, keeping the ground at (x, y) px from the canvas centre still. */
+/** Where `point` (from the diagram's centre) shows, in units right of and above the canvas centre. */
+const onScreen = (camera: Camera, point: Vec) => {
+  const { right, up } = basis(camera);
+  const from = { x: point.x - camera.panX, y: point.y, z: point.z - camera.panY };
+  return { x: dot(from, right), y: dot(from, up) };
+};
+
+/** The two ground coordinates for which `right` and `up` come to `a` and `b`. */
+const solve = ({ right, up }: { right: Vec; up: Vec }, a: number, b: number) => {
+  const across = right.x * up.z - right.z * up.x;
+  return { x: (a * up.z - right.z * b) / across, z: (right.x * b - a * up.x) / across };
+};
+
+/** The camera panned so that `point` shows at (x, y) units from the canvas centre. */
+const holding = (camera: Camera, point: Vec, { x, y }: { x: number; y: number }): Camera => {
+  const axes = basis(camera);
+  const target = solve(axes, dot(point, axes.right) - x, dot(point, axes.up) - y);
+  return { ...camera, panX: target.x, panY: target.z };
+};
+
+/** Moves the view so that what was at its centre follows a drag of (dx, dy) screen px. */
+export const panBy = (camera: Camera, dx: number, dy: number): Camera => {
+  const scale = UNIT_PX * camera.zoom;
+  return holding(camera, { x: camera.panX, y: 0, z: camera.panY }, { x: dx / scale, y: -dy / scale });
+};
+
+/** The ground, from the diagram's centre, at (x, y) screen px from the canvas centre. */
+export const groundAt = (camera: Camera, x: number, y: number): Vec => {
+  const axes = basis(camera);
+  const scale = UNIT_PX * camera.zoom;
+  const at = solve(axes, x / scale + camera.panX * axes.right.x + camera.panY * axes.right.z,
+    -y / scale + camera.panX * axes.up.x + camera.panY * axes.up.z);
+  return { x: at.x, y: 0, z: at.z };
+};
+
+/** Scales the zoom, keeping what is at (x, y) px from the canvas centre still. */
 export const zoomAt = (camera: Camera, factor: number, x: number, y: number): Camera => {
   const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom * factor));
   const applied = zoom / camera.zoom;
   return panBy({ ...camera, zoom }, x * (1 - applied), y * (1 - applied));
 };
 
-/** Positive degrees turn the diagram clockwise on screen. Wraps to [-180, 180). */
-const spinBy = (camera: Camera, degrees: number): Camera => ({
-  ...camera,
-  yaw: ((((camera.yaw + degrees + 180) % 360) + 360) % 360) - 180,
-});
+/** Wraps to [-180, 180). */
+const wrap = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
+
+export interface Turn {
+  /** Positive turns the diagram clockwise on screen. */
+  readonly yaw?: number;
+  /** Positive looks from higher up. */
+  readonly pitch?: number;
+  readonly roll?: number;
+}
+
+/** Turns the view, keeping `pivot` (from the diagram's centre) where it shows. */
+export const orbit = (camera: Camera, { yaw = 0, pitch = 0, roll = 0 }: Turn, pivot: Vec): Camera => {
+  const { pitch: from = DEFAULT_PITCH, roll: rolled = 0, ...rest } = camera;
+  const tipped = Math.min(MAX_PITCH, Math.max(MIN_PITCH, from + pitch));
+  const leaning = wrap(rolled + roll);
+  const next: Camera = {
+    ...rest,
+    yaw: wrap(camera.yaw + yaw),
+    // Left out when they are the default, so that an untipped view reads as before.
+    ...(Math.abs(tipped - DEFAULT_PITCH) > 0.05 && { pitch: tipped }),
+    ...(Math.abs(leaning) > 0.05 && { roll: leaning }),
+  };
+  return holding(next, pivot, onScreen(camera, pivot));
+};
 
 /** Spins keeping the ground at (x, y) px from the canvas centre still. */
 export const spinAt = (camera: Camera, degrees: number, x: number, y: number): Camera =>
-  panBy(spinBy(panBy(camera, -x, -y), degrees), x, y);
+  orbit(camera, { yaw: degrees }, groundAt(camera, x, y));
 
 interface Point {
   readonly x: number;
@@ -83,11 +159,17 @@ export interface ControlsOptions {
   onChange(camera: Camera): void;
   /** What is under a plain press at these client px, if it can be dragged. */
   grab?(x: number, y: number): Grab | undefined;
+  /** What is under these client px, from the diagram's centre; the ground if absent. */
+  pivot?(x: number, y: number): Vec | undefined;
+  /** The selected element's middle, from the diagram's centre: it takes the pointer's place. */
+  focus?(): Vec | undefined;
 }
 
-export const createControls = ({ canvas, getCamera, onChange, grab }: ControlsOptions) => {
+export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus }: ControlsOptions) => {
   const pointers = new Map<number, Point>();
-  let spinning = false;
+  /** What a drag does, decided when it starts. */
+  let mode: "pan" | "orbit" | "roll" = "pan";
+  let about: Vec = { x: 0, y: 0, z: 0 };
   let dragged = false;
   let grabbed: Grab | undefined;
   const letGo = () => {
@@ -99,6 +181,16 @@ export const createControls = ({ canvas, getCamera, onChange, grab }: ControlsOp
   const fromCentre = (clientX: number, clientY: number): Point => {
     const bounds = canvas.getBoundingClientRect();
     return { x: clientX - bounds.left - bounds.width / 2, y: clientY - bounds.top - bounds.height / 2 };
+  };
+
+  /** Where zoom and twist hold still, in px from the canvas centre: the selection, else `pointer`. */
+  const anchor = (pointer: Point): Point => {
+    const selected = focus?.();
+    if (!selected) return pointer;
+    const camera = getCamera();
+    const { x, y } = onScreen(camera, selected);
+    const scale = UNIT_PX * camera.zoom;
+    return { x: x * scale, y: -y * scale };
   };
 
   /** Midpoint, spread and angle of the first two touches. */
@@ -114,14 +206,23 @@ export const createControls = ({ canvas, getCamera, onChange, grab }: ControlsOp
 
   canvas.style.touchAction = "none";
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+  canvas.addEventListener("mousedown", (event) => event.button === 1 && event.preventDefault());
 
   canvas.addEventListener("pointerdown", (event) => {
     const point = { x: event.clientX, y: event.clientY };
     if (pointers.size === 0) {
       origin = point;
       dragged = false;
-      spinning = event.button === 2 || event.shiftKey || event.ctrlKey;
-      grabbed = !spinning && event.button === 0 ? grab?.(point.x, point.y) : undefined;
+      mode = event.ctrlKey
+        ? "roll"
+        : event.button === 1
+          ? event.shiftKey ? "pan" : "orbit"
+          : event.button === 2 || event.shiftKey
+            ? "orbit"
+            : "pan";
+      const { x, y } = fromCentre(point.x, point.y);
+      about = (mode !== "pan" && (focus?.() ?? pivot?.(point.x, point.y))) || groundAt(getCamera(), x, y);
+      grabbed = mode === "pan" && event.button === 0 ? grab?.(point.x, point.y) : undefined;
     } else {
       dragged = true;
       letGo();
@@ -146,14 +247,21 @@ export const createControls = ({ canvas, getCamera, onChange, grab }: ControlsOp
     }
     if (pointers.size === 1) {
       pointers.set(event.pointerId, point);
-      const dx = point.x - from.x;
-      onChange(spinning ? spinBy(getCamera(), -dx * SPIN_DEGREES_PER_PX) : panBy(getCamera(), dx, point.y - from.y));
+      const [dx, dy] = [point.x - from.x, point.y - from.y];
+      if (mode === "pan") onChange(panBy(getCamera(), dx, dy));
+      else {
+        const turn =
+          mode === "roll"
+            ? { roll: dy * SPIN_DEGREES_PER_PX }
+            : { yaw: -dx * SPIN_DEGREES_PER_PX, pitch: dy * SPIN_DEGREES_PER_PX };
+        onChange(orbit(getCamera(), turn, about));
+      }
       return;
     }
     const before = pinch();
     pointers.set(event.pointerId, point);
     const after = pinch();
-    const centre = fromCentre(after.x, after.y);
+    const centre = anchor(fromCentre(after.x, after.y));
     let camera = panBy(getCamera(), after.x - before.x, after.y - before.y);
     if (before.spread > 0) camera = zoomAt(camera, after.spread / before.spread, centre.x, centre.y);
     // The shortest way round, as the angle jumps at ±180°.
@@ -182,7 +290,7 @@ export const createControls = ({ canvas, getCamera, onChange, grab }: ControlsOp
     "wheel",
     (event) => {
       event.preventDefault();
-      const { x, y } = fromCentre(event.clientX, event.clientY);
+      const { x, y } = anchor(fromCentre(event.clientX, event.clientY));
       // Trackpad pinch arrives as Ctrl + wheel.
       if (event.ctrlKey || event.metaKey) {
         const delta = Math.max(-25, Math.min(25, event.deltaY));
@@ -210,7 +318,7 @@ export const createControls = ({ canvas, getCamera, onChange, grab }: ControlsOp
       const event = raw as GestureEvent;
       // iOS sends these alongside pointer events, which already handle touch.
       if (type === "gesturechange" && pointers.size === 0) {
-        const { x, y } = fromCentre(event.clientX, event.clientY);
+        const { x, y } = anchor(fromCentre(event.clientX, event.clientY));
         const zoomed = zoomAt(getCamera(), event.scale / gesture.scale, x, y);
         onChange(spinAt(zoomed, event.rotation - gesture.rotation, x, y));
       }

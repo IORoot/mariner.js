@@ -6,7 +6,7 @@
 
 ## 1. Summary
 
-A second renderer, `iso-lowpoly`. It draws the same Map from the same isometric camera as `iso-pixel`, at full screen resolution, with detailed low-poly models, soft lighting and small looping animations. Positions, sizes, the DSL, editing and view state are shared with `iso-pixel` and do not change.
+A second renderer, `iso-lowpoly`. It draws the same Map from the same isometric camera as `iso-pixel`, at full screen resolution, with detailed low-poly models, soft lighting and small looping animations. Positions, sizes, the DSL, editing and view state are shared with `iso-pixel` and do not change. It is the default when the Source names no renderer.
 
 ## 2. The look
 

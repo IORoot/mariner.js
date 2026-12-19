@@ -3,6 +3,7 @@ import type { Registry } from "./entities.ts";
 import type { InfraMap, MapHeader, MapLink, MapNode } from "./map.ts";
 import { place, type Resting } from "./place.ts";
 import { route } from "./route.ts";
+import { turnRect, turnSize, turnsOf } from "./turn.ts";
 import type { Document, LinkOperator, NodeStatement, Offset, Token } from "./syntax.ts";
 
 const LINK_KINDS: Record<LinkOperator, Pick<MapLink, "style" | "arrows">> = {
@@ -40,9 +41,13 @@ export interface Memory {
   readonly nudges: ReadonlyMap<string, Offset>;
   /**
    * By container: from the corner `at` counts from to the platform's corner,
-   * which differ once something inside reaches past it.
+   * which differ once something inside reaches past it, or it has grown that way.
    */
   readonly shifts: ReadonlyMap<string, Offset>;
+  /** By container: the same as its parent sees it, which differs if it is turned. */
+  readonly anchors: ReadonlyMap<string, Offset>;
+  /** By container: how far `grow` has moved its corner from where `at` would put it. */
+  readonly moves: ReadonlyMap<string, Offset>;
 }
 
 /** The layout to stay close to. */
@@ -50,23 +55,24 @@ export interface Previous extends Memory {
   readonly map: InfraMap;
 }
 
-/** The corner each node's own position is counted from, before any shift of its own. */
-export const unshifted = (map: InfraMap, shifts: Memory["shifts"]): Map<string, Offset> =>
-  new Map(
-    map.nodes.map(({ id, position }) => {
-      const shift = shifts.get(id) ?? { x: 0, y: 0 };
-      return [id, { x: position.x - shift.x, y: position.y - shift.y }];
-    }),
-  );
-
-const restingPlaces = ({ map, nudges, shifts }: Previous): Map<string, Resting> => {
-  const positions = unshifted(map, shifts);
+const restingPlaces = ({ map, nudges, shifts, anchors }: Previous): Map<string, Resting> => {
+  const byId = new Map(map.nodes.map((node) => [node.id, node]));
+  const none = { x: 0, y: 0 };
   return new Map(
-    map.nodes.map(({ id, parent }) => {
-      const position = positions.get(id)!;
-      const origin = parent === undefined ? { x: 0, y: 0 } : positions.get(parent)!;
-      const nudge = nudges.get(id) ?? { x: 0, y: 0 };
-      const spot = { x: position.x - origin.x - nudge.x, y: position.y - origin.y - nudge.y };
+    map.nodes.map(({ id, parent, position, size }) => {
+      const shift = anchors.get(id) ?? none;
+      const nudge = nudges.get(id) ?? none;
+      // From the parent's corner, as it was before the parent was turned.
+      const container = parent === undefined ? undefined : byId.get(parent)!;
+      const local = container
+        ? turnRect(
+            { x: position.x - container.position.x, y: position.y - container.position.y, width: size.width, depth: size.depth },
+            container.size,
+            4 - turnsOf(container),
+          )
+        : position;
+      const within = (parent !== undefined && shifts.get(parent)) || none;
+      const spot = { x: local.x + within.x - shift.x - nudge.x, y: local.y + within.y - shift.y - nudge.y };
       return [id, { ...spot, ...(parent !== undefined && { parent }) }];
     }),
   );
@@ -88,7 +94,9 @@ const settingsOf = ({ renderer, theme, camera }: NonNullable<Document["header"]>
  */
 const placeNodes = async ({ nodes, links }: Document, registry: Registry, previous?: Previous) => {
   // The parser has already rejected types that aren't registered.
-  const sizeOf = new Map(nodes.map(({ id, type }) => [id.text, registry.type(type.text)!.size]));
+  const sizeOf = new Map(
+    nodes.map(({ id, type, placement }) => [id.text, turnSize(registry.type(type.text)!.size, placement.turns ?? 0)]),
+  );
   const childrenOf = new Map<string | undefined, NodeStatement[]>();
   for (const node of nodes) childrenOf.set(node.parent, [...(childrenOf.get(node.parent) ?? []), node]);
 
@@ -118,7 +126,7 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
   };
   visit(graph, 0, 0);
 
-  const { boxes, shifts } = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
+  const { boxes, shifts, anchors, moves } = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
 
   const has = (attributes: NodeStatement["attributes"], flag: string) => attributes.some((a) => a.key.text === flag);
   const placed: MapNode[] = nodes.map(({ id, type, label, parent, colors, attributes, icons }) => ({
@@ -132,12 +140,12 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     ...(has(attributes, "collapsed") && { collapsed: true }),
     ...(has(attributes, "walls") && { walls: true }),
   }));
-  return { nodes: placed, shifts };
+  return { nodes: placed, shifts, anchors, moves };
 };
 
 /** Places the nodes, then routes the links between them. */
 export const layout = async (document: Document, registry: Registry, previous?: Previous) => {
-  const { nodes, shifts } = await placeNodes(document, registry, previous);
+  const { nodes, shifts, anchors, moves } = await placeNodes(document, registry, previous);
 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
@@ -163,5 +171,5 @@ export const layout = async (document: Document, registry: Registry, previous?: 
 
   const { header } = document;
   const map: InfraMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
-  return { map, shifts };
+  return { map, shifts, anchors, moves };
 };

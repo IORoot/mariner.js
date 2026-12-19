@@ -18,6 +18,9 @@ import { removeErrorBox, showErrorBox } from "./error-box.ts";
 import { createPropertiesPanel, type PropertiesPanel } from "./properties-panel.ts";
 
 export {
+  DEFAULT_CAMERA,
+  entityTypeNames,
+  getEntityType,
   type Edit,
   EditError,
   editSource,
@@ -31,6 +34,7 @@ export {
   parse,
   ParseError,
   previousFor,
+  sourceSpan,
   registerEntities,
   registerIcons,
   setIconUrlLoading,
@@ -58,6 +62,9 @@ const byName = (themes: readonly Theme[]) => new Map(themes.map((theme) => [them
 
 const pixelThemes = byName([pico8, gameboy]);
 
+/** What draws a Source whose header names no renderer. */
+const DEFAULT_RENDERER = "iso-lowpoly";
+
 const renderers = new Map<string, Registered>([
   ["iso-pixel", { create: createIsoPixelRenderer, themes: pixelThemes }],
   ["iso-lowpoly", { create: createIsoLowpolyRenderer, themes: byName([navy]) }],
@@ -72,13 +79,13 @@ export const registerRenderer = (name: string, create: CreateRenderer, themes?: 
 export const rendererNames = (): string[] => [...renderers.keys()];
 
 /** Adds a theme to a renderer, which the Source's header can then name. */
-export const registerTheme = (theme: Theme, renderer = "iso-pixel"): void => {
+export const registerTheme = (theme: Theme, renderer = DEFAULT_RENDERER): void => {
   const registered = renderers.get(renderer);
   if (!registered) throw new Error(`Unknown renderer "${renderer}"`);
   registered.themes.set(theme.name, theme);
 };
 /** The themes a renderer offers, its default first. */
-export const themeNames = (renderer = "iso-pixel"): string[] => [...(renderers.get(renderer)?.themes.keys() ?? [])];
+export const themeNames = (renderer = DEFAULT_RENDERER): string[] => [...(renderers.get(renderer)?.themes.keys() ?? [])];
 
 export interface RenderOptions {
   /** A registered renderer's name. Wins over the Source's header. */
@@ -126,7 +133,7 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
 
 /** Throws if the setting, or the header, asks for a renderer there isn't. */
 const rendererFor = ({ header }: InfraMap, { renderer: setting }: RenderOptions) => {
-  const name = setting ?? header?.renderer ?? "iso-pixel";
+  const name = setting ?? header?.renderer ?? DEFAULT_RENDERER;
   const registered = renderers.get(name);
   if (!registered) throw new Error(`Unknown renderer "${name}"`);
   return { name, ...registered };
@@ -188,6 +195,8 @@ export const render = async (
     };
     if (editable) {
       view.on("move", (move) => emit({ type: "move", ...move }));
+      view.on("resize", (resize) => emit({ type: "resize", ...resize }));
+      view.on("rotate", (turn) => emit({ type: "rotate", ...turn }));
       ui = createEditUi(element, { view, emit, theme: () => themeFor(shown, settings) });
       panel = createPropertiesPanel(element, (edit) => {
         if (edit.type === "rename") renaming = edit;

@@ -1,4 +1,4 @@
-import { type EntityType, getEntityType, getSkin, type IconSlot, parse, registerEntities, type Size } from "@infrastructuremap/core";
+import { editSource, type EntityType, getEntityType, getSkin, type IconSlot, parse, registerEntities, type Size } from "@infrastructuremap/core";
 import { expect, test } from "vitest";
 import source from "../examples/all-entities.inframap?raw";
 import { basicEntities } from "../src/index.ts";
@@ -58,4 +58,22 @@ test("every entity of the starter pack has a skin that fits it, and is used by t
 
   const { nodes } = await parse(source);
   expect([...new Set(nodes.map((node) => node.type))].sort()).toEqual([...SPEC].sort());
+});
+
+test("adding a node into a platform puts it where asked and moves nothing else", async () => {
+  const map = await parse(source);
+  const inside = (id: string, container: string): boolean => {
+    const { parent } = map.nodes.find((n) => n.id === id)!;
+    return parent !== undefined && (parent === container || inside(parent, container));
+  };
+  for (const parent of ["region", "vpc", "subnet", "cluster", "rack"]) {
+    const { position, size } = map.nodes.find((n) => n.id === parent)!;
+    // Empty floor: off the platform's right edge, clear of everything on it.
+    const at = { x: position.x + size.width - 1, y: position.y + 4 };
+    const next = await parse(editSource(source, map, { type: "add", entity: "server", parent, at }), { previous: map });
+    expect(next.nodes.find((n) => n.id === "server1")!.position).toMatchObject(at);
+    for (const node of map.nodes.filter((n) => inside(n.id, parent))) {
+      expect(next.nodes.find((n) => n.id === node.id)!.position, `${node.id} after adding to ${parent}`).toEqual(node.position);
+    }
+  }
 });

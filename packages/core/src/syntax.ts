@@ -55,7 +55,14 @@ export interface Placement {
   readonly beside?: { readonly side: Side; readonly target: Token; readonly gap: number };
   readonly nudge?: Offset;
   readonly z?: number;
+  /** Quarter turns clockwise from above. */
+  readonly turns?: number;
+  /** A container's extra space beyond what its contents need, by side, before it is turned. */
+  readonly grow?: Sides;
 }
+
+/** Units for each side: left, top, right, bottom. */
+export type Sides = readonly [number, number, number, number];
 
 export interface Offset {
   readonly x: number;

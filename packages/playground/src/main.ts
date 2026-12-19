@@ -1,16 +1,23 @@
 import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { type Edit, editSource, type InfraMap, parse, ParseError, previousFor, render, type View } from "inframap";
+import { DEFAULT_CAMERA, type Edit, editSource, type InfraMap, parse, ParseError, previousFor, render, sourceSpan, type View } from "inframap";
 import { generateSource } from "./generate.ts";
+import { createHistory } from "./history.ts";
+import { createLibrary } from "./library.ts";
+import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.inframap?raw";
 import { createAutoRelayout } from "./relayout.ts";
 import { shareHash, sharedText } from "./share.ts";
+import { createSplitter } from "./splitter.ts";
+import { createTabs } from "./tabs.ts";
 import { createToolbar } from "./toolbar.ts";
 import "./style.css";
 
 /** Quiet time after the last keystroke before re-parsing. */
 const DELAY_MS = 150;
+/** Typing that pauses this long makes a version of its own in the history. */
+const VERSION_MS = 800;
 /** Automatic re-layout counts the user as typing until the keys are quiet this long. */
 const TYPING_MS = 1000;
 
@@ -20,6 +27,10 @@ const generated = Number(params.get("nodes"));
 const initial = generated > 0 ? generateSource(generated) : allEntities;
 
 const element = (id: string) => document.getElementById(id)!;
+createSplitter(element("splitter"));
+createTabs(element("tabs"));
+// The editor can't scroll while it is hidden, so it does on coming back.
+element("tab-editor").addEventListener("click", () => showSelected());
 const status = element("status");
 
 let view: View | undefined;
@@ -72,6 +83,9 @@ const refresh = async (source: string, { fresh = false } = {}) => {
     else {
       view = await render(source, element("view"), { ...toolbar.settings(), meter: true, editable: true });
       view?.on("edit", apply);
+      // A double click closes a platform, which leaves nothing selected.
+      view?.on("click", showSelected);
+      view?.on("doubleClick", showSelected);
     }
     shown = map;
     toolbar.textRenderer(map.header?.renderer);
@@ -80,9 +94,19 @@ const refresh = async (source: string, { fresh = false } = {}) => {
     layouts.set(source, map);
     if (layouts.size > REMEMBERED) layouts.delete(layouts.keys().next().value!);
     report();
+    // An edit may have moved what is selected, or removed it.
+    showSelected();
   } catch (error) {
     if (!stale()) report(error);
   }
+};
+
+/** Highlights the code of what is selected in the diagram. */
+const showSelected = () => {
+  const selection = view?.getViewState().selection;
+  // Text ahead of the diagram may not match it: its old mark moves with it.
+  if (!shown || editor.state.doc.toString() !== shownText) return;
+  mark(editor, selection ? sourceSpan(shownText, shown, selection) : undefined);
 };
 
 /** Those the properties panel asks for, which shows why one can't be made. */
@@ -103,13 +127,19 @@ const apply = (edit: Edit) => {
   }
   // A renamed node is a new one to the layout unless it is told.
   if (!layouts.has(next)) layouts.set(next, previousFor(shown!, edit));
+  replaceText(next, "view.edit");
+};
+
+/** Changes the text as one step, and shows it at once. */
+const replaceText = (next: string, userEvent: string) => {
+  const text = editor.state.doc.toString();
   // Only the part that differs, so the cursor and the scroll position stay.
   let from = 0;
   while (text[from] === next[from] && from < text.length) from++;
   let to = text.length;
   let end = next.length;
   while (to > from && end > from && text[to - 1] === next[end - 1]) to--, end--;
-  editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent: "view.edit" });
+  editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent });
   // No need to wait for more typing.
   clearTimeout(timer);
   void publish(next);
@@ -128,14 +158,66 @@ const unreadableLink = () => report(new Error("Couldn't read the shared link"));
 let linkIsBad = false;
 const shared = await sharedText(location.hash).catch(() => void (linkIsBad = true));
 
+const versions = createHistory(shared ?? initial);
+let versionTimer: ReturnType<typeof setTimeout> | undefined;
+const historyList = element("history");
+const undoButton = element("undo") as HTMLButtonElement;
+const redoButton = element("redo") as HTMLButtonElement;
+
+/** The newest version first, with the one on screen marked. */
+const showHistory = () => {
+  const all = versions.versions();
+  historyList.replaceChildren(
+    ...all
+      .map(({ label }, index) => {
+        const entry = document.createElement("button");
+        entry.type = "button";
+        entry.textContent = label;
+        entry.setAttribute("aria-current", `${index === versions.at()}`);
+        entry.addEventListener("click", () => {
+          remember();
+          goTo(index);
+        });
+        const item = document.createElement("li");
+        item.append(entry);
+        return item;
+      })
+      .reverse(),
+  );
+  undoButton.disabled = versions.at() === 0;
+  redoButton.disabled = versions.at() === all.length - 1;
+};
+
+/** Takes in any typing not yet counted as a version. */
+const remember = () => {
+  clearTimeout(versionTimer);
+  versions.record(editor.state.doc.toString());
+  showHistory();
+};
+
+const goTo = (index: number) => {
+  const text = versions.go(index);
+  if (text !== undefined) replaceText(text, "history");
+  showHistory();
+};
+
 const editor = new EditorView({
   doc: shared ?? initial,
   parent: element("editor"),
   extensions: [
     basicSetup,
+    marked,
     EditorView.updateListener.of((update) => {
       if (!update.docChanged) return;
       lastKeystroke = performance.now();
+      // Typing is one version per pause; anything else is one at once.
+      const typed = update.transactions.some((t) => t.isUserEvent("input") || t.isUserEvent("delete"));
+      clearTimeout(versionTimer);
+      if (typed) versionTimer = setTimeout(remember, VERSION_MS);
+      else {
+        versions.record(update.state.doc.toString());
+        showHistory();
+      }
       clearTimeout(timer);
       timer = setTimeout(() => {
         const text = update.state.doc.toString();
@@ -165,6 +247,16 @@ window.addEventListener("keydown", (event) => {
   event.preventDefault();
   (key === "y" || event.shiftKey ? redo : undo)(editor);
 });
+
+undoButton.addEventListener("click", () => {
+  remember();
+  goTo(versions.at() - 1);
+});
+redoButton.addEventListener("click", () => {
+  remember();
+  goTo(versions.at() + 1);
+});
+showHistory();
 
 const toolbar = createToolbar({
   onPick() {
@@ -199,6 +291,16 @@ const auto = createAutoRelayout({
 element("view").addEventListener("pointerdown", () => (dragging = true), { capture: true });
 for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => (dragging = false));
 element("relayout").addEventListener("click", relayout);
+createLibrary({
+  list: element("library"),
+  diagram: element("view"),
+  view: () => view,
+  add(edit) {
+    if (editor.state.doc.toString() === shownText) apply(edit);
+    else report(new Error("The diagram is behind the text: fix or finish the text first"));
+  },
+});
+element("reset").addEventListener("click", () => view?.setCamera(DEFAULT_CAMERA));
 const interval = element("interval") as HTMLSelectElement;
 interval.addEventListener("change", () => auto.every(Number(interval.value) * 1000));
 // The browser may restore the choice on reload.

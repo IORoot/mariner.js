@@ -7,6 +7,8 @@ import {
   roleName,
   type ThreeDrawing,
   type ThreeRendererOptions,
+  turned,
+  unturned,
 } from "@infrastructuremap/renderer-three-base";
 import { Group, Mesh, MeshBasicMaterial } from "three";
 import { createPixelIcons } from "./icons.ts";
@@ -60,7 +62,10 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
       icons.reset();
       const group = new Group();
       const platforms = new Set(map.nodes.map((node) => node.parent));
-      for (const node of map.nodes) {
+      for (const placed of map.nodes) {
+        // Platforms are drawn as they lie; only what stands on them turns.
+        const flat = placed.childCount === undefined && !platforms.has(placed.id);
+        const node = flat ? unturned(placed) : placed;
         const found = getSkin("iso-pixel", node.type) as Skin | undefined;
         const collapsed = node.childCount !== undefined;
         const isContainer = collapsed || platforms.has(node.id);
@@ -72,16 +77,19 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
         const geometry = voxelGeometry(model, (key) => {
           const role = model.colours[key]!;
           const name = box ? pick(theme, node.colors?.[role], box.fallback) : roleColour(theme, node, role);
-          return faceColours(theme, name);
+          const colours = faceColours(theme, name);
+          // A quarter turn swaps which faces look which way, and so their shading.
+          return flat && (node.rotate ?? 0) % 180 ? { top: colours.top, front: colours.side, side: colours.front } : colours;
         });
         const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true }));
-        mesh.position.set(node.position.x, node.position.z, node.position.y);
-        mesh.userData.ref = { kind: "node", id: node.id };
         for (const icon of node.icons ?? []) {
           const painted = icons.mesh(node, model, icon, isContainer, theme, redraw);
           if (painted) mesh.add(painted);
         }
-        group.add(mesh);
+        const object = flat ? turned(placed, mesh) : mesh;
+        object.position.set(node.position.x, node.position.z, node.position.y);
+        object.userData.ref = { kind: "node", id: node.id };
+        group.add(object);
       }
       for (const link of map.links) {
         group.add(cable(link, hexOf(theme, pick(theme, link.color, theme.roles.link!))));

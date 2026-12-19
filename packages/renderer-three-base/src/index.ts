@@ -19,18 +19,20 @@ import {
 } from "@infrastructuremap/core";
 import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { createClock } from "./clock.ts";
-import { createControls, DEFAULT_YAW, type Grab, groundDrag, TILT, UNIT_PX } from "./controls.ts";
+import { basis, createControls, type Grab, groundDrag, UNIT_PX } from "./controls.ts";
 import { exportPng } from "./export.ts";
+import { createHandles } from "./handles.ts";
 import { showHighlight } from "./highlight.ts";
 import { createLabelOverlay } from "./labels.ts";
 import { createMeter } from "./meter.ts";
 import { createMotion } from "./motion.ts";
 import { createResolution } from "./resolution.ts";
-import { locatePoint, pickRef } from "./picking.ts";
+import { locatePoint, pickPoint, pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { cable } from "./cables.ts";
 export type { Animate } from "./clock.ts";
+export { turned, unturned } from "./turned.ts";
 export { boxName, roleName } from "./colours.ts";
 export { createIconPainter, faceGeometry, facePoint, type FaceSquare, fitted, type IconRect, type IconStyle } from "./icons.ts";
 
@@ -107,6 +109,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     hover: new Set(),
     camera: new Set(),
     move: new Set(),
+    resize: new Set(),
+    rotate: new Set(),
   };
   scene.add(content);
 
@@ -207,18 +211,18 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
 
-    const yaw = DEFAULT_YAW + (view.yaw * Math.PI) / 180;
     const target = new Vector3(centre.x + view.panX, centre.y, centre.z + view.panY);
-    camera.position
-      .set(Math.cos(TILT) * Math.sin(yaw), Math.sin(TILT), Math.cos(TILT) * Math.cos(yaw))
-      .multiplyScalar(CAMERA_DISTANCE)
-      .add(target);
+    const { back, up } = basis(view);
+    camera.position.set(back.x, back.y, back.z).multiplyScalar(CAMERA_DISTANCE).add(target);
+    camera.up.set(up.x, up.y, up.z);
     camera.lookAt(target);
+    camera.updateMatrixWorld();
 
     gl.domElement.style.width = `${cssWidth}px`;
     gl.domElement.style.height = `${cssHeight}px`;
     gl.setSize(columns, rows, false);
     unitsPerPixel = (2 * halfWidth) / columns;
+    handles?.place();
     paint(false);
     labels?.draw(camera, gl.domElement);
     meter?.end();
@@ -262,7 +266,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     tooltip?.show(lines, (pointer?.x ?? 0) - bounds.left, (pointer?.y ?? 0) - bounds.top);
   };
 
+  let handles: ReturnType<typeof createHandles> | undefined;
   let editable = false;
+  const showHandles = () =>
+    handles?.show(shown, editable && selection?.kind === "node" ? selection.id : undefined);
   /** By node id, the scene vectors that go where it goes: its objects and label. */
   let followers = new Map<string, Vector3[]>();
   /** A node shown where it was dropped, until the next Map says where it is. */
@@ -286,6 +293,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         resting = [...ids].flatMap((id) => followers.get(id) ?? []).map((point) => [point, point.clone()]);
       }
       by = { dx, dy };
+      // The handles don't travel with the node: they come back once it is put down.
+      handles?.show(undefined, undefined);
       // Map x, y are three x, z.
       for (const [point, start] of resting) point.set(start.x + dx, start.y, start.z + dy);
       draw();
@@ -300,7 +309,11 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         dropped = { ids, ...by };
         emit("move", { id: ref.id, ...by });
       },
-      cancel: () => resting && place(0, 0),
+      cancel() {
+        if (resting) place(0, 0);
+        showHandles();
+        draw();
+      },
     };
   };
 
@@ -319,6 +332,25 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       const controls = createControls({
         canvas,
         grab,
+        pivot(x, y) {
+          const hit = pickPoint(content, camera, toDevice(x, y));
+          return hit && { x: hit.x - centre.x, y: hit.y - centre.y, z: hit.z - centre.z };
+        },
+        focus() {
+          if (!shown || !selection) return;
+          const { kind, id } = selection;
+          const node = kind === "node" ? shown.nodes.find((n) => n.id === id) : undefined;
+          const path = kind === "link" ? shown.links.find((l) => l.id === id)?.path : undefined;
+          // Map x, y, z are three x, z, y.
+          const at = node
+            ? {
+                x: node.position.x + node.size.width / 2,
+                y: node.position.z + node.size.height / 2,
+                z: node.position.y + node.size.depth / 2,
+              }
+            : path && { x: path[path.length >> 1]!.x, y: path[path.length >> 1]!.z, z: path[path.length >> 1]!.y };
+          return at && { x: at.x - centre.x, y: at.y - centre.y, z: at.z - centre.z };
+        },
         getCamera: () => view,
         onChange(next) {
           view = next;
@@ -359,6 +391,17 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         visible: options.meter ?? false,
       });
       element.append(meter.element);
+      handles = createHandles({
+        document: element.ownerDocument,
+        camera,
+        scene,
+        size: () => ({ width: canvas.clientWidth, height: canvas.clientHeight }),
+        redraw: draw,
+        resize: (resize) => emit("resize", resize),
+        turn: (turn) => emit("rotate", turn),
+      });
+      // Over the labels, under the other controls.
+      labels.element.after(handles.element);
       resizeObserver = new ResizeObserver(draw);
       resizeObserver.observe(element);
       watch(element);
@@ -410,6 +453,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       shown = map;
       selection = viewState.selection;
       highlight();
+      showHandles();
 
       meter?.setMap(map);
       const anchors = labels?.update(map, content, theme);
@@ -433,6 +477,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
     setEditable(next) {
       editable = next;
+      showHandles();
     },
 
     async exportPng() {
@@ -456,6 +501,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     setSelection(next) {
       selection = next;
       highlight();
+      showHandles();
       draw();
     },
 
@@ -472,6 +518,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       dropped = undefined;
       resizeObserver?.disconnect();
       clearHighlight();
+      handles?.dispose();
+      handles = undefined;
       meter?.dispose();
       meter = undefined;
       disposeTree(content);

@@ -6,6 +6,7 @@
  */
 import type { Anchor, Side } from "./entities.ts";
 import type { MapNode, Position } from "./map.ts";
+import { turnSize, turnsOf } from "./turn.ts";
 
 /** How far outside the outermost nodes a cable may run. */
 const MARGIN = 2;
@@ -45,6 +46,23 @@ const middles = ({ width, depth }: MapNode["size"]): Anchor[] => [
   { side: "left", offset: Math.floor(depth / 2) },
   { side: "back", offset: Math.floor(width / 2) },
 ];
+
+const CLOCKWISE: Record<Side, Side> = { right: "front", front: "left", left: "back", back: "right" };
+
+/** An entity type's anchors as they lie once the node is turned. */
+const turnAnchors = (anchors: readonly Anchor[], node: MapNode): readonly Anchor[] => {
+  let size = turnSize(node.size, turnsOf(node));
+  let next = anchors;
+  for (let i = turnsOf(node); i > 0; i--) {
+    const { depth } = size;
+    next = next.map(({ side, offset }) => ({
+      side: CLOCKWISE[side],
+      offset: side === "right" || side === "left" ? depth - offset : offset,
+    }));
+    size = turnSize(size, 1);
+  }
+  return next;
+};
 
 /**
  * Where a cable may meet the node. It leaves outwards, except when it joins a
@@ -171,7 +189,7 @@ export const route = (
   const anchors = (node: MapNode) => {
     // Nor to the block of a collapsed container, which is not its type's size.
     const own = parents.has(node.id) || node.childCount !== undefined ? undefined : anchorsOf(node.type);
-    return own?.length ? own : middles(node.size);
+    return own?.length ? turnAnchors(own, node) : middles(node.size);
   };
   const isInside = (id: string, container: string) => {
     for (let at = byId.get(id)!.parent; at !== undefined; at = byId.get(at)!.parent) if (at === container) return true;

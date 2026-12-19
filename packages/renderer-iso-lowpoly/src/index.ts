@@ -7,6 +7,8 @@ import {
   roleName,
   type ThreeDrawing,
   type ThreeRendererOptions,
+  turned,
+  unturned,
 } from "@infrastructuremap/renderer-three-base";
 import {
   BoxGeometry,
@@ -169,20 +171,23 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
       icons.reset();
       const group = new Group();
       const platforms = new Set(map.nodes.map((node) => node.parent));
-      for (const [index, node] of map.nodes.entries()) {
+      for (const [index, placed] of map.nodes.entries()) {
+        let node = placed;
         // An empty zone or rack is still a floor, not a box.
         const isContainer =
           node.childCount !== undefined || platforms.has(node.id) || (!!platformTrim(node.type) && !getSkin("iso-lowpoly", node.type));
+        if (!isContainer) node = unturned(placed);
         const mesh = isContainer
           ? shadowed(platform(node, theme))
           : (skinned(node, theme) ?? shadowed(box(node, theme)));
         animateParts(mesh, index);
-        mesh.position.set(node.position.x, node.position.z, node.position.y);
-        mesh.userData.ref = { kind: "node", id: node.id };
         // A collapsed container is a block with nothing in it to wall in.
         if (node.walls && isContainer && node.childCount === undefined) mesh.add(...walled(node, theme));
         icons.add(mesh, node, isContainer, theme, redraw);
-        group.add(mesh);
+        const object = isContainer ? mesh : turned(placed, mesh);
+        object.position.set(node.position.x, node.position.z, node.position.y);
+        object.userData.ref = { kind: "node", id: node.id };
+        group.add(object);
       }
       for (const link of map.links) {
         const colour = hexFor(theme, link.color, theme.roles.link!);

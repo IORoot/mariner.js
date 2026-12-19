@@ -10,7 +10,7 @@ export {
   registerEntities,
   type Side,
 } from "./entities.ts";
-export { type Edit, editSource, previousFor } from "./edit.ts";
+export { type Edit, editSource, previousFor, sourceSpan } from "./edit.ts";
 export { EditError, ParseError, UnknownEntityError } from "./errors.ts";
 export { highlighted, type Highlight } from "./highlight.ts";
 export { registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";
@@ -18,6 +18,6 @@ export type { InfraMap, MapHeader, MapIcon, MapLink, MapNode, Position, Size } f
 export { parse, type ParseOptions, type ParseTimings, parseTimings } from "./parse.ts";
 export type { LinkOperator } from "./syntax.ts";
 export type { Location } from "./renderer.ts";
-export type { Camera, ElementRef, NodeMove, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
+export type { Camera, ElementRef, NodeMove, NodeResize, NodeSide, NodeTurn, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
 export { extendTheme, type ThemeChanges } from "./theme.ts";
 export { createView, DEFAULT_CAMERA, type View, type ViewOptions } from "./view.ts";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Edit, editSource, parse, previousFor, registerEntities } from "../src/index.ts";
+import { type Edit, editSource, parse, previousFor, sourceSpan, registerEntities } from "../src/index.ts";
 
 const entity = { size: { width: 4, depth: 4, height: 3 }, colourRoles: ["body", "light"] };
 registerEntities({ types: Object.fromEntries(["server", "database", "cache", "queue", "vpc"].map((name) => [name, entity])) });
@@ -301,4 +301,132 @@ vpc d [at: 30,0] {
     );
     expect((await parse(next)).nodes.filter((n) => n.collapsed).map((n) => n.id)).toEqual(["a", "u", "d"]);
   });
+});
+
+it("turns a container with its contents and grows it, through the text", async () => {
+  const source = `vpc v {
+  server a [at: 4,4]
+  server b [at: 12,4]
+}
+`;
+  const read = async (text: string) => {
+    const map = await parse(text);
+    const of = (id: string) => map.nodes.find((n) => n.id === id)!;
+    return { map, of };
+  };
+  const before = await read(source);
+  const { width, depth } = before.of("v").size;
+  const edited = async (text: string, edit: Edit) => editSource(text, (await read(text)).map, edit);
+
+  const turned = await edited(source, { type: "rotate", id: "v", by: 90 });
+  expect(turned).toBe(source.replace("vpc v", "vpc v [rotate: 90]"));
+  const after = await read(turned);
+  expect(after.of("v").size).toMatchObject({ width: depth, depth: width });
+  // Side by side along x has become one behind the other.
+  expect(after.of("b").position.x).toBe(after.of("a").position.x);
+  expect(after.of("b").position.y).toBeGreaterThan(after.of("a").position.y);
+  expect(after.of("a").rotate).toBe(90);
+
+  // A drag inside it is written in the container's own, unturned, terms.
+  const moved = await edited(turned, { type: "move", id: "a", dx: 0, dy: 2 });
+  expect(moved).toBe(turned.replace("at: 4,4", "at: 6,4"));
+  // Laying out again keeps everything where it is.
+  expect((await parse(turned, { previous: after.map })).nodes).toEqual(after.map.nodes);
+  expect(await edited(turned, { type: "rotate", id: "v", by: -90 })).toBe(source);
+
+  // Every side can be pulled out, without disturbing what is inside.
+  let grown = { text: turned, map: after.map };
+  const were = after.of("a").position;
+  for (const side of ["left", "top", "right", "bottom"] as const) {
+    const edit: Edit = { type: "resize", id: "v", side, by: 3 };
+    const text = editSource(grown.text, grown.map, edit);
+    grown = { text, map: await parse(text, { previous: grown.map }) };
+  }
+  expect(grown.text).toContain("rotate: 90, grow: 3,3,3,3");
+  const after_ = after.of("v");
+  expect(grown.map.nodes.find((n) => n.id === "v")).toMatchObject({
+    position: { x: after_.position.x - 3, y: after_.position.y - 3 },
+    size: { width: after_.size.width + 6, depth: after_.size.depth + 6 },
+  });
+  expect(grown.map.nodes.find((n) => n.id === "a")!.position).toEqual(were);
+  // Pushing a side in stops 1 unit from the contents.
+  const shrunk = editSource(grown.text, grown.map, { type: "resize", id: "v", side: "top", by: -99 });
+  const height = (await parse(shrunk, { previous: grown.map })).nodes.find((n) => n.id === "v")!.size.depth;
+  expect(height).toBe(after_.size.depth + 3 - 3);
+});
+
+it("moves only the side that grew, however the platforms are placed", async () => {
+  const source = `vpc a [at: 0,0] {
+  server x
+}
+vpc b [right-of: a] {
+  vpc c {
+    server y
+  }
+}
+vpc d [below: b] {
+  server z
+}
+`;
+  const map = await parse(source);
+  // Nothing has grown, so the platforms sit just as their sides say.
+  const [first, second] = [map.nodes.find((n) => n.id === "a")!, map.nodes.find((n) => n.id === "b")!];
+  expect(second.position.x).toBe(first.position.x + first.size.width + 4);
+  const of = (from: typeof map, id: string) => from.nodes.find((n) => n.id === id)!;
+  for (const [id, side, inside] of [["c", "left", "y"], ["b", "top", "y"], ["a", "left", "x"], ["d", "top", "z"]] as const) {
+    const next = await parse(editSource(source, map, { type: "resize", id, side, by: 5 }), { previous: map });
+    const axis = side === "left" ? "x" : "y";
+    expect(of(next, inside).position).toEqual(of(map, inside).position);
+    expect(of(next, id).position[axis]).toBe(of(map, id).position[axis] - 5);
+    // No two neighbours end up on top of each other: what was in the way moved.
+    for (const one of next.nodes) {
+      for (const other of next.nodes.filter((n) => n.parent === one.parent && n.id > one.id)) {
+        const apart = (a: "x" | "y", size: "width" | "depth") =>
+          one.position[a] + one.size[size] <= other.position[a] || other.position[a] + other.size[size] <= one.position[a];
+        expect(apart("x", "width") || apart("y", "depth")).toBe(true);
+      }
+    }
+    // Laying out again pushes nothing further.
+    const source2 = editSource(source, map, { type: "resize", id, side, by: 5 });
+    expect((await parse(source2, { previous: next })).nodes).toEqual(next.nodes);
+  }
+});
+
+it("puts a node added over another beside it, leaving the other where it was", async () => {
+  const source = `vpc v {
+  vpc w {
+    server a
+  }
+}
+`;
+  const map = await parse(source);
+  const w = map.nodes.find((n) => n.id === "w")!;
+  const next = await parse(editSource(source, map, { type: "add", entity: "server", parent: "v", at: w.position }), { previous: map });
+  const of = (id: string) => next.nodes.find((n) => n.id === id)!;
+  expect(of("w").position).toEqual(w.position);
+  const [added, other] = [of("server1"), of("w")];
+  expect(
+    added.position.x >= other.position.x + other.size.width ||
+      added.position.x + added.size.width <= other.position.x ||
+      added.position.y >= other.position.y + other.size.depth ||
+      added.position.y + added.size.depth <= other.position.y,
+  ).toBe(true);
+});
+
+it("finds where the selected element is written", async () => {
+  const source = `vpc v {
+  server a [color: red]  %% web
+  server b
+}
+a --> b
+`;
+  const map = await parse(source);
+  const written = (kind: "node" | "link", id: string) => {
+    const span = sourceSpan(source, map, { kind, id });
+    return span && source.slice(span.start, span.end);
+  };
+  expect(written("node", "a")).toBe("server a [color: red]  %% web");
+  expect(written("node", "v")).toBe(source.slice(0, source.indexOf("\na -->")));
+  expect(written("link", map.links[0]!.id)).toBe("a --> b");
+  expect(written("node", "gone")).toBeUndefined();
 });

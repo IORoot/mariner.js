@@ -1,6 +1,6 @@
 /**
  * Links as flat cables: ribbons lying on the ground and on platform tops, with
- * vertical legs as ribbons in a plane facing the camera. Cables have no depth.
+ * vertical legs as two crossed ribbons, so that they show from any side.
  * Unlit, so every renderer shows exactly the colour it asks for.
  */
 import type { MapLink, Position } from "@infrastructuremap/core";
@@ -43,7 +43,6 @@ const legs = (path: readonly Position[]): Leg[] =>
     return {
       from,
       dir: { x: dx, y: dy, z: dz },
-      // A vertical leg's ribbon faces along y, so it shows the climb from the default iso view.
       across: vertical ? { x: 1, y: 0, z: 0 } : { x: -dy, y: dx, z: 0 },
       vertical,
       length: Math.abs(to.x - from.x) + Math.abs(to.y - from.y) + Math.abs(to.z - from.z),
@@ -130,7 +129,11 @@ export const cable = ({ id, style, arrows, label, path }: MapLink, colour: strin
   };
 
   /** A stretch of one leg between two distances along it, widened at the ends so corners close. */
-  const ribbon = ({ from, dir, across }: Leg, start: number, end: number, overlap: number) => {
+  const ribbon = (leg: Leg, start: number, end: number, overlap: number) => {
+    strip(leg, leg.across, start, end, overlap);
+    if (leg.vertical) strip(leg, { x: 0, y: 1, z: 0 }, start, end, overlap);
+  };
+  const strip = ({ from, dir }: Leg, across: Position, start: number, end: number, overlap: number) => {
     const [s0, s1] = [start - overlap, end + overlap];
     quad(plot(from, dir, s0, across, half), plot(from, dir, s1, across, half), plot(from, dir, s1, across, -half), plot(from, dir, s0, across, -half));
   };

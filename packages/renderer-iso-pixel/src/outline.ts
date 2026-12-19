@@ -1,7 +1,8 @@
 /**
  * The 1px outline: the scene is drawn into a low-resolution target, then copied
  * to the canvas, painting any pixel that lies well behind one of its four
- * neighbours. Outlines so fall just outside each silhouette, exactly one
+ * neighbours, by more than the slope on its other side accounts for: a floor
+ * seen at a low angle is steep, not edged. Outlines so fall just outside each silhouette, exactly one
  * rendered pixel wide at any zoom.
  */
 import type { Frame } from "@infrastructuremap/renderer-three-base";
@@ -47,12 +48,18 @@ const fragmentShader = /* glsl */ `
     return texture2D(depthMap, vUv + offset * texel).x;
   }
 
+  // How much farther this pixel is than one neighbour, beyond what the other explains.
+  float stepTo(float here, vec2 side) {
+    return (here - depthAt(side)) - max(depthAt(-side) - here, 0.0);
+  }
+
   void main() {
-    float nearest = min(
-      min(depthAt(vec2(1.0, 0.0)), depthAt(vec2(-1.0, 0.0))),
-      min(depthAt(vec2(0.0, 1.0)), depthAt(vec2(0.0, -1.0)))
+    float here = depthAt(vec2(0.0));
+    float most = max(
+      max(stepTo(here, vec2(1.0, 0.0)), stepTo(here, vec2(-1.0, 0.0))),
+      max(stepTo(here, vec2(0.0, 1.0)), stepTo(here, vec2(0.0, -1.0)))
     );
-    bool edge = depthAt(vec2(0.0)) - nearest > step_;
+    bool edge = most > step_;
     gl_FragColor = vec4(edge ? outline : texture2D(colourMap, vUv).rgb, 1.0);
     #include <colorspace_fragment>
   }

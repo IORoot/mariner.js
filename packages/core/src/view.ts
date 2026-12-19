@@ -53,7 +53,7 @@ const collapsedIn = (next: InfraMap, previous?: InfraMap, collapsed: readonly st
 /** The camera in `next`'s header, if it is new or has changed since `previous`. */
 const savedSince = ({ header }: InfraMap, previous: InfraMap): Camera | undefined => {
   const [saved, before] = [header?.camera, previous.header?.camera];
-  const keys = ["panX", "panY", "zoom", "yaw"] as const;
+  const keys = ["panX", "panY", "zoom", "yaw", "pitch", "roll"] as const;
   return saved && keys.some((key) => saved[key] !== before?.[key]) ? saved : undefined;
 };
 

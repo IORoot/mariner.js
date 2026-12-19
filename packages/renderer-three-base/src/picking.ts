@@ -26,6 +26,10 @@ const solidHits = (content: Object3D, camera: Camera, pointer: Vector2) => {
   return raycaster.intersectObject(content).filter(({ object }) => (object as Mesh).isMesh);
 };
 
+/** The point of the diagram drawn under `pointer`, if anything is. */
+export const pickPoint = (content: Object3D, camera: Camera, pointer: Vector2): Vector3 | undefined =>
+  solidHits(content, camera, pointer)[0]?.point;
+
 const GROUND = new Plane(new Vector3(0, 1, 0), 0);
 
 /**

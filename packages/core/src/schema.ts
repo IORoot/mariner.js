@@ -13,6 +13,7 @@ const MapNode = Schema.Struct({
   colors: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   position: Position,
   size: Size,
+  rotate: Schema.optionalKey(Schema.Literals([90, 180, 270])),
   icons: Schema.optionalKey(
     Schema.Array(Schema.Struct({ source: Schema.String, on: Schema.String, crisp: Schema.optionalKey(Schema.Boolean) })),
   ),
@@ -39,7 +40,14 @@ export const MapSchema: Schema.Codec<InfraMap> = Schema.Struct({
       renderer: Schema.optionalKey(Schema.String),
       theme: Schema.optionalKey(Schema.String),
       camera: Schema.optionalKey(
-        Schema.Struct({ panX: Schema.Finite, panY: Schema.Finite, zoom: Schema.Finite, yaw: Schema.Finite }),
+        Schema.Struct({
+          panX: Schema.Finite,
+          panY: Schema.Finite,
+          zoom: Schema.Finite,
+          yaw: Schema.Finite,
+          pitch: Schema.optionalKey(Schema.Finite),
+          roll: Schema.optionalKey(Schema.Finite),
+        }),
       ),
     }),
   ),

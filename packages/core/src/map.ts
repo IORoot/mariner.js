@@ -36,6 +36,8 @@ export interface MapNode {
   readonly colors?: Readonly<Record<string, string>>;
   readonly position: Position;
   readonly size: Size;
+  /** Degrees clockwise from above, ancestors' turns included. `size` is the footprint after turning. */
+  readonly rotate?: 90 | 180 | 270;
   readonly icons?: readonly MapIcon[];
   /** `[collapsed]` in the Source: a container that starts collapsed. */
   readonly collapsed?: boolean;

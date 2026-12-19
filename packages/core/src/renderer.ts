@@ -13,6 +13,10 @@ export interface Camera {
   readonly zoom: number;
   /** Degrees of spin around the vertical axis from the default 45° view. */
   readonly yaw: number;
+  /** Degrees of elevation; absent for the isometric default. */
+  readonly pitch?: number;
+  /** Degrees of roll round the line of sight; absent for upright. */
+  readonly roll?: number;
 }
 
 export interface ViewState {
@@ -62,6 +66,23 @@ export interface NodeMove {
   readonly dy: number;
 }
 
+/** A platform's sides as seen in the default view, clockwise: -x, -y, +x, +y. */
+export const NODE_SIDES = ["left", "top", "right", "bottom"] as const;
+export type NodeSide = (typeof NODE_SIDES)[number];
+
+/** One side of a container's platform dragged `by` units outwards (inwards if negative). */
+export interface NodeResize {
+  readonly id: string;
+  readonly side: NodeSide;
+  readonly by: number;
+}
+
+/** A node turned a quarter: clockwise from above for 90. */
+export interface NodeTurn {
+  readonly id: string;
+  readonly by: 90 | -90;
+}
+
 /** What is at a point of the view. */
 export interface Location {
   /** The topmost node there; absent over the background. */
@@ -86,6 +107,10 @@ export interface RendererEvents {
    * put the node back.
    */
   move: NodeMove;
+  /** The user dragged a selected container's size handle (only when editable). */
+  resize: NodeResize;
+  /** The user pressed a selected node's turn button (only when editable). */
+  rotate: NodeTurn;
 }
 
 export interface Renderer {

@@ -523,6 +523,7 @@ interface LinkReading {
   readonly loose: boolean;
   color?: Token;
   readonly look: Record<string, Token>;
+  id?: string;
   traffic?: Traffic;
   trafficColor?: Token;
   trafficOpacity?: Token;
@@ -533,6 +534,7 @@ interface LinkReading {
 
 /** What a link's attributes say, as the Source writes them. */
 export interface LinkValues {
+  readonly id?: string | undefined;
   readonly color?: string | undefined;
   readonly look?: Readonly<Record<string, string>> | undefined;
   readonly traffic?: Traffic | undefined;
@@ -610,6 +612,15 @@ const linkLooks: LinkAttribute[] = LOOKS.map(({ key, name, places, text, expect 
 }));
 
 export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
+  defineLink("id", {
+    check: ({ key, value }, reading) => {
+      if (!value || !/^[A-Za-z_][\w-]*$/.test(value.text)) reading.fail(`Expected "${key.text}: <id>"`, value?.start ?? key.end);
+      reading.id = value!.text;
+    },
+    write: ({ id }) => (id ? [`id: ${id}`] : []),
+    // Set by hand in the Source: no Edit changes it, so live values keep finding the Link.
+    example: { text: "id: wan1", expect: { id: "wan1" }, noRemoval: "a link's id is written by hand, so no Edit changes it" },
+  }),
   defineLink("color", {
     check: (attribute, reading) => void (reading.color = colourValue(attribute, reading.fail, COLOUR)),
     write: ({ color }) => (color ? [`color: ${color}`] : []),
@@ -653,8 +664,9 @@ export const readLinkAttributes = (attributes: readonly Attribute[], loose: bool
   for (const attribute of attributes) {
     claimedBy(LINK_ATTRIBUTES, attribute, "link", fail).check(attribute, reading);
   }
-  const { color, look, traffic, trafficColor, trafficOpacity, sides, offsets, via } = reading;
+  const { id, color, look, traffic, trafficColor, trafficOpacity, sides, offsets, via } = reading;
   return {
+    ...(id && { id }),
     ...(Object.keys(look).length && { look }),
     ...(color && { color }),
     ...(traffic && { traffic }),

@@ -180,12 +180,12 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     (type) => registry.type(type)?.anchors,
   );
   const seen = new Map<string, number>();
-  const links = document.links.map(({ from, operator, to, point, fromSide, toSide, fromAt, toAt, via, label, look, color, traffic, trafficColor, trafficOpacity }, index): MapLink => {
+  const links = document.links.map(({ id, from, operator, to, point, fromSide, toSide, fromAt, toAt, via, label, look, color, traffic, trafficColor, trafficOpacity }, index): MapLink => {
     const pair = `${from.text}>${to?.text ?? ""}`;
     const count = (seen.get(pair) ?? 0) + 1;
     seen.set(pair, count);
     return {
-      id: count === 1 ? pair : `${pair}#${count}`,
+      id: id ?? (count === 1 ? pair : `${pair}#${count}`),
       from: from.text,
       ...(to && { to: to.text }),
       ...(point && { toPoint: point }),

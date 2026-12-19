@@ -291,6 +291,9 @@ test("an edit leaves the nodes it doesn't touch where they were", async () => {
 
 test.each([
   ['server web1 "Web"\n  server web1\n', 2, 10, 'Duplicate id "web1"'],
+  ["server a\nserver b\na --> b [id: a]", 3, 14, 'Duplicate id "a"'],
+  ["server a\nserver b\na --> b [id: w]\nb --> a [id: w]", 4, 14, 'Duplicate id "w"'],
+  ["server a [id: wan1]", 1, 11, 'Unknown node attribute "id"'],
   ["server a\na --> nope", 2, 7, 'Unknown link target "nope"'],
   ["server a\na-->a [width: 2]", 2, 8, 'Unknown link attribute "width"'],
   ["vpc a {\n  vpc b {\n  }", 1, 7, 'Missing "}"'],

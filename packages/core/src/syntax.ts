@@ -91,6 +91,8 @@ export interface LinkStatement {
   readonly attributes: readonly Attribute[];
   /** The span of the `[ ]` themselves, when there are any. */
   readonly brackets?: Token;
+  /** The link's own `id`, unique across the diagram, if it has one. */
+  readonly id?: string;
   /** Label attributes as written, by attribute name. */
   readonly look?: Readonly<Record<string, Token>>;
   readonly color?: Token;

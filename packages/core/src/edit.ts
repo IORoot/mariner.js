@@ -95,10 +95,11 @@ interface Written extends LinkValues {
   readonly label?: string;
 }
 
-const writtenIn = (source: string, { from, operator, to, point, label, look, color, traffic, trafficColor, trafficOpacity, fromSide, toSide, fromAt, toAt, via }: LinkStatement): Written => ({
+const writtenIn = (source: string, { id, from, operator, to, point, label, look, color, traffic, trafficColor, trafficOpacity, fromSide, toSide, fromAt, toAt, via }: LinkStatement): Written => ({
   from: from.text,
   operator: operator.text,
   to: to ? to.text : point!,
+  id,
   ...(label && { label: source.slice(label.start, label.end) }),
   ...(look && { look: Object.fromEntries(Object.entries(look).map(([key, token]) => [key, token.text])) }),
   ...(color && { color: color.text }),

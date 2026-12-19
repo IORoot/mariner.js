@@ -164,6 +164,12 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
    * and a hidden one keeps its value. This changes the view, not the Source.
    */
   setMetricShown(id: string, metric: string, shown: boolean): void;
+  /**
+   * Deletes one metric from an Object or Link: its value and its listing. Deleting
+   * a metric it never had succeeds. An id that is in no Node or Link is not applied;
+   * the reply names it. The metric returns on its next update, hidden.
+   */
+  removeMetric(id: string, metric: string): LiveReply;
 }
 
 /** Throws if the setting, or the header, asks for a renderer there isn't. */
@@ -217,10 +223,18 @@ export const render = async (
     let renaming: { readonly id: string; readonly to: string } | undefined;
     let ui: ReturnType<typeof createEditUi> | undefined;
     let panel: PropertiesPanel | undefined;
-    const metricList = createMetricList(element, (id, metric, on) => {
-      live.setShown(id, metric, on);
-      setMap(unlived);
-    });
+    const known = (id: string) => [...unlived.nodes, ...unlived.links].some((item) => item.id === id);
+    const metricList = createMetricList(
+      element,
+      (id, metric, on) => {
+        live.setShown(id, metric, on);
+        setMap(unlived);
+      },
+      (id, metric) => {
+        live.remove(id, metric);
+        setMap(unlived);
+      },
+    );
     const showMetrics = () => {
       const { selection } = view.getViewState();
       const id = selection?.kind === "node" ? selection.id : undefined;
@@ -311,17 +325,23 @@ export const render = async (
       },
       setMap,
       update(batch) {
-        const known = new Set([...unlived.nodes, ...unlived.links].map((item) => item.id));
+        const knownIds = new Set([...unlived.nodes, ...unlived.links].map((item) => item.id));
         const rejected = Object.keys(batch)
-          .filter((id) => !known.has(id))
+          .filter((id) => !knownIds.has(id))
           .map((id) => ({ id, reason: "unknown id" as const }));
-        live.apply(Object.fromEntries(Object.entries(batch).filter(([id]) => known.has(id))));
+        live.apply(Object.fromEntries(Object.entries(batch).filter(([id]) => knownIds.has(id))));
         setMap(unlived);
         return { rejected };
       },
       setMetricShown(id, metric, on) {
         live.setShown(id, metric, on);
         setMap(unlived);
+      },
+      removeMetric(id, metric) {
+        if (!known(id)) return { rejected: [{ id, reason: "unknown id" as const }] };
+        live.remove(id, metric);
+        setMap(unlived);
+        return { rejected: [] };
       },
     };
   } catch (error) {

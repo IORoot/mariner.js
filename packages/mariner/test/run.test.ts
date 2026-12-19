@@ -72,6 +72,18 @@ server b</pre>`;
   view!.setMetricShown("a", "cpu", true);
   expect(node().live).toEqual({ cpu: { value: 57, unit: "%" } });
   expect(drawn[0]!.map!.nodes[1]).not.toHaveProperty("live");
+
+  // Removing a metric from the list clears its value and its listing, and the next update lists it again, hidden.
+  view!.setMetricShown("a", "cpu", true);
+  view!.setSelection({ kind: "node", id: "a" });
+  const list = () => document.querySelector<HTMLElement>('[data-mariner="metrics"]')!;
+  expect(list().textContent).toContain("cpu (%)");
+  list().querySelector<HTMLButtonElement>('button[aria-label="Remove cpu"]')!.click();
+  expect(node().live).toBeUndefined();
+  expect(list().querySelectorAll("input")).toHaveLength(0);
+  view!.update({ a: { cpu: { value: 9, unit: "%" } } });
+  expect(list().querySelector<HTMLInputElement>("input")!.checked).toBe(false);
+  expect(node().live).toBeUndefined();
   expect(changes).toEqual([]);
 });
 
@@ -79,14 +91,18 @@ test("an HTTP batch applies to the diagram, names unknown ids, and a missing or 
   document.body.innerHTML = `<pre class="mariner">server a</pre>`;
   drawn.length = 0;
   const [view] = await run({ renderer: "fake" });
-  const server = createUpdateServer({ token: "s3cret", update: (batch) => view!.update(batch) });
+  const server = createUpdateServer({
+    token: "s3cret",
+    update: (batch) => view!.update(batch),
+    remove: (id, metric) => view!.removeMetric(id, metric),
+  });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   // happy-dom's fetch enforces CORS, so the test talks to the server with Node's own client.
   const port = (server.address() as AddressInfo).port;
-  const post = (headers: Record<string, string>, body: string) =>
+  const send = (method: string, path: string, headers: Record<string, string>, body?: string) =>
     new Promise<{ status: number; text: string }>((resolve, reject) => {
       const req = request(
-        { host: "127.0.0.1", port, path: "/update", method: "POST", headers: { "content-type": "application/json", ...headers } },
+        { host: "127.0.0.1", port, path, method, headers: { "content-type": "application/json", ...headers } },
         (res) => {
           let text = "";
           res.setEncoding("utf8");
@@ -97,6 +113,7 @@ test("an HTTP batch applies to the diagram, names unknown ids, and a missing or 
       req.on("error", reject);
       req.end(body);
     });
+  const post = (headers: Record<string, string>, body: string) => send("POST", "/update", headers, body);
   const batch = JSON.stringify({ a: { up: { value: true }, cpu: { value: 42, unit: "%" } }, ghost: { up: { value: true } } });
 
   try {
@@ -106,14 +123,33 @@ test("an HTTP batch applies to the diagram, names unknown ids, and a missing or 
     expect(view!.update(JSON.parse(batch))).toEqual({ rejected: [{ id: "ghost", reason: "unknown id" }] });
     expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ up: { value: true } });
 
+    // A DELETE removes the metric's value over HTTP; deleting it again, or one an Object never had, still succeeds.
+    view!.setMetricShown("a", "cpu", true);
+    expect(drawn[0]!.map!.nodes[0]!.live).toHaveProperty("cpu");
+    const removed = await send("DELETE", "/update/a/cpu", { [TOKEN_HEADER]: "s3cret" });
+    expect(removed.status).toBe(200);
+    expect(JSON.parse(removed.text)).toEqual({ rejected: [] });
+    expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ up: { value: true } });
+    expect((await send("DELETE", "/update/a/cpu", { [TOKEN_HEADER]: "s3cret" })).status).toBe(200);
+    expect(JSON.parse((await send("DELETE", "/update/ghost/cpu", { [TOKEN_HEADER]: "s3cret" })).text)).toEqual({
+      rejected: [{ id: "ghost", reason: "unknown id" }],
+    });
+
     const missing = await post({}, JSON.stringify({ a: { cpu: { value: 0 } } }));
     const wrong = await post({ [TOKEN_HEADER]: "guess" }, JSON.stringify({ a: { cpu: { value: 0 } } }));
     expect(missing.status).toBe(401);
     expect(wrong.status).toBe(401);
     expect(wrong.text).toBe(missing.text);
     expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ up: { value: true } });
+    expect((await send("DELETE", "/update/a/cpu", {})).status).toBe(401);
 
     expect((await post({ [TOKEN_HEADER]: "s3cret" }, '"not a batch"')).status).toBe(400);
+
+    // The metric returns on its next update, hidden until shown again.
+    view!.update({ a: { cpu: { value: 7, unit: "%" } } });
+    expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ up: { value: true } });
+    view!.setMetricShown("a", "cpu", true);
+    expect(drawn[0]!.map!.nodes[0]!.live).toHaveProperty("cpu", { value: 7, unit: "%" });
   } finally {
     server.close();
   }

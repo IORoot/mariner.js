@@ -54,6 +54,8 @@ export interface LiveStore {
   metrics(id: string): readonly LiveMetric[];
   /** Shows or hides a metric the Object has had. Its value is kept either way. */
   setShown(id: string, metric: string, shown: boolean): void;
+  /** Deletes one metric's value and its listing on an Object. Deleting one that isn't there does nothing. */
+  remove(id: string, metric: string): void;
 }
 
 export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => Date.now() }: LiveOptions = {}): LiveStore => {
@@ -108,6 +110,12 @@ export const createLiveStore = ({ staleAfter = DEFAULT_STALE_AFTER, now = () => 
       if (on) set.add(metric);
       else set.delete(metric);
       shown.set(id, set);
+    },
+    remove(id, metric) {
+      const { [metric]: _gone, ...rest } = values.get(id) ?? {};
+      if (values.has(id)) values.set(id, rest);
+      if (metric === DOT) upAt.delete(id);
+      shown.get(id)?.delete(metric);
     },
   };
 };

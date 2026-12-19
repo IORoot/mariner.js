@@ -9,17 +9,33 @@ export interface UpdateHandlerOptions {
   readonly token: string;
   /** Applies a batch to a diagram; a rendered view's `update` is one. */
   readonly update: (batch: LiveBatch) => LiveReply;
+  /** Deletes one metric from one id; a rendered view's `removeMetric` is one. */
+  readonly remove: (id: string, metric: string) => LiveReply;
 }
 
+/** The path of a single metric's delete: `/update/<id>/<metric>`, each part percent-encoded. */
+const REMOVE_PREFIX = "/update/";
+
 /**
- * A handler for a POST whose JSON body is a batch. A missing or wrong token gets
- * the same 401, so the reply reveals nothing about the token; a body that isn't
- * a batch gets a 400. Otherwise the reply is the update's reply, as JSON.
+ * A handler for a POST whose JSON body is a batch, and a DELETE of one metric at
+ * `/update/<id>/<metric>`. A missing or wrong token gets the same 401, so the reply
+ * reveals nothing about the token; a body that isn't a batch gets a 400. Otherwise
+ * the reply is the update's reply, as JSON.
  */
 export const createUpdateHandler =
-  ({ token, update }: UpdateHandlerOptions) =>
+  ({ token, update, remove }: UpdateHandlerOptions) =>
   async (request: Request): Promise<Response> => {
     if (request.headers.get(TOKEN_HEADER) !== token) return new Response("unauthorised", { status: 401 });
+    const { pathname } = new URL(request.url);
+    if (request.method === "DELETE") {
+      const [id, metric, extra] = pathname.startsWith(REMOVE_PREFIX) ? pathname.slice(REMOVE_PREFIX.length).split("/") : [];
+      if (id === undefined || metric === undefined || extra !== undefined) return new Response("not a metric", { status: 400 });
+      try {
+        return Response.json(remove(decodeURIComponent(id), decodeURIComponent(metric)));
+      } catch {
+        return new Response("not a metric", { status: 400 });
+      }
+    }
     let body: unknown;
     try {
       body = await request.json();

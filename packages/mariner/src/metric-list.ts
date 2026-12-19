@@ -10,7 +10,11 @@ export interface MetricList {
   dispose(): void;
 }
 
-export const createMetricList = (element: HTMLElement, toggle: (id: string, metric: string, shown: boolean) => void): MetricList => {
+export const createMetricList = (
+  element: HTMLElement,
+  toggle: (id: string, metric: string, shown: boolean) => void,
+  remove: (id: string, metric: string) => void,
+): MetricList => {
   const document = element.ownerDocument;
   const box = document.createElement("aside");
   box.setAttribute("aria-label", "Metrics");
@@ -32,7 +36,12 @@ export const createMetricList = (element: HTMLElement, toggle: (id: string, metr
         input.type = "checkbox";
         input.checked = shown;
         input.addEventListener("change", () => toggle(id, name, input.checked));
-        row.append(input, ` ${name}${unit === undefined ? "" : ` (${unit})`}`);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "×";
+        button.setAttribute("aria-label", `Remove ${name}`);
+        button.addEventListener("click", () => remove(id, name));
+        row.append(input, ` ${name}${unit === undefined ? "" : ` (${unit})`} `, button);
         box.append(row);
       }
     },

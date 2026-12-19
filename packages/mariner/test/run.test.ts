@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
+import { request } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, test } from "vitest";
 import { DOWN_COLOUR, type MarinerMap, type Renderer, type RendererEvents } from "@mariner/core";
-import { createUpdateHandler, extendTheme, pico8, registerRenderer, run } from "../src/index.ts";
+import { createUpdateServer, extendTheme, pico8, registerRenderer, run, TOKEN_HEADER } from "../src/index.ts";
 
 /** Draws nothing and remembers what it was told; `run` can't tell, and Node has no WebGL. */
 const drawn: { theme?: string; editable?: boolean; map?: MarinerMap; move?: (move: RendererEvents["move"]) => void }[] = [];
@@ -68,24 +70,44 @@ test("an HTTP batch applies to the diagram, names unknown ids, and a missing or 
   document.body.innerHTML = `<pre class="mariner">server a</pre>`;
   drawn.length = 0;
   const [view] = await run({ renderer: "fake" });
-  const update = createUpdateHandler({ token: "s3cret", update: (batch) => view!.update(batch) });
+  const server = createUpdateServer({ token: "s3cret", update: (batch) => view!.update(batch) });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  // happy-dom's fetch enforces CORS, so the test talks to the server with Node's own client.
+  const port = (server.address() as AddressInfo).port;
   const post = (headers: Record<string, string>, body: string) =>
-    update(new Request("http://mariner.test/update", { method: "POST", headers, body }));
+    new Promise<{ status: number; text: string }>((resolve, reject) => {
+      const req = request(
+        { host: "127.0.0.1", port, path: "/update", method: "POST", headers: { "content-type": "application/json", ...headers } },
+        (res) => {
+          let text = "";
+          res.setEncoding("utf8");
+          res.on("data", (chunk: string) => (text += chunk));
+          res.on("end", () => resolve({ status: res.statusCode!, text }));
+        },
+      );
+      req.on("error", reject);
+      req.end(body);
+    });
   const batch = JSON.stringify({ a: { cpu: { value: 42, unit: "%" } }, ghost: { up: { value: true } } });
 
-  const ok = await post({ "x-mariner-token": "s3cret" }, batch);
-  expect(ok.status).toBe(200);
-  expect(await ok.json()).toEqual({ rejected: [{ id: "ghost", reason: "unknown id" }] });
-  expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ cpu: { value: 42, unit: "%" } });
+  try {
+    const ok = await post({ [TOKEN_HEADER]: "s3cret" }, batch);
+    expect(ok.status).toBe(200);
+    expect(JSON.parse(ok.text)).toEqual({ rejected: [{ id: "ghost", reason: "unknown id" }] });
+    expect(view!.update(JSON.parse(batch))).toEqual({ rejected: [{ id: "ghost", reason: "unknown id" }] });
+    expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ cpu: { value: 42, unit: "%" } });
 
-  const missing = await post({}, JSON.stringify({ a: { cpu: { value: 0 } } }));
-  const wrong = await post({ "x-mariner-token": "guess" }, JSON.stringify({ a: { cpu: { value: 0 } } }));
-  expect(missing.status).toBe(401);
-  expect(wrong.status).toBe(401);
-  expect(await wrong.text()).toBe(await missing.text());
-  expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ cpu: { value: 42, unit: "%" } });
+    const missing = await post({}, JSON.stringify({ a: { cpu: { value: 0 } } }));
+    const wrong = await post({ [TOKEN_HEADER]: "guess" }, JSON.stringify({ a: { cpu: { value: 0 } } }));
+    expect(missing.status).toBe(401);
+    expect(wrong.status).toBe(401);
+    expect(wrong.text).toBe(missing.text);
+    expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ cpu: { value: 42, unit: "%" } });
 
-  expect((await post({ "x-mariner-token": "s3cret" }, '"not a batch"')).status).toBe(400);
+    expect((await post({ [TOKEN_HEADER]: "s3cret" }, '"not a batch"')).status).toBe(400);
+  } finally {
+    server.close();
+  }
 });
 
 test("an Object that is down takes the down colour in body, accent and light, and back when up", async () => {

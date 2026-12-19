@@ -65,6 +65,7 @@ export { primitiveNames } from "@mariner/entities-basic";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
 export { createUpdateHandler, TOKEN_HEADER, type UpdateHandlerOptions } from "./update-api.ts";
+export { createUpdateServer } from "./update-server.ts";
 
 registerEntities(basicEntities);
 registerEntities(lowpolyModels);

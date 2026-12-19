@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-19-attribute-definitions-design.md`
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Adding a definition without an example fails the test
 - [ ] Attribute-by-attribute cases now covered by the round trip are removed

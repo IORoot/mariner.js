@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-19-attribute-definitions-design.md`
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Restyling keeps the order and spacing of a line's other attributes
 - [ ] A dragged or reshaped Route leaves the other attributes as typed

@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-19-attribute-definitions-design.md`
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] No attribute name for links or the Header is restated outside the module
 - [ ] Parse output, Map snapshots and existing text-edit tests are unchanged

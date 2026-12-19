@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-12-19-attribute-definitions-design.md`
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Every Node attribute is defined in the new module and nothing else restates it for reading or writing
 - [ ] Parse output, Map snapshots and existing text-edit tests are unchanged

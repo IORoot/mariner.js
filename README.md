@@ -21,6 +21,27 @@ pnpm install
 pnpm dev
 ```
 
+## Connect an AI (MCP)
+
+`pnpm dev` also serves MCP (Streamable HTTP) on port 5180, and prints the command that connects Claude Code:
+
+```sh
+claude mcp add --transport http mariner http://localhost:5180/mcp --header "Authorization: Bearer <token>"
+```
+
+A connected AI can list, read and create `.mariner` files in `diagrams/` at the repo root. It can't write Source that doesn't parse, write over or delete a file, or reach anything outside that folder.
+
+| Variable | Sets | Default |
+|---|---|---|
+| `MARINER_MCP_TOKEN` | The token a client must send | Made on first run, kept in `.mariner-mcp-token` (git-ignored, readable by you only) |
+| `MARINER_MCP_PORT` | The port | `5180` |
+| `MARINER_MCP_HOST` | The address listened on; `127.0.0.1` keeps it to this machine | All addresses |
+| `MARINER_MCP_DIR` | The diagrams folder; a relative path starts at the repo root | `diagrams` |
+
+The port serves only MCP, and refuses requests from web pages (those with an `Origin`). The playground page stays on this machine, and a built playground has no MCP.
+
+To connect from another machine, use this one's address in place of `localhost`. The server speaks plain HTTP, so **the token travels unencrypted** unless you put your own HTTPS tunnel in front of it. Anyone who has the token can read and add diagrams.
+
 ## Use it on a page
 
 `render(source, element)` draws one diagram, and `run()` draws every `mariner` block on the page. There are plugins for remark (`mariner/remark`) and markdown-it (`mariner/markdown-it`); see `examples/`. The packages are not published yet.

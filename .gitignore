@@ -5,3 +5,4 @@ dist/
 coverage/
 .vitepress/cache/
 .astro/
+.mariner-mcp-token

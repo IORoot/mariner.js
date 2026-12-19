@@ -1,7 +1,7 @@
 import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { type Camera, DEFAULT_CAMERA, type Edit, type ElementRef, editSource, type MarinerMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, splitAlpha, type View } from "mariner";
+import { type Camera, DEFAULT_CAMERA, type Edit, type ElementRef, editSource, type LiveBatch, type MarinerMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, splitAlpha, type View } from "mariner";
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
@@ -86,6 +86,11 @@ const refresh = async (source: string, { fresh = false } = {}) => {
     else {
       view = await render(source, element("view"), { ...toolbar.settings(), editable: true });
       view?.on("edit", apply);
+      // A running source in this page sends live values through the same update method a host app uses.
+      if (view) {
+        const rendered = view;
+        Object.assign(window, { mariner: { update: (batch: LiveBatch) => rendered.update(batch) } });
+      }
       view?.on("camera", showCamera);
       // A double click closes a platform, which leaves nothing selected.
       view?.on("click", showSelected);

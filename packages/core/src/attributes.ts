@@ -7,7 +7,7 @@
 import type { Change, Edit } from "./edit.ts";
 import { type EntityType, getEntityType, type Registry } from "./entities.ts";
 import { EditError } from "./errors.ts";
-import { COLOUR, LOOK_ATTRIBUTES, lookKey, lookOf, lookProblem, type LookKey } from "./look.ts";
+import { COLOUR, LOOK_ATTRIBUTES, lookKey, lookOf, lookProblem, type LookKey, type SharedLookKey } from "./look.ts";
 import type { MapLink, MapNode } from "./map.ts";
 import { type Camera, NODE_SIDES, type NodeSide, TRAFFIC, type Traffic } from "./renderer.ts";
 import type { PropertyEdit } from "./properties.ts";
@@ -113,6 +113,10 @@ interface Example {
   readonly expect: Readonly<Record<string, unknown>>;
   /** An Edit that takes it away again, when there is one; the node's id is filled in. */
   readonly remove?: Removal;
+  /** Why no Edit takes it away, when none does. Exactly one of this and `remove` is given. */
+  readonly noRemoval?: string;
+  /** What stays written once `remove` has taken it away, as the text between the `[ ]`. */
+  readonly left?: string;
 }
 
 export interface NodeAttribute {
@@ -170,6 +174,9 @@ const only = ({ text, start }: Token, { placement, fail }: Reading) => {
   if (other) fail(`"${text}" cannot be combined with "${other}"`, start);
 };
 
+/** Placement, turn, size and membership are geometry: moving, resizing and turning rewrite them, and no Edit takes one away. */
+const NO_EDIT_REMOVES = "geometry: rewritten by move, resize and rotate, never removed";
+
 const offset = (name: "at" | "nudge", shape: string, example: Example) =>
   define(name, {
     placing: true,
@@ -204,7 +211,12 @@ const flag = (name: "crisp" | "collapsed", rest: Pick<NodeAttribute, "toMap" | "
 
 /** Carried by the icons it applies to: see `icon`. */
 const CRISP = flag("crisp", {
-  example: { text: "icon: cloud on top, crisp", expect: { icons: [{ source: "cloud", on: "top", crisp: true }] } },
+  example: {
+    text: "icon: cloud on top, crisp",
+    expect: { icons: [{ source: "cloud", on: "top", crisp: true }] },
+    remove: { type: "flag", flag: "crisp", set: false },
+    left: "icon: cloud on top",
+  },
 });
 
 const isColourKey = (key: string) => key === "color" || key.startsWith("color.");
@@ -239,12 +251,12 @@ const looks = LOOK_KEYS.map((key) =>
 );
 
 export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
-  offset("at", "x,y", { text: "at: 4,2", expect: { position: { x: 4, y: 2 } } }),
-  offset("nudge", "dx,dy", { text: "right-of: b, nudge: 3,0", expect: { position: { x: 11, y: 0 } } }),
-  side("right-of", { text: "right-of: b", expect: { position: { x: 8, y: 0 } } }),
-  side("left-of", { text: "left-of: b", expect: { position: { x: -8, y: 0 } } }),
-  side("above", { text: "above: b", expect: { position: { x: 0, y: -8 } } }),
-  side("below", { text: "below: b", expect: { position: { x: 0, y: 8 } } }),
+  offset("at", "x,y", { text: "at: 4,2", expect: { position: { x: 4, y: 2 } }, noRemoval: NO_EDIT_REMOVES }),
+  offset("nudge", "dx,dy", { text: "right-of: b, nudge: 3,0", expect: { position: { x: 11, y: 0 } }, noRemoval: NO_EDIT_REMOVES }),
+  side("right-of", { text: "right-of: b", expect: { position: { x: 8, y: 0 } }, noRemoval: NO_EDIT_REMOVES }),
+  side("left-of", { text: "left-of: b", expect: { position: { x: -8, y: 0 } }, noRemoval: NO_EDIT_REMOVES }),
+  side("above", { text: "above: b", expect: { position: { x: 0, y: -8 } }, noRemoval: NO_EDIT_REMOVES }),
+  side("below", { text: "below: b", expect: { position: { x: 0, y: 8 } }, noRemoval: NO_EDIT_REMOVES }),
   define("gap", {
     placing: true,
     check: (attribute, reading) => void (reading.gap = { key: attribute.key, units: distance(attribute, reading.fail) }),
@@ -253,11 +265,11 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
       if (!placement.beside) fail('"gap" needs "right-of", "left-of", "above" or "below"', gap.key.start);
       placement.beside = { ...placement.beside!, gap: gap.units };
     },
-    example: { text: "right-of: b, gap: 6", expect: { position: { x: 10, y: 0 } } },
+    example: { text: "right-of: b, gap: 6", expect: { position: { x: 10, y: 0 } }, noRemoval: NO_EDIT_REMOVES },
   }),
   define("z", {
     check: (attribute, { placement, fail }) => void (placement.z = distance(attribute, fail)),
-    example: { text: "z: 2", expect: { position: { z: 2 } } },
+    example: { text: "z: 2", expect: { position: { z: 2 } }, noRemoval: NO_EDIT_REMOVES },
   }),
   define("opacity", {
     check: (attribute, { fail }) => void opacityValue(attribute, fail),
@@ -273,7 +285,7 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
       if (![0, 90, 180, 270].includes(degrees!)) fail('"rotate" takes 0, 90, 180 or 270', attribute.value!.start);
       placement.turns = degrees! / 90;
     },
-    example: { text: "rotate: 90", expect: { rotate: 90 } },
+    example: { text: "rotate: 90", expect: { rotate: 90 }, noRemoval: NO_EDIT_REMOVES },
   }),
   define("size", {
     check: ({ key, value }, { placement, fail }) => {
@@ -281,7 +293,7 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
       if (!(Number(width) > 0 && Number(depth) > 0)) fail('Expected "size: <width>x<depth>" in whole units', value?.start ?? key.end);
       placement.size = { width: Number(width), depth: Number(depth) };
     },
-    example: { type: "vpc", text: "size: 12x12", expect: { size: { width: 12, depth: 12 } } },
+    example: { type: "vpc", text: "size: 12x12", expect: { size: { width: 12, depth: 12 } }, noRemoval: NO_EDIT_REMOVES },
   }),
   define("also-in", {
     check: ({ key, value }, reading) => {
@@ -293,7 +305,7 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
       }));
     },
     toMap: ({ alsoIn }) => (alsoIn ? { alsoIn: alsoIn.map((token) => token.text) } : {}),
-    example: { text: "also-in: q", expect: { alsoIn: ["q"] } },
+    example: { text: "also-in: q", expect: { alsoIn: ["q"] }, noRemoval: NO_EDIT_REMOVES },
   }),
   flag("collapsed", {
     toMap: ({ attributes }) => (attributes.some((a) => a.key.text === "collapsed") ? { collapsed: true } : {}),
@@ -518,7 +530,7 @@ export interface LinkValues {
 }
 
 /** An Edit of one link, without its id. */
-type LinkRemoval = Edit extends infer E ? (E extends { type: "restyle" | "look"; id: string } ? Omit<E, "id"> : never) : never;
+type LinkRemoval = Edit extends infer E ? (E extends { type: "restyle" | "look" | "reshape"; id: string } ? Omit<E, "id"> : never) : never;
 
 export interface LinkAttribute {
   readonly name: string;
@@ -534,8 +546,13 @@ export interface LinkAttribute {
     readonly expect: Partial<MapLink>;
     /** An Edit that takes it away again, when there is one; the link's id is filled in. */
     readonly remove?: LinkRemoval;
+    /** Why no Edit takes it away, when none does. Exactly one of this and `remove` is given. */
+    readonly noRemoval?: string;
   };
 }
+
+/** `reshape` rewrites a side from where the line runs: it never leaves the side unwritten. */
+const SIDES_STAY = "a side is rewritten by reshape, never removed";
 
 const linkSide = (name: "from" | "to", example: LinkAttribute["example"]): LinkAttribute => ({
   name,
@@ -615,8 +632,8 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
     expect: { trafficStyle: { opacity: 0.5 } },
     remove: { type: "restyle", trafficOpacity: "" },
   }),
-  linkSide("from", { text: "from: top 2", expect: { fromSide: "top", fromAt: 2 } }),
-  linkSide("to", { text: "to: left", expect: { toSide: "left" } }),
+  linkSide("from", { text: "from: top 2", expect: { fromSide: "top", fromAt: 2 }, noRemoval: SIDES_STAY }),
+  linkSide("to", { text: "to: left", expect: { toSide: "left" }, noRemoval: SIDES_STAY }),
   {
     name: "via",
     places: ["link"],
@@ -626,7 +643,7 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
       reading.via = [...value!.text.matchAll(/(-?\d+)\s*,\s*(-?\d+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
     },
     write: ({ via }) => (via?.length ? [`via: ${via.map(({ x, y }) => `${x},${y}`).join(" ")}`] : []),
-    example: { text: "via: 4,4 6,4", expect: { via: [{ x: 4, y: 4 }, { x: 6, y: 4 }] } },
+    example: { text: "via: 4,4 6,4", expect: { via: [{ x: 4, y: 4 }, { x: 6, y: 4 }] }, remove: { type: "reshape", via: [] } },
   },
 ];
 
@@ -689,6 +706,10 @@ export interface HeaderSetting {
     readonly text: string;
     /** What the Map says of the header once it is read. */
     readonly expect: Readonly<Record<string, unknown>>;
+    /** An Edit that takes it away again, when there is one. */
+    readonly remove?: Edit;
+    /** Why no Edit takes it away, when none does. Exactly one of this and `remove` is given. */
+    readonly noRemoval?: string;
   };
 }
 
@@ -700,7 +721,7 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
     runs: false,
     look: false,
     check: () => undefined,
-    example: { text: "renderer: iso-lowpoly", expect: { renderer: "iso-lowpoly" } },
+    example: { text: "renderer: iso-lowpoly", expect: { renderer: "iso-lowpoly" }, noRemoval: "the header setting for the renderer has no Edit" },
   },
   {
     name: CAMERA,
@@ -709,7 +730,7 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
     runs: true,
     look: false,
     check: cameraValue,
-    example: { text: `${CAMERA}: 1,2,3,45`, expect: { camera: { panX: 1, panY: 2, zoom: 3, yaw: 45 } } },
+    example: { text: `${CAMERA}: 1,2,3,45`, expect: { camera: { panX: 1, panY: 2, zoom: 3, yaw: 45 } }, noRemoval: "save-view only writes a camera, never takes it away" },
   },
   ...LOOK_KEYS.filter((key) => lookPlaces(key).includes("header")).map(
     (key): HeaderSetting => ({
@@ -723,7 +744,7 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
         if (problem) fail(problem, start);
         return undefined;
       },
-      example: { text: LOOK_EXAMPLES[key].text, expect: { look: LOOK_EXAMPLES[key].expect } },
+      example: { text: LOOK_EXAMPLES[key].text, expect: { look: LOOK_EXAMPLES[key].expect }, remove: { type: "label-defaults", key: key as SharedLookKey, value: "" } },
     }),
   ),
 ];

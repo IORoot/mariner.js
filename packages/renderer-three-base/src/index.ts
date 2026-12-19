@@ -123,6 +123,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   const centre = new Vector3();
   const listeners: { [E in keyof RendererEvents]: Set<(payload: RendererEvents[E]) => void> } = {
     click: new Set(),
+    toggle: new Set(),
     doubleClick: new Set(),
     hover: new Set(),
     camera: new Set(),
@@ -262,6 +263,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
   let tooltip: ReturnType<typeof createTooltip> | undefined;
   let selection: ElementRef | null = null;
+  let group: readonly string[] | undefined;
   let clearHighlight = () => {};
   /** Where the pointer rests over the canvas, in client px. */
   let pointer: { x: number; y: number } | undefined;
@@ -313,7 +315,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     const ref = editable && !dropped ? pick(x, y) : null;
     if (ref?.kind !== "node" || !shown) return;
     const map = shown;
-    const ids = new Set([ref.id]);
+    // One of a group takes the rest with it.
+    const also = group?.includes(ref.id) ? group.filter((id) => id !== ref.id) : [];
+    const ids = new Set([ref.id, ...also]);
     // A container comes before its contents, so one pass finds them all.
     for (const { id, parent } of map.nodes) if (parent !== undefined && ids.has(parent)) ids.add(id);
     let resting: readonly (readonly [Vector3, Vector3])[] | undefined;
@@ -341,7 +345,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       drop() {
         if (shown !== map || (by.dx === 0 && by.dy === 0)) return;
         dropped = { ids, ...by };
-        emit("move", { id: ref.id, ...by });
+        emit("move", { id: ref.id, ...by, ...(also.length && { also }) });
       },
       cancel() {
         if (resting) place(0, 0);
@@ -355,7 +359,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   const highlight = () => {
     clearHighlight();
     const colour = theme?.palette[theme.roles.highlight ?? ""];
-    clearHighlight = shown ? showHighlight(content, highlighted(shown, selection), colour, drawing.highlightWidth) : () => {};
+    clearHighlight = shown ? showHighlight(content, highlighted(shown, selection, group), colour, drawing.highlightWidth) : () => {};
   };
 
   return {
@@ -395,7 +399,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         },
       });
       canvas.addEventListener("click", (event) => {
-        if (!controls.wasDrag()) emit("click", pick(event.clientX, event.clientY));
+        if (!controls.wasDrag()) emit(event.metaKey || event.ctrlKey ? "toggle" : "click", pick(event.clientX, event.clientY));
       });
       canvas.addEventListener("dblclick", (event) => {
         if (!controls.wasDrag()) emit("doubleClick", pick(event.clientX, event.clientY));
@@ -505,6 +509,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       }
       shown = map;
       selection = viewState.selection;
+      group = viewState.group;
       highlight();
       showHandles();
       showLines();
@@ -554,8 +559,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
     locate: (x, y) => (gl && shown ? locatePoint(content, camera, toDevice(x, y)) : undefined),
 
-    setSelection(next) {
+    setSelection(next, together) {
       selection = next;
+      group = together;
       highlight();
       showHandles();
       showLines();

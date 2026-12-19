@@ -30,7 +30,7 @@ export type Edit =
   /** The colours of several nodes at once: each takes those its type has a role for. Without `colors`, all of theirs go. */
   | { readonly type: "paint"; readonly ids: readonly string[]; readonly colors?: Readonly<Record<string, string>> }
   /** A node goes with its contents and every link to any of them. */
-  | ({ readonly type: "delete" } & ElementRef)
+  | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
   /** Writes the view state: the camera into the header, `[collapsed]` onto just these nodes. */
   | { readonly type: "save-view"; readonly camera: Camera; readonly collapsed: readonly string[] }
   | PropertyEdit;
@@ -364,10 +364,10 @@ const drop = (items: readonly Item[], moving: ReadonlySet<string>): Item[] => {
   return settle(shifted(items, moving, x, y));
 };
 
-const move = (source: string, map: InfraMap, { id, dx, dy }: NodeMove): string => {
+const move = (source: string, map: InfraMap, { id, dx, dy, also = [] }: NodeMove): string => {
   const items = itemsOf(map);
   if (!items.some((item) => item.id === id) || (dx === 0 && dy === 0)) return source;
-  const moving = subtree(items, id);
+  const moving = new Set([id, ...also].flatMap((one) => [...subtree(items, one)]));
   const next = drop(shifted(items, moving, dx, dy), moving);
   const same = next.every((item, i) => item.x === items[i]!.x && item.y === items[i]!.y);
   if (same) return source;
@@ -489,6 +489,23 @@ const deleteNode = (source: string, map: InfraMap, id: string): string => {
   return apply(source, changes);
 };
 
+/** One node at a time, each from the text and Map the one before it left. */
+const deleteNodes = (source: string, map: InfraMap, ids: readonly string[]): string => {
+  for (const id of ids) {
+    source = deleteNode(source, map, id);
+    const left = new Map(documentOf(source).nodes.map((node) => [node.id.text, node]));
+    const nodes = map.nodes.flatMap((node) => {
+      const written = left.get(node.id);
+      if (!written) return [];
+      const { parent: _, alsoIn: __, ...rest } = node;
+      const also = written.alsoIn?.map((token) => token.text);
+      return [{ ...rest, ...(written.parent !== undefined && { parent: written.parent }), ...(also && { alsoIn: also }) }];
+    });
+    map = { ...map, nodes };
+  }
+  return source;
+};
+
 /** A Map link's id counts the statements between the same pair, in order. */
 const deleteLink = (source: string, { links }: Document, map: InfraMap, id: string): Change[] => {
   const statement = links[map.links.findIndex((link) => link.id === id)];
@@ -574,7 +591,7 @@ const edited = (source: string, map: InfraMap, edit: Edit): string => {
       return apply(source, saveView(source, document, edit));
     case "delete":
       return edit.kind === "node"
-        ? deleteNode(source, map, edit.id)
+        ? deleteNodes(source, map, [edit.id, ...(edit.also ?? [])])
         : apply(source, deleteLink(source, document, map, edit.id));
     default: {
       const node = document.nodes.find(({ id }) => id.text === edit.id);

@@ -2,6 +2,7 @@
 import {
   createView,
   type Edit,
+  type ElementRef,
   type InfraMap,
   parse,
   registerEntities,
@@ -24,6 +25,7 @@ export {
   entityTypeNames,
   getEntityType,
   type Edit,
+  type ElementRef,
   EditError,
   editSource,
   type EntityPack,
@@ -179,7 +181,11 @@ export const render = async (
       view.on("scale", (scale) => emit({ type: "scale", ...scale }));
       view.on("connect", (link) => emit({ type: "link", operator: "-->", ...link }));
       view.on("reshape", (shape) => emit({ type: "reshape", ...shape }));
-      ui = createEditUi(element, { view, emit });
+      const selectAll = () => {
+        view.setGroup(shown.nodes.map((node) => node.id));
+        showPanel();
+      };
+      ui = createEditUi(element, { view, emit, selectAll });
       panel = createPropertiesPanel(element, (edit) => {
         if (edit.type === "rename") renaming = edit;
         try {
@@ -190,6 +196,7 @@ export const render = async (
         }
       });
       view.on("click", showPanel);
+      view.on("toggle", showPanel);
     }
 
     return {
@@ -202,6 +209,10 @@ export const render = async (
       },
       setSelection(selection) {
         view.setSelection(selection);
+        showPanel();
+      },
+      setGroup(ids) {
+        view.setGroup(ids);
         showPanel();
       },
       dispose() {

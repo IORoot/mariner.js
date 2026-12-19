@@ -11,10 +11,11 @@ export interface Highlight {
 
 /**
  * A selected node takes its links and the nodes they connect to with it; a
- * selected link takes the nodes at its ends.
+ * selected link takes the nodes at its ends. A group lights itself and the
+ * links between its members.
  */
-export const highlighted = (map: InfraMap, selection: ElementRef | null): Highlight => {
-  const nodes = new Set<string>();
+export const highlighted = (map: InfraMap, selection: ElementRef | null, group?: readonly string[]): Highlight => {
+  const nodes = new Set<string>(group);
   const links = new Set<string>();
   if (selection?.kind === "node") {
     nodes.add(selection.id);
@@ -22,7 +23,11 @@ export const highlighted = (map: InfraMap, selection: ElementRef | null): Highli
     for (const { id, alsoIn } of map.nodes) if (alsoIn?.includes(selection.id)) nodes.add(id);
   }
   for (const { id, from, to } of map.links) {
-    const lit = selection?.kind === "node" ? from === selection.id || to === selection.id : selection?.id === id;
+    const lit = group
+      ? group.includes(from) && to !== undefined && group.includes(to)
+      : selection?.kind === "node"
+        ? from === selection.id || to === selection.id
+        : selection?.id === id;
     if (!lit) continue;
     links.add(id);
     nodes.add(from);

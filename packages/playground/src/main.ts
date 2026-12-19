@@ -1,7 +1,7 @@
 import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { type Camera, DEFAULT_CAMERA, type Edit, editSource, type InfraMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, type View } from "inframap";
+import { type Camera, DEFAULT_CAMERA, type Edit, type ElementRef, editSource, type InfraMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, type View } from "inframap";
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
@@ -88,6 +88,7 @@ const refresh = async (source: string, { fresh = false } = {}) => {
       view?.on("camera", showCamera);
       // A double click closes a platform, which leaves nothing selected.
       view?.on("click", showSelected);
+      view?.on("toggle", showSelected);
       view?.on("doubleClick", showSelected);
     }
     shown = map;
@@ -108,10 +109,11 @@ const refresh = async (source: string, { fresh = false } = {}) => {
 
 /** Highlights the code of what is selected in the diagram. */
 const showSelected = () => {
-  const selection = view?.getViewState().selection;
+  const { selection, group = [] } = view?.getViewState() ?? {};
+  const selected: ElementRef[] = selection ? [selection] : group.map((id) => ({ kind: "node", id }));
   // Text ahead of the diagram may not match it, so nothing is marked rather than the last thing.
   const current = shown && editor.state.doc.toString() === shownText;
-  mark(editor, current && selection ? sourceSpans(shownText!, shown!, selection) : []);
+  mark(editor, current ? selected.flatMap((ref) => sourceSpans(shownText!, shown!, ref)) : []);
 };
 
 /** Those the properties panel asks for, which shows why one can't be made. */
@@ -287,13 +289,17 @@ const relayout = () => {
   void refresh(editor.state.doc.toString(), { fresh: true });
 };
 
-const hasSelection = () => (view?.getViewState().selection ?? null) !== null;
+const hasSelection = () => {
+  const { selection, group } = view?.getViewState() ?? {};
+  return Boolean(selection || group);
+};
 
 const auto = createAutoRelayout({
   busy: () => dragging || hasSelection() || performance.now() - lastKeystroke < TYPING_MS,
   relayout,
 });
 
+element("view").addEventListener("keyup", () => showSelected());
 element("view").addEventListener("pointerdown", () => (dragging = true), { capture: true });
 for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => (dragging = false));
 element("relayout").addEventListener("click", relayout);
@@ -325,14 +331,12 @@ for (const from of ["iso", "top"] as const) {
 }
 createColourThemes(element("colour-themes"), element("add-theme"), ({ colors }, scope) => {
   if (!view || !shown) return;
-  const { selection } = view.getViewState();
+  const { selection, group } = view.getViewState();
   // All objects, not the platforms under them; one picked out may be either.
   const ids =
     scope === "all"
       ? shown.nodes.filter((node) => !getEntityType(node.type)?.platform).map((node) => node.id)
-      : selection?.kind === "node"
-        ? [selection.id]
-        : [];
+      : (group ?? (selection?.kind === "node" ? [selection.id] : []));
   if (!ids.length) report(new Error("Select an object on the diagram first"));
   else if (editor.state.doc.toString() !== shownText) report(new Error("The diagram is behind the text: fix or finish the text first"));
   else apply({ type: "paint", ids, colors });

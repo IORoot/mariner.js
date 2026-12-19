@@ -29,6 +29,8 @@ export interface View {
   setCamera(camera: Camera): void;
   /** Selects as a click would; an element that isn't there selects nothing. Fires no event. */
   setSelection(selection: ElementRef | null): void;
+  /** Selects several nodes together; one alone is an ordinary selection. Fires no event. */
+  setGroup(ids: readonly string[]): void;
   exportPng(): Promise<Blob>;
   /** What is at these client px; see `Renderer.locate`. */
   locate(clientX: number, clientY: number): Location | undefined;
@@ -68,10 +70,24 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   /** Each puts a caller's listener on a renderer; its value takes it off again. */
   const listeners = new Map<(to: Renderer) => () => void, () => void>();
 
+  /** The view state with these nodes selected, as far as they are on show. */
+  const choosing = (selection: ElementRef | null, ids: readonly string[] = []): ViewState => {
+    const { group: _, ...rest } = viewState;
+    const there = [...new Set(ids)].filter((id) => exists(visible, { kind: "node", id }));
+    if (there.length > 1) return { ...rest, selection: null, group: there };
+    const one: ElementRef | null = there.length ? { kind: "node", id: there[0]! } : selection;
+    return { ...rest, selection: exists(visible, one) ? one : null };
+  };
+
+  const select = (selection: ElementRef | null, ids?: readonly string[]) => {
+    viewState = choosing(selection, ids);
+    renderer.setSelection(viewState.selection, viewState.group);
+  };
+
   /** Call when `map` or what is collapsed changes. */
   const redraw = () => {
     visible = collapse(map, viewState.collapsed);
-    if (!exists(visible, viewState.selection)) viewState = { ...viewState, selection: null };
+    viewState = choosing(viewState.selection, viewState.group);
     renderer.update(visible, viewState, currentTheme);
   };
 
@@ -82,8 +98,15 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     renderer.update(visible, viewState, currentTheme);
     // Ahead of the callers' listeners, so that they see the new selection.
     renderer.on("click", (selection) => {
-      viewState = { ...viewState, selection };
+      const { group: _, ...rest } = viewState;
+      viewState = { ...rest, selection };
       renderer.setSelection(selection);
+    });
+    renderer.on("toggle", (ref) => {
+      // Only nodes gather into a group.
+      if (ref?.kind !== "node") return;
+      const { selection, group = selection?.kind === "node" ? [selection.id] : [] } = viewState;
+      select(null, group.includes(ref.id) ? group.filter((id) => id !== ref.id) : [...group, ref.id]);
     });
     renderer.on("doubleClick", (ref) => {
       if (ref?.kind !== "node" || !map.nodes.some((node) => node.parent === ref.id)) return;
@@ -116,10 +139,8 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       viewState = { ...viewState, camera };
       renderer.setCamera(camera);
     },
-    setSelection(selection) {
-      viewState = { ...viewState, selection: exists(visible, selection) ? selection : null };
-      renderer.setSelection(viewState.selection);
-    },
+    setSelection: (selection) => select(selection),
+    setGroup: (ids) => select(null, ids),
     exportPng: () => renderer.exportPng(),
     locate: (clientX, clientY) => renderer.locate(clientX, clientY),
     on(event, listener) {

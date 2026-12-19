@@ -323,6 +323,17 @@ b --> db : 2   %% second
     expect(await edited(nested, { type: "delete", kind: "node", id: "v" })).toBe("server x [at: 0,0]\nserver y [at: 8,0]\nx --> y\n");
   });
 
+  it("moves and removes several selected nodes at once", async () => {
+    const source = "server a [at: 0,0]\nserver b [at: 8,0]\nserver c [at: 16,0]\na --> b\n";
+    expect(await edited(source, { type: "move", id: "a", also: ["b"], dx: 0, dy: 10 })).toBe(
+      "server a [at: 0,10]\nserver b [at: 8,10]\nserver c [at: 16,0]\na --> b\n",
+    );
+    expect(await edited(source, { type: "delete", kind: "node", id: "a", also: ["b"] })).toBe("server c [at: 16,0]\n");
+    // A platform and what stands on it, both selected.
+    const nested = "vpc v [at: 0,0, size: 12x12] {\n  server a [at: 2,2]\n}\nserver x [at: 20,0]\n";
+    expect(await edited(nested, { type: "delete", kind: "node", id: "v", also: ["a"] })).toBe("server x [at: 20,0]\n");
+  });
+
   it("removes just the chosen link", async () => {
     expect(await edited(source, { type: "delete", kind: "link", id: "b>db#2" })).toBe(
       source.replace("b --> db : 2   %% second\n", ""),

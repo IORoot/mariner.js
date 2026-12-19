@@ -28,6 +28,8 @@ export interface ViewState {
   readonly collapsed: readonly string[];
   /** The clicked node or link; `null` when nothing is selected. */
   readonly selection: ElementRef | null;
+  /** Two or more nodes selected together, in place of `selection`. */
+  readonly group?: readonly string[];
 }
 
 export interface Theme {
@@ -64,6 +66,8 @@ export interface NodeMove {
   readonly id: string;
   readonly dx: number;
   readonly dy: number;
+  /** Other nodes moving by the same amount, when several are selected. */
+  readonly also?: readonly string[];
 }
 
 /** What can move along a line: the names the text's `traffic:` takes. */
@@ -126,6 +130,8 @@ export interface Location {
 export interface RendererEvents {
   /** `null` when the empty background is clicked. */
   click: ElementRef | null;
+  /** A click with Cmd or Ctrl held, which adds to the selection or takes away from it. */
+  toggle: ElementRef | null;
   /** Follows the two `click`s of a double-click. */
   doubleClick: ElementRef | null;
   /** Fires when the hovered element changes; `null` when nothing is. */
@@ -161,7 +167,7 @@ export interface Renderer {
   /** What is at these client px, e.g. where something is being dropped. `undefined` if nothing is on screen. */
   locate(clientX: number, clientY: number): Location | undefined;
   /** Shows the selection, along with everything `highlighted` says goes with it. */
-  setSelection(selection: ElementRef | null): void;
+  setSelection(selection: ElementRef | null, group?: readonly string[]): void;
   /** The current view as a PNG, labels included, at device resolution. */
   exportPng(): Promise<Blob>;
   /** Returns a function that removes the listener. */

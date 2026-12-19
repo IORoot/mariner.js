@@ -24,6 +24,8 @@ const LiveValue = Schema.Struct({
   unit: Schema.optionalKey(Schema.String),
 });
 
+export const LiveBatchSchema = Schema.Record(Schema.String, Schema.Record(Schema.String, LiveValue));
+
 const MapNode = Schema.Struct({
   id: Schema.String,
   type: Schema.String,

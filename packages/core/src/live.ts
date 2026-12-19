@@ -3,9 +3,19 @@
  * memory and never as history. The Map carries them, so a renderer just draws them.
  */
 import type { LiveValue, MarinerMap } from "./map.ts";
+import { LiveBatchSchema } from "./schema.ts";
+import { Schema } from "effect";
 
 /** One update: for each Object's id, its metrics' new values by name. */
 export type LiveBatch = Readonly<Record<string, Readonly<Record<string, LiveValue>>>>;
+
+/** The reply to an update: each id it could not apply, with why. The rest were applied. */
+export interface LiveReply {
+  readonly rejected: readonly { readonly id: string; readonly reason: "unknown id" }[];
+}
+
+/** Whether untrusted input (e.g. a request body) is a batch. */
+export const isLiveBatch = (input: unknown): input is LiveBatch => Schema.is(LiveBatchSchema)(input);
 
 /** What an Object's body, accent and light turn to while its `up` value is false. */
 export const DOWN_COLOUR = "#e03131";

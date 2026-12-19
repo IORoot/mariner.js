@@ -4,6 +4,7 @@ import {
   createView,
   type Edit,
   type LiveBatch,
+  type LiveReply,
   type ElementRef,
   type MarinerMap,
   parse,
@@ -40,6 +41,7 @@ export {
   POSITIONS,
   type LabelLook,
   type LiveBatch,
+  type LiveReply,
   type LiveValue,
   type SharedLookKey,
   type MarinerMap,
@@ -62,6 +64,7 @@ export { gameboy, pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-p
 export { primitiveNames } from "@mariner/entities-basic";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
+export { createUpdateHandler, TOKEN_HEADER, type UpdateHandlerOptions } from "./update-api.ts";
 
 registerEntities(basicEntities);
 registerEntities(lowpolyModels);
@@ -140,11 +143,12 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
    */
   setMap(map: MarinerMap, options?: RenderOptions): void;
   /**
-   * Sets live values on Objects by their ids: a metric's new value replaces its
-   * last one and the others stay. Only the latest value is kept, and it is drawn
-   * with its unit beside the Object.
+   * Sets live values on Objects and Links by their ids: a metric's new value
+   * replaces its last one and the others stay. Only the latest value is kept, and
+   * it is drawn with its unit beside the Object. An id that is in no Node or Link
+   * is not applied; the reply lists it, and the known ids in the batch still apply.
    */
-  update(batch: LiveBatch): void;
+  update(batch: LiveBatch): LiveReply;
 }
 
 /** Throws if the setting, or the header, asks for a renderer there isn't. */
@@ -272,8 +276,13 @@ export const render = async (
       },
       setMap,
       update(batch) {
-        live.apply(batch);
+        const known = new Set([...unlived.nodes, ...unlived.links].map((item) => item.id));
+        const rejected = Object.keys(batch)
+          .filter((id) => !known.has(id))
+          .map((id) => ({ id, reason: "unknown id" as const }));
+        live.apply(Object.fromEntries(Object.entries(batch).filter(([id]) => known.has(id))));
         setMap(unlived);
+        return { rejected };
       },
     };
   } catch (error) {

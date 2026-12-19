@@ -83,6 +83,51 @@ test("a successful scrape sends up true, with CPU, RAM and each disk as a percen
   expect(posted[0]!.headers["x-mariner-token"]).toBe("s3cret");
 });
 
+/** A Link target: eth0 on web01, whose exporter reports the interface's speed in bytes a second. */
+const linkConfig = parseConfig(`
+endpoint: http://mariner.test/update
+token: s3cret
+targets:
+  - id: wan1
+    host: web01.lan
+    port: 9100
+    interface: eth0
+`);
+const interfaceScrape = (received: number, transmitted: number, speed: string) => `node_network_receive_bytes_total{device="eth0"} ${received}
+node_network_transmit_bytes_total{device="eth0"} ${transmitted}
+${speed}
+`;
+
+test("a Link's bw-up and bw-down are percentages of its interface speed, over the time between scrapes", async () => {
+  // 1 Gbit/s is 125,000,000 bytes a second. In 10 seconds, 500,000,000 bytes came in (40%) and 125,000,000 went out (10%).
+  const speed = 'node_network_speed_bytes{device="eth0"} 125000000';
+  const { fetch, posted } = fakeNetwork([interfaceScrape(1000, 2000, speed), interfaceScrape(500_001_000, 125_002_000, speed)]);
+  let time = 0;
+  const poller = createPoller({ config: linkConfig, fetch: fetch as typeof globalThis.fetch, now: () => time });
+
+  await poller.pollOnce();
+  time = 10_000;
+  await poller.pollOnce();
+
+  expect(posted.map((post) => post.batch)).toEqual([
+    { wan1: { up: { value: true } } },
+    { wan1: { up: { value: true }, "bw-down": { value: 40, unit: "%" }, "bw-up": { value: 10, unit: "%" } } },
+  ]);
+});
+
+test("a Link whose interface has no speed is a config error, and its bandwidth is not guessed", async () => {
+  const { fetch, posted } = fakeNetwork([interfaceScrape(1000, 2000, ""), interfaceScrape(500_001_000, 125_002_000, "")]);
+  let time = 0;
+  const poller = createPoller({ config: linkConfig, fetch: fetch as typeof globalThis.fetch, now: () => time });
+
+  await poller.pollOnce();
+  time = 10_000;
+  const errors = await poller.pollOnce();
+
+  expect(errors).toEqual(["wan1: interface eth0 has no speed in the scrape"]);
+  expect(posted[1]!.batch).toEqual({ wan1: { up: { value: true } } });
+});
+
 test("a failed scrape sends up false, and the next successful one sends up true again", async () => {
   const { fetch, posted } = fakeNetwork(["fail", firstScrape]);
   const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch });

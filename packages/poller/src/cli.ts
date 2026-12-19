@@ -9,6 +9,10 @@ const [configPath] = process.argv.slice(2);
 if (!configPath) throw new Error("usage: cli.ts <config.yaml>");
 
 const poller = createPoller({ config: parseConfig(await readFile(configPath, "utf8")), fetch: globalThis.fetch });
-const pollSafely = () => poller.pollOnce().catch((error: unknown) => console.error(error));
+const pollSafely = () =>
+  poller.pollOnce().then(
+    (configErrors) => configErrors.forEach((message) => console.error(`config error: ${message}`)),
+    (error: unknown) => console.error(error),
+  );
 await pollSafely();
 setInterval(pollSafely, POLL_INTERVAL_MS);

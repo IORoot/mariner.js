@@ -13,6 +13,8 @@ export interface Target {
   readonly id: string;
   readonly host: string;
   readonly port: number;
+  /** For a Link: the network device whose traffic gives its `bw-up` and `bw-down`, as the exporter names it. */
+  readonly interface?: string;
 }
 
 export interface PollerConfig {
@@ -73,6 +75,34 @@ const busyPercent = (before: CpuCounters, after: CpuCounters): number | undefine
   return percent(total - idle, total);
 };
 
+/** A network device's byte counters at one scrape, and its speed in bytes a second if the exporter reports one. */
+interface InterfaceReading {
+  readonly at: number;
+  readonly received: number;
+  readonly transmitted: number;
+  readonly speed?: number;
+}
+
+/** The counters for one network device in a node_exporter scrape; undefined if the scrape has no counters for it. */
+const interfaceOf = (samples: readonly Sample[], device: string, at: number): InterfaceReading | undefined => {
+  const on = (name: string) => samples.find((sample) => sample.name === name && sample.labels.device === device)?.value;
+  const received = on("node_network_receive_bytes_total");
+  const transmitted = on("node_network_transmit_bytes_total");
+  if (received === undefined || transmitted === undefined) return undefined;
+  const speed = on("node_network_speed_bytes");
+  return { at, received, transmitted, ...(speed !== undefined && { speed }) };
+};
+
+/** The percentage of an interface's speed used each way between two readings; undefined if no time has passed or a counter went back. */
+const bandwidthPercents = (before: InterfaceReading, after: InterfaceReading, speed: number): Record<string, number> | undefined => {
+  const seconds = (after.at - before.at) / 1000;
+  const received = after.received - before.received;
+  const transmitted = after.transmitted - before.transmitted;
+  if (seconds <= 0 || received < 0 || transmitted < 0) return undefined;
+  const capacity = seconds * speed;
+  return { "bw-down": percent(received, capacity), "bw-up": percent(transmitted, capacity) };
+};
+
 /** The value of an unlabelled metric, if the scrape has it. */
 const valueOf = (samples: readonly Sample[], name: string): number | undefined =>
   samples.find((sample) => sample.name === name)?.value;
@@ -105,16 +135,20 @@ export interface PollerOptions {
   readonly config: PollerConfig;
   /** How the poller reaches exporters and Mariner; injectable so a test can stand in for both. */
   readonly fetch: typeof globalThis.fetch;
+  /** The clock, in milliseconds since the epoch; a Link's rate needs the time between scrapes. */
+  readonly now?: () => number;
 }
 
 export interface Poller {
-  /** Scrapes every target, then posts one batch to the update endpoint. */
-  pollOnce(): Promise<void>;
+  /** Scrapes every target, then posts one batch to the update endpoint. Resolves to the config errors found, each naming its target. */
+  pollOnce(): Promise<string[]>;
 }
 
-export const createPoller = ({ config, fetch }: PollerOptions): Poller => {
+export const createPoller = ({ config, fetch, now = () => Date.now() }: PollerOptions): Poller => {
   /** Each target's counters from its last good scrape, to turn into a percentage with the next. */
   const previous = new Map<string, CpuCounters>();
+  /** Each Link's interface counters from its last good scrape. */
+  const previousInterface = new Map<string, InterfaceReading>();
 
   const scrape = async (target: Target): Promise<string | undefined> => {
     try {
@@ -128,10 +162,12 @@ export const createPoller = ({ config, fetch }: PollerOptions): Poller => {
   return {
     async pollOnce() {
       const batch: Record<string, Record<string, LiveBatch[string][string]>> = {};
+      const configErrors: string[] = [];
       for (const target of config.targets) {
         const exposition = await scrape(target);
         if (exposition === undefined) {
           previous.delete(target.id);
+          previousInterface.delete(target.id);
           batch[target.id] = { up: { value: false } };
           continue;
         }
@@ -145,6 +181,18 @@ export const createPoller = ({ config, fetch }: PollerOptions): Poller => {
           ...(ram !== undefined && { ram }),
           ...diskPercents(samples),
         };
+        if (target.interface !== undefined) {
+          const reading = interfaceOf(samples, target.interface, now());
+          const previousReading = previousInterface.get(target.id);
+          if (reading === undefined) {
+            configErrors.push(`${target.id}: interface ${target.interface} is not in the scrape`);
+          } else if (reading.speed === undefined) {
+            configErrors.push(`${target.id}: interface ${target.interface} has no speed in the scrape`);
+          } else if (previousReading) {
+            Object.assign(percents, bandwidthPercents(previousReading, reading, reading.speed));
+          }
+          if (reading) previousInterface.set(target.id, reading);
+        }
         batch[target.id] = {
           up: { value: true },
           ...Object.fromEntries(Object.entries(percents).map(([name, value]) => [name, { value, unit: "%" }])),
@@ -156,6 +204,7 @@ export const createPoller = ({ config, fetch }: PollerOptions): Poller => {
         headers: { "content-type": "application/json", [TOKEN_HEADER]: config.token },
         body: JSON.stringify(batch satisfies LiveBatch),
       });
+      return configErrors;
     },
   };
 };

@@ -279,9 +279,30 @@ describe("lines", () => {
     // No corners hands it back to automatic.
     expect(await edited(shaped, { type: "reshape", id, via: [] })).toBe(drawn);
 
+    // A new attribute goes after the ones there.
     expect(await edited(shaped, { type: "restyle", id, operator: "==>", label: "up", color: "red" })).toBe(
-      shaped.replace("a --> b [", 'a ==> b : "up" [color: red, '),
+      shaped.replace("a --> b [", 'a ==> b : "up" [').replace("26,16]", "26,16, color: red]"),
     );
+  });
+
+  it("changes only the part of a line an edit concerns", async () => {
+    const line = (rest: string) => `${source}${rest}\n`;
+    const text = line("a   -->   b :  go  [  via: 6,16  26,16 ,traffic: comet,  color:   red ,from:bottom 2 ]  %% keep");
+    const id = "a>b";
+    // The value changes in place.
+    expect(await edited(text, { type: "restyle", id, color: "blue" })).toBe(text.replace("red", "blue"));
+    expect(await edited(text, { type: "restyle", id, traffic: "pulses" })).toBe(text.replace("comet", "pulses"));
+    expect(await edited(text, { type: "restyle", id, label: "up" })).toBe(text.replace("go", '"up"'));
+    expect(await edited(text, { type: "restyle", id, operator: "==>" })).toBe(text.replace("-->", "==>"));
+    expect(await edited(text, { type: "reshape", id, via: [{ x: 7, y: 16 }, { x: 26, y: 16 }] })).toBe(text.replace("6,16  26", "7,16 26"));
+    // A new one goes last, a removed one takes its comma, and the rest stays as typed.
+    expect(await edited(text, { type: "look", kind: "link", id, key: "size", value: "12" })).toBe(text.replace(" ]", ", text-size: 12 ]"));
+    expect(await edited(text, { type: "restyle", id, color: "" })).toBe(text.replace(",  color:   red", ""));
+    expect(await edited(text, { type: "restyle", id, label: "" })).toBe(text.replace(" :  go", ""));
+    // The last attribute takes the brackets with it, and the first one its comma.
+    const one = line("a --> b [color: red]  %% keep");
+    expect(await edited(one, { type: "restyle", id, color: "" })).toBe(line("a --> b  %% keep"));
+    expect(await edited(one, { type: "restyle", id, label: "x", traffic: "comet" })).toBe(line('a --> b : "x" [color: red, traffic: comet]  %% keep'));
   });
 
   it("keeps corners where they are unless both ends travel", async () => {

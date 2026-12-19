@@ -122,6 +122,7 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
   let next = 1;
   let to: Lexeme | undefined;
   let point: { x: number; y: number } | undefined;
+  let pointAt: Token | undefined;
   if (rest[0]?.kind === "word") to = rest[0];
   else {
     while (rest[next] && rest[next]!.text !== "[" && rest[next]!.text !== ":") next++;
@@ -129,6 +130,7 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
     const match = POINT.exec(written ?? "");
     if (!match) fail(`Expected an id or "x,y" after "${operator.text}"`, rest[0]?.start ?? operator.end);
     point = { x: Number(match![1]), y: Number(match![2]) };
+    pointAt = { text: written!, start: rest[0]!.start, end: rest[next - 1]!.end };
   }
 
   let label: Token | undefined;
@@ -150,9 +152,13 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
   let end = rest[next - 1]!.end;
   let left = rest.slice(next);
   let attributes: ReturnType<typeof readLinkAttributes> = {};
+  let written: readonly Attribute[] = [];
+  let brackets: Token | undefined;
   if (left[0]?.text === "[") {
     const parsed = parseAttributes(source, left, fail);
     attributes = readLinkAttributes(parsed.attributes, point !== undefined, fail);
+    written = parsed.attributes;
+    brackets = parsed.brackets;
     end = parsed.brackets.end;
     left = parsed.rest;
   }
@@ -162,8 +168,10 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
     from: token(from),
     operator: token(operator) as LinkStatement["operator"] & { text: LinkOperator },
     ...(to && { to: token(to) }),
-    ...(point && { point }),
+    ...(point && pointAt && { point, pointAt }),
     ...(label && { label }),
+    attributes: written,
+    ...(brackets && { brackets }),
     ...attributes,
     end,
   };

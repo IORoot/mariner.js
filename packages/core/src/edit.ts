@@ -10,7 +10,7 @@ import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
 import { type PropertyEdit, propertyChanges } from "./properties.ts";
-import { CAMERA, cameraText, hundredths, isCollapsed, isPlacing, LABEL_SETTINGS, type LinkValues, paintChanges, setFlag, settingText, unstyled, without, writeLinkAttributes } from "./attributes.ts";
+import { before, CAMERA, cameraText, hundredths, isCollapsed, isPlacing, LABEL_SETTINGS, linkAttributeChanges, type LinkValues, paintChanges, replace, setFlag, settingText, unstyled, without, writeLinkAttributes } from "./attributes.ts";
 import { type Camera, type ElementRef, type LinkShape, type NewLink, NODE_SIDES, type NodeMove, type NodeResize, type NodeScale, type NodeSide, type NodeTurn } from "./renderer.ts";
 import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
@@ -145,12 +145,34 @@ const writeLink = ({ from, operator, to, label, ...values }: Written): string =>
   return `${from} ${operator} ${target}${label ? ` : ${label}` : ""}${attributes ? ` [${attributes}]` : ""}`;
 };
 
-/** Replaces the statement of the Map's link `id` with what `change` makes of it. */
+/** What a link statement says of itself, to compare with what an Edit makes of it. */
+const targetText = (to: string | Point) => (typeof to === "string" ? to : `${to.x},${to.y}`);
+
+/** The changes that take a link statement from `was` to `next`, each touching only its own part. */
+const linkChanges = (source: string, statement: LinkStatement, was: Written, next: Written): Change[] => {
+  const changes: Change[] = [];
+  if (next.from !== was.from) changes.push(replace(statement.from, next.from));
+  if (next.operator !== was.operator) changes.push(replace(statement.operator, next.operator));
+  const target = statement.to ?? statement.pointAt!;
+  if (targetText(next.to) !== targetText(was.to)) changes.push(replace(target, targetText(next.to)));
+  if (next.label !== was.label) {
+    const { label } = statement;
+    if (label && next.label) changes.push(replace(label, next.label));
+    else if (next.label) changes.push({ start: target.end, end: target.end, text: ` : ${next.label}` });
+    else if (label) {
+      const colon = source.lastIndexOf(":", label.start);
+      changes.push({ start: before(source, colon), end: label.end, text: "" });
+    }
+  }
+  return [...changes, ...linkAttributeChanges(source, statement, was, typeof was.to !== "string", next, typeof next.to !== "string")];
+};
+
+/** Changes the Map's link `id` to what `change` makes of it, leaving the rest of its line as typed. */
 const rewriteLink = (source: string, map: MarinerMap, id: string, change: (was: Written) => Written): string => {
   const statement = documentOf(source).links[map.links.findIndex((link) => link.id === id)];
   if (!statement) return source;
-  const next = writeLink(change(writtenIn(source, statement)));
-  return apply(source, [{ start: statement.from.start, end: statement.end, text: next }]);
+  const was = writtenIn(source, statement);
+  return apply(source, linkChanges(source, statement, was, change(was)));
 };
 
 /** A line placed by hand is in the diagram's coordinates, so everything has to stay put around it. */

@@ -11,7 +11,7 @@ import { COLOUR, LOOK_ATTRIBUTES, lookKey, lookOf, lookProblem, type LookKey } f
 import type { MapLink, MapNode } from "./map.ts";
 import { type Camera, NODE_SIDES, type NodeSide, TRAFFIC, type Traffic } from "./renderer.ts";
 import type { PropertyEdit } from "./properties.ts";
-import type { Attribute, Icon, NodeStatement, Placement, Side, Token } from "./syntax.ts";
+import type { Attribute, Icon, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
 export type Fail = (message: string, at: number) => never;
 
@@ -742,4 +742,50 @@ export const cameraText = ({ panX, panY, zoom, yaw, pitch, roll }: Camera): stri
   // The isometric elevation, written when only the roll has changed.
   const tipped = pitch === undefined && roll === undefined ? [] : [rounded(pitch ?? 35.3, 1), rounded(roll ?? 0, 1)];
   return [rounded(panX, 2), rounded(panY, 2), rounded(zoom, 3), rounded(yaw, 1), ...tipped].join(",");
+};
+
+/** What an attribute list says, by name: the text of each value as a link writes it. */
+const linkPieces = (values: LinkValues, loose: boolean): Map<string, string> =>
+  new Map(
+    LINK_ATTRIBUTES.flatMap((one) => one.write(values, loose)).map((piece): [string, string] => {
+      const at = piece.indexOf(": ");
+      return [piece.slice(0, at), piece.slice(at + 2)];
+    }),
+  );
+
+/**
+ * Takes a link's attributes from what `was` says to what `next` says, touching only
+ * those that differ: a changed value is replaced where it stands, a new attribute goes
+ * after the others, a gone one takes its comma, and the `[ ]` go with the last.
+ */
+export const linkAttributeChanges = (
+  source: string,
+  { attributes, brackets, end }: LinkStatement,
+  was: LinkValues,
+  wasLoose: boolean,
+  next: LinkValues,
+  nextLoose: boolean,
+): Change[] => {
+  const old = linkPieces(was, wasLoose);
+  const now = linkPieces(next, nextLoose);
+  const last = (key: string) => attributes.findLast((attribute) => attribute.key.text === key);
+  const gone = attributes.filter((attribute) => !now.has(attribute.key.text));
+  const added: string[] = [];
+  const changes: Change[] = [];
+  for (const [key, value] of now) {
+    const attribute = last(key);
+    if (!attribute) added.push(`${key}: ${value}`);
+    else if (old.get(key) !== value) changes.push(attribute.value ? replace(attribute.value, value) : { start: attribute.key.end, end: attribute.key.end, text: `: ${value}` });
+  }
+  if (!brackets) return added.length ? [{ start: end, end, text: ` [${added.join(", ")}]` }] : [];
+  const kept = attributes.filter((attribute) => !gone.includes(attribute));
+  const text = added.join(", ");
+  if (!kept.length) {
+    if (!gone.length) return [];
+    if (!added.length) return [{ start: before(source, brackets.start), end: brackets.end, text: "" }];
+    return [{ start: attributes[0]!.key.start, end: endOf(attributes.at(-1)!), text }];
+  }
+  const spans = attributes.map((attribute) => ({ start: attribute.key.start, end: endOf(attribute) }));
+  const insert = added.length ? [{ start: endOf(kept.at(-1)!), end: endOf(kept.at(-1)!), text: `, ${text}` }] : [];
+  return [...changes, ...insert, ...without(spans, (index) => gone.includes(attributes[index]!))];
 };

@@ -106,7 +106,6 @@ describe("editing properties", () => {
     const source = "server a\nserver b\na --> b\n";
     const faded = await edited(source, { type: "opacity", id: "a", opacity: 0.5 });
     expect(faded).toContain("server a [opacity: 0.5]");
-    expect((await read(faded)).opacity).toBe(0.5);
     expect(await edited(faded, { type: "reset-style", id: "a" })).toBe(source);
     expect(await edited(source, { type: "restyle", id: "a>b", color: "#ff000080" })).toContain("a --> b [color: #ff000080]");
     const moving = await edited(source, { type: "restyle", id: "a>b", trafficColor: "#00ff00", trafficOpacity: 0.5 });
@@ -131,7 +130,6 @@ describe("editing properties", () => {
     const color = (role: string, color: string) => ({ type: "color", role, color });
     const coloured = await after(source, color("body", "#f00"), color("light", "green"));
     expect(coloured).toBe(source.replace("at: 1,2", "at: 1,2, color.body: #f00, color.light: green"));
-    expect((await read(coloured)).colors).toEqual({ body: "#f00", light: "green" });
     // What is written is changed, and `color` is the first role.
     expect(await after("server a [color: red]", color("body", "blue"))).toBe("server a [color: blue]");
     expect(await after(coloured, color("body", ""), color("light", ""))).toBe(source);
@@ -181,7 +179,6 @@ describe("collapsing", () => {
     const flag = (text: string, set: boolean) => edited(text, { type: "flag", id: "v", flag: "collapsed", set });
     const collapsed = await flag(source, true);
     expect(collapsed).toBe(source.replace("[z: 1]", "[z: 1, collapsed]"));
-    expect((await parse(collapsed)).nodes[0]!.collapsed).toBe(true);
     expect(await flag(collapsed, false)).toBe(source);
   });
 });

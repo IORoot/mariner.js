@@ -5,6 +5,7 @@ import { inkLines, type Ink } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
 import { mix, theme, type PaletteName } from "../../themes.ts";
+import { roomy } from "../design.ts";
 import { chance, stipple, stroke, top, walls } from "./draw.ts";
 import { models } from "./models.ts";
 
@@ -44,6 +45,7 @@ const drawnIn = (name: string, colours: Theme): Style => ({
   name,
   theme: colours,
   models,
+  footprints: roomy,
   finish(shown) {
     const streaks = shown.name === "mono" ? 0.08 : 0.3;
     const solid = cel({ tones: [1, 0.95, 0.78], shadow: shown.name === "mono" ? "#4c4c4c" : "#4a4a55", hatch: { colour: shown.outline, strength: 0.85, spacing: 5 }, grain: 0.07, streaks });

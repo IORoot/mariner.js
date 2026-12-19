@@ -10,6 +10,7 @@ import { database } from "./database.ts";
 import { dns } from "./dns.ts";
 import { firewall } from "./firewall.ts";
 import { lambda } from "./function.ts";
+import { gadgetSkins } from "./gadgets.ts";
 import { gateway } from "./gateway.ts";
 import { laptop } from "./laptop.ts";
 import { loadBalancer } from "./load-balancer.ts";
@@ -45,6 +46,7 @@ export const lowpolyModels: EntityPack = {
       client,
       laptop,
       phone,
+      ...gadgetSkins,
     },
   },
 };

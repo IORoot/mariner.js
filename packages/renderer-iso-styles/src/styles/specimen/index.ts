@@ -83,6 +83,19 @@ export const specimen: Style = {
     bucket: { width: 10, depth: 10, height: 11 },
     switch: { width: 14, depth: 6, height: 7 },
     firewall: { width: 11, depth: 3, height: 9 },
+    // Room round the newer, smaller things for their cases.
+    nas: { width: 12, depth: 8, height: 10 }, "wifi-hotspot": { width: 7, depth: 7, height: 10 },
+    camera: { width: 8, depth: 8, height: 12 }, tv: { width: 14, depth: 3, height: 12 },
+    tablet: { width: 10, depth: 3, height: 13 }, lightbulb: { width: 6, depth: 6, height: 12 },
+    "power-strip": { width: 12, depth: 4, height: 6 }, speaker: { width: 7, depth: 7, height: 13 },
+    modem: { width: 9, depth: 7, height: 7 }, "access-point": { width: 10, depth: 10, height: 7 },
+    "patch-panel": { width: 14, depth: 4, height: 8 }, ups: { width: 8, depth: 10, height: 12 },
+    printer: { width: 12, depth: 10, height: 11 }, "cell-tower": { width: 12, depth: 12, height: 18 },
+    "satellite-dish": { width: 10, depth: 10, height: 13 }, "desk-phone": { width: 10, depth: 9, height: 8 },
+    "iot-hub": { width: 8, depth: 8, height: 8 }, "games-console": { width: 12, depth: 10, height: 8 },
+    "printer-3d": { width: 12, depth: 12, height: 15 }, "laser-cutter": { width: 14, depth: 11, height: 10 },
+    vpn: { width: 10, depth: 8, height: 14 }, proxy: { width: 12, depth: 10, height: 12 },
+    tunnel: { width: 14, depth: 10, height: 11 },
   },
   finish() {
     const solid = graphite();

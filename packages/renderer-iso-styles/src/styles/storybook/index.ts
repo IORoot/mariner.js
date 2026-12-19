@@ -6,6 +6,7 @@ import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
 import { theme, type PaletteName } from "../../themes.ts";
+import { roomy } from "../design.ts";
 import { platform, scenery } from "./land.ts";
 import { models } from "./models.ts";
 import { CREAM, INK } from "./parts.ts";
@@ -96,6 +97,7 @@ export const storybook: Style = {
     cache: { width: 12, depth: 6, height: 10 },
     bucket: { width: 10, depth: 10, height: 10 },
     "load-balancer": { width: 14, depth: 11, height: 7 },
+    ...roomy,
   },
   finish(shown) {
     const solid = cel({ tones: [1, 0.9, 0.7], shadow: "#4a2f5c", warmShadow: "#8c3a22", hatch: { colour: shown.outline, strength: 0.3, spacing: 5 }, grain: 0.1 });

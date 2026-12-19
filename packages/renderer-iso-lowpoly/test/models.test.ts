@@ -34,7 +34,7 @@ test("every built-in model fills its entity's footprint and height, with named p
     expect(Math.min(min.x, min.z), name).toBeGreaterThanOrEqual(-0.01);
     expect(Math.max(max.x / node.size.width, max.z / node.size.depth), name).toBeLessThanOrEqual(1.01);
   }
-  expect(Object.keys(skins)).toHaveLength(20);
+  expect(Object.keys(skins)).toHaveLength(43);
 
   for (const [name, skin] of Object.entries(skins)) {
     const type: EntityType = basicEntities.types![name]!;
@@ -50,7 +50,7 @@ test("every built-in model fills its entity's footprint and height, with named p
 
     const parts = partsOf(model);
     expect(parts.length, name).toBeGreaterThan(0);
-    for (const part of parts) expect(part.name, name).toMatch(/^(led|fan|dish|screen|bob):\w+$/);
+    for (const part of parts) expect(part.name, name).toMatch(/^(led|fan|dish|screen|bob|slide|throb|sweep):\w+$/);
 
     const node = { id: name, type: name, position: { x: 0, y: 0, z: 0 }, size };
     const [drawn] = createIsoLowpolyDrawing().build({ version: 1, nodes: [node], links: [] }, navy).children;

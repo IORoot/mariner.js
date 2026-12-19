@@ -7,6 +7,7 @@ import type { Finish } from "../../kit.ts";
 import type { Style } from "../../style.ts";
 import { theme, type PaletteName } from "../../themes.ts";
 import { hoses } from "./cable.ts";
+import { roomy } from "../design.ts";
 import { models } from "./models.ts";
 import { AMBER, CREAM, DARK, HULL, INK, RED, SCREEN, SEAFOAM } from "./parts.ts";
 import { platform } from "./platform.ts";
@@ -86,6 +87,7 @@ export const scifi: Style = {
   theme: hangar,
   models,
   footprints: {
+    ...roomy,
     cache: { width: 12, depth: 6, height: 10 },
     "load-balancer": { width: 14, depth: 11, height: 7 },
     cloud: { width: 16, depth: 6, height: 12 },

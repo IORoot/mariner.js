@@ -6,6 +6,7 @@ import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
 import { theme, type PaletteName } from "../../themes.ts";
 import { line } from "./cable.ts";
+import { roomy } from "../design.ts";
 import { models } from "./models.ts";
 import { platform } from "./platform.ts";
 
@@ -54,6 +55,7 @@ export const standard: Style = {
   theme: light,
   models,
   footprints: {
+    ...roomy,
     server: { width: 7, depth: 6, height: 9 },
     container: { width: 10, depth: 5, height: 6 },
     function: { width: 10, depth: 3, height: 10 },

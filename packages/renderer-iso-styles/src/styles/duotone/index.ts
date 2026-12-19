@@ -5,6 +5,7 @@ import type { Style } from "../../style.ts";
 import { hexFor, theme, type PaletteName } from "../../themes.ts";
 import { conveyor } from "./cable.ts";
 import { lights, type Shade } from "./light.ts";
+import { roomy } from "../design.ts";
 import { models } from "./models.ts";
 import { platform } from "./platform.ts";
 
@@ -77,6 +78,7 @@ const paintedIn = (name: string, colours: Theme): Style => ({
   theme: colours,
   models,
   footprints: {
+    ...roomy,
     cache: { width: 10, depth: 8, height: 11 },
     bucket: { width: 10, depth: 10, height: 11 },
     "load-balancer": { width: 14, depth: 11, height: 5 },

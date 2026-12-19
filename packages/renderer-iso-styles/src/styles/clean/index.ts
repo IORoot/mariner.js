@@ -2,6 +2,7 @@
 import type { Style } from "../../style.ts";
 import { theme, type PaletteName } from "../../themes.ts";
 import { materials } from "./finish.ts";
+import { roomy } from "../design.ts";
 import { models } from "./models.ts";
 import { platform } from "./platform.ts";
 
@@ -44,6 +45,7 @@ export const clean: Style = {
   theme: bench,
   models,
   footprints: {
+    ...roomy,
     container: { width: 10, depth: 5, height: 6 },
     cache: { width: 12, depth: 6, height: 8 },
     bucket: { width: 10, depth: 10, height: 11 },

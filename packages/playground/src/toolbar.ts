@@ -40,10 +40,12 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
   const renderer = picker("renderer", rendererNames(), onPick);
   const animate = element("animate") as HTMLInputElement;
   animate.addEventListener("change", onPick);
-  element("reset-style").addEventListener("click", () => {
-    renderer.value = "";
+  /** Empty for the renderer the text asks for. */
+  const pick = (name: string) => {
+    renderer.value = name;
     onPick();
-  });
+  };
+  element("reset-style").addEventListener("click", () => pick(""));
   const meter = element("meter") as HTMLInputElement;
   meter.checked = (localStorage.getItem(METER_KEY) ?? localStorage.getItem("inframap.meter")) !== "off";
   const keepMeter = () => localStorage.setItem(METER_KEY, meter.checked ? "on" : "off");
@@ -64,6 +66,7 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
   });
 
   return {
+    pick,
     /** What is picked, to override the text's header with. */
     settings: (): RenderOptions => ({
       ...(renderer.value && { renderer: renderer.value }),

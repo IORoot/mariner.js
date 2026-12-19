@@ -1,10 +1,12 @@
 /** What a connected AI can do. A tool that throws replies with the message, as an error. */
 import { McpServer } from "@modelcontextprotocol/server";
+import { rendererNames } from "mariner";
 import { z } from "zod";
 import type { TabBridge } from "./bridge.ts";
 import type { DiagramFolder } from "./files.ts";
 import { reference } from "./reference.ts";
 import { type Change, checkSource, revisionOf, writeSource } from "./source.ts";
+import type { CameraChange } from "./tab-protocol.ts";
 
 const reply = (text: string) => ({ content: [{ type: "text" as const, text }] });
 
@@ -107,6 +109,51 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
       await checkSource(source);
       await folder.create(path, source);
       return reply(`Created ${path}. Revision: ${revisionOf(source)}`);
+    },
+  );
+  server.registerTool(
+    "picture",
+    { description: "A picture of the diagram in the tab, Labels included, as the person sees it. Look at it to check your work." },
+    async () => {
+      const { png, problem } = await tabs.ask("picture", {});
+      const image = { type: "image" as const, data: png, mimeType: "image/png" };
+      const behind = problem === undefined ? [] : reply(`This is not the Source as it is now, which can't be drawn: ${problem}`).content;
+      return { content: [image, ...behind] };
+    },
+  );
+  server.registerTool(
+    "set_camera",
+    {
+      description:
+        "Sets how the diagram in the tab is looked at. What is not given stays as it is; with nothing given, only says where the Camera is. The Source is not changed.",
+      inputSchema: z.object({
+        view: z.enum(["iso", "top"]).describe("The isometric or the top view").optional(),
+        panX: z.number().describe("Units right (Map x) of the diagram's centre that the view is centred on").optional(),
+        panY: z.number().describe("The same, along Map y").optional(),
+        zoom: z.number().min(0.1).max(16).describe("1 is the normal size").optional(),
+        yaw: z.number().describe("Degrees of turn. The isometric view is 0; the top view is square-on at -45").optional(),
+      }),
+    },
+    // What was not given is left out, not undefined, which the schema's type can't say.
+    async (change) => reply(`Camera: ${JSON.stringify((await tabs.ask("camera", change as CameraChange)).camera)}`),
+  );
+  server.registerTool(
+    "set_renderer",
+    {
+      description: "Switches the Renderer, the look the tab draws with, as its Renderer picker does. The Source is not changed.",
+      inputSchema: z.object({ renderer: z.enum(["", ...rendererNames()]).describe("Empty for the one the Source asks for") }),
+    },
+    async ({ renderer }) => {
+      await tabs.ask("renderer", { renderer });
+      return reply(renderer ? `Drawn with ${renderer}.` : "Drawn with the Renderer the Source asks for.");
+    },
+  );
+  server.registerTool(
+    "relayout",
+    { description: "Re-layout: places every Node in the tab afresh, forgetting where each was. The Source is not changed." },
+    async () => {
+      await tabs.ask("relayout", {});
+      return reply("Laid out afresh.");
     },
   );
   return server;

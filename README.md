@@ -29,7 +29,7 @@ pnpm dev
 claude mcp add --transport http mariner http://localhost:5180/mcp --header "Authorization: Bearer <token>"
 ```
 
-A connected AI can list, read, create and edit `.mariner` files in `diagrams/` at the repo root, and ask for the syntax and the Entity types, Icons and Renderers there are. It can also read and change the Source in the playground tab you focused last: the change shows at once, is one step to undo, and is listed in History. It can open a file in that tab, and save the tab's Source to a file; nothing is synced by itself. While a tab can be driven it shows an **AI** button, which flashes on each change; click it to disconnect that tab until you reload it. It can't write Source that doesn't parse or has changed since it read it, delete a file, or reach anything outside that folder.
+A connected AI can list, read, create and edit `.mariner` files in `diagrams/` at the repo root, and ask for the syntax and the Entity types, Icons and Renderers there are. It can also read and change the Source in the playground tab you focused last: the change shows at once, is one step to undo, and is listed in History. It can open a file in that tab, and save the tab's Source to a file; nothing is synced by itself. It can take a picture of the diagram in the tab, set the Camera, switch Renderer and ask for a Re-layout. While a tab can be driven it shows an **AI** button, which flashes on each change; click it to disconnect that tab until you reload it. It can't write Source that doesn't parse or has changed since it read it, delete a file, or reach anything outside that folder.
 
 | Variable | Sets | Default |
 |---|---|---|

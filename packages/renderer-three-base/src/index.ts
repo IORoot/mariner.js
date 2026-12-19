@@ -550,6 +550,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
     async exportPng() {
       await Promise.all([labels?.ready, drawing.settled?.()]);
+      // Where things are heading, not part-way there: in a hidden tab they would never arrive.
+      motion.finish();
       // Drawn and copied in one task: the WebGL canvas is cleared once it reaches the screen.
       exporting = true;
       const scale = draw();

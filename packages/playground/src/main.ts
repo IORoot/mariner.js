@@ -75,7 +75,11 @@ const report = (error?: unknown) => {
  * On error the last diagram that worked stays on screen. `fresh` lays the whole
  * diagram out again instead of leaving nodes where they are.
  */
-const refresh = async (source: string, { fresh = false } = {}) => {
+const refresh = (source: string, options: { fresh?: boolean } = {}) => (drawing = draw(source, options));
+/** The latest `refresh`. */
+let drawing: Promise<void> = Promise.resolve();
+
+const draw = async (source: string, { fresh = false }) => {
   const run = ++latest;
   // Stale once a newer run starts, or the text moves on while this one is parsing.
   const stale = () => run !== latest || editor.state.doc.toString() !== source;
@@ -297,6 +301,18 @@ const relayout = () => {
   void refresh(editor.state.doc.toString(), { fresh: true });
 };
 
+/** Draws any text not yet on screen, without waiting for more typing. Says why if it can't be. */
+const settle = async () => {
+  await drawing;
+  const text = editor.state.doc.toString();
+  if (text !== shownText) {
+    clearTimeout(timer);
+    void publish(text);
+    await refresh(text);
+  }
+  return editor.state.doc.toString() === shownText ? undefined : (status.textContent ?? "");
+};
+
 const hasSelection = () => {
   const { selection, group } = view?.getViewState() ?? {};
   return Boolean(selection || group);
@@ -405,7 +421,7 @@ void refresh(editor.state.doc.toString()).then(() => {
 
 // The dev server lets an AI drive this tab. A build has none of it.
 if (import.meta.env.DEV) {
-  void import("./mcp/tab.ts").then(({ connectTab, sourceCommands }) => {
+  void import("./mcp/tab.ts").then(({ connectTab, diagramCommands, sourceCommands }) => {
     connectTab(element("ai"), {
       ...sourceCommands({
         read: () => editor.state.doc.toString(),
@@ -416,6 +432,7 @@ if (import.meta.env.DEV) {
           replaceText(source, "ai", [isolateHistory.of("full")]);
         },
       }),
+      ...diagramCommands({ settle, view: () => view, look, pick: toolbar.pick, relayout }),
     });
   });
 }

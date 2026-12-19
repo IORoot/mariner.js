@@ -67,10 +67,10 @@ test("only the token gets in: generated once into an owner-only file and reused,
 const files = async (env: Record<string, string> = {}, tabs?: TabBridge) => {
   const server = await start(env, tabs);
   const client = await connect(server.url, server.token);
-  return async (name: string, args: Record<string, string> = {}) => {
+  return async (name: string, args: Record<string, unknown> = {}) => {
     const reply = await client.callTool({ name, arguments: args });
     const texts = reply.content.map((content) => (content.type === "text" ? content.text : ""));
-    return { refused: reply.isError === true, text: texts[0]!, revision: /Revision: (\w+)/.exec(texts.at(-1)!)?.[1] ?? "" };
+    return { refused: reply.isError === true, content: reply.content, text: texts[0]!, revision: /Revision: (\w+)/.exec(texts.at(-1)!)?.[1] ?? "" };
   };
 };
 
@@ -287,6 +287,43 @@ test("the tab is saved to a file: a new one freely, an existing one only by its 
   expect((await save(over.revision, "../a.mariner")).text).toContain("not allowed");
   await expect(stat(join(root, "a.mariner"))).rejects.toThrow("ENOENT");
   await expect(stat(join(root, "diagrams/broken.mariner"))).rejects.toThrow("ENOENT");
+});
+
+test("the tab is asked for its picture, which comes back as an image, and says if it is behind the text", async () => {
+  const tabs = bridge();
+  const call = await files({}, tabs);
+  const dev = await devServer(tabs);
+  let problem: string | undefined;
+  await tab(dev, 1, () => ({ result: { png: "iVBORw0KGgo=", ...(problem && { problem }) } }));
+  const image = { type: "image", data: "iVBORw0KGgo=", mimeType: "image/png" };
+
+  expect((await call("picture")).content).toEqual([image]);
+  problem = "Line 1, column 1: no";
+  expect((await call("picture")).content).toEqual([image, { type: "text", text: expect.stringContaining(problem) }]);
+});
+
+test("the tab's camera, renderer and layout are set; an unknown renderer or an impossible zoom is refused", async () => {
+  const tabs = bridge();
+  const call = await files({}, tabs);
+  const dev = await devServer(tabs);
+  const camera = { panX: 2, panY: 0, zoom: 2, yaw: 90, pitch: 90 };
+  const { asked } = await tab(dev, 1, ({ command }) => ({ result: command === "camera" ? { camera } : {} }));
+  const name = rendererNames()[0]!;
+
+  expect((await call("set_camera", { view: "top", zoom: 2, yaw: 90, panX: 2 })).text).toContain(JSON.stringify(camera));
+  expect((await call("set_renderer", { renderer: name })).refused).toBe(false);
+  expect((await call("set_renderer", { renderer: "" })).refused).toBe(false);
+  expect((await call("relayout")).refused).toBe(false);
+
+  expect(await call("set_renderer", { renderer: "crayon" })).toMatchObject({ refused: true, text: expect.stringContaining(name) });
+  expect((await call("set_camera", { zoom: 0 })).refused).toBe(true);
+  expect((await call("set_camera", { view: "side" })).refused).toBe(true);
+  expect(asked).toEqual([
+    { command: "camera", args: { view: "top", zoom: 2, yaw: 90, panX: 2 } },
+    { command: "renderer", args: { renderer: name } },
+    { command: "renderer", args: { renderer: "" } },
+    { command: "relayout", args: {} },
+  ]);
 });
 
 test("a tab's refusal is passed on; with no tab, or no answer, the reply gives the address to open", async () => {

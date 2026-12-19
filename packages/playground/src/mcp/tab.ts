@@ -2,6 +2,8 @@
  * The tab's end of the bridge to the dev server: does what it is asked, and
  * shows that it can be asked. Only the dev server's page has it.
  */
+import type { Camera, View } from "mariner";
+import { viewedAs } from "../viewpoint.ts";
 import { type SourceHolder, writeSource } from "./source.ts";
 import { type FromTab, TAB_PATH, type TabCommands, type ToTab } from "./tab-protocol.ts";
 
@@ -32,6 +34,63 @@ export const sourceCommands = (editor: Pick<SourceHolder, "write"> & { read(): s
     return { revision: written };
   },
 });
+
+/** The playground's own controls, so that the toolbar stays in step. */
+export interface Diagram {
+  /** Draws any Source not yet on screen; says why if it can't be. */
+  settle(): Promise<string | undefined>;
+  view(): View | undefined;
+  look(camera: Camera): void;
+  pick(renderer: string): void;
+  relayout(): void;
+}
+
+const base64 = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]!);
+    reader.onerror = () => reject(new Error("Could not read the picture"));
+    reader.readAsDataURL(blob);
+  });
+
+/** Looking at the diagram. Each draws what is pending first, so that it is not undone by it. */
+export const diagramCommands = (diagram: Diagram): Pick<TabHandlers, "picture" | "camera" | "renderer" | "relayout"> => {
+  const drawn = async () => {
+    const problem = await diagram.settle();
+    const view = diagram.view();
+    if (!view) throw new Error(`There is no diagram. ${problem ?? ""}`);
+    return { view, problem };
+  };
+  return {
+    async picture() {
+      const { view, problem } = await drawn();
+      return { png: await base64(await view.exportPng()), ...(problem !== undefined && { problem }) };
+    },
+    async camera({ view: from, ...set }, changed) {
+      const { view } = await drawn();
+      const now = view.getViewState().camera;
+      if (from || Object.keys(set).length) {
+        diagram.look({ ...(from ? viewedAs(from, now) : now), ...set });
+        changed();
+      }
+      return { camera: view.getViewState().camera };
+    },
+    async renderer({ renderer }, changed) {
+      await diagram.settle();
+      diagram.pick(renderer);
+      await diagram.settle();
+      changed();
+      return {};
+    },
+    async relayout(_, changed) {
+      diagram.relayout();
+      const problem = await diagram.settle();
+      if (problem !== undefined) throw new Error(`Not laid out afresh. ${problem}`);
+      changed();
+      return {};
+    },
+  };
+};
 
 /** Connects, and keeps connected until `indicator`, shown only while connected, is clicked. */
 export const connectTab = (indicator: HTMLElement, handlers: TabHandlers): void => {

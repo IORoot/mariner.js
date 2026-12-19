@@ -19,7 +19,7 @@ main { display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(
 #editor { overflow: hidden; }
 #editor .cm-editor { height: 100%; }
 #editor .cm-editor.cm-focused { outline: none; }
-#library:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0.5rem; align-content: start; }
+#library:not([hidden]), #library .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0.5rem; align-content: start; }
 #library img { width: 100%; aspect-ratio: 128 / 104; object-fit: contain; }
 #history button { font-family: var(--font-mono); }
 #status:empty { display: none; }

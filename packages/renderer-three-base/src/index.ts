@@ -35,6 +35,7 @@ import { createResolution } from "./resolution.ts";
 import { locatePoint, pickPoint, pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
+export { primitive } from "./primitives.ts";
 export { cable } from "./cables.ts";
 export { traffic, type TrafficLook } from "./traffic.ts";
 export type { Animate } from "./clock.ts";

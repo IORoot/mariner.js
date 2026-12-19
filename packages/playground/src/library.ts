@@ -1,5 +1,5 @@
 /** Every entity type, pictured, to drag onto the diagram as a new node. */
-import { type Edit, entityTypeNames, getEntityType, parse, render, type RenderOptions, type View } from "inframap";
+import { type Edit, entityTypeNames, getEntityType, parse, primitiveNames, render, type RenderOptions, type View } from "inframap";
 
 export interface LibraryOptions {
   /** Where the types are listed. */
@@ -45,6 +45,16 @@ export const createLibrary = ({ list, diagram, view, add, look }: LibraryOptions
     });
   };
 
+  /** The plain shapes, apart and below, since they stand for nothing in particular. */
+  const shapes = document.createElement("section");
+  shapes.className = "shapes card card-border bg-base-200 col-span-full mt-2 gap-2 p-2";
+  const heading = document.createElement("h2");
+  heading.className = "text-xs font-semibold uppercase opacity-60";
+  heading.textContent = "Shapes";
+  const grid = document.createElement("div");
+  grid.className = "tiles";
+  shapes.append(heading, grid);
+
   const pictures = new Map<string, HTMLImageElement>();
   for (const entity of entityTypeNames()) {
     const item = document.createElement("button");
@@ -76,8 +86,9 @@ export const createLibrary = ({ list, diagram, view, add, look }: LibraryOptions
       item.addEventListener("pointerup", (up) => (finish(), drop(entity, up.clientX, up.clientY)), { signal });
       item.addEventListener("pointercancel", finish, { signal });
     });
-    list.append(item);
+    (primitiveNames.includes(entity) ? grid : list).append(item);
   }
+  list.append(shapes);
 
   /** One view, off the screen, takes every picture in turn: browsers allow few WebGL canvases. */
   const studio = document.createElement("div");

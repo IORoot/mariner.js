@@ -17,6 +17,7 @@ import {
   router,
   user,
 } from "./network.ts";
+import { primitives } from "./primitives.ts";
 
 const entities = Object.entries({
   server: server(),
@@ -39,6 +40,7 @@ const entities = Object.entries({
   client: client(),
   laptop: laptop(),
   phone: phone(),
+  ...primitives,
   zone: platform(),
   region: platform(),
   vpc: platform(),
@@ -46,6 +48,8 @@ const entities = Object.entries({
   rack: platform(),
   cluster: platform(),
 });
+
+export { primitiveNames } from "./primitives.ts";
 
 export const basicEntities: EntityPack = {
   types: Object.fromEntries(entities.map(([name, { type }]) => [name, type])),

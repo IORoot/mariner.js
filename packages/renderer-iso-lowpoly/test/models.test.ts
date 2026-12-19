@@ -1,5 +1,5 @@
 import { type EntityType, registerEntities, type Size } from "@infrastructuremap/core";
-import { basicEntities } from "@infrastructuremap/entities-basic";
+import { basicEntities, primitiveNames } from "@infrastructuremap/entities-basic";
 import { Box3, type Object3D } from "three";
 import { expect, test } from "vitest";
 import { createIsoLowpolyDrawing, type LowpolySkin, lowpolyModels, navy } from "../src/index.ts";
@@ -16,11 +16,18 @@ test("every built-in model fills its entity's footprint and height, with named p
   const skins = lowpolyModels.skins!["iso-lowpoly"] as Record<string, LowpolySkin>;
   expect(Object.keys(skins)).toEqual(expect.arrayContaining(["server", "database", "router", "firewall", "cloud"]));
 
-  // Every starter type is covered: by a skin, or as a platform, tiles and border, even when empty.
+  // Every starter type is covered: by a skin, as a plain shape, or as a platform, tiles and border, even when empty.
   for (const [name, { size }] of Object.entries(basicEntities.types!)) {
     if (name in skins) continue;
     const node = { id: name, type: name, position: { x: 0, y: 0, z: 0 }, size: size as Size };
     const [drawn] = createIsoLowpolyDrawing().build({ version: 1, nodes: [node], links: [] }, navy).children;
+    if (primitiveNames.includes(name)) {
+      const { min, max } = new Box3().setFromObject(drawn!);
+      // A plain shape fills the box it is given.
+      [min.x, min.y, min.z].forEach((at) => expect(at, name).toBeCloseTo(0, 1));
+      [max.x, max.y, max.z].forEach((at, i) => expect(at, name).toBeCloseTo([size.width, size.height, size.depth][i]!, 1));
+      continue;
+    }
     // The floor of tiles, then a strip of border along each side.
     expect(drawn!.children.length, name).toBe(5);
     const { min, max } = new Box3().setFromObject(drawn!);

@@ -41,3 +41,17 @@ region region "region" [right-of: zone, gap: 8] {
 phone --> load-balancer : HTTPS
 load-balancer --> server
 server ==> database
+
+zone shapes "shapes" [below: zone, gap: 10] {
+  square square
+  rectangle rectangle [right-of: square, gap: 6]
+  sphere sphere [right-of: rectangle, gap: 6]
+  triangle triangle [right-of: sphere, gap: 6]
+  diamond diamond [below: square, gap: 8]
+  torus torus [right-of: diamond, gap: 6]
+  cylinder cylinder [right-of: torus, gap: 6]
+  tube tube [right-of: cylinder, gap: 6]
+  cone cone [below: diamond, gap: 8]
+  pyramid pyramid [right-of: cone, gap: 6]
+  wedge wedge [right-of: pyramid, gap: 6]
+}

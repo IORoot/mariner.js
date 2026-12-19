@@ -46,6 +46,7 @@ export {
 export { navy } from "@infrastructuremap/renderer-iso-lowpoly";
 export { gameboy, pico8, type VoxelSkin, voxSkin } from "@infrastructuremap/renderer-iso-pixel";
 
+export { primitiveNames } from "@infrastructuremap/entities-basic";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
 

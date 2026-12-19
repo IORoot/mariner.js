@@ -1,7 +1,7 @@
 import { editSource, type EntityType, getEntityType, getSkin, type IconSlot, parse, registerEntities, type Size } from "@infrastructuremap/core";
 import { expect, test } from "vitest";
 import source from "../examples/all-entities.inframap?raw";
-import { basicEntities } from "../src/index.ts";
+import { basicEntities, primitiveNames } from "../src/index.ts";
 
 /** The starter pack as the spec (§7.4) lists it. */
 const SPEC = [
@@ -10,6 +10,7 @@ const SPEC = [
   ...["load-balancer", "firewall", "router", "switch", "gateway", "dns", "cdn"],
   ...["cloud", "user", "client", "laptop", "phone"],
   ...["zone", "region", "vpc", "subnet", "rack", "cluster"],
+  ...primitiveNames,
 ];
 
 interface Skin {
@@ -54,6 +55,8 @@ test("every entity of the starter pack has a skin that fits it, and is used by t
     // A platform's grid and border are shades the renderer makes of its body.
     const roles = type.platform ? [...type.colourRoles, "grid", "edge"] : type.colourRoles;
     expect(Object.values(skin.colours).filter((role) => !roles.includes(role)), name).toEqual([]);
+    // A plain shape has no flat face promised for an icon.
+    if (primitiveNames.includes(name)) continue;
     expect(type.iconSlots?.length, name).toBeGreaterThan(0);
     for (const slot of type.iconSlots!) expect(backed(skin, type.size, slot), `${name} ${slot.name}`).toBe(true);
   }

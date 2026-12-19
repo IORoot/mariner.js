@@ -7,6 +7,7 @@ import {
   createThreeRenderer,
   isPlatform,
   platformOverlaps,
+  primitive,
   traffic,
   roleName,
   type ThreeDrawing,
@@ -69,7 +70,12 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
         const size = isContainer ? node.size : (sizeFor(style, node.type) ?? node.size);
         const mesh = build(finish, (kit) => {
           if (isContainer) style.platform(kit, size, colours.body!, theme, node);
-          else (style.models[node.type] ?? plain)(kit, colours, theme, size);
+          else {
+            const own = style.models[node.type];
+            const shape = own ? undefined : primitive(node.type, size);
+            if (shape) kit.mesh(colours.body!, shape);
+            else (own ?? plain)(kit, colours, theme, size);
+          }
         });
         mesh.userData.outline = outline(size.width, size.height, size.depth);
         if (isContainer && style.scenery) {

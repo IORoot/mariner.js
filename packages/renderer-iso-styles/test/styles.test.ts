@@ -1,5 +1,5 @@
 import { entityTypeNames, getEntityType, parse, refit, registerEntities } from "@infrastructuremap/core";
-import { basicEntities } from "@infrastructuremap/entities-basic";
+import { basicEntities, primitiveNames } from "@infrastructuremap/entities-basic";
 import { Box3, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import { createStyleDrawing, sizeFor } from "../src/drawing.ts";
@@ -11,7 +11,7 @@ const source = `vpc v [size: 200x200] {\n${objects.map((type, i) => `  ${type} n
 
 describe.each(styles.map((style) => [style.name, style] as const))("%s", (_name, style) => {
   it("has its own model of every object, on a footprint near the usual one, which it stays inside", async () => {
-    expect(objects.filter((type) => !style.models[type])).toEqual([]);
+    expect(objects.filter((type) => !style.models[type] && !primitiveNames.includes(type))).toEqual([]);
     for (const type of objects) {
       const [own, usual] = [sizeFor(style, type)!, getEntityType(type)!.size];
       for (const side of ["width", "depth"] as const) {

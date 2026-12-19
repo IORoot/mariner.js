@@ -6,6 +6,7 @@ import {
   createThreeRenderer,
   isPlatform,
   platformOverlaps,
+  primitive,
   roleName,
   type ThreeDrawing,
   type ThreeRendererOptions,
@@ -98,6 +99,15 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     return mesh;
   };
 
+  /** A plain shape, in the body colour. */
+  const shaped = ({ type, size, colors }: MapNode, theme: Theme) => {
+    const geometry = primitive(type, size);
+    if (!geometry) return undefined;
+    const mesh = shadowed(new Mesh(geometry, material(hexFor(theme, colors?.body, roleName(theme, type, "body")))));
+    mesh.userData.outline = outline(size.width, size.height, size.depth, INSET);
+    return mesh;
+  };
+
   const bodyOf = ({ type, colors }: MapNode, theme: Theme) => hexFor(theme, colors?.body, roleName(theme, type, "body"));
   const shade = (colour: string, towards: string, by: number) => `#${new Color(colour).lerp(new Color(towards), by).getHexString()}`;
 
@@ -175,7 +185,7 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
         if (!isContainer) node = natural(unturned(placed));
         const mesh = isContainer
           ? shadowed(platform(node, theme))
-          : (skinned(node, theme) ?? shadowed(box(node, theme)));
+          : (skinned(node, theme) ?? shaped(node, theme) ?? shadowed(box(node, theme)));
         animateParts(mesh, index);
         icons.add(mesh, node, isContainer, theme, redraw);
         const object = isContainer ? mesh : turned(placed, scaled(unturned(placed), mesh));

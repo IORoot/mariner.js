@@ -29,7 +29,7 @@ pnpm dev
 claude mcp add --transport http mariner http://localhost:5180/mcp --header "Authorization: Bearer <token>"
 ```
 
-A connected AI can list, read, create and edit `.mariner` files in `diagrams/` at the repo root, and ask for the syntax and the Entity types, Icons and Renderers there are. It can't write Source that doesn't parse or has changed since it read it, delete a file, or reach anything outside that folder.
+A connected AI can list, read, create and edit `.mariner` files in `diagrams/` at the repo root, and ask for the syntax and the Entity types, Icons and Renderers there are. It can also read and change the Source in the playground tab you focused last: the change shows at once, is one step to undo, and is listed in History. While a tab can be driven it shows an **AI** button, which flashes on each change; click it to disconnect that tab until you reload it. It can't write Source that doesn't parse or has changed since it read it, delete a file, or reach anything outside that folder.
 
 | Variable | Sets | Default |
 |---|---|---|
@@ -38,7 +38,7 @@ A connected AI can list, read, create and edit `.mariner` files in `diagrams/` a
 | `MARINER_MCP_HOST` | The address listened on; `127.0.0.1` keeps it to this machine | All addresses |
 | `MARINER_MCP_DIR` | The diagrams folder; a relative path starts at the repo root | `diagrams` |
 
-The port serves only MCP, and refuses requests from web pages (those with an `Origin`). The playground page stays on this machine, and a built playground has no MCP.
+The port serves only MCP, and refuses requests from web pages (those with an `Origin`). Tabs connect by themselves, without the token, to the playground's own server, which only lets its own page in. The playground page stays on this machine, and a built playground has no MCP.
 
 To connect from another machine, use this one's address in place of `localhost`. The server speaks plain HTTP, so **the token travels unencrypted** unless you put your own HTTPS tunnel in front of it. Anyone who has the token can read, add and change diagrams.
 

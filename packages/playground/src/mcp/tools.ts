@@ -1,6 +1,7 @@
 /** What a connected AI can do. A tool that throws replies with the message, as an error. */
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { TabBridge } from "./bridge.ts";
 import type { DiagramFolder } from "./files.ts";
 import { reference } from "./reference.ts";
 import { type Change, checkSource, revisionOf, writeSource } from "./source.ts";
@@ -12,7 +13,10 @@ const revision = z.string().describe("The revision that reading, or your last wr
 const passage = z.string().min(1).describe("Text exactly as it is in the Source, occurring there exactly once");
 const replacement = z.string().describe("What to put in its place; empty takes the passage out");
 
-export const mcpServer = (folder: DiagramFolder): McpServer => {
+/** The Source and its revision, apart, so that the first is the Source and nothing else. */
+const sourceReply = (source: string) => ({ content: [...reply(source).content, ...reply(`Revision: ${revisionOf(source)}`).content] });
+
+export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => {
   const server = new McpServer({ name: "mariner", version: "0.0.0" });
   server.registerTool(
     "reference",
@@ -25,11 +29,7 @@ export const mcpServer = (folder: DiagramFolder): McpServer => {
   server.registerTool(
     "read_file",
     { description: "Reads the Source (the text) of a diagram file, and its revision.", inputSchema: z.object({ path }) },
-    async ({ path }) => {
-      const source = await folder.read(path);
-      // Apart, so that the first is the Source and nothing else.
-      return { content: [...reply(source).content, ...reply(`Revision: ${revisionOf(source)}`).content] };
-    },
+    async ({ path }) => sourceReply(await folder.read(path)),
   );
   server.registerTool(
     "create_file",
@@ -60,6 +60,30 @@ export const mcpServer = (folder: DiagramFolder): McpServer => {
       inputSchema: z.object({ path, source: z.string().describe("The diagram's whole new text"), revision }),
     },
     async ({ path, revision, source }) => write(path, revision, { source }),
+  );
+
+  server.registerTool(
+    "read_tab",
+    { description: "Reads the Source in the playground tab the person focused last, and its revision. What they are looking at." },
+    async () => sourceReply((await tabs.ask("read", {})).source),
+  );
+  const writeTab = async (revision: string, change: Change) =>
+    reply(`Written in the tab. Revision: ${(await tabs.ask("write", { revision, change })).revision}`);
+  server.registerTool(
+    "replace_in_tab",
+    {
+      description: "Replaces one passage of the Source in the tab, which the person sees at once. A result that does not parse is refused.",
+      inputSchema: z.object({ passage, replacement, revision }),
+    },
+    async ({ revision, ...change }) => writeTab(revision, change),
+  );
+  server.registerTool(
+    "replace_tab",
+    {
+      description: "Replaces all of the Source in the tab, which the person sees at once. Source that does not parse is refused.",
+      inputSchema: z.object({ source: z.string().describe("The diagram's whole new text"), revision }),
+    },
+    async ({ revision, source }) => writeTab(revision, { source }),
   );
   return server;
 };

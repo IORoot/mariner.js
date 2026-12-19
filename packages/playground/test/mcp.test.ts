@@ -1,14 +1,24 @@
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { entityTypeNames, registerIcons, rendererNames } from "mariner";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import WebSocket from "ws";
+import { type TabBridge, tabBridge } from "../src/mcp/bridge.ts";
 import { type McpServing, startMcpServer } from "../src/mcp/server.ts";
+import { TAB_PATH, type ToTab } from "../src/mcp/tab-protocol.ts";
 
 let root: string;
 const running: McpServing[] = [];
 const clients: Client[] = [];
+const closing: (() => void)[] = [];
+
+/** Where the person is told to open a tab. */
+const PLAYGROUND = "http://localhost:5173/";
+const bridge = (timeout = 2000) => tabBridge({ address: () => PLAYGROUND, timeout });
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "mariner-mcp-"));
@@ -16,11 +26,12 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const client of clients.splice(0)) await client.close();
   for (const server of running.splice(0)) await server.close();
+  for (const close of closing.splice(0)) close();
   await rm(root, { recursive: true, force: true });
 });
 
-const start = async (env: Record<string, string> = {}) => {
-  const server = await startMcpServer({ root, env: { MARINER_MCP_PORT: "0", MARINER_MCP_HOST: "127.0.0.1", ...env } });
+const start = async (env: Record<string, string> = {}, tabs: TabBridge = bridge()) => {
+  const server = await startMcpServer({ root, tabs, env: { MARINER_MCP_PORT: "0", MARINER_MCP_HOST: "127.0.0.1", ...env } });
   running.push(server);
   return server;
 };
@@ -53,8 +64,8 @@ test("only the token gets in: generated once into an owner-only file and reused,
 });
 
 /** A client, and what a tool told it: the text, and whether it was refused. */
-const files = async (env: Record<string, string> = {}) => {
-  const server = await start(env);
+const files = async (env: Record<string, string> = {}, tabs?: TabBridge) => {
+  const server = await start(env, tabs);
   const client = await connect(server.url, server.token);
   return async (name: string, args: Record<string, string> = {}) => {
     const reply = await client.callTool({ name, arguments: args });
@@ -169,4 +180,101 @@ test("only .mariner paths inside the folder are accepted", async () => {
 test("a taken port is named, with what to do about it", async () => {
   const port = new URL((await start()).url).port;
   await expect(start({ MARINER_MCP_PORT: port })).rejects.toThrow(`port ${port} is taken: set MARINER_MCP_PORT`);
+});
+
+/** A dev server that takes tabs through `tabs`, and where they connect. */
+const devServer = async (tabs: TabBridge) => {
+  const server = createServer().on("upgrade", tabs.upgrade);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  closing.push(() => {
+    tabs.close();
+    server.close();
+  });
+  const { port } = server.address() as AddressInfo;
+  return { origin: `http://127.0.0.1:${port}`, url: `ws://127.0.0.1:${port}${TAB_PATH}` };
+};
+
+type Answer = { result: unknown } | { error: string };
+
+/** A fake tab: notes what it is asked to do and answers as told, or not at all. */
+const tab = async ({ url, origin }: { url: string; origin: string }, focused: number, answer?: (asked: ToTab) => Answer) => {
+  const socket = new WebSocket(url, { origin });
+  const asked: Omit<ToTab, "id">[] = [];
+  socket.on("message", (data) => {
+    const message = JSON.parse(String(data)) as ToTab;
+    asked.push({ command: message.command, args: message.args });
+    if (answer) socket.send(JSON.stringify({ id: message.id, ...answer(message) }));
+  });
+  await new Promise((resolve, reject) => socket.once("open", resolve).once("error", reject));
+  /** Says it was focused, and waits until the server has that. */
+  const focus = async (at: number) => {
+    socket.send(JSON.stringify({ focused: at }));
+    socket.ping();
+    await new Promise((resolve) => socket.once("pong", resolve));
+  };
+  await focus(focused);
+  closing.push(() => socket.terminate());
+  return { asked, focus, socket };
+};
+
+test("the tab focused most recently is read and written", async () => {
+  const tabs = bridge();
+  const call = await files({}, tabs);
+  const dev = await devServer(tabs);
+  const holds = (source: string) => () => ({ result: { source, revision: "abc123" } });
+  const first = await tab(dev, 2, holds("server first"));
+  const second = await tab(dev, 1, holds("server second"));
+
+  expect((await call("read_tab")).text).toBe("server first");
+  await second.focus(3);
+  const read = await call("read_tab");
+  expect(read.text).toBe("server second");
+  expect(read.revision).toMatch(/^[0-9a-f]{16}$/);
+
+  expect((await call("replace_in_tab", { passage: "second", replacement: "2nd", revision: "r1" })).revision).toBe("abc123");
+  await call("replace_tab", { source: "server new", revision: "r2" });
+  expect(second.asked.slice(1)).toEqual([
+    { command: "write", args: { revision: "r1", change: { passage: "second", replacement: "2nd" } } },
+    { command: "write", args: { revision: "r2", change: { source: "server new" } } },
+  ]);
+  expect(first.asked).toHaveLength(1);
+
+  second.socket.close();
+  await new Promise((resolve) => second.socket.once("close", resolve));
+  expect((await call("read_tab")).text).toBe("server first");
+});
+
+test("a tab's refusal is passed on; with no tab, or no answer, the reply gives the address to open", async () => {
+  const tabs = bridge(100);
+  const call = await files({}, tabs);
+  const dev = await devServer(tabs);
+  const none = await call("read_tab");
+  expect(none).toMatchObject({ refused: true, text: expect.stringContaining("No tab is connected") });
+  expect(none.text).toContain(PLAYGROUND);
+
+  await tab(dev, 1, () => ({ error: "Not written. Line 1, column 1: no" }));
+  expect(await call("replace_tab", { source: "x", revision: "r" })).toMatchObject({ refused: true, text: "Not written. Line 1, column 1: no" });
+
+  await tab(dev, 2);
+  const silent = await call("replace_tab", { source: "x", revision: "r" });
+  expect(silent).toMatchObject({ refused: true, text: expect.stringContaining("did not answer") });
+  expect(silent.text).toContain(PLAYGROUND);
+});
+
+test("only a page of the dev server's own can connect as a tab", async () => {
+  const tabs = bridge();
+  const { url, origin } = await devServer(tabs);
+  const connecting = (headers: Record<string, string>) =>
+    new Promise<boolean>((resolve) => {
+      const socket = new WebSocket(url, { headers });
+      closing.push(() => socket.terminate());
+      socket.once("open", () => resolve(true)).once("error", () => resolve(false));
+    });
+
+  expect(await connecting({ origin })).toBe(true);
+  expect(await connecting({})).toBe(false);
+  expect(await connecting({ origin: "http://evil.example" })).toBe(false);
+  expect(await connecting({ origin: "http://127.0.0.1:1" })).toBe(false);
+  // A name another site has pointed at this machine.
+  expect(await connecting({ origin: "http://evil.example", host: "evil.example" })).toBe(false);
 });

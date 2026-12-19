@@ -1,6 +1,7 @@
-import { redo, undo } from "@codemirror/commands";
+import { isolateHistory, redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
+import { type Annotation } from "@codemirror/state";
 import { type Camera, connectUpdates, DEFAULT_CAMERA, type Edit, type ElementRef, editSource, type MarinerMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, splitAlpha, type View } from "mariner";
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
@@ -145,7 +146,7 @@ const apply = (edit: Edit) => {
 };
 
 /** Changes the text as one step, and shows it at once. */
-const replaceText = (next: string, userEvent: string) => {
+const replaceText = (next: string, userEvent: string, annotations: Annotation<unknown>[] = []) => {
   const text = editor.state.doc.toString();
   // Only the part that differs, so the cursor and the scroll position stay.
   let from = 0;
@@ -153,7 +154,7 @@ const replaceText = (next: string, userEvent: string) => {
   let to = text.length;
   let end = next.length;
   while (to > from && end > from && text[to - 1] === next[end - 1]) to--, end--;
-  editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent });
+  editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent, annotations });
   // No need to wait for more typing.
   clearTimeout(timer);
   void publish(next);
@@ -401,3 +402,20 @@ auto.every(Number(interval.value) * 1000);
 void refresh(editor.state.doc.toString()).then(() => {
   if (linkIsBad) unreadableLink();
 });
+
+// The dev server lets an AI drive this tab. A build has none of it.
+if (import.meta.env.DEV) {
+  void import("./mcp/tab.ts").then(({ connectTab, sourceCommands }) => {
+    connectTab(element("ai"), {
+      ...sourceCommands({
+        read: () => editor.state.doc.toString(),
+        write(source) {
+          // Typing not yet counted is a version of its own, not part of the AI's.
+          remember();
+          // A step of its own to undo, whatever is typed just before or after.
+          replaceText(source, "ai", [isolateHistory.of("full")]);
+        },
+      }),
+    });
+  });
+}

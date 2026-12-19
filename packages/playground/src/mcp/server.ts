@@ -5,6 +5,7 @@ import { resolve as resolvePath } from "node:path";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { bearsToken, savedToken } from "./access.ts";
+import type { TabBridge } from "./bridge.ts";
 import { diagramFolder } from "./files.ts";
 import { mcpServer } from "./tools.ts";
 
@@ -16,6 +17,8 @@ export interface McpOptions {
   readonly root: string;
   /** The `MARINER_MCP_*` settings. */
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** The connected tabs. */
+  readonly tabs: TabBridge;
 }
 
 export interface McpServing {
@@ -26,13 +29,13 @@ export interface McpServing {
 }
 
 /** Starts serving. Rejects, with a message for the person, if the port can't be had. */
-export const startMcpServer = async ({ root, env }: McpOptions): Promise<McpServing> => {
+export const startMcpServer = async ({ root, env, tabs }: McpOptions): Promise<McpServing> => {
   const token = env.MARINER_MCP_TOKEN || (await savedToken(root));
   const host = env.MARINER_MCP_HOST || undefined;
   const port = Number(env.MARINER_MCP_PORT || DEFAULT_PORT);
 
   const folder = diagramFolder(resolvePath(root, env.MARINER_MCP_DIR || "diagrams"));
-  const mcp = toNodeHandler(createMcpHandler(() => mcpServer(folder)));
+  const mcp = toNodeHandler(createMcpHandler(() => mcpServer(folder, tabs)));
 
   const server = createServer((incoming, outgoing) => {
     const refuse = (status: number, why: string) => {

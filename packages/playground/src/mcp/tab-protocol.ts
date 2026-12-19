@@ -1,0 +1,23 @@
+/** What the dev server and a tab say to each other. Used by both, so nothing here may need Node or the DOM. */
+import type { Change } from "./source.ts";
+
+export const TAB_PATH = "/__mariner/tab";
+
+/**
+ * What a tab can be asked to do: a new command is a line here, a function in the
+ * tab (`connectTab`'s, which the type checker asks for) and a tool that asks it.
+ */
+export interface TabCommands {
+  read(args: Record<string, never>): { source: string };
+  write(args: { revision: string; change: Change }): { revision: string };
+}
+
+export type ToTab = {
+  readonly [Name in keyof TabCommands]: { readonly id: number; readonly command: Name; readonly args: Parameters<TabCommands[Name]>[0] };
+}[keyof TabCommands];
+
+/** When the tab was last focused (0 if never), or the answer to a command. */
+export type FromTab =
+  | { readonly focused: number }
+  | { readonly id: number; readonly result: unknown }
+  | { readonly id: number; readonly error: string };

@@ -26,6 +26,12 @@ export interface MapHeader {
   readonly camera?: Camera;
 }
 
+/** A metric's latest value, with the unit it is shown in. Never a history. */
+export interface LiveValue {
+  readonly value: number | string | boolean;
+  readonly unit?: string;
+}
+
 export interface MapNode {
   /** Unique across the whole diagram. */
   readonly id: string;
@@ -49,6 +55,8 @@ export interface MapNode {
   readonly collapsed?: boolean;
   /** `also-in`: the platforms an object stands on besides its `parent`'s. */
   readonly alsoIn?: readonly string[];
+  /** Each live metric's latest value, by metric name. Absent when none has arrived. Not in a parsed Map. */
+  readonly live?: Readonly<Record<string, LiveValue>>;
   /**
    * Never in a parsed Map. The Map a renderer is given has it on the block that
    * stands in for a collapsed container: how many nodes that container holds

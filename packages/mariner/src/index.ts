@@ -1,7 +1,9 @@
 /** The public bundle. Plain TypeScript and Promises. */
 import {
+  createLiveStore,
   createView,
   type Edit,
+  type LiveBatch,
   type ElementRef,
   type MarinerMap,
   parse,
@@ -37,6 +39,8 @@ export {
   moveOffset,
   POSITIONS,
   type LabelLook,
+  type LiveBatch,
+  type LiveValue,
   type SharedLookKey,
   type MarinerMap,
   type LinkOperator,
@@ -135,6 +139,12 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
    * stay. Throws, changing nothing, if there is no such renderer.
    */
   setMap(map: MarinerMap, options?: RenderOptions): void;
+  /**
+   * Sets live values on Objects by their ids: a metric's new value replaces its
+   * last one and the others stay. Only the latest value is kept, and it is drawn
+   * with its unit beside the Object.
+   */
+  update(batch: LiveBatch): void;
 }
 
 /** Throws if the setting, or the header, asks for a renderer there isn't. */
@@ -170,6 +180,7 @@ export const render = async (
     const editable = options.editable ?? false;
     const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable });
     let shown = map;
+    const live = createLiveStore();
     const edits = new Set<(edit: Edit) => void>();
     const emit = (edit: Edit) => {
       for (const listener of edits) listener(edit);
@@ -206,6 +217,35 @@ export const render = async (
       view.on("toggle", showPanel);
     }
 
+    const setMap = (next: MarinerMap, nextSettings: RenderOptions = settings): void => {
+      // Live values outlive the Source: they are put back on whatever Map comes next.
+      next = live.applyTo(next);
+      // Both are looked up before anything changes, so a throw leaves the view as it was.
+      themeFor(next, nextSettings);
+      const wanted = rendererFor(next, nextSettings);
+      const animationChanged = (nextSettings.animate ?? true) !== (settings.animate ?? true);
+      const meterChanged = (nextSettings.meter ?? false) !== (settings.meter ?? false);
+      settings = nextSettings;
+      // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
+      if (wanted.name !== name || animationChanged || meterChanged) {
+        view.setRenderer(make(wanted.create));
+        name = wanted.name;
+      }
+      // A line's id says what it joins, so moving an end renames it: it is still the same statement.
+      const { selection } = view.getViewState();
+      const index = selection?.kind === "link" ? shown.links.findIndex((link) => link.id === selection.id) : -1;
+      view.setMap(next);
+      const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;
+      if (moved !== undefined && moved !== selection!.id) view.setSelection({ kind: "link", id: moved });
+      shown = next;
+      const has = (id: string) => next.nodes.some((node) => node.id === id);
+      if (renaming && has(renaming.to) && !has(renaming.id)) {
+        view.setSelection({ kind: "node", id: renaming.to });
+        renaming = undefined;
+      }
+      showPanel();
+    };
+
     return {
       ...view,
       on(event, listener) {
@@ -227,31 +267,10 @@ export const render = async (
         panel?.dispose();
         view.dispose();
       },
-      setMap(next, nextSettings = settings) {
-        // Both are looked up before anything changes, so a throw leaves the view as it was.
-        themeFor(next, nextSettings);
-        const wanted = rendererFor(next, nextSettings);
-        const animationChanged = (nextSettings.animate ?? true) !== (settings.animate ?? true);
-        const meterChanged = (nextSettings.meter ?? false) !== (settings.meter ?? false);
-        settings = nextSettings;
-        // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
-        if (wanted.name !== name || animationChanged || meterChanged) {
-          view.setRenderer(make(wanted.create));
-          name = wanted.name;
-        }
-        // A line's id says what it joins, so moving an end renames it: it is still the same statement.
-        const { selection } = view.getViewState();
-        const index = selection?.kind === "link" ? shown.links.findIndex((link) => link.id === selection.id) : -1;
-        view.setMap(next);
-        const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;
-        if (moved !== undefined && moved !== selection!.id) view.setSelection({ kind: "link", id: moved });
-        shown = next;
-        const has = (id: string) => next.nodes.some((node) => node.id === id);
-        if (renaming && has(renaming.to) && !has(renaming.id)) {
-          view.setSelection({ kind: "node", id: renaming.to });
-          renaming = undefined;
-        }
-        showPanel();
+      setMap,
+      update(batch) {
+        live.apply(batch);
+        setMap(shown);
       },
     };
   } catch (error) {

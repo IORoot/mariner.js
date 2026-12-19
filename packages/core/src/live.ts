@@ -1,0 +1,34 @@
+/**
+ * The live values: the latest value of each metric on each Object, kept in
+ * memory and never as history. The Map carries them, so a renderer just draws them.
+ */
+import type { LiveValue, MarinerMap } from "./map.ts";
+
+/** One update: for each Object's id, its metrics' new values by name. */
+export type LiveBatch = Readonly<Record<string, Readonly<Record<string, LiveValue>>>>;
+
+export interface LiveStore {
+  /** Replaces each metric it names. The metrics it doesn't name keep their values. */
+  apply(batch: LiveBatch): void;
+  /** `map` with the latest values on each Object that has any. `map` itself if none do. */
+  applyTo(map: MarinerMap): MarinerMap;
+}
+
+export const createLiveStore = (): LiveStore => {
+  const values = new Map<string, Readonly<Record<string, LiveValue>>>();
+  return {
+    apply(batch) {
+      for (const [id, metrics] of Object.entries(batch)) values.set(id, { ...values.get(id), ...metrics });
+    },
+    applyTo(map) {
+      if (values.size === 0) return map;
+      return {
+        ...map,
+        nodes: map.nodes.map((node) => {
+          const live = values.get(node.id);
+          return live === undefined ? node : { ...node, live };
+        }),
+      };
+    },
+  };
+};

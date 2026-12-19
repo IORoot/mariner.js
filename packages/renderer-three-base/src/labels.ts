@@ -9,7 +9,7 @@
  * `userData.label` string; the text sits beside the object's position.
  * Labels that would overlap fade out, node labels outlasting the others.
  */
-import { type ElementRef, type LabelLook, type LabelPosition, type MarinerMap, type Theme } from "@mariner/core";
+import { type ElementRef, type LabelLook, type LabelPosition, type MapNode, type MarinerMap, type Theme } from "@mariner/core";
 import { type Camera, type Object3D, Vector3 } from "three";
 import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
@@ -126,6 +126,10 @@ export const positioned = (
   return { ...size, ...sides[position] };
 };
 
+/** A node's name, then each live metric's latest value with its unit: `web01 · cpu 42 %`. */
+const nodeText = ({ id, label, live }: { readonly id: string; readonly label?: string | undefined; readonly live?: MapNode["live"] | undefined }): string =>
+  [label ?? id, ...Object.entries(live ?? {}).map(([metric, { value, unit }]) => `${metric} ${value}${unit === undefined ? "" : ` ${unit}`}`)].join(" · ");
+
 interface Label {
   readonly element: HTMLElement;
   /** World position the label belongs to; a platform's top corners, in order round it. */
@@ -235,7 +239,8 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
         background: colourOf(shared?.background ?? theme.textBackground),
       });
       const platforms = new Set(map.nodes.map((node) => node.parent));
-      labels = map.nodes.map(({ id, label, look, position, size, childCount }) => {
+      labels = map.nodes.map(({ id, label, look, position, size, childCount, live }) => {
+        const text = nodeText({ id, label, live });
         const [x, y, z] = [position.x, position.z + size.height, position.y];
         const below = own?.below === true && !platforms.has(id);
         const floor = below ? position.z : y;
@@ -255,8 +260,8 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
           : [new Vector3(x + size.width / 2, y, z + size.depth / 2)];
         // A collapsed container's label says what it is hiding, so it outranks the
         // rest. A platform has other spots to go to, so it gives way to entities.
-        if (childCount !== undefined) return { ...create(label ?? id, anchors, 2, { rich: label !== undefined, look, badge: String(childCount) }), below };
-        return { ...create(label ?? id, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look }), below };
+        if (childCount !== undefined) return { ...create(text, anchors, 2, { rich: label !== undefined, look, badge: String(childCount) }), below };
+        return { ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look }), below };
       });
       content.updateMatrixWorld();
       content.traverse((object) => {

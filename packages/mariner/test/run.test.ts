@@ -1,16 +1,19 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vitest";
-import type { Renderer, RendererEvents } from "@mariner/core";
+import type { MarinerMap, Renderer, RendererEvents } from "@mariner/core";
 import { extendTheme, pico8, registerRenderer, run } from "../src/index.ts";
 
 /** Draws nothing and remembers what it was told; `run` can't tell, and Node has no WebGL. */
-const drawn: { theme?: string; editable?: boolean; move?: (move: RendererEvents["move"]) => void }[] = [];
+const drawn: { theme?: string; editable?: boolean; map?: MarinerMap; move?: (move: RendererEvents["move"]) => void }[] = [];
 const fake = () => {
   const seen: (typeof drawn)[number] = {};
   drawn.push(seen);
   return {
     mount() {},
-    update: (_map, _state, theme) => void (seen.theme = theme.name),
+    update: (map, _state, theme) => {
+      seen.map = map;
+      seen.theme = theme.name;
+    },
     setEditable: (editable) => void (seen.editable = editable),
     setSelection() {},
     on(event, listener) {
@@ -45,6 +48,20 @@ server a</pre>`;
   drawn.length = 0;
   await run();
   expect(drawn).toMatchObject([{ theme: "own" }]);
+});
+
+test("sets an Object's live values, each metric's latest replacing the last", async () => {
+  document.body.innerHTML = `<pre class="mariner">server a
+server b</pre>`;
+  drawn.length = 0;
+  const [view] = await run({ renderer: "fake" });
+  const nodes = () => drawn[0]!.map!.nodes;
+
+  view!.update({ a: { cpu: { value: 42, unit: "%" } } });
+  expect(nodes()[0]!.live).toEqual({ cpu: { value: 42, unit: "%" } });
+  view!.update({ a: { cpu: { value: 57, unit: "%" } } });
+  expect(nodes()[0]!.live).toEqual({ cpu: { value: 57, unit: "%" } });
+  expect(nodes()[1]).not.toHaveProperty("live");
 });
 
 test("applies edits in an editable diagram to its own text", async () => {

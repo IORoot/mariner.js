@@ -19,6 +19,11 @@ const Look = Schema.Struct({
   href: Schema.optionalKey(Schema.String),
 });
 
+const LiveValue = Schema.Struct({
+  value: Schema.Union([Schema.Number, Schema.String, Schema.Boolean]),
+  unit: Schema.optionalKey(Schema.String),
+});
+
 const MapNode = Schema.Struct({
   id: Schema.String,
   type: Schema.String,
@@ -35,6 +40,7 @@ const MapNode = Schema.Struct({
   ),
   collapsed: Schema.optionalKey(Schema.Boolean),
   alsoIn: Schema.optionalKey(Schema.Array(Schema.String)),
+  live: Schema.optionalKey(Schema.Record(Schema.String, LiveValue)),
   childCount: Schema.optionalKey(Schema.Int),
 });
 

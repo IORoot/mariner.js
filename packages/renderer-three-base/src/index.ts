@@ -32,6 +32,7 @@ import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { cable } from "./cables.ts";
 export type { Animate } from "./clock.ts";
+export { isPlatform, platformOverlaps } from "./overlaps.ts";
 export { turned, unturned } from "./turned.ts";
 export { boxName, roleName } from "./colours.ts";
 export { createIconPainter, faceGeometry, facePoint, type FaceSquare, fitted, type IconRect, type IconStyle } from "./icons.ts";
@@ -83,6 +84,8 @@ export interface ThreeRendererOptions {
    * system asks for reduced motion, or while the diagram is out of sight.
    */
   readonly animate?: boolean;
+  /** Whether names are drawn over the diagram (default true). */
+  readonly labels?: boolean;
 }
 
 const CAMERA_DISTANCE = 1000;
@@ -381,6 +384,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
       frame.append(canvas);
       labels = createLabelOverlay(element.ownerDocument, draw);
+      if (options.labels === false) labels.element.style.display = "none";
       element.append(frame, labels.element, resetButton, tooltip.element);
       meter = createMeter({
         document: element.ownerDocument,
@@ -442,10 +446,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       const to = positionsOf(map);
       // An edit leaves most nodes where they were, so the screen shouldn't slide
       // just because the diagram's centre did: pan by the difference.
-      const stayed = [...to].some(([id, position]) => {
+      // So does moving everything by the same amount, as dragging the outermost platform does.
+      const moved = [...to].flatMap(([id, position]) => {
         const was = from?.get(id);
-        return was && was.x === position.x && was.y === position.y;
+        return was ? [{ x: position.x - was.x, y: position.y - was.y }] : [];
       });
+      const stayed = moved.some(({ x, y }) => x === 0 && y === 0) || (moved.length > 1 && moved.every(({ x, y }) => x === moved[0]!.x && y === moved[0]!.y));
       if (!chosen && stayed && !centre.equals(before)) {
         view = { ...view, panX: view.panX + before.x - centre.x, panY: view.panY + before.z - centre.z };
         emit("camera", view);
@@ -487,7 +493,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       const scale = draw();
       exporting = false;
       if (!gl || !labels || !scale) throw new Error("exportPng: the renderer has nothing on screen");
-      return exportPng(gl.domElement, scale, labels);
+      return exportPng(gl.domElement, scale, options.labels === false ? undefined : labels);
     },
 
     setCamera(next) {

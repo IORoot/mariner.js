@@ -1,7 +1,7 @@
 import { redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { DEFAULT_CAMERA, type Edit, editSource, type InfraMap, parse, ParseError, previousFor, render, sourceSpan, type View } from "inframap";
+import { DEFAULT_CAMERA, type Edit, editSource, type InfraMap, parse, ParseError, previousFor, render, sourceSpans, type View } from "inframap";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createLibrary } from "./library.ts";
@@ -94,6 +94,8 @@ const refresh = async (source: string, { fresh = false } = {}) => {
     layouts.set(source, map);
     if (layouts.size > REMEMBERED) layouts.delete(layouts.keys().next().value!);
     report();
+    // The text may have asked for another look.
+    if (onLibrary()) library.refresh();
     // An edit may have moved what is selected, or removed it.
     showSelected();
   } catch (error) {
@@ -104,9 +106,9 @@ const refresh = async (source: string, { fresh = false } = {}) => {
 /** Highlights the code of what is selected in the diagram. */
 const showSelected = () => {
   const selection = view?.getViewState().selection;
-  // Text ahead of the diagram may not match it: its old mark moves with it.
-  if (!shown || editor.state.doc.toString() !== shownText) return;
-  mark(editor, selection ? sourceSpan(shownText, shown, selection) : undefined);
+  // Text ahead of the diagram may not match it, so nothing is marked rather than the last thing.
+  const current = shown && editor.state.doc.toString() === shownText;
+  mark(editor, current && selection ? sourceSpans(shownText!, shown!, selection) : []);
 };
 
 /** Those the properties panel asks for, which shows why one can't be made. */
@@ -291,15 +293,21 @@ const auto = createAutoRelayout({
 element("view").addEventListener("pointerdown", () => (dragging = true), { capture: true });
 for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => (dragging = false));
 element("relayout").addEventListener("click", relayout);
-createLibrary({
+const library = createLibrary({
   list: element("library"),
   diagram: element("view"),
   view: () => view,
+  look: () => {
+    const { renderer = shown?.header?.renderer, theme = shown?.header?.theme } = toolbar.settings();
+    return { ...(renderer !== undefined && { renderer }), ...(typeof theme === "string" && { theme }) };
+  },
   add(edit) {
     if (editor.state.doc.toString() === shownText) apply(edit);
     else report(new Error("The diagram is behind the text: fix or finish the text first"));
   },
 });
+const onLibrary = () => !element("library").hidden;
+element("tab-library").addEventListener("click", () => library.refresh());
 element("reset").addEventListener("click", () => view?.setCamera(DEFAULT_CAMERA));
 const interval = element("interval") as HTMLSelectElement;
 interval.addEventListener("change", () => auto.every(Number(interval.value) * 1000));

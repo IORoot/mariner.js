@@ -1,7 +1,7 @@
 /** The starter entity pack: types, and their iso-pixel skins (voxel grids, see renderer-iso-pixel). */
 import type { EntityPack } from "@infrastructuremap/core";
 import { container, lambda, server, vm } from "./compute.ts";
-import { cluster, rack, region, subnet, vpc, zone } from "./containers.ts";
+import { platform } from "./containers.ts";
 import { bucket, cache, database, queue } from "./data.ts";
 import {
   cdn,
@@ -39,12 +39,12 @@ const entities = Object.entries({
   client: client(),
   laptop: laptop(),
   phone: phone(),
-  zone: zone(),
-  region: region(),
-  vpc: vpc(),
-  subnet: subnet(),
-  rack: rack(),
-  cluster: cluster(),
+  zone: platform(),
+  region: platform(),
+  vpc: platform(),
+  subnet: platform(),
+  rack: platform(),
+  cluster: platform(),
 });
 
 export const basicEntities: EntityPack = {

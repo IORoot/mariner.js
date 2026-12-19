@@ -18,7 +18,7 @@ const MapNode = Schema.Struct({
     Schema.Array(Schema.Struct({ source: Schema.String, on: Schema.String, crisp: Schema.optionalKey(Schema.Boolean) })),
   ),
   collapsed: Schema.optionalKey(Schema.Boolean),
-  walls: Schema.optionalKey(Schema.Boolean),
+  alsoIn: Schema.optionalKey(Schema.Array(Schema.String)),
   childCount: Schema.optionalKey(Schema.Int),
 });
 

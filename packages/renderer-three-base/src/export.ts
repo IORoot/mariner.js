@@ -11,7 +11,7 @@ import type { createLabelOverlay } from "./labels.ts";
 export const exportPng = (
   canvas: HTMLCanvasElement,
   scale: number,
-  labels: ReturnType<typeof createLabelOverlay>,
+  labels: ReturnType<typeof createLabelOverlay> | undefined,
 ): Promise<Blob> => {
   const view = canvas.parentElement!;
   const ratio = window.devicePixelRatio;
@@ -22,7 +22,7 @@ export const exportPng = (
   context.imageSmoothingEnabled = false;
   context.drawImage(canvas, 0, 0, canvas.width * scale, canvas.height * scale);
   context.scale(ratio, ratio);
-  labels.paint(context);
+  labels?.paint(context);
   return new Promise((resolve, reject) => {
     image.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("exportPng: could not encode the image"))), "image/png");
   });

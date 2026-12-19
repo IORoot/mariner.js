@@ -4,6 +4,8 @@ import {
   boxName,
   cable,
   createThreeRenderer,
+  isPlatform,
+  platformOverlaps,
   roleName,
   type ThreeDrawing,
   type ThreeRendererOptions,
@@ -25,9 +27,7 @@ import { animateParts } from "./animate.ts";
 import type { LowpolySkin } from "./glb.ts";
 import { createLowpolyIcons } from "./icons.ts";
 import { lighting } from "./lighting.ts";
-import { platformTrim } from "./models/platforms.ts";
 import { hexFor } from "./themes.ts";
-import { placeWalls, WALL, walls } from "./walls.ts";
 
 export { glbSkin, type LowpolySkin } from "./glb.ts";
 export { lowpolyModels } from "./models/index.ts";
@@ -44,6 +44,8 @@ const INSET = 0.1;
 /** Floor tiles: their rough edge length, the grout between them and their thickness. */
 // A diagram has thousands of tiles, so their corners are cut coarsely.
 const TILE = { size: 3, gap: 0.15, height: 0.3, radius: 0.15, segments: 1 };
+/** The line round a platform. */
+const BORDER = { width: 0.3, height: 0.08 };
 
 const material = (color: string) => new MeshStandardMaterial({ color, roughness: 0.85, metalness: 0 });
 
@@ -92,13 +94,18 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     return mesh;
   };
 
-  /** A slab with a floor of rounded tiles on top; a collapsed container is a thick one. */
-  const platform = ({ type, size: { width, depth, height }, colors }: MapNode, theme: Theme) => {
-    const colour = (role: string) => hexFor(theme, colors?.[role], roleName(theme, type, role));
+  const bodyOf = ({ type, colors }: MapNode, theme: Theme) => hexFor(theme, colors?.body, roleName(theme, type, "body"));
+  const shade = (colour: string, towards: string, by: number) => `#${new Color(colour).lerp(new Color(towards), by).getHexString()}`;
+
+  /** A slab with a floor of rounded tiles on top, and one thin border; all shades of its colour. */
+  const platform = (node: MapNode, theme: Theme) => {
+    const { width, depth, height } = node.size;
+    const body = bodyOf(node, theme);
     const thickness = Math.min(TILE.height, height / 2);
     // Sunk a little into the tiles, so that their rounded undersides leave no gap.
     const under = height - thickness / 2;
-    const slab = new Mesh(rounded(width, under, depth, 0, TILE.radius), material(colour("accent")));
+    // The slab shows between the tiles: the grid.
+    const slab = new Mesh(rounded(width, under, depth, 0, TILE.radius), material(shade(body, "#000000", 0.4)));
     slab.userData.outline = outline(width, height, depth, 0);
 
     const columns = Math.max(1, Math.round(width / TILE.size));
@@ -106,7 +113,7 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     const [across, deep] = [width / columns, depth / rows];
     const tiles = new InstancedMesh(
       rounded(across, thickness, deep, TILE.gap / 2, TILE.radius, TILE.segments),
-      material(colour("body")),
+      material(body),
       columns * rows,
     );
     const at = new Matrix4();
@@ -116,32 +123,20 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     // The slab casts the platform's shadow; the tiles only need to catch them.
     tiles.receiveShadow = true;
     slab.add(tiles);
-    const trim = platformTrim(type)?.(
-      { width, depth, height },
-      { body: colour("body"), accent: colour("accent"), light: colour("light") },
-    );
-    if (trim) {
-      // Low enough to cast nothing worth drawing.
-      trim.traverse((part) => void (part.receiveShadow = true));
-      slab.add(trim);
+
+    const edge = material(shade(body, "#ffffff", 0.45));
+    for (const [x, z, w, d] of [
+      [0, 0, width, BORDER.width],
+      [0, depth - BORDER.width, width, BORDER.width],
+      [0, 0, BORDER.width, depth],
+      [width - BORDER.width, 0, BORDER.width, depth],
+    ] as const) {
+      const strip = new Mesh(rounded(w, BORDER.height + thickness, d, 0, 0.05, 1), edge);
+      strip.position.set(x, height - thickness, z);
+      strip.receiveShadow = true;
+      slab.add(strip);
     }
     return slab;
-  };
-
-  /** A platform's walls: the pair along x (back and front) and the pair along z (left and right). */
-  const walled = (node: MapNode, theme: Theme) => {
-    const { width, depth } = node.size;
-    const paint = material(hexFor(theme, node.colors?.accent, roleName(theme, node.type, "accent")));
-    return walls(node.size, (along, length) =>
-      shadowed(
-        new Mesh(
-          along === "x"
-            ? rounded(length, WALL.height, WALL.thickness, 0, TILE.radius)
-            : rounded(WALL.thickness, WALL.height, length, 0, TILE.radius),
-          paint,
-        ),
-      ),
-    );
   };
 
   /** The entity's registered model, in the colours of its type's roles; nothing without one. */
@@ -170,24 +165,22 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     build(map, theme, redraw = () => {}) {
       icons.reset();
       const group = new Group();
-      const platforms = new Set(map.nodes.map((node) => node.parent));
       for (const [index, placed] of map.nodes.entries()) {
         let node = placed;
-        // An empty zone or rack is still a floor, not a box.
-        const isContainer =
-          node.childCount !== undefined || platforms.has(node.id) || (!!platformTrim(node.type) && !getSkin("iso-lowpoly", node.type));
+        const isContainer = node.childCount !== undefined || isPlatform(map, placed);
         if (!isContainer) node = unturned(placed);
         const mesh = isContainer
           ? shadowed(platform(node, theme))
           : (skinned(node, theme) ?? shadowed(box(node, theme)));
         animateParts(mesh, index);
-        // A collapsed container is a block with nothing in it to wall in.
-        if (node.walls && isContainer && node.childCount === undefined) mesh.add(...walled(node, theme));
         icons.add(mesh, node, isContainer, theme, redraw);
         const object = isContainer ? mesh : turned(placed, mesh);
         object.position.set(node.position.x, node.position.z, node.position.y);
         object.userData.ref = { kind: "node", id: node.id };
         group.add(object);
+      }
+      for (const patch of platformOverlaps(map, (node) => bodyOf(node, theme), (colour) => material(`#${colour.getHexString()}`))) {
+        group.add(patch);
       }
       for (const link of map.links) {
         const colour = hexFor(theme, link.color, theme.roles.link!);
@@ -198,7 +191,6 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     },
 
     render(gl, scene, camera, { animating }) {
-      placeWalls(scene, camera);
       gl.shadowMap.enabled = true;
       // What animates casts next to no shadow, so the map is only redrawn when the rest changes.
       gl.shadowMap.autoUpdate = false;

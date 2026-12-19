@@ -32,6 +32,7 @@ const rename = ({ nodes, links }: Document, node: NodeStatement, to: string): Ch
   const references = [
     node.id,
     ...nodes.flatMap(({ placement: { beside } }) => (beside ? [beside.target] : [])),
+    ...nodes.flatMap(({ alsoIn = [] }) => alsoIn),
     ...links.flatMap((link) => [link.from, link.to]),
   ];
   return references.filter((token) => token.text === from).map((token) => replace(token, to));

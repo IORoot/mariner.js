@@ -7,7 +7,7 @@ export interface Span {
   readonly end: number;
 }
 
-const set = StateEffect.define<Span | undefined>();
+const set = StateEffect.define<readonly Span[]>();
 const line = Decoration.line({ class: "cm-selected-element" });
 
 const field = StateField.define<DecorationSet>({
@@ -15,11 +15,12 @@ const field = StateField.define<DecorationSet>({
   update(marks, transaction) {
     for (const effect of transaction.effects) {
       if (!effect.is(set)) continue;
-      const span = effect.value;
-      if (!span) return Decoration.none;
       const { doc } = transaction.state;
-      const [first, last] = [doc.lineAt(span.start).number, doc.lineAt(span.end).number];
-      return Decoration.set(Array.from({ length: last - first + 1 }, (_, i) => line.range(doc.line(first + i).from)));
+      const lines = new Set<number>();
+      for (const { start, end } of effect.value) {
+        for (let at = doc.lineAt(start).number; at <= doc.lineAt(end).number; at++) lines.add(at);
+      }
+      return Decoration.set([...lines].sort((a, b) => a - b).map((at) => line.range(doc.line(at).from)));
     }
     return marks.map(transaction.changes);
   },
@@ -28,9 +29,9 @@ const field = StateField.define<DecorationSet>({
 
 export const marked = [field, EditorView.baseTheme({ ".cm-line.cm-selected-element": { backgroundColor: "#ffe58a" } })];
 
-/** Marks the lines of `span`, or nothing, and brings its first line into view. */
-export const mark = (editor: EditorView, span: Span | undefined) => {
+/** Marks the lines of `spans`, and only those, and brings the first into view. */
+export const mark = (editor: EditorView, spans: readonly Span[]) => {
   editor.dispatch({
-    effects: [set.of(span), ...(span ? [EditorView.scrollIntoView(span.start, { y: "nearest", yMargin: 60 })] : [])],
+    effects: [set.of(spans), ...(spans[0] ? [EditorView.scrollIntoView(spans[0].start, { y: "nearest", yMargin: 60 })] : [])],
   });
 };

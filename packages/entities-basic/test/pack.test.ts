@@ -51,7 +51,9 @@ test("every entity of the starter pack has a skin that fits it, and is used by t
     expect([name, skin.layers.length, ...new Set(skin.layers.flatMap((l) => [l.length, ...l.map((r) => r.length + 100)]))]).toEqual(
       [name, height, depth, width + 100],
     );
-    expect(Object.values(skin.colours).filter((role) => !type.colourRoles.includes(role)), name).toEqual([]);
+    // A platform's grid and border are shades the renderer makes of its body.
+    const roles = type.platform ? [...type.colourRoles, "grid", "edge"] : type.colourRoles;
+    expect(Object.values(skin.colours).filter((role) => !roles.includes(role)), name).toEqual([]);
     expect(type.iconSlots?.length, name).toBeGreaterThan(0);
     for (const slot of type.iconSlots!) expect(backed(skin, type.size, slot), `${name} ${slot.name}`).toBe(true);
   }

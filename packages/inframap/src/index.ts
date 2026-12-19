@@ -34,7 +34,7 @@ export {
   parse,
   ParseError,
   previousFor,
-  sourceSpan,
+  sourceSpans,
   registerEntities,
   registerIcons,
   setIconUrlLoading,
@@ -49,8 +49,12 @@ export { run, type RunOptions } from "./run.ts";
 registerEntities(basicEntities);
 registerEntities(lowpolyModels);
 
-/** A renderer without a performance meter or animation can ignore `meter` and `animate`. */
-type CreateRenderer = (options?: { readonly meter?: boolean; readonly animate?: boolean }) => Renderer;
+/** A renderer without a performance meter, animation or labels can ignore these. */
+type CreateRenderer = (options?: {
+  readonly meter?: boolean;
+  readonly animate?: boolean;
+  readonly labels?: boolean;
+}) => Renderer;
 
 interface Registered {
   readonly create: CreateRenderer;
@@ -97,6 +101,8 @@ export interface RenderOptions {
   readonly theme?: Theme | string;
   /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
   readonly meter?: boolean;
+  /** Whether names are drawn over the diagram (default true), fixed when the view is made. */
+  readonly labels?: boolean;
   /**
    * Whether decorative animation runs (default true). It never does when the
    * system asks for reduced motion, or while the diagram is out of sight.
@@ -176,7 +182,8 @@ export const render = async (
     const initial = rendererFor(map, settings);
     let { name } = initial;
     const meter = options.meter ?? false;
-    const make = (create: CreateRenderer) => create({ meter, animate: settings.animate ?? true });
+    const labels = options.labels ?? true;
+    const make = (create: CreateRenderer) => create({ meter, animate: settings.animate ?? true, labels });
     renderer = make(initial.create);
     const editable = options.editable ?? false;
     const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable });

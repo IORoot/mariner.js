@@ -41,13 +41,11 @@ export interface Memory {
   readonly nudges: ReadonlyMap<string, Offset>;
   /**
    * By container: from the corner `at` counts from to the platform's corner,
-   * which differ once something inside reaches past it, or it has grown that way.
+   * which differ once something inside reaches past it.
    */
   readonly shifts: ReadonlyMap<string, Offset>;
   /** By container: the same as its parent sees it, which differs if it is turned. */
   readonly anchors: ReadonlyMap<string, Offset>;
-  /** By container: how far `grow` has moved its corner from where `at` would put it. */
-  readonly moves: ReadonlyMap<string, Offset>;
 }
 
 /** The layout to stay close to. */
@@ -95,7 +93,10 @@ const settingsOf = ({ renderer, theme, camera }: NonNullable<Document["header"]>
 const placeNodes = async ({ nodes, links }: Document, registry: Registry, previous?: Previous) => {
   // The parser has already rejected types that aren't registered.
   const sizeOf = new Map(
-    nodes.map(({ id, type, placement }) => [id.text, turnSize(registry.type(type.text)!.size, placement.turns ?? 0)]),
+    nodes.map(({ id, type, placement }) => {
+      const own = registry.type(type.text)!.size;
+      return [id.text, turnSize({ ...own, ...placement.size }, placement.turns ?? 0)];
+    }),
   );
   const childrenOf = new Map<string | undefined, NodeStatement[]>();
   for (const node of nodes) childrenOf.set(node.parent, [...(childrenOf.get(node.parent) ?? []), node]);
@@ -126,10 +127,10 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
   };
   visit(graph, 0, 0);
 
-  const { boxes, shifts, anchors, moves } = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
+  const { boxes, shifts, anchors } = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
 
   const has = (attributes: NodeStatement["attributes"], flag: string) => attributes.some((a) => a.key.text === flag);
-  const placed: MapNode[] = nodes.map(({ id, type, label, parent, colors, attributes, icons }) => ({
+  const placed: MapNode[] = nodes.map(({ id, type, label, parent, colors, attributes, icons, alsoIn }) => ({
     id: id.text,
     type: type.text,
     ...(label && { label: label.text }),
@@ -138,14 +139,14 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     ...boxes.get(id.text)!,
     ...(icons.length && { icons: icons.map((icon) => ({ ...icon, ...(has(attributes, "crisp") && { crisp: true }) })) }),
     ...(has(attributes, "collapsed") && { collapsed: true }),
-    ...(has(attributes, "walls") && { walls: true }),
+    ...(alsoIn && { alsoIn: alsoIn.map((token) => token.text) }),
   }));
-  return { nodes: placed, shifts, anchors, moves };
+  return { nodes: placed, shifts, anchors };
 };
 
 /** Places the nodes, then routes the links between them. */
 export const layout = async (document: Document, registry: Registry, previous?: Previous) => {
-  const { nodes, shifts, anchors, moves } = await placeNodes(document, registry, previous);
+  const { nodes, shifts, anchors } = await placeNodes(document, registry, previous);
 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
@@ -171,5 +172,5 @@ export const layout = async (document: Document, registry: Registry, previous?: 
 
   const { header } = document;
   const map: InfraMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
-  return { map, shifts, anchors, moves };
+  return { map, shifts, anchors };
 };

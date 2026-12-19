@@ -58,13 +58,6 @@ export const pico8: Theme = {
     "subnet.body": "dark-grey",
     "rack.body": "brown",
     "cluster.body": "pink",
-    // Edging that shows up on each platform.
-    "zone.accent": "grey",
-    "region.accent": "green",
-    "vpc.accent": "pink",
-    "subnet.accent": "grey",
-    "rack.accent": "orange",
-    "cluster.accent": "white",
     "firewall.body": "red",
     "cache.light": "yellow",
   },
@@ -95,8 +88,6 @@ export const gameboy: Theme = {
     "subnet.body": "dark",
     "rack.body": "darkest",
     "cluster.body": "light",
-    "region.accent": "lightest",
-    "subnet.accent": "lightest",
   },
   boxes: ["lightest", "light", "dark"],
 };
@@ -125,6 +116,12 @@ export const pick = (theme: Theme, colour: string | undefined, fallback: string)
 
 /** The CSS hex of a name from `pick`. */
 export const hexOf = ({ palette }: Theme, colour: string): string => palette[colour] ?? colour;
+
+/** A lighter colour than `colour`: a palette entry it shades, else for lack of one a much darker one. */
+export const contrasting = (theme: Theme, colour: string): string => {
+  if (!Object.hasOwn(theme.palette, colour)) return `#${new Color(colour).lerp(new Color("#ffffff"), 0.45).getHexString()}`;
+  return Object.keys(theme.shades).find((name) => theme.shades[name] === colour) ?? darker(theme, darker(theme, colour));
+};
 
 /** The next darker colour, for flat shading. */
 export const darker = ({ palette, shades }: Theme, colour: string): string =>

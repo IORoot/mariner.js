@@ -4,15 +4,14 @@
  */
 import { Effect } from "effect";
 import type { InfraMap } from "./map.ts";
-import { clearSpot } from "./place.ts";
 import { memoryOf, remember } from "./parse.ts";
-import { DEFAULT_GAP, parseDocument } from "./parser.ts";
+import { parseDocument } from "./parser.ts";
 import { type PropertyEdit, propertyChanges } from "./properties.ts";
 import type { Camera, ElementRef, NodeMove, NodeResize, NodeTurn } from "./renderer.ts";
-import { NODE_SIDES } from "./renderer.ts";
-import { MOST_SHRINK, NO_GROWTH, turnDelta, turnRect, turnSize, turnsOf } from "./turn.ts";
+import { turnRect, turnSize } from "./turn.ts";
 import { getEntityType } from "./entities.ts";
-import type { Attribute, Document, LinkOperator, NodeStatement, Offset, Placement, Side } from "./syntax.ts";
+import type { Attribute, Document, LinkOperator, NodeStatement, Offset } from "./syntax.ts";
+import { clearShift, type Item, itemsOf, resized, settle, shifted, subtree, turnedBy } from "./world.ts";
 
 export type Edit =
   | ({ readonly type: "move" } & NodeMove)
@@ -45,12 +44,6 @@ const apply = (source: string, changes: readonly Change[]) => {
   return result + source.slice(done);
 };
 
-/** Writes new numbers into a value, keeping the spacing round them. */
-const renumber = ({ value }: Attribute, ...numbers: number[]): Change => {
-  let next = 0;
-  return { start: value!.start, end: value!.end, text: value!.text.replace(/-?\d+/g, () => `${numbers[next++]}`) };
-};
-
 /** Takes out one attribute along with its comma. */
 const remove = ({ attributes }: NodeStatement, attribute: Attribute): Change => {
   const index = attributes.indexOf(attribute);
@@ -69,144 +62,6 @@ const append = ({ id, label, attributes, brackets }: NodeStatement, text: string
   const last = attributes.at(-1)!;
   const { end } = last.value ?? last.key;
   return { start: end, end, text: `, ${text}` };
-};
-
-const PLACEMENT = ["at", "nudge", "gap", "right-of", "left-of", "above", "below"];
-
-/** Puts `at` in place of whatever placed the node before. */
-const pin = (node: NodeStatement, { x, y }: Offset): Change[] => {
-  const [first, ...others] = node.attributes.filter(({ key }) => PLACEMENT.includes(key.text));
-  if (!first) return [append(node, `at: ${x},${y}`)];
-  const whole = { start: first.key.start, end: (first.value ?? first.key).end, text: `at: ${x},${y}` };
-  return [whole, ...others.map((other) => remove(node, other))];
-};
-
-/** A drag that leaves a relatively placed node further from its anchor than this replaces the side with `at`. */
-const REACH = 8;
-
-const SIDES: Record<Side, { readonly axis: "x" | "y"; readonly sign: 1 | -1 }> = {
-  "right-of": { axis: "x", sign: 1 },
-  "left-of": { axis: "x", sign: -1 },
-  below: { axis: "y", sign: 1 },
-  above: { axis: "y", sign: -1 },
-};
-
-/**
- * Keeps a relative placement through a drag by changing `gap`, and `nudge` for
- * the rest. `undefined` if the node no longer is where the side says: past its
- * anchor, out of line with it, or clearly away.
- */
-const follow = (map: InfraMap, node: NodeStatement, { dx, dy }: NodeMove): Change[] | undefined => {
-  const { side, target, gap } = node.placement.beside!;
-  const { axis, sign } = SIDES[side];
-  const cross = axis === "x" ? "y" : "x";
-  const extent = cross === "x" ? "width" : "depth";
-  const sizeOf = (id: string) => turnSize(map.nodes.find((n) => n.id === id)!.size, parentTurns(map, node.parent))[extent];
-  const drag: Offset = { x: dx, y: dy };
-  const nudge = { ...(node.placement.nudge ?? { x: 0, y: 0 }) };
-
-  const before = gap + sign * nudge[axis];
-  const apart = before + sign * drag[axis];
-  nudge[cross] += drag[cross];
-  const inLine = nudge[cross] > -sizeOf(node.id.text) && nudge[cross] < sizeOf(target.text);
-  if (apart < 0 || apart > Math.max(REACH, before) || !inLine) return undefined;
-
-  // `gap` takes the change along the side, but can't be negative.
-  const newGap = Math.max(0, gap + sign * drag[axis]);
-  nudge[axis] = sign * (apart - newGap);
-
-  const changes: Change[] = [];
-  const find = (name: string) => node.attributes.find(({ key }) => key.text === name);
-  const written = find("gap");
-  if (written) changes.push(renumber(written, newGap));
-  else if (newGap !== DEFAULT_GAP) {
-    const { end } = find(side)!.value!;
-    changes.push({ start: end, end, text: `, gap: ${newGap}` });
-  }
-  const nudged = find("nudge");
-  const still = nudge.x === 0 && nudge.y === 0;
-  if (nudged) changes.push(still ? remove(node, nudged) : renumber(nudged, nudge.x, nudge.y));
-  else if (!still) changes.push(append(node, `nudge: ${nudge.x},${nudge.y}`));
-  return changes;
-};
-
-const parentTurns = (map: InfraMap, parent: string | undefined): number =>
-  parent === undefined ? 0 : turnsOf(map.nodes.find((n) => n.id === parent)!);
-
-/**
- * A footprint with its corner at `position`, in the Map's coordinates, as `at`
- * inside `parent`: counted before the parent is turned, and never negative there.
- */
-const atOf = (map: InfraMap, parent: string | undefined, position: Offset, size: { width: number; depth: number }): Offset => {
-  if (parent === undefined) return { x: position.x, y: position.y };
-  const container = map.nodes.find((n) => n.id === parent)!;
-  const shift = memoryOf(map).shifts.get(parent) ?? { x: 0, y: 0 };
-  const local = turnRect(
-    { x: position.x - container.position.x, y: position.y - container.position.y, width: size.width, depth: size.depth },
-    container.size,
-    4 - turnsOf(container),
-  );
-  return { x: Math.max(0, local.x + shift.x), y: Math.max(0, local.y + shift.y) };
-};
-
-/** The `at` that keeps a node's corner at `position`: a container that has grown counts it from before it did. */
-const pinnedAt = (
-  map: InfraMap,
-  node: NodeStatement,
-  position: Offset,
-  size: { width: number; depth: number },
-): Offset => {
-  const moved = memoryOf(map).moves.get(node.id.text) ?? { x: 0, y: 0 };
-  const at = atOf(map, node.parent, position, size);
-  return { x: at.x - moved.x, y: at.y - moved.y };
-};
-
-const move = (map: InfraMap, node: NodeStatement, edit: NodeMove): Change[] => {
-  // The drag as the Source counts it, before the parent is turned.
-  const { x: dx, y: dy } = turnDelta({ x: edit.dx, y: edit.dy }, 4 - parentTurns(map, node.parent));
-  const { at, beside }: Placement = node.placement;
-  // `at` can't be negative inside a container.
-  const within = (n: number) => (node.parent === undefined ? n : Math.max(0, n));
-
-  // Moving what is written by the difference holds wherever it is counted from.
-  if (at) {
-    const written = node.attributes.find(({ key }) => key.text === "at")!;
-    return [renumber(written, within(at.x + dx), within(at.y + dy))];
-  }
-  const kept = beside && follow(map, node, { id: edit.id, dx, dy });
-  if (kept) return kept;
-
-  const { position, size } = map.nodes.find((n) => n.id === node.id.text)!;
-  return pin(node, pinnedAt(map, node, { x: position.x + edit.dx, y: position.y + edit.dy }, size));
-};
-
-/** Writes one attribute, or takes it out for `undefined`. */
-const set = (node: NodeStatement, name: string, value: string | undefined): Change[] => {
-  const found = node.attributes.find(({ key }) => key.text === name);
-  if (value === undefined) {
-    if (!found) return [];
-    if (node.attributes.length > 1) return [remove(node, found)];
-    // The last attribute takes its brackets with it.
-    return [{ start: (node.label ?? node.id).end, end: node.brackets!.end, text: "" }];
-  }
-  if (!found) return [append(node, `${name}: ${value}`)];
-  return [{ start: found.value!.start, end: found.value!.end, text: value }];
-};
-
-const resize = (map: InfraMap, node: NodeStatement, { side, by }: NodeResize): Change[] => {
-  // The side as the Source counts it, before any turn.
-  const turns = turnsOf(map.nodes.find((n) => n.id === node.id.text)!);
-  const local = (NODE_SIDES.indexOf(side) - turns + 4) % 4;
-  const grow = [...(node.placement.grow ?? NO_GROWTH)];
-  const next = Math.max(-MOST_SHRINK, grow[local]! + by);
-  if (next === grow[local]) return [];
-  grow[local] = next;
-  return set(node, "grow", grow.some(Boolean) ? grow.join(",") : undefined);
-};
-
-const rotate = (node: NodeStatement, { by }: NodeTurn): Change[] => {
-  const turns = ((node.placement.turns ?? 0) + by / 90 + 4) % 4;
-  return set(node, "rotate", turns ? `${turns * 90}` : undefined);
 };
 
 const lineStart = (source: string, at: number) => source.lastIndexOf("\n", at - 1) + 1;
@@ -238,53 +93,29 @@ const lastLine = (source: string, text: string): Change => {
 /** The last character of a node's statement, or of its block. */
 const endOf = ({ id, label, brackets, braces }: NodeStatement) => braces?.close ?? (brackets ?? label ?? id).end;
 
-/**
- * The `at` for a new node dropped at `position`: there, or if something is in
- * the way, the nearest clear spot. Written over another node it would shove that
- * one aside, however far it had to go.
- */
-const freeSpot = (map: InfraMap, parent: string | undefined, position: Offset, size: { width: number; depth: number }): Offset => {
-  const turns = parentTurns(map, parent);
-  /** A footprint in the terms `at` is written in. */
-  const local = (corner: Offset, footprint: { width: number; depth: number }) => ({
-    ...atOf(map, parent, corner, footprint),
-    ...turnSize(footprint, turns),
-  });
-  const others = map.nodes.filter((node) => node.parent === parent).map((node) => local(node.position, node.size));
-  const wanted = local(position, turnSize(size, turns));
-  // Its footprint on the ground is its type's, so turning back gives that again.
-  const node = { x: wanted.x, y: wanted.y, width: size.width, depth: size.depth };
-  return clearSpot(node, others, parent === undefined ? -Infinity : 0);
-};
+const newlineOf = (source: string) => (source.includes("\r\n") ? "\r\n" : "\n");
 
-const add = (source: string, { nodes }: Document, map: InfraMap, edit: Edit & { type: "add" }): Change[] => {
-  const { entity, parent, at } = edit;
-  const ids = new Set(nodes.map(({ id }) => id.text));
-  let n = 1;
-  while (ids.has(`${entity}${n}`)) n++;
-  const spot = at && freeSpot(map, parent, at, getEntityType(entity)?.size ?? { width: 0, depth: 0 });
-  const statement = `${entity} ${entity}${n}${spot ? ` [at: ${spot.x},${spot.y}]` : ""}`;
-
+/** Adds a statement, with its block if it has one, as the last thing inside `parent`. */
+const insert = (source: string, { nodes }: Document, parent: string | undefined, lines: readonly string[]): Change[] => {
+  const newline = newlineOf(source);
+  const written = (indent: string) => lines.map((line) => (line.trim() ? `${indent}${line}` : line)).join(newline);
   const container = nodes.find(({ id }) => id.text === parent);
   if (!container) {
     // After the last node at the top level, so that nodes stay ahead of the links.
     const last = nodes.filter((node) => node.parent === undefined).at(-1);
-    return [last ? lineAfter(source, endOf(last), statement) : lastLine(source, statement)];
+    return [last ? lineAfter(source, endOf(last), written("")) : lastLine(source, written(""))];
   }
   const outer = indentOf(source, container.type.start);
   const child = nodes.find((node) => node.parent === parent);
   const inner = child ? indentOf(source, child.type.start) : `${outer}  `;
   if (container.braces) {
     const last = lineStart(source, container.braces.close) - 1;
-    return [lineAfter(source, last, `${inner}${statement}`)];
+    return [lineAfter(source, last, written(inner))];
   }
   const end = endOf(container);
-  const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  const block = lineAfter(source, end, `${inner}${statement}${newline}${outer}}`);
+  const block = lineAfter(source, end, `${written(inner)}${newline}${outer}}`);
   // The brace goes ahead of any comment on the line.
-  return end === block.start
-    ? [{ ...block, text: ` {${block.text}` }]
-    : [{ start: end, end, text: " {" }, block];
+  return end === block.start ? [{ ...block, text: ` {${block.text}` }] : [{ start: end, end, text: " {" }, block];
 };
 
 const link = (source: string, { links }: Document, { from, to, operator }: Edit & { type: "link" }): Change[] => {
@@ -310,30 +141,188 @@ const cut = (source: string, first: number, last: number, instead: readonly stri
   return { start, end, text };
 };
 
-const deleteNode = (source: string, { nodes, links }: Document, map: InfraMap, id: string): Change[] => {
-  const node = nodes.find((n) => n.id.text === id);
-  if (!node) return [];
-  const gone = new Set([id]);
-  // A container comes before its contents, so one pass finds them all.
-  for (const { id, parent } of nodes) if (parent !== undefined && gone.has(parent)) gone.add(id.text);
+const documentOf = (source: string): Document => Effect.runSync(parseDocument(source));
+
+/** Moves a node's statement, with its block, into another container. */
+const rehome = (source: string, id: string, parent: string | undefined): string => {
+  const document = documentOf(source);
+  const node = document.nodes.find((n) => n.id.text === id)!;
+  const [from, to] = [lineStart(source, node.type.start), lineEnd(source, endOf(node))];
+  const indent = indentOf(source, node.type.start);
+  const lines = source
+    .slice(from, to)
+    .split(/\r?\n/)
+    .map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line));
+  // Both at once: in between, links would name a node that isn't there.
+  return apply(source, [cut(source, from, to), ...insert(source, document, parent, lines)]);
+};
+
+const PLACING = ["at", "nudge", "gap", "right-of", "left-of", "above", "below"];
+
+/** The node's attributes with its place, size, turn and other platforms written as `values` says. */
+const restate = (source: string, node: NodeStatement, values: Readonly<Record<string, string | undefined>>): Change[] => {
+  const left = new Map(Object.entries(values).filter(([, value]) => value !== undefined));
+  const take = (name: string) => {
+    const value = left.get(name);
+    left.delete(name);
+    return value === undefined ? [] : [`${name}: ${value}`];
+  };
+  const kept = node.attributes.flatMap(({ key, value }) => {
+    if (PLACING.includes(key.text)) return take("at");
+    if (Object.hasOwn(values, key.text)) return take(key.text);
+    return [source.slice(key.start, (value ?? key).end)];
+  });
+  const next = [...kept, ...[...left.keys()].flatMap(take)].join(", ");
+  const { brackets, label, id } = node;
+  const after = (label ?? id).end;
+  if (!brackets) return next ? [{ start: after, end: after, text: ` [${next}]` }] : [];
+  if (!next) return [{ start: after, end: brackets.end, text: "" }];
+  return brackets.text === `[${next}]` ? [] : [{ start: brackets.start, end: brackets.end, text: `[${next}]` }];
+};
+
+/** Writes every node's place, size and turn, and if `shared`, its other platforms; `also-in` goes otherwise. */
+const describeAll = (source: string, wanted: ReadonlyMap<string, Item>, shared: boolean): string =>
+  apply(
+    source,
+    documentOf(source).nodes.flatMap((node) => {
+      const item = wanted.get(node.id.text);
+      if (!item) return [];
+      const parent = item.parent === undefined ? undefined : wanted.get(item.parent)!;
+      // From the parent's corner, as it was before the parent was turned.
+      const local = parent
+        ? turnRect(
+            { x: item.x - parent.x, y: item.y - parent.y, width: item.width, depth: item.depth },
+            parent,
+            4 - parent.turns,
+          )
+        : item;
+      const own = turnSize(item, item.turns);
+      const turns = (item.turns - (parent?.turns ?? 0) + 4) % 4;
+      return restate(source, node, {
+        at: `${local.x},${local.y}`,
+        size: item.platform ? `${own.width}x${own.depth}` : undefined,
+        rotate: turns ? `${turns * 90}` : undefined,
+        "also-in": shared && item.alsoIn.length ? item.alsoIn.join(" ") : undefined,
+      });
+    }),
+  );
+
+/**
+ * The Source rewritten to say where `items` are: each node in its container,
+ * with `at`, and `size` for a platform, so that nothing is left to move by itself.
+ */
+const write = (source: string, items: readonly Item[]): string => {
+  const wanted = new Map(items.map((item) => [item.id, item]));
+  // `at` first: a side such as `right-of` can't survive its neighbour moving house.
+  source = describeAll(source, wanted, false);
+  for (;;) {
+    const { nodes } = documentOf(source);
+    const pending = nodes.filter((n) => wanted.has(n.id.text) && wanted.get(n.id.text)!.parent !== n.parent);
+    if (!pending.length) return describeAll(source, wanted, true);
+    const inside = (id: string | undefined, of: string): boolean =>
+      id !== undefined && (id === of || inside(nodes.find((n) => n.id.text === id)!.parent, of));
+    // A node can't move into its own block: whatever is there leaves first.
+    const next = pending.find((n) => !inside(wanted.get(n.id.text)!.parent, n.id.text))!;
+    source = rehome(source, next.id.text, wanted.get(next.id.text)!.parent);
+  }
+};
+
+/** Shifts what has moved clear of other objects, then works out who is on what. */
+const drop = (items: readonly Item[], moving: ReadonlySet<string>): Item[] => {
+  const { x, y } = clearShift(items, moving);
+  return settle(shifted(items, moving, x, y));
+};
+
+const move = (source: string, map: InfraMap, { id, dx, dy }: NodeMove): string => {
+  const items = itemsOf(map);
+  if (!items.some((item) => item.id === id) || (dx === 0 && dy === 0)) return source;
+  const moving = subtree(items, id);
+  const next = drop(shifted(items, moving, dx, dy), moving);
+  const same = next.every((item, i) => item.x === items[i]!.x && item.y === items[i]!.y);
+  return same ? source : write(source, next);
+};
+
+const resize = (source: string, map: InfraMap, { id, side, by }: NodeResize): string => {
+  const items = itemsOf(map);
+  if (!items.some((item) => item.id === id && item.platform)) return source;
+  const next = resized(items, id, side, by);
+  const same = next.every((item, i) => item.width === items[i]!.width && item.depth === items[i]!.depth);
+  return same ? source : write(source, settle(next));
+};
+
+const rotate = (source: string, map: InfraMap, { id, by }: NodeTurn): string => {
+  const items = itemsOf(map);
+  if (!items.some((item) => item.id === id)) return source;
+  return write(source, drop(turnedBy(items, id, by / 90), subtree(items, id)));
+};
+
+const add = (source: string, map: InfraMap, { entity, parent, at }: Edit & { type: "add" }): string => {
+  const ids = new Set(documentOf(source).nodes.map(({ id }) => id.text));
+  let n = 1;
+  while (ids.has(`${entity}${n}`)) n++;
+  const id = `${entity}${n}`;
+  const items = itemsOf(map);
+  const type = getEntityType(entity);
+  const size = type?.size ?? { width: 0, depth: 0 };
+  const container = items.find((item) => item.id === parent);
+  // Nowhere asked for: the container's corner, or right of everything.
+  const spot =
+    at ??
+    (container
+      ? { x: container.x + 1, y: container.y + 1 }
+      : { x: Math.max(0, ...items.map((item) => item.x + item.width + 4)), y: 0 });
+  const item: Item = {
+    id,
+    alsoIn: [],
+    ...spot,
+    width: size.width,
+    depth: size.depth,
+    turns: 0,
+    platform: Boolean(type?.platform),
+    closed: false,
+  };
+  let all = [...items, item];
+  if (!at && container) {
+    // Told only which platform: it grows if there is no room left on it.
+    const { x, y } = clearShift(all, new Set([id]));
+    const [right, bottom] = [item.x + x + item.width + 1, item.y + y + item.depth + 1];
+    all = all.map((one) =>
+      one.id === parent
+        ? { ...one, platform: true, width: Math.max(one.width, right - one.x), depth: Math.max(one.depth, bottom - one.y) }
+        : one,
+    );
+  }
+  const next = drop(all, new Set([id]));
+  const home = next.find((one) => one.id === id)!.parent;
+  return write(apply(source, insert(source, documentOf(source), home, [`${entity} ${id}`])), next);
+};
+
+const deleteNode = (source: string, map: InfraMap, id: string): string => {
+  let items = itemsOf(map);
+  if (!items.some((item) => item.id === id)) return source;
+  const doomed = subtree(items, id);
+  // What also stands on a platform that stays moves over to it.
+  items = items.map((item) => {
+    const alsoIn = item.alsoIn.filter((other) => !doomed.has(other));
+    if (!doomed.has(item.id) || item.id === id || !alsoIn.length) return { ...item, alsoIn };
+    doomed.delete(item.id);
+    return { ...item, parent: alsoIn[0]!, alsoIn: alsoIn.slice(1) };
+  });
+  const staying = items.filter((item) => !doomed.has(item.id));
+  source = write(source, staying);
+
+  const { nodes, links } = documentOf(source);
+  const node = nodes.find((n) => n.id.text === id)!;
   const [first, last] = [node.type.start, endOf(node)];
   const inBlock = (at: number) => at > first && at < last;
-  const dead = links.filter(({ from, to }) => gone.has(from.text) || gone.has(to.text));
-
+  const dead = links.filter(({ from, to }) => doomed.has(from.text) || doomed.has(to.text));
   // Links between other nodes may be written inside the block: they stay.
   const kept = links
     .filter((link) => inBlock(link.from.start) && !dead.includes(link))
     .map(({ from }) => indentOf(source, first) + source.slice(from.start, lineEnd(source, from.start)));
   const changes = [cut(source, first, last, kept)];
   for (const { from } of dead) if (!inBlock(from.start)) changes.push(cut(source, from.start, from.start));
-
-  // Nothing can stay placed beside a node that has gone: pin it where it is.
-  for (const other of nodes) {
-    if (gone.has(other.id.text) || !gone.has(other.placement.beside?.target.text ?? "")) continue;
-    const { position, size } = map.nodes.find((n) => n.id === other.id.text)!;
-    changes.push(...pin(other, pinnedAt(map, other, position, size)));
-  }
-  return changes;
+  return apply(source, changes);
 };
 
 /** A Map link's id counts the statements between the same pair, in order. */
@@ -374,46 +363,44 @@ const saveView = (source: string, document: Document, { camera, collapsed }: Edi
 };
 
 /**
- * Where an element is written: a node's statement with its block, or a link's
- * line. `map` is the Map laid out from this `source`. Nothing if it isn't there.
+ * Where an element is written: a node's statement with its block, followed by
+ * those of the objects it shares with another platform, or a link's line. `map`
+ * is the Map laid out from this `source`.
  */
-export const sourceSpan = (source: string, map: InfraMap, { kind, id }: ElementRef): { start: number; end: number } | undefined => {
-  const { nodes, links } = Effect.runSync(parseDocument(source));
+export const sourceSpans = (source: string, map: InfraMap, { kind, id }: ElementRef): { start: number; end: number }[] => {
+  const { nodes, links } = documentOf(source);
   if (kind === "link") {
     const link = links[map.links.findIndex((one) => one.id === id)];
-    return link && { start: link.from.start, end: lineEnd(source, link.from.start) };
+    return link ? [{ start: link.from.start, end: lineEnd(source, link.from.start) }] : [];
   }
+  const spanOf = (node: NodeStatement) => ({ start: node.type.start, end: lineEnd(source, endOf(node)) });
   const node = nodes.find((one) => one.id.text === id);
-  return node && { start: node.type.start, end: lineEnd(source, endOf(node)) };
+  if (!node) return [];
+  return [node, ...nodes.filter((other) => other.alsoIn?.some((token) => token.text === id))].map(spanOf);
 };
 
-const changesFor = (source: string, document: Document, map: InfraMap, edit: Edit): Change[] => {
+const edited = (source: string, map: InfraMap, edit: Edit): string => {
+  const document = documentOf(source);
   switch (edit.type) {
-    case "move": {
-      const node = document.nodes.find(({ id }) => id.text === edit.id);
-      return !node || (edit.dx === 0 && edit.dy === 0) ? [] : move(map, node, edit);
-    }
-    case "resize": {
-      const node = document.nodes.find(({ id }) => id.text === edit.id);
-      return node ? resize(map, node, edit) : [];
-    }
-    case "rotate": {
-      const node = document.nodes.find(({ id }) => id.text === edit.id);
-      return node ? rotate(node, edit) : [];
-    }
+    case "move":
+      return move(source, map, edit);
+    case "resize":
+      return resize(source, map, edit);
+    case "rotate":
+      return rotate(source, map, edit);
     case "add":
-      return add(source, document, map, edit);
+      return add(source, map, edit);
     case "link":
-      return link(source, document, edit);
+      return apply(source, link(source, document, edit));
     case "save-view":
-      return saveView(source, document, edit);
+      return apply(source, saveView(source, document, edit));
     case "delete":
       return edit.kind === "node"
-        ? deleteNode(source, document, map, edit.id)
-        : deleteLink(source, document, map, edit.id);
+        ? deleteNode(source, map, edit.id)
+        : apply(source, deleteLink(source, document, map, edit.id));
     default: {
       const node = document.nodes.find(({ id }) => id.text === edit.id);
-      return node ? propertyChanges(source, document, node, edit) : [];
+      return node ? apply(source, propertyChanges(source, document, node, edit)) : source;
     }
   }
 };
@@ -425,9 +412,9 @@ const changesFor = (source: string, document: Document, map: InfraMap, edit: Edi
  * edited one wouldn't, and an `EditError` for an edit that can't be made.
  */
 export const editSource = (source: string, map: InfraMap, edit: Edit): string => {
-  const next = apply(source, changesFor(source, Effect.runSync(parseDocument(source)), map, edit));
+  const next = edited(source, map, edit);
   // E.g. an icon slot or colour role the type doesn't have.
-  Effect.runSync(parseDocument(next));
+  documentOf(next);
   return next;
 };
 
@@ -444,11 +431,12 @@ export const previousFor = (map: InfraMap, edit: Edit): InfraMap => {
       ...node,
       id: renamed(node.id),
       ...(node.parent !== undefined && { parent: renamed(node.parent) }),
+      ...(node.alsoIn && { alsoIn: node.alsoIn.map(renamed) }),
     })),
     links: map.links.map((link) => ({ ...link, from: renamed(link.from), to: renamed(link.to) })),
   };
-  const { nudges, shifts, anchors, moves } = memoryOf(map);
+  const { nudges, shifts, anchors } = memoryOf(map);
   const rekey = <T>(entries: ReadonlyMap<string, T>) => new Map([...entries].map(([id, value]) => [renamed(id), value]));
-  remember(next, { nudges: rekey(nudges), shifts: rekey(shifts), anchors: rekey(anchors), moves: rekey(moves) });
+  remember(next, { nudges: rekey(nudges), shifts: rekey(shifts), anchors: rekey(anchors) });
   return next;
 };

@@ -16,7 +16,11 @@ export interface Highlight {
 export const highlighted = (map: InfraMap, selection: ElementRef | null): Highlight => {
   const nodes = new Set<string>();
   const links = new Set<string>();
-  if (selection?.kind === "node") nodes.add(selection.id);
+  if (selection?.kind === "node") {
+    nodes.add(selection.id);
+    // A platform takes the objects it shares with another.
+    for (const { id, alsoIn } of map.nodes) if (alsoIn?.includes(selection.id)) nodes.add(id);
+  }
   for (const { id, from, to } of map.links) {
     const lit = selection?.kind === "node" ? from === selection.id || to === selection.id : selection?.id === id;
     if (!lit) continue;

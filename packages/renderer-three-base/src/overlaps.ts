@@ -1,0 +1,51 @@
+/**
+ * Where two platforms partly overlap, the shared area in a blend of their
+ * colours, with its grid and edge. It also hides the two slabs fighting there.
+ */
+import { getEntityType, type InfraMap, type MapNode } from "@infrastructuremap/core";
+import { BoxGeometry, BufferGeometry, Color, LineBasicMaterial, LineSegments, type Material, Mesh, type Object3D, Vector3 } from "three";
+
+/** Units between grid lines. */
+const GRID = 3;
+
+export const isPlatform = (map: InfraMap, node: MapNode): boolean =>
+  Boolean(getEntityType(node.type)?.platform) || map.nodes.some((other) => other.parent === node.id);
+
+export const platformOverlaps = (
+  map: InfraMap,
+  colourOf: (node: MapNode) => string,
+  paint: (colour: Color) => Material,
+): Object3D[] => {
+  const parents = new Map(map.nodes.map((node) => [node.id, node.parent]));
+  const inside = (id: string | undefined, of: string): boolean => id !== undefined && (id === of || inside(parents.get(id), of));
+  const platforms = map.nodes.filter((node) => node.childCount === undefined && isPlatform(map, node));
+
+  return platforms.flatMap((a, index) =>
+    platforms.slice(index + 1).flatMap((b) => {
+      if (inside(a.id, b.id) || inside(b.id, a.id)) return [];
+      const x = Math.max(a.position.x, b.position.x);
+      const z = Math.max(a.position.y, b.position.y);
+      const width = Math.min(a.position.x + a.size.width, b.position.x + b.size.width) - x;
+      const depth = Math.min(a.position.y + a.size.depth, b.position.y + b.size.depth) - z;
+      if (width <= 0 || depth <= 0) return [];
+      const top = Math.max(a.position.z + a.size.height, b.position.z + b.size.height) + 0.03;
+      const colour = new Color(colourOf(a)).lerp(new Color(colourOf(b)), 0.5);
+      const patch = new Mesh(new BoxGeometry(width, 0.06, depth).translate(width / 2, -0.03, depth / 2), paint(colour));
+      patch.position.set(x, top, z);
+      patch.receiveShadow = true;
+
+      const points: Vector3[] = [];
+      const line = (x1: number, z1: number, x2: number, z2: number) => points.push(new Vector3(x1, 0.01, z1), new Vector3(x2, 0.01, z2));
+      for (let at = 0; at <= width; at = at < width ? Math.min(width, at + GRID) : at + 1) line(at, 0, at, depth);
+      for (let at = 0; at <= depth; at = at < depth ? Math.min(depth, at + GRID) : at + 1) line(0, at, width, at);
+      const lines = new LineSegments(
+        new BufferGeometry().setFromPoints(points),
+        new LineBasicMaterial({ color: colour.clone().multiplyScalar(0.6) }),
+      );
+      patch.add(lines);
+      // A click goes through to the platform or object there.
+      patch.raycast = lines.raycast = () => {};
+      return [patch];
+    }),
+  );
+};

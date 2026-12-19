@@ -1,5 +1,5 @@
-/** Every entity type, to drag onto the diagram as a new node. */
-import { type Edit, entityTypeNames, getEntityType, type View } from "inframap";
+/** Every entity type, pictured, to drag onto the diagram as a new node. */
+import { type Edit, entityTypeNames, getEntityType, parse, render, type RenderOptions, type View } from "inframap";
 
 export interface LibraryOptions {
   /** Where the types are listed. */
@@ -8,9 +8,27 @@ export interface LibraryOptions {
   readonly diagram: HTMLElement;
   view(): View | undefined;
   add(edit: Edit): void;
+  /** What the diagram is drawn with, which the pictures follow. */
+  look(): RenderOptions;
 }
 
-export const createLibrary = ({ list, diagram, view, add }: LibraryOptions) => {
+/** A picture's size in CSS px, and what of it the model may fill. */
+const PICTURE = { width: 128, height: 104, fit: 0.86 };
+/** CSS px per unit at zoom 1. */
+const UNIT_PX = 8;
+
+/** One of `type`, framed to fill the picture. */
+const portrait = (type: string, index: number) => {
+  const { width, depth, height } = getEntityType(type)!.size;
+  // An isometric box is this wide and tall on screen, in units.
+  const across = (width + depth) * Math.SQRT1_2;
+  const down = (width + depth) * 0.41 + height * 0.82;
+  const zoom = (PICTURE.fit * Math.min(PICTURE.width / across, PICTURE.height / down)) / UNIT_PX;
+  // Aimed at the middle of the box rather than the ground under it.
+  return `%%{ camera: ${-height / 2},${-height / 2},${zoom.toFixed(3)},0 }%%\n${type} picture${index}`;
+};
+
+export const createLibrary = ({ list, diagram, view, add, look }: LibraryOptions) => {
   const drop = (entity: string, x: number, y: number) => {
     // Only the drawing takes a drop, not the controls over it.
     const under = document.elementFromPoint(x, y);
@@ -27,10 +45,15 @@ export const createLibrary = ({ list, diagram, view, add }: LibraryOptions) => {
     });
   };
 
+  const pictures = new Map<string, HTMLImageElement>();
   for (const entity of entityTypeNames()) {
     const item = document.createElement("button");
     item.type = "button";
-    item.textContent = entity;
+    const picture = document.createElement("img");
+    picture.alt = "";
+    picture.draggable = false;
+    pictures.set(entity, picture);
+    item.append(picture, entity);
     item.addEventListener("pointerdown", (down) => {
       if (down.button !== 0) return;
       down.preventDefault();
@@ -54,4 +77,40 @@ export const createLibrary = ({ list, diagram, view, add }: LibraryOptions) => {
     });
     list.append(item);
   }
+
+  /** One view, off the screen, takes every picture in turn: browsers allow few WebGL canvases. */
+  const studio = document.createElement("div");
+  studio.style.cssText = `position:fixed;left:-10000px;width:${PICTURE.width}px;height:${PICTURE.height}px`;
+  let camera: View | undefined;
+  /** The look the pictures were last taken with. */
+  let taken: string | undefined;
+  let queue = Promise.resolve();
+
+  const photograph = async (options: RenderOptions) => {
+    document.body.append(studio);
+    for (const [index, [entity, picture]] of [...pictures].entries()) {
+      const source = portrait(entity, index);
+      if (camera) camera.setMap(await parse(source), options);
+      else camera = await render(source, studio, { ...options, labels: false, animate: false });
+      if (!camera) return;
+      const old = picture.src;
+      picture.src = URL.createObjectURL(await camera.exportPng());
+      if (old) URL.revokeObjectURL(old);
+    }
+  };
+
+  return {
+    /** Takes the pictures again if the diagram's look has changed. Call when the list is on show. */
+    refresh() {
+      const { renderer, theme } = look();
+      const options = { ...(renderer !== undefined && { renderer }), ...(theme !== undefined && { theme }) };
+      const wanted = JSON.stringify(options);
+      if (wanted === taken) return;
+      taken = wanted;
+      queue = queue.then(() => photograph(options)).catch((error: unknown) => {
+        taken = undefined;
+        console.warn("Couldn't picture the library", error);
+      });
+    },
+  };
 };

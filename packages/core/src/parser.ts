@@ -2,7 +2,6 @@ import { Effect } from "effect";
 import { EntityRegistry, type EntityType, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
 import type { Camera } from "./renderer.ts";
-import { MOST_SHRINK } from "./turn.ts";
 import type { Attribute, Document, Header, Icon, LinkOperator, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
@@ -148,15 +147,19 @@ const parsePlacement = (attributes: readonly Attribute[], fail: Fail): Placement
       const [degrees] = units(attribute, 1, "degrees");
       if (![0, 90, 180, 270].includes(degrees!)) fail('"rotate" takes 0, 90, 180 or 270', value!.start);
       placement.turns = degrees! / 90;
-    } else if (key.text === "grow") {
-      const sides = units(attribute, 4, "left,top,right,bottom");
-      if (sides.some((side) => side < -MOST_SHRINK)) fail(`"grow" cannot be less than -${MOST_SHRINK}`, value!.start);
-      placement.grow = sides as unknown as NonNullable<Placement["grow"]>;
+    } else if (key.text === "size") {
+      const [, width, depth] = /^(\d+)\s*x\s*(\d+)$/.exec(value?.text ?? "") ?? [];
+      if (!(Number(width) > 0 && Number(depth) > 0)) fail('Expected "size: <width>x<depth>" in whole units', value?.start ?? key.end);
+      placement.size = { width: Number(width), depth: Number(depth) };
+    } else if (key.text === "also-in") {
+      if (!value || !/^[A-Za-z_][\w-]*(\s+[A-Za-z_][\w-]*)*$/.test(value.text)) {
+        fail('Expected "also-in: <id> <id>"', value?.start ?? key.end);
+      }
     } else if (key.text === "gap") gap = { key, units: distance(attribute) };
     else if (key.text === "z") placement.z = distance(attribute);
     else if (key.text === "crisp") {
       if (value) fail('"crisp" takes no value', value.start);
-    } else if (key.text === "collapsed" || key.text === "walls") {
+    } else if (key.text === "collapsed") {
       if (value) fail(`"${key.text}" takes no value`, value.start);
     } else if (!isColourKey(attribute)) fail(`Unknown node attribute "${key.text}"`, key.start);
   }
@@ -205,6 +208,28 @@ const checkPlacements = (nodes: readonly NodeStatement[], fails: ReadonlyMap<str
       if (at.placement.beside.target.text === id.text) fail(`Placement of "${id.text}" goes round in a circle`, target.start);
     }
     if (target.text === id.text) fail(`Placement of "${id.text}" goes round in a circle`, target.start);
+  }
+};
+
+/** `size` is a platform's, `also-in` an object's, and it names other platforms. */
+const checkPlatforms = (nodes: readonly NodeStatement[], registry: Registry, fails: ReadonlyMap<string, Fail>) => {
+  const byId = new Map(nodes.map((node) => [node.id.text, node]));
+  const parents = new Set(nodes.map((node) => node.parent));
+  // A block that has been emptied keeps its braces, and may keep its size.
+  const isPlatform = ({ id, type, braces }: NodeStatement) =>
+    parents.has(id.text) || Boolean(braces) || Boolean(registry.type(type.text)?.platform);
+  for (const node of nodes) {
+    const fail = fails.get(node.id.text)!;
+    const size = node.attributes.find(({ key }) => key.text === "size");
+    if (size && !isPlatform(node)) fail('"size" is only for platforms', size.key.start);
+    const within = new Set<string>();
+    for (let at: NodeStatement | undefined = node; at; at = byId.get(at.parent ?? "")) within.add(at.id.text);
+    for (const target of node.alsoIn ?? []) {
+      if (isPlatform(node)) fail('"also-in" is not for platforms', target.start);
+      const other = byId.get(target.text);
+      if (!other || !isPlatform(other)) fail(`"${target.text}" is not a platform`, target.start);
+      if (within.has(target.text)) fail(`"${node.id.text}" is already in "${target.text}"`, target.start);
+    }
   }
 };
 
@@ -351,10 +376,10 @@ const parseStatements = (source: string, registry: Registry): Document => {
         const parent = open.at(-1)?.id;
         const placement = parsePlacement(attributes, fail);
         const colors = parseColours(attributes, type.text, entityType, fail);
-        // `at` counts from a container's corner, so inside one it can't lie outside it.
-        if (parent !== undefined && placement.at && (placement.at.x < 0 || placement.at.y < 0)) {
-          fail('"at" cannot be negative inside a container', attributes.find((a) => a.key.text === "at")!.value!.start);
-        }
+        const also = attributes.find(({ key }) => key.text === "also-in")?.value;
+        const alsoIn = also
+          ? [...also.text.matchAll(/\S+/g)].map(({ 0: text, index: at }) => ({ text, start: also.start + at, end: also.start + at + text.length }))
+          : undefined;
         const icons = parseIcons(attributes, type.text, registry, fail);
         fails.set(id.text, fail);
         nodes.push({
@@ -367,6 +392,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
           placement,
           ...(colors && { colors }),
           icons,
+          ...(alsoIn && { alsoIn }),
         });
         if (brace) {
           const unclosed = () => fail('Missing "}"', brace.start);
@@ -383,6 +409,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
   }
 
   checkPlacements(nodes, fails);
+  checkPlatforms(nodes, registry, fails);
 
   return { ...(header && { header }), nodes, links };
 };

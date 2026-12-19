@@ -1,5 +1,5 @@
 /** Quarter turns of footprints on the ground plane, clockwise from above. */
-import type { Offset, Sides } from "./syntax.ts";
+import type { Offset } from "./syntax.ts";
 
 export interface Footprint {
   readonly width: number;
@@ -28,12 +28,3 @@ export const turnDelta = ({ x, y }: Offset, turns: number): Offset => {
   for (let i = turns & 3; i > 0; i--) next = { x: 0 - next.y, y: next.x };
   return next;
 };
-
-export const NO_GROWTH: Sides = [0, 0, 0, 0];
-
-/** Which side each amount is on once turned: left goes to top, and so on round. */
-export const turnSides = (sides: Sides, turns: number): Sides =>
-  [0, 1, 2, 3].map((side) => sides[(side - turns + 8) % 4]!) as unknown as Sides;
-
-/** The most `grow` can pull a side in: 3 of the 4 units round the contents, so that 1 is left. */
-export const MOST_SHRINK = 3;

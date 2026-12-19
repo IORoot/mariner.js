@@ -1,68 +1,66 @@
 import { describe, expect, it } from "vitest";
-import { type Edit, editSource, parse, previousFor, sourceSpan, registerEntities } from "../src/index.ts";
+import { type Edit, editSource, parse, previousFor, sourceSpans, registerEntities } from "../src/index.ts";
 
 const entity = { size: { width: 4, depth: 4, height: 3 }, colourRoles: ["body", "light"] };
-registerEntities({ types: Object.fromEntries(["server", "database", "cache", "queue", "vpc"].map((name) => [name, entity])) });
+registerEntities({ types: Object.fromEntries(["server", "database", "cache", "queue"].map((name) => [name, entity])) });
+registerEntities({ types: { vpc: { ...entity, platform: true } } });
 
 /** Drags a node in the laid-out `source`; gives back the new text. */
 const drag = async (source: string, id: string, dx: number, dy: number) =>
   editSource(source, await parse(source), { type: "move", id, dx, dy });
 
-describe("dragging", () => {
-  it("writes `at`, keeping formatting and comments", async () => {
-    const source = `%% the edge
-server web "Web"   [ color: red, at: 2, 3 ]  %% pinned
-database db   %% the store
-cache c [color: blue]
-queue q [nudge: 1,1, color: blue]
-`;
-    expect(await drag(source, "web", 4, -1)).toBe(source.replace("at: 2, 3", "at: 6, 2"));
+const nodeIn = async (text: string, id: string) => (await parse(text)).nodes.find((n) => n.id === id)!;
 
-    const at = (await parse(source)).nodes.find((n) => n.id === "db")!.position;
-    expect(await drag(source, "db", 1, 2)).toBe(source.replace("database db", `database db [at: ${at.x + 1},${at.y + 2}]`));
-    expect(await drag(source, "c", 1, 0)).toMatch(/cache c \[color: blue, at: -?\d+,-?\d+\]\n/);
-    expect(await drag(source, "q", 1, 0)).toMatch(/queue q \[at: -?\d+,-?\d+, color: blue\]\n/);
+describe("dragging", () => {
+  it("writes where everything is, so that only what was dragged moves", async () => {
+    const source = `%% the edge
+server web "Web"   [color: red, at: 0, 0]  %% pinned
+server api [right-of: web]
+server db [below: web, gap: 6]
+`;
+    const before = await parse(source);
+    const next = await drag(source, "web", -6, 0);
+    expect(next).toBe(
+      source
+        .replace("at: 0, 0", "at: -6,0")
+        .replace("right-of: web", "at: 8,0")
+        .replace("below: web, gap: 6", "at: 0,10"),
+    );
+    // From the text alone, with nothing remembered.
+    const after = await parse(next);
+    expect(after.nodes.map((n) => n.position)).toEqual([{ ...before.nodes[0]!.position, x: -6 }, ...before.nodes.slice(1).map((n) => n.position)]);
     expect(await drag(source, "web", 0, 0)).toBe(source);
   });
 
-  it("keeps relative placement while the drag fits it, changing only gap and nudge", async () => {
-    const source = `server a [at: 0,0]
-server b [right-of: a]   %% next to a
-server c [below: a, gap: 3, color: red]
-`;
-    const b = (dx: number, dy: number) => drag(source, "b", dx, dy);
-    const written = (attributes: string) => source.replace("right-of: a", attributes);
-
-    expect(await b(1, 0)).toBe(written("right-of: a, gap: 5"));
-    expect(await b(0, 1)).toBe(written("right-of: a, nudge: 0,1"));
-    expect(await b(-2, -1)).toBe(written("right-of: a, gap: 2, nudge: 0,-1"));
-    // A nudge changes, and goes when it comes to nothing.
-    expect(await drag(written("right-of: a, nudge: 0,1"), "b", 0, 1)).toBe(written("right-of: a, nudge: 0,2"));
-    expect(await drag(written("right-of: a, nudge: 0,1"), "b", 0, -1)).toBe(source);
-    expect(await drag(source, "c", -1, -1)).toBe(source.replace("gap: 3, color: red", "gap: 2, color: red, nudge: -1,0"));
-
-    // Clearly away: past the anchor, far off, or out of line with it.
-    for (const [dx, dy] of [[-5, 0], [20, 0], [0, 4]] as const) {
-      expect(await b(dx, dy)).toBe(written(`at: ${8 + dx},${dy}`));
-    }
-    expect(await drag(source, "c", 9, 0)).toBe(source.replace("below: a, gap: 3", "at: 9,7"));
+  it("slides a dropped object off another one", async () => {
+    const next = await drag("server a [at: 0,0]\nserver b [at: 20,0]\n", "b", -19, 0);
+    expect((await nodeIn(next, "b")).position).toMatchObject({ x: 5, y: 0 });
   });
 
-  it("puts the node where it was dropped, along with what is placed beside it", async () => {
-    for (const source of [
-      "server a [at: 0,0]\nserver b [right-of: a]\nserver c [below: b]\na --> c",
-      // The left-of node reaches past the corner that `at` counts from.
-      "vpc v {\n  server a [at: 1,1]\n  server b [left-of: a]\n  server c\n}",
-    ]) {
-      const before = await parse(source);
-      for (const id of ["a", "b", "c"]) {
-        const after = await parse(editSource(source, before, { type: "move", id, dx: 1, dy: 1 }), { previous: before });
-        const was = before.nodes.find((n) => n.id === id)!.position;
-        expect([id, after.nodes.find((n) => n.id === id)!.position]).toEqual([id, { ...was, x: was.x + 1, y: was.y + 1 }]);
-      }
-      // Parsing the same text again moves nothing.
-      expect((await parse(source, { previous: before })).nodes).toEqual(before.nodes);
-    }
+  it("puts an object in every platform it stands on, its home holding most of it", async () => {
+    const source = `vpc v [at: 0,0, size: 12x12] {
+  server a [at: 2,2]
+}
+vpc w [at: 16,0, size: 12x12]
+`;
+    const inside = await drag(source, "a", 17, 0);
+    expect(inside).toBe("vpc v [at: 0,0, size: 12x12] {\n}\nvpc w [at: 16,0, size: 12x12] {\n  server a [at: 3,2]\n}\n");
+    const out = await drag(source, "a", 0, 20);
+    expect(await nodeIn(out, "a")).toMatchObject({ position: { x: 2, y: 22 } });
+    expect((await nodeIn(out, "a")).parent).toBeUndefined();
+
+    // A platform dragged half under the object shares it, and carries only what is its own.
+    const shared = await drag(source, "w", -12, 0);
+    expect(shared).toContain("server a [at: 2,2, also-in: w]");
+    expect((await nodeIn(shared, "a")).alsoIn).toEqual(["w"]);
+    expect((await drag(shared, "w", 12, 0))).toBe(source.replace("size: 12x12]\n", "size: 12x12]\n"));
+    const carried = await drag(shared, "v", 0, 30);
+    expect(await nodeIn(carried, "a")).toMatchObject({ parent: "v", position: { x: 2, y: 32 } });
+    expect((await nodeIn(carried, "a")).alsoIn).toBeUndefined();
+
+    // Deleting its home leaves it on the other platform.
+    const deleted = await edited(shared, { type: "delete", kind: "node", id: "v" });
+    expect(await nodeIn(deleted, "a")).toMatchObject({ parent: "w", position: { x: 2, y: 2 } });
   });
 });
 
@@ -125,10 +123,10 @@ describe("editing properties", () => {
 
 describe("collapsing", () => {
   it("writes `[collapsed]` and takes it away again", async () => {
-    const source = "vpc v [walls] {   %% the network\n  server a\n}\n";
+    const source = "vpc v [z: 1] {   %% the network\n  server a\n}\n";
     const flag = (text: string, set: boolean) => edited(text, { type: "flag", id: "v", flag: "collapsed", set });
     const collapsed = await flag(source, true);
-    expect(collapsed).toBe(source.replace("[walls]", "[walls, collapsed]"));
+    expect(collapsed).toBe(source.replace("[z: 1]", "[z: 1, collapsed]"));
     expect((await parse(collapsed)).nodes[0]!.collapsed).toBe(true);
     expect(await flag(collapsed, false)).toBe(source);
   });
@@ -176,32 +174,24 @@ api --> db
 const edited = async (source: string, edit: Edit) => editSource(source, await parse(source), edit);
 
 describe("adding", () => {
-  it("inserts a statement in the right container, with an unused id", async () => {
-    const source = `vpc v {
-    server server1   %% first
+  it("adds a statement with an unused id to the platform it lands on", async () => {
+    const source = `vpc v [at: 0,0, size: 20x12] {
+    server server1 [at: 2,2]   %% first
 }
 
 server1 --> v
 `;
-    const add = (parent?: string) => edited(source, { type: "add", entity: "server", ...(parent && { parent }) });
+    const add = (at?: { x: number; y: number }, parent?: string) =>
+      edited(source, { type: "add", entity: "server", ...(at && { at }), ...(parent && { parent }) });
 
-    expect(await add()).toBe(source.replace("}\n", "}\nserver server2\n"));
-    expect(await add("v")).toBe(source.replace("first\n", "first\n    server server2\n"));
-    // A leaf gets braces, ahead of its comment.
-    expect(await add("server1")).toBe(source.replace("server server1   %% first", "server server1 {   %% first\n      server server2\n    }"));
-    expect(await edited("", { type: "add", entity: "cache", at: { x: -2, y: 3 } })).toBe("cache cache1 [at: -2,3]\n");
-    expect(await edited("cache c", { type: "add", entity: "cache" })).toBe("cache c\ncache cache1");
-  });
-
-  it("writes `at` so that the node lands where it was dropped", async () => {
-    const source = "vpc v {\n  server a [at: 1,1]\n}\nserver b [at: 20,0]\n";
-    const before = await parse(source);
-    for (const parent of ["v", "b"]) {
-      const { x, y } = before.nodes.find((n) => n.id === parent)!.position;
-      const at = { x: x + 8, y: y + 2 };
-      const after = await parse(editSource(source, before, { type: "add", entity: "cache", parent, at }), { previous: before });
-      expect(after.nodes.find((n) => n.id === "cache1")).toMatchObject({ parent, position: at });
+    expect(await add({ x: 12, y: 3 })).toBe(source.replace("first\n", "first\n    server server2 [at: 12,3]\n"));
+    expect(await add({ x: 30, y: 0 })).toBe(source.replace("}\n", "}\nserver server2 [at: 30,0]\n"));
+    // Over another object: beside it. Told only the platform: somewhere clear on it.
+    for (const next of [await add({ x: 2, y: 2 }), await add(undefined, "v")]) {
+      expect(await nodeIn(next, "server2")).toMatchObject({ parent: "v" });
+      expect((await nodeIn(next, "server2")).position).not.toEqual((await nodeIn(next, "server1")).position);
     }
+    expect(await edited("", { type: "add", entity: "cache", at: { x: -2, y: 3 } })).toBe("cache cache1 [at: -2,3]\n");
   });
 });
 
@@ -219,35 +209,30 @@ describe("linking", () => {
 
 describe("deleting", () => {
   const source = `%% the estate
-vpc v {
-  server a [at: 0,0]   %% going
+vpc v [at: 0,0, size: 30x20] {
+  server a [at: 2,2]   %% going
   server b [right-of: a, color: red]
-  cache c [below: b]
 }
-database db
+database db [at: 40,0]
 
 a --> b
 b --> db : 1
 b --> db : 2   %% second
-db --> c
 `;
 
-  it("removes a node with its links, pinning what was placed beside it", async () => {
+  it("removes a node with its links, leaving the rest where they were", async () => {
     const next = await edited(source, { type: "delete", kind: "node", id: "a" });
-    const { position } = (await parse(source)).nodes.find((n) => n.id === "b")!;
-    expect(position).toMatchObject({ x: expect.any(Number) });
     expect(next).toBe(
       source
-        .replace("  server a [at: 0,0]   %% going\n", "")
-        .replace("right-of: a", "at: 8,0")
+        .replace("  server a [at: 2,2]   %% going\n", "")
+        .replace("right-of: a", "at: 10,2")
         .replace("a --> b\n", ""),
     );
   });
 
-  it("removes a container with its contents, keeping unrelated links written inside it", async () => {
-    const nested = "server x\nserver y\nvpc v {\n  server a\n  x --> y\n  a --> x\n}\ny --> a\n";
-    expect(await edited(nested, { type: "delete", kind: "node", id: "v" })).toBe("server x\nserver y\nx --> y\n");
-    expect(await edited(source, { type: "delete", kind: "node", id: "v" })).toBe("%% the estate\ndatabase db\n\n");
+  it("removes a platform with its contents, keeping unrelated links written inside it", async () => {
+    const nested = "server x [at: 0,0]\nserver y [at: 8,0]\nvpc v [at: 0,8, size: 12x12] {\n  server a [at: 2,2]\n  x --> y\n  a --> x\n}\ny --> a\n";
+    expect(await edited(nested, { type: "delete", kind: "node", id: "v" })).toBe("server x [at: 0,0]\nserver y [at: 8,0]\nx --> y\n");
   });
 
   it("removes just the chosen link", async () => {
@@ -303,114 +288,46 @@ vpc d [at: 30,0] {
   });
 });
 
-it("turns a container with its contents and grows it, through the text", async () => {
-  const source = `vpc v {
+it("turns a platform with its contents, through the text", async () => {
+  const source = `vpc v [at: 0,0] {
   server a [at: 4,4]
   server b [at: 12,4]
 }
 `;
-  const read = async (text: string) => {
-    const map = await parse(text);
-    const of = (id: string) => map.nodes.find((n) => n.id === id)!;
-    return { map, of };
-  };
-  const before = await read(source);
-  const { width, depth } = before.of("v").size;
-  const edited = async (text: string, edit: Edit) => editSource(text, (await read(text)).map, edit);
-
   const turned = await edited(source, { type: "rotate", id: "v", by: 90 });
-  expect(turned).toBe(source.replace("vpc v", "vpc v [rotate: 90]"));
-  const after = await read(turned);
-  expect(after.of("v").size).toMatchObject({ width: depth, depth: width });
+  const [before, after] = [await parse(source), await parse(turned)];
+  const of = (id: string) => after.nodes.find((n) => n.id === id)!;
+  const { width, depth } = before.nodes[0]!.size;
+  expect(of("v").size).toMatchObject({ width: depth, depth: width });
   // Side by side along x has become one behind the other.
-  expect(after.of("b").position.x).toBe(after.of("a").position.x);
-  expect(after.of("b").position.y).toBeGreaterThan(after.of("a").position.y);
-  expect(after.of("a").rotate).toBe(90);
-
-  // A drag inside it is written in the container's own, unturned, terms.
-  const moved = await edited(turned, { type: "move", id: "a", dx: 0, dy: 2 });
-  expect(moved).toBe(turned.replace("at: 4,4", "at: 6,4"));
-  // Laying out again keeps everything where it is.
-  expect((await parse(turned, { previous: after.map })).nodes).toEqual(after.map.nodes);
-  expect(await edited(turned, { type: "rotate", id: "v", by: -90 })).toBe(source);
-
-  // Every side can be pulled out, without disturbing what is inside.
-  let grown = { text: turned, map: after.map };
-  const were = after.of("a").position;
-  for (const side of ["left", "top", "right", "bottom"] as const) {
-    const edit: Edit = { type: "resize", id: "v", side, by: 3 };
-    const text = editSource(grown.text, grown.map, edit);
-    grown = { text, map: await parse(text, { previous: grown.map }) };
-  }
-  expect(grown.text).toContain("rotate: 90, grow: 3,3,3,3");
-  const after_ = after.of("v");
-  expect(grown.map.nodes.find((n) => n.id === "v")).toMatchObject({
-    position: { x: after_.position.x - 3, y: after_.position.y - 3 },
-    size: { width: after_.size.width + 6, depth: after_.size.depth + 6 },
-  });
-  expect(grown.map.nodes.find((n) => n.id === "a")!.position).toEqual(were);
-  // Pushing a side in stops 1 unit from the contents.
-  const shrunk = editSource(grown.text, grown.map, { type: "resize", id: "v", side: "top", by: -99 });
-  const height = (await parse(shrunk, { previous: grown.map })).nodes.find((n) => n.id === "v")!.size.depth;
-  expect(height).toBe(after_.size.depth + 3 - 3);
+  expect(of("b").position.x).toBe(of("a").position.x);
+  expect(of("b").position.y).toBeGreaterThan(of("a").position.y);
+  expect(of("a").rotate).toBe(90);
+  // Written in the platform's own, unturned, terms.
+  expect(turned).toContain(`size: ${width}x${depth}, rotate: 90`);
+  expect(turned).toContain("server a [at: 4,4]");
+  // A drag inside it too.
+  expect(await drag(turned, "a", 0, 2)).toContain("server a [at: 6,4]");
 });
 
-it("moves only the side that grew, however the platforms are placed", async () => {
-  const source = `vpc a [at: 0,0] {
-  server x
-}
-vpc b [right-of: a] {
-  vpc c {
-    server y
-  }
-}
-vpc d [below: b] {
-  server z
+it("drags every side of a platform, stopping at what it meets", async () => {
+  const source = `vpc v [at: 0,0, size: 20x20] {
+  server a [at: 8,8]
 }
 `;
-  const map = await parse(source);
-  // Nothing has grown, so the platforms sit just as their sides say.
-  const [first, second] = [map.nodes.find((n) => n.id === "a")!, map.nodes.find((n) => n.id === "b")!];
-  expect(second.position.x).toBe(first.position.x + first.size.width + 4);
-  const of = (from: typeof map, id: string) => from.nodes.find((n) => n.id === id)!;
-  for (const [id, side, inside] of [["c", "left", "y"], ["b", "top", "y"], ["a", "left", "x"], ["d", "top", "z"]] as const) {
-    const next = await parse(editSource(source, map, { type: "resize", id, side, by: 5 }), { previous: map });
-    const axis = side === "left" ? "x" : "y";
-    expect(of(next, inside).position).toEqual(of(map, inside).position);
-    expect(of(next, id).position[axis]).toBe(of(map, id).position[axis] - 5);
-    // No two neighbours end up on top of each other: what was in the way moved.
-    for (const one of next.nodes) {
-      for (const other of next.nodes.filter((n) => n.parent === one.parent && n.id > one.id)) {
-        const apart = (a: "x" | "y", size: "width" | "depth") =>
-          one.position[a] + one.size[size] <= other.position[a] || other.position[a] + other.size[size] <= one.position[a];
-        expect(apart("x", "width") || apart("y", "depth")).toBe(true);
-      }
-    }
-    // Laying out again pushes nothing further.
-    const source2 = editSource(source, map, { type: "resize", id, side, by: 5 });
-    expect((await parse(source2, { previous: next })).nodes).toEqual(next.nodes);
+  const resize = (side: "left" | "top" | "right" | "bottom", by: number) => edited(source, { type: "resize", id: "v", side, by });
+  for (const [side, position, size] of [
+    ["left", { x: 7, y: 0 }, { width: 13, depth: 20 }],
+    ["top", { x: 0, y: 7 }, { width: 20, depth: 13 }],
+    ["right", { x: 0, y: 0 }, { width: 13, depth: 20 }],
+    ["bottom", { x: 0, y: 0 }, { width: 20, depth: 13 }],
+  ] as const) {
+    const next = await resize(side, -99);
+    expect([side, await nodeIn(next, "v")]).toMatchObject([side, { position, size }]);
+    // What is on it stays where it is.
+    expect((await nodeIn(next, "a")).position).toMatchObject({ x: 8, y: 8 });
   }
-});
-
-it("puts a node added over another beside it, leaving the other where it was", async () => {
-  const source = `vpc v {
-  vpc w {
-    server a
-  }
-}
-`;
-  const map = await parse(source);
-  const w = map.nodes.find((n) => n.id === "w")!;
-  const next = await parse(editSource(source, map, { type: "add", entity: "server", parent: "v", at: w.position }), { previous: map });
-  const of = (id: string) => next.nodes.find((n) => n.id === id)!;
-  expect(of("w").position).toEqual(w.position);
-  const [added, other] = [of("server1"), of("w")];
-  expect(
-    added.position.x >= other.position.x + other.size.width ||
-      added.position.x + added.size.width <= other.position.x ||
-      added.position.y >= other.position.y + other.size.depth ||
-      added.position.y + added.size.depth <= other.position.y,
-  ).toBe(true);
+  expect((await nodeIn(await resize("left", 5), "v")).size).toMatchObject({ width: 25 });
 });
 
 it("finds where the selected element is written", async () => {
@@ -422,7 +339,7 @@ a --> b
 `;
   const map = await parse(source);
   const written = (kind: "node" | "link", id: string) => {
-    const span = sourceSpan(source, map, { kind, id });
+    const [span] = sourceSpans(source, map, { kind, id });
     return span && source.slice(span.start, span.end);
   };
   expect(written("node", "a")).toBe("server a [color: red]  %% web");

@@ -4,6 +4,8 @@ import {
   boxName,
   cable,
   createThreeRenderer,
+  isPlatform,
+  platformOverlaps,
   roleName,
   type ThreeDrawing,
   type ThreeRendererOptions,
@@ -13,7 +15,7 @@ import {
 import { Group, Mesh, MeshBasicMaterial } from "three";
 import { createPixelIcons } from "./icons.ts";
 import { createOutlinePass } from "./outline.ts";
-import { darker, hexOf, pick } from "./themes.ts";
+import { contrasting, darker, hexOf, pick } from "./themes.ts";
 import { type FaceColours, type Skin, voxelGeometry, type VoxelSkin } from "./voxels.ts";
 
 export { gameboy, pico8 } from "./themes.ts";
@@ -61,14 +63,13 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
     build(map, theme, redraw = () => {}) {
       icons.reset();
       const group = new Group();
-      const platforms = new Set(map.nodes.map((node) => node.parent));
       for (const placed of map.nodes) {
         // Platforms are drawn as they lie; only what stands on them turns.
-        const flat = placed.childCount === undefined && !platforms.has(placed.id);
+        const flat = placed.childCount === undefined && !isPlatform(map, placed);
         const node = flat ? unturned(placed) : placed;
         const found = getSkin("iso-pixel", node.type) as Skin | undefined;
         const collapsed = node.childCount !== undefined;
-        const isContainer = collapsed || platforms.has(node.id);
+        const isContainer = collapsed || isPlatform(map, placed);
         // A container is sized by its contents, which a fixed voxel model can't follow.
         let skin = typeof found === "function" ? found(node.size) : isContainer ? undefined : found;
         if (skin && collapsed) skin = stacked(skin, node.size.height);
@@ -76,7 +77,10 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
         const model = skin ?? box!.model;
         const geometry = voxelGeometry(model, (key) => {
           const role = model.colours[key]!;
-          const name = box ? pick(theme, node.colors?.[role], box.fallback) : roleColour(theme, node, role);
+          // A platform's grid and border are shades of its body.
+          const shaded = role === "grid" || role === "edge";
+          const own = box ? pick(theme, node.colors?.[role], box.fallback) : roleColour(theme, node, shaded ? "body" : role);
+          const name = role === "grid" ? darker(theme, own) : role === "edge" ? contrasting(theme, own) : own;
           const colours = faceColours(theme, name);
           // A quarter turn swaps which faces look which way, and so their shading.
           return flat && (node.rotate ?? 0) % 180 ? { top: colours.top, front: colours.side, side: colours.front } : colours;
@@ -91,6 +95,12 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
         object.userData.ref = { kind: "node", id: node.id };
         group.add(object);
       }
+      const patches = platformOverlaps(
+        map,
+        (node) => hexOf(theme, roleColour(theme, node, "body")),
+        (colour) => new MeshBasicMaterial({ color: colour }),
+      );
+      for (const patch of patches) group.add(patch);
       for (const link of map.links) {
         group.add(cable(link, hexOf(theme, pick(theme, link.color, theme.roles.link!))));
       }

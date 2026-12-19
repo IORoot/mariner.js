@@ -41,6 +41,8 @@ export interface IconSlot {
 export interface EntityType {
   /** Footprint (`width` along x, `depth` along y) and `height`, in units. */
   readonly size: Size;
+  /** Other nodes stand on it: it takes `size`, and what is dropped on it goes inside. */
+  readonly platform?: boolean;
   /** Names of the colours skins and themes deal in; the first is the primary one. */
   readonly colourRoles: readonly string[];
   /** Default: the middle of each side. */

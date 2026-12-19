@@ -10,7 +10,8 @@ export {
   registerEntities,
   type Side,
 } from "./entities.ts";
-export { type Edit, editSource, previousFor, sourceSpan } from "./edit.ts";
+export { type Edit, editSource, previousFor, sourceSpans } from "./edit.ts";
+export { resizeLimit } from "./world.ts";
 export { EditError, ParseError, UnknownEntityError } from "./errors.ts";
 export { highlighted, type Highlight } from "./highlight.ts";
 export { registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";

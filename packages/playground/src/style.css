@@ -10,7 +10,8 @@ main { display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(
 #library, #history { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 8px; font-size: 13px; }
 #library:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; align-content: start; }
 #library p { grid-column: 1 / -1; margin: 0; color: #666; }
-#library button { padding: 10px 4px; font: 12px monospace; cursor: grab; touch-action: none; }
+#library button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; font: 12px monospace; cursor: grab; touch-action: none; }
+#library img { width: 100%; aspect-ratio: 128 / 104; object-fit: contain; }
 #history { list-style: none; }
 #history button { width: 100%; text-align: left; padding: 4px 8px; border: 0; background: none; font: 12px monospace; cursor: pointer; }
 #history button:hover { background: #eee; }

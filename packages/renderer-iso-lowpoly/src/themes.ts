@@ -69,20 +69,13 @@ export const navy: Theme = {
     "phone.light": "pink",
     "cloud.body": "white",
     "firewall.body": "red",
-    // Platforms: `body` is the tiles, `accent` the slab under them.
+    // Platforms: the whole platform is shaded from `body`.
     "zone.body": "lavender",
-    "zone.accent": "dark-purple",
     "region.body": "teal",
-    "region.accent": "dark-green",
     "vpc.body": "dark-purple",
-    "vpc.accent": "dark-blue",
-    "vpc.light": "teal",
     "subnet.body": "dark-blue",
-    "subnet.accent": "dark-grey",
     "rack.body": "brown",
-    "rack.accent": "dark-grey",
     "cluster.body": "pink",
-    "cluster.accent": "dark-purple",
   },
   boxes: ["blue", "green", "orange", "pink", "yellow", "teal"],
 };

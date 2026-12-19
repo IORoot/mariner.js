@@ -1,0 +1,183 @@
+/**
+ * The diagram as boxes on the ground, which is what a view edit changes: the
+ * world is the anchor, and who stands on which platform follows from it.
+ */
+import { getEntityType } from "./entities.ts";
+import type { InfraMap } from "./map.ts";
+import { NODE_SIDES, type NodeSide } from "./renderer.ts";
+import { type Rect, turnRect, turnSize, turnsOf } from "./turn.ts";
+
+export interface Item extends Rect {
+  readonly id: string;
+  readonly parent?: string;
+  readonly alsoIn: readonly string[];
+  /** Quarter turns clockwise, ancestors' included. */
+  readonly turns: number;
+  readonly platform: boolean;
+  /** Closed: nothing can be dropped into it. */
+  readonly closed: boolean;
+}
+
+export const itemsOf = ({ nodes }: InfraMap): Item[] => {
+  const parents = new Set(nodes.map((node) => node.parent));
+  return nodes.map((node) => ({
+    id: node.id,
+    ...(node.parent !== undefined && { parent: node.parent }),
+    alsoIn: node.alsoIn ?? [],
+    x: node.position.x,
+    y: node.position.y,
+    width: node.size.width,
+    depth: node.size.depth,
+    turns: turnsOf(node),
+    platform: parents.has(node.id) || Boolean(getEntityType(node.type)?.platform),
+    closed: Boolean(node.collapsed),
+  }));
+};
+
+/** The ids of `id` and everything written inside it. */
+export const subtree = (items: readonly Item[], id: string): Set<string> => {
+  const ids = new Set([id]);
+  for (let size = 0; size !== ids.size; ) {
+    size = ids.size;
+    for (const item of items) if (item.parent !== undefined && ids.has(item.parent)) ids.add(item.id);
+  }
+  return ids;
+};
+
+/** Units two objects are kept apart when one is dropped. */
+const APART = 1;
+/** Units an edge stops short of what it meets. */
+const MARGIN = 1;
+const SMALLEST = 2;
+
+/**
+ * How far to shift the `moving` objects, together, so that none sits on another:
+ * each candidate puts one of them flush against one of the others.
+ */
+export const clearShift = (items: readonly Item[], moving: ReadonlySet<string>): { x: number; y: number } => {
+  const objects = items.filter((item) => !item.platform);
+  const group = objects.filter((item) => moving.has(item.id));
+  const others = objects.filter((item) => !moving.has(item.id));
+  const free = (x: number, y: number) =>
+    group.every((a) =>
+      others.every(
+        (b) =>
+          a.x + x >= b.x + b.width + APART ||
+          b.x >= a.x + x + a.width + APART ||
+          a.y + y >= b.y + b.depth + APART ||
+          b.y >= a.y + y + a.depth + APART,
+      ),
+    );
+  if (free(0, 0)) return { x: 0, y: 0 };
+  const candidates = (axis: "x" | "y", extent: "width" | "depth") => [
+    ...new Set([0, ...group.flatMap((a) => others.flatMap((b) => [b[axis] - a[axis] - a[extent] - APART, b[axis] + b[extent] + APART - a[axis]]))]),
+  ];
+  const ys = candidates("y", "depth");
+  const spots = candidates("x", "width")
+    .flatMap((x) => ys.map((y) => ({ x, y })))
+    .sort((a, b) => Math.abs(a.x) + Math.abs(a.y) - (Math.abs(b.x) + Math.abs(b.y)));
+  return spots.find(({ x, y }) => free(x, y))!;
+};
+
+export const shifted = (items: readonly Item[], ids: ReadonlySet<string>, x: number, y: number): Item[] =>
+  items.map((item) => (ids.has(item.id) ? { ...item, x: item.x + x, y: item.y + y } : item));
+
+/** Turns a node a quarter turn or more about its corner, and its contents with it. */
+export const turnedBy = (items: readonly Item[], id: string, turns: number): Item[] => {
+  const frame = items.find((item) => item.id === id)!;
+  const ids = subtree(items, id);
+  return items.map((item) => {
+    if (!ids.has(item.id)) return item;
+    const rect =
+      item.id === id
+        ? turnSize(item, turns & 3)
+        : turnRect({ x: item.x - frame.x, y: item.y - frame.y, width: item.width, depth: item.depth }, frame, turns);
+    const spot = item.id === id ? { x: item.x, y: item.y } : { x: frame.x + rect.x, y: frame.y + rect.y };
+    return { ...item, ...spot, width: rect.width, depth: rect.depth, turns: (item.turns + turns + 4) % 4 };
+  });
+};
+
+const overlap = (a: Rect, b: Rect) =>
+  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+  Math.max(0, Math.min(a.y + a.depth, b.y + b.depth) - Math.max(a.y, b.y));
+
+const area = ({ width, depth }: Rect) => width * depth;
+
+/**
+ * Who is in what, from where everything is. A platform is inside the smallest
+ * one wholly round it; an object is on every platform it overlaps, its home
+ * being the one with most of it.
+ */
+export const settle = (items: readonly Item[]): Item[] => {
+  const platforms = items.filter((item) => item.platform && !item.closed);
+  const parentOf = new Map<string, string | undefined>();
+  for (const item of items.filter((i) => i.platform)) {
+    const round = platforms
+      .filter(
+        (p) =>
+          p.id !== item.id &&
+          overlap(p, item) === area(item) &&
+          // Equals can't hold each other.
+          (area(p) > area(item) || p.id === item.parent),
+      )
+      .sort((a, b) => area(a) - area(b) || Number(b.id === item.parent) - Number(a.id === item.parent));
+    parentOf.set(item.id, round[0]?.id);
+  }
+  const ancestors = (id: string): Set<string> => {
+    const found = new Set<string>();
+    for (let at = parentOf.get(id); at !== undefined && !found.has(at); at = parentOf.get(at)) found.add(at);
+    return found;
+  };
+
+  return items.map((item) => {
+    const { parent: was, ...rest } = item;
+    if (item.platform) {
+      const parent = parentOf.get(item.id);
+      return { ...rest, ...(parent !== undefined && { parent }) };
+    }
+    // What is inside a closed platform stays there.
+    if (was !== undefined && items.some((p) => p.id === was && p.closed)) return item;
+    const under = platforms.filter((p) => overlap(p, item) > 0);
+    const implied = new Set(under.flatMap((p) => [...ancestors(p.id)]));
+    const deepest = under
+      .filter((p) => !implied.has(p.id))
+      .sort((a, b) => overlap(b, item) - overlap(a, item) || Number(b.id === was) - Number(a.id === was));
+    const home = deepest[0]?.id;
+    const around = home === undefined ? new Set<string>() : ancestors(home);
+    const alsoIn = deepest.slice(1).flatMap((p) => (around.has(p.id) ? [] : [p.id]));
+    return { ...rest, alsoIn, ...(home !== undefined && { parent: home }) };
+  });
+};
+
+const roomOn = (items: readonly Item[], id: string, side: NodeSide): number => {
+  const platform = items.find((item) => item.id === id)!;
+  const [axis, extent] = side === "left" || side === "right" ? (["x", "width"] as const) : (["y", "depth"] as const);
+  const high = side === "right" || side === "bottom";
+  // Measured inwards from the side being dragged.
+  const inwards = (item: Rect) =>
+    high ? platform[axis] + platform[extent] - item[axis] - item[extent] : item[axis] - platform[axis];
+  const room = items
+    .filter((item) => item.parent === id || item.alsoIn.includes(id))
+    .map((item) => {
+      const gap = inwards(item);
+      // Already across the edge: it may close until 1 unit of the object is left on.
+      return gap < 0 ? gap + item[extent] - 1 : gap - MARGIN;
+    });
+  return Math.max(0, Math.min(platform[extent] - SMALLEST, ...room));
+};
+
+/** The furthest a platform's side can come in, as a `resize` edit's `by`: 0 or less. */
+export const resizeLimit = (map: InfraMap, id: string, side: NodeSide): number => 0 - roomOn(itemsOf(map), id, side);
+
+/** Moves one side of a platform `by` units outwards, stopping at what it meets. */
+export const resized = (items: readonly Item[], id: string, side: NodeSide, by: number): Item[] => {
+  const step = Math.max(by, -roomOn(items, id, side));
+  const index = NODE_SIDES.indexOf(side);
+  return items.map((item) => {
+    if (item.id !== id) return item;
+    const x = index === 0 ? item.x - step : item.x;
+    const y = index === 1 ? item.y - step : item.y;
+    const horizontal = index % 2 === 0;
+    return { ...item, x, y, width: item.width + (horizontal ? step : 0), depth: item.depth + (horizontal ? 0 : step) };
+  });
+};

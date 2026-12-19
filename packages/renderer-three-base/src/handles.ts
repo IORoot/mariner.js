@@ -3,8 +3,9 @@
  * quarter clockwise and, on a container, an arrow on each side that drags it in or out.
  * HTML over the canvas, so they stay the same size at any zoom.
  */
-import type { InfraMap, MapNode, NodeResize, NodeSide, NodeTurn } from "@infrastructuremap/core";
+import { type InfraMap, type MapNode, type NodeResize, type NodeSide, type NodeTurn, resizeLimit } from "@infrastructuremap/core";
 import { BufferGeometry, type Camera, Line, LineBasicMaterial, type Object3D, Vector3 } from "three";
+import { isPlatform } from "./overlaps.ts";
 
 /** Per side: the axis it moves along, which way is outwards, and the middle of its edge as a share of the footprint. */
 const SIDES: Record<NodeSide, { readonly x: number; readonly y: number; readonly at: readonly [number, number] }> = {
@@ -32,21 +33,6 @@ const stretched = ({ position, size }: MapNode, side: NodeSide, by: number) => {
     y: position.y + Math.min(0, y) * by,
     width: size.width + Math.abs(x) * by,
     depth: size.depth + Math.abs(y) * by,
-  };
-};
-
-/** Units a platform's side keeps from what is on it. */
-const MARGIN = 1;
-
-/** How far each side can come in before it meets what is on the platform. */
-const roomIn = (map: InfraMap, { id, position, size }: MapNode): Record<NodeSide, number> => {
-  const inside = map.nodes.filter((n) => n.parent === id);
-  const room = (gaps: number[]) => Math.max(0, Math.min(...gaps) - MARGIN);
-  return {
-    left: room(inside.map((n) => n.position.x - position.x)),
-    top: room(inside.map((n) => n.position.y - position.y)),
-    right: room(inside.map((n) => position.x + size.width - n.position.x - n.size.width)),
-    bottom: room(inside.map((n) => position.y + size.depth - n.position.y - n.size.depth)),
   };
 };
 
@@ -92,7 +78,7 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
 
   let node: MapNode | undefined;
   let container = false;
-  let room: Record<NodeSide, number> | undefined;
+  let map: InfraMap | undefined;
   /** The side being dragged, and how far out. */
   let preview: { side: NodeSide; by: number } | undefined;
 
@@ -157,7 +143,7 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
       const dragged = node;
       const { x, y } = SIDES[side];
       const { position } = dragged;
-      const least = -(room?.[side] ?? 0);
+      const least = resizeLimit(map!, dragged.id, side);
       const from = project(position.x, position.y, position.z);
       const to = project(position.x + x, position.y + y, position.z);
       /** One unit outwards, on screen. */
@@ -178,7 +164,7 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
           // Looking straight down an axis, it can't be dragged along.
           if (squared < 1) return;
           const units = ((move.clientX - down.clientX) * unit.x + (move.clientY - down.clientY) * unit.y) / squared;
-          // Stops where the side meets its contents, rather than springing back later.
+          // Stops where the side meets what is on the platform.
           preview = { side, by: Math.max(least, Math.round(units)) };
           redraw();
         },
@@ -194,11 +180,11 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
     element,
     place,
     /** The node to put handles on; `undefined` for none. */
-    show(map: InfraMap | undefined, id: string | undefined) {
+    show(next: InfraMap | undefined, id: string | undefined) {
+      map = next;
       node = map?.nodes.find((n) => n.id === id);
       // A collapsed container is a block with no platform to size.
-      container = !!node && node.childCount === undefined && map!.nodes.some((n) => n.parent === id);
-      room = container ? roomIn(map!, node!) : undefined;
+      container = !!node && node.childCount === undefined && isPlatform(map!, node);
       preview = undefined;
     },
     dispose() {

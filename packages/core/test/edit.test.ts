@@ -498,6 +498,24 @@ b --> db : 2   %% second
     expect(await edited(nested, { type: "delete", kind: "node", id: "v", also: ["a"] })).toBe("server x [at: 20,0]\n");
   });
 
+  it("removes mixed nodes and links, each link once, by the ids they had before", async () => {
+    // `a>b` also goes with `a`; removing `b>db` first would rename `b>db#2`.
+    const also = ["b>db", "b>db#2", "a>b"];
+    expect(await edited(source, { type: "delete", kind: "node", id: "a", also })).toBe(
+      source
+        .replace("  server a [at: 2,2]   %% going\n", "")
+        .replace("right-of: a", "at: 10,2")
+        .replace("a --> b\nb --> db : 1\nb --> db : 2   %% second\n", ""),
+    );
+    // A link may come first, with nodes after it.
+    expect(await edited(source, { type: "delete", kind: "link", id: "b>db", also: ["db"] })).toBe(
+      source
+        .replace("database db [at: 40,0]\n", "")
+        .replace("right-of: a", "at: 10,2")
+        .replace("b --> db : 1\nb --> db : 2   %% second\n", ""),
+    );
+  });
+
   it("removes just the chosen link", async () => {
     expect(await edited(source, { type: "delete", kind: "link", id: "b>db#2" })).toBe(
       source.replace("b --> db : 2   %% second\n", ""),

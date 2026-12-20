@@ -57,6 +57,8 @@ export interface LineHandlesOptions {
   /** The canvas's top left corner in client px. */
   origin(): { left: number; top: number };
   locate(clientX: number, clientY: number): Location | undefined;
+  /** Whether Branch mode is on, as the view says now. */
+  branching(): boolean;
   connect(link: NewLink): void;
   reshape(shape: LinkShape): void;
 }
@@ -100,7 +102,16 @@ export const handledLine = (map: MarinerMap, selection: ElementRef | null): Hand
   };
 };
 
-export const createLineHandles = ({ document, camera, size, origin, locate, connect, reshape }: LineHandlesOptions) => {
+export const createLineHandles = ({
+  document,
+  camera,
+  size,
+  origin,
+  locate,
+  branching,
+  connect,
+  reshape,
+}: LineHandlesOptions) => {
   const svg = document.createElementNS(NAMESPACE, "svg");
   svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:3";
   const window = document.defaultView!;
@@ -116,8 +127,6 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
   let ending: (() => void) | undefined;
   /** The corner last clicked, which a button or the Delete key takes out. */
   let picked: { readonly index: number; readonly at: number } | undefined;
-  /** Branch mode: a press on the snapped unit starts a branch from it. */
-  let branching = false;
   /** Branch mode: the line under the pointer, and the unit of it nearest the pointer. */
   let snap: { readonly id: string; readonly units: number; readonly at: Position } | undefined;
   /** A connection started in Branch mode: the ref it leaves from (a node or a `line@units`), and where. The next press ends it. */
@@ -545,7 +554,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
   const place = () => {
     svg.replaceChildren();
     if (!map) return;
-    if (branching) return placeBranch();
+    if (branching()) return placeBranch();
 
     const line = selected();
     if (line) {
@@ -647,7 +656,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
   window.addEventListener(
     "pointerdown",
     (event) => {
-      if (!branching || !started || svg.contains(event.target as Node)) return;
+      if (!branching() || !started || svg.contains(event.target as Node)) return;
       const { from, fromSide } = started;
       const target = endAt(event.clientX, event.clientY, { except: /^(.+)@\d+$/.exec(from)?.[1] });
       dropBranch();
@@ -687,7 +696,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     /** The pointer is on the diagram at these client px, over `under`. */
     hover(clientX: number, clientY: number, under: ElementRef | null) {
       if (ending || !map) return;
-      if (branching) return hoverBranch(clientX, clientY, under);
+      if (branching()) return hoverBranch(clientX, clientY, under);
       let next = dotted;
       if (under?.kind === "node") next = under.id;
       else {
@@ -700,9 +709,8 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       dotted = next;
       place();
     },
-    /** Branch mode on or off: a line's units or a node's sides show while hovered, and a press on one starts a connection. */
-    setBranching(on: boolean) {
-      branching = on;
+    /** Call when Branch mode has been switched: whatever it had under way is dropped. */
+    branchChanged() {
       snap = undefined;
       dotted = undefined;
       started = undefined;

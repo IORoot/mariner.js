@@ -74,7 +74,7 @@ export type Edit =
       readonly colors?: Readonly<Record<string, string>>;
       readonly opacity?: number;
     }
-  /** A node goes with its contents and every link to any of them. */
+  /** A node goes with its contents and every link to any of them. `also` holds the ids of more Nodes and Links. */
   | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
   /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */
   | { readonly type: "label-defaults"; readonly key?: SharedLookKey; readonly value: string }

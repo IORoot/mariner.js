@@ -8,18 +8,22 @@ import {
   type LiveMetric,
   type LiveReply,
   type ElementRef,
+  joinAlpha,
+  type MapLink,
   type MarinerMap,
   parse,
   registerEntities,
+  splitAlpha,
   type Renderer,
   type RendererEvents,
   type Theme,
   type View as CoreView,
+  type CoreViewEvents,
 } from "@mariner/core";
 import { basicEntities } from "@mariner/entities-basic";
-import { createIsoLowpolyRenderer, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
+import { createIsoLowpolyRenderer, hexFor, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
-import { createIsoPixelRenderer, gameboy, pico8 } from "@mariner/renderer-iso-pixel";
+import { createIsoPixelRenderer, gameboy, paintOf, pico8 } from "@mariner/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
 import { createLiveView } from "./live-view.ts";
@@ -52,6 +56,8 @@ export {
   type LiveValue,
   type SharedLookKey,
   type MarinerMap,
+  type MapLink,
+  type MapNode,
   type LinkOperator,
   type Location,
   type NodeMove,
@@ -72,6 +78,8 @@ export { navy } from "@mariner/renderer-iso-lowpoly";
 export { gameboy, pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-pixel";
 
 export { primitiveNames } from "@mariner/entities-basic";
+/** A Label's Markdown or HTML, made safe to show outside the diagram. */
+export { richText } from "@mariner/renderer-three-base";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
 export { connectUpdates } from "./update-stream.ts";
@@ -92,14 +100,16 @@ interface Registered {
   readonly create: CreateRenderer;
   /** The colours it draws in. */
   readonly theme: Theme;
+  /** How it draws a colour written in the Source; absent is as written. */
+  readonly paint?: typeof paintOf;
 }
 
 /** What draws a Source whose header names no renderer. */
 const DEFAULT_RENDERER = "iso-lowpoly";
 
 const renderers = new Map<string, Registered>([
-  ["iso-pixel", { create: createIsoPixelRenderer, theme: pico8 }],
-  ["gameboy", { create: createIsoPixelRenderer, theme: gameboy }],
+  ["iso-pixel", { create: createIsoPixelRenderer, theme: pico8, paint: paintOf }],
+  ["gameboy", { create: createIsoPixelRenderer, theme: gameboy, paint: paintOf }],
   ["iso-lowpoly", { create: createIsoLowpolyRenderer, theme: navy }],
   ...styles.map((style): [string, Registered] => [
     style.name,
@@ -146,13 +156,15 @@ export interface RenderOptions {
   readonly background?: Backdrop;
 }
 
-export interface ViewEvents extends RendererEvents {
+export interface ViewEvents extends CoreViewEvents {
   /**
    * Every change the user makes in an editable view, moves included. A listener
    * that throws, as `editSource` does for an id that is taken, has the message
    * shown in the properties panel if the change came from there.
    */
   edit: Edit;
+  /** Values have arrived, been removed, gone stale or changed colour: `metrics` has the news. */
+  live: void;
 }
 
 export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
@@ -170,6 +182,11 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
    * is not applied; the reply lists it, and the known ids in the batch still apply.
    */
   update(batch: LiveBatch): LiveReply;
+  /**
+   * Every metric an Object or Link has had, shown or not, with its latest value and
+   * the colour the diagram draws it in. In the order they first arrived.
+   */
+  metrics(id: string): readonly LiveMetric[];
   /**
    * Shows or hides one metric on an Object or Link. A new metric starts hidden,
    * and a hidden one keeps its value. This changes the view, not the Source.
@@ -198,6 +215,20 @@ const rendererFor = ({ header }: MarinerMap, { renderer: setting }: RenderOption
 };
 
 const themeFor = (map: MarinerMap, settings: RenderOptions): Theme => rendererFor(map, settings).theme;
+
+/**
+ * The CSS colours of a Link's line, its opacity included, and of what it is drawn
+ * on, for showing the line outside the diagram. `options` are those the diagram is drawn with.
+ */
+export const linkColours = (
+  map: MarinerMap,
+  { color }: Pick<MapLink, "color">,
+  options: RenderOptions = {},
+): { readonly line: string; readonly background: string } => {
+  const { theme, paint = hexFor } = rendererFor(map, options);
+  const [written, opacity] = color ? splitAlpha(color) : [undefined, 1];
+  return { line: joinAlpha(paint(theme, written, theme.roles.link!), opacity), background: theme.background };
+};
 
 /**
  * Draws Source into `element`, which needs a size. Never rejects: if the diagram
@@ -230,13 +261,24 @@ export const render = async (
       ...(options.background && { backdrop: options.background }),
     });
     let shown = map;
-    const live = createLiveView({ element, map, staleAfter: options.staleAfter, redraw: () => setMap(live.source) });
+    const liveListeners = new Set<() => void>();
+    const live = createLiveView({
+      element,
+      map,
+      staleAfter: options.staleAfter,
+      redraw: () => setMap(live.source),
+      changed() {
+        for (const listener of liveListeners) listener();
+      },
+    });
     const edits = new Set<(edit: Edit) => void>();
     const emit = (edit: Edit) => {
       for (const listener of edits) listener(edit);
     };
     /** So that a renamed node stays selected. */
     let renaming: { readonly id: string; readonly to: string } | undefined;
+    /** Links a Delete asked to remove. Their ids may pass to Links that stay, which mustn't be selected. */
+    let deleting: ReadonlySet<string> | undefined;
     let ui: ReturnType<typeof createEditUi> | undefined;
     let panel: PropertiesPanel | undefined;
     const showPanel = () => {
@@ -255,7 +297,15 @@ export const render = async (
         view.setGroup(shown.nodes.map((node) => node.id));
         showPanel();
       };
-      ui = createEditUi(element, { view, emit, selectAll });
+      ui = createEditUi(element, {
+        view,
+        selectAll,
+        emit(edit) {
+          if (edit.type === "delete")
+            deleting = new Set(view.selected().flatMap((ref) => (ref.kind === "link" ? [ref.id] : [])));
+          emit(edit);
+        },
+      });
       panel = createPropertiesPanel(element, (edit) => {
         if (edit.type === "rename") renaming = edit;
         try {
@@ -286,21 +336,30 @@ export const render = async (
         view.setRenderer(make(wanted.create));
         name = wanted.name;
       }
+      // Fewer Links: the Delete has been made. Not so for one that was refused, whose Map comes back as it was.
+      if (deleting && next.links.length < shown.links.length) {
+        const selected = view.selected();
+        const kept = selected.filter((ref) => ref.kind !== "link" || !deleting!.has(ref.id));
+        if (kept.length < selected.length) view.pick(kept);
+        deleting = undefined;
+      }
       // A line's id says what it joins, so moving an end renames it: it is still the same statement.
-      const { selection } = view.getViewState();
+      const { selection, alone } = view.getViewState();
       const index = selection?.kind === "link" ? shown.links.findIndex((link) => link.id === selection.id) : -1;
+      /** Selects again under a new id, lit as it was. */
+      const reselect = (ref: ElementRef) => (alone ? view.pick([ref]) : view.setSelection(ref));
       // Compared by value: the playground passes a new object with each refresh.
       if (JSON.stringify(nextSettings.background) !== JSON.stringify(previousBackdrop))
         view.setBackdrop(nextSettings.background);
       previousBackdrop = nextSettings.background;
       view.setMap(next);
       const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;
-      if (moved !== undefined && moved !== selection!.id) view.setSelection({ kind: "link", id: moved });
+      if (moved !== undefined && moved !== selection!.id) reselect({ kind: "link", id: moved });
       shown = next;
       live.drew(source);
       const has = (id: string) => next.nodes.some((node) => node.id === id);
       if (renaming && has(renaming.to) && !has(renaming.id)) {
-        view.setSelection({ kind: "node", id: renaming.to });
+        reselect({ kind: "node", id: renaming.to });
         renaming = undefined;
       }
       showPanel();
@@ -309,7 +368,12 @@ export const render = async (
     return {
       ...view,
       on(event, listener) {
-        if (event !== "edit") return view.on(event as keyof RendererEvents, listener as never);
+        if (event === "live") {
+          const added = listener as () => void;
+          liveListeners.add(added);
+          return () => void liveListeners.delete(added);
+        }
+        if (event !== "edit") return view.on(event as keyof CoreViewEvents, listener as never);
         const added = listener as (edit: Edit) => void;
         edits.add(added);
         return () => void edits.delete(added);
@@ -326,6 +390,10 @@ export const render = async (
         view.setGroup(ids);
         showPanel();
       },
+      pick(refs) {
+        view.pick(refs);
+        showPanel();
+      },
       setCollapsed(ids, collapsed) {
         view.setCollapsed(ids, collapsed);
         showPanel();
@@ -338,6 +406,7 @@ export const render = async (
       },
       setMap,
       update: live.update,
+      metrics: live.metrics,
       setThresholds: live.setThresholds,
       setMetricShown: live.setShown,
       removeMetric: live.remove,

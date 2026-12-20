@@ -581,10 +581,20 @@ const deleteNodes = (source: string, map: MarinerMap, ids: readonly string[]): s
   return source;
 };
 
-/** A Map link's id counts the statements between the same pair, in order. */
-const deleteLink = (source: string, { links }: Document, map: MarinerMap, id: string): Change[] => {
-  const statement = links[map.links.findIndex((link) => link.id === id)];
-  return statement ? [cut(source, statement.from.start, statement.from.start)] : [];
+/**
+ * Removes Nodes and Links by id, which no two of them share. A Map link's id counts the statements
+ * between the same pair, so every Link goes first, found against the Map as it was.
+ */
+const deleteElements = (source: string, { links }: Document, map: MarinerMap, ids: ReadonlySet<string>): string => {
+  const cuts = links
+    .filter((_, index) => ids.has(map.links[index]?.id ?? ""))
+    .map(({ from }) => cut(source, from.start, from.start));
+  const linkIds = new Set(map.links.map((link) => link.id));
+  return deleteNodes(
+    apply(source, cuts),
+    map,
+    [...ids].filter((id) => !linkIds.has(id)),
+  );
 };
 
 const saveCamera = (source: string, { header }: Document, camera: Camera): Change => {
@@ -715,9 +725,7 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
     case "save-view":
       return apply(source, saveView(source, document, edit));
     case "delete":
-      return edit.kind === "node"
-        ? deleteNodes(source, map, [edit.id, ...(edit.also ?? [])])
-        : apply(source, deleteLink(source, document, map, edit.id));
+      return deleteElements(source, document, map, new Set([edit.id, ...(edit.also ?? [])]));
   }
   const node = document.nodes.find(({ id }) => id.text === edit.id);
   return node ? apply(source, propertyChanges(source, document, node, edit)) : source;

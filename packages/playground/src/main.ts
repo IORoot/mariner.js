@@ -22,7 +22,10 @@ import {
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
+import { createInfra } from "./infra.ts";
+import { platformsHiding } from "./infra-rows.ts";
 import { createLibrary } from "./library.ts";
+import { createStudio } from "./studio.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
 import { createColourThemes } from "./colour-themes.ts";
@@ -49,7 +52,55 @@ const initial = generated > 0 ? generateSource(generated) : allEntities;
 const element = (id: string) => document.getElementById(id)!;
 createSplitter(element("splitter"));
 createTabs(element("tabs"));
-// The editor can't scroll while it is hidden, so it does on coming back.
+const studio = createStudio();
+/** What the diagram is drawn with, which the pictures in the tabs follow. */
+const pictureLook = () => {
+  const { renderer = shown?.header?.renderer } = toolbar.settings();
+  return renderer === undefined ? {} : { renderer };
+};
+const infra = createInfra({
+  studio,
+  look: pictureLook,
+  visible: () => !element("infra").hidden,
+  search: element("infra-search") as HTMLInputElement,
+  nodes: element("infra-nodes"),
+  links: element("infra-links"),
+  heading: element("infra-connections"),
+  metrics: (id) => view?.metrics(id) ?? [],
+  selected: () => selectedRefs(),
+  pick(refs) {
+    fromRows = true;
+    expandPlatformsHiding(refs);
+    view?.pick(refs);
+    fromRows = false;
+    // Delete and the arrows are the diagram's keys: it takes them from the rows.
+    element("view").focus({ preventScroll: true });
+  },
+  focus(ref) {
+    // A Link is gone to by the end it starts from.
+    const id = ref.kind === "node" ? ref.id : shown?.links.find((link) => link.id === ref.id)?.from;
+    if (!view || id === undefined) return;
+    expandPlatformsHiding([{ kind: "node", id }]);
+    view.focus(id);
+    showCamera(view.getViewState().camera);
+  },
+  save(edit) {
+    try {
+      apply(edit);
+      return true;
+    } catch (error) {
+      report(error);
+      return false;
+    }
+  },
+});
+/** A row was clicked: the list is where the user wants it, so it isn't scrolled. */
+let fromRows = false;
+element("tab-infra").addEventListener("click", () => {
+  infra.refresh();
+  infra.reveal();
+});
+// A hidden tab can't scroll, so the editor and the Infra list each do on coming back.
 element("tab-editor").addEventListener("click", () => showSelected());
 const status = element("status");
 
@@ -107,17 +158,19 @@ const draw = async (source: string, { fresh = false }) => {
     else {
       view = await render(source, element("view"), { ...toolbar.settings(), editable: true });
       view?.on("edit", apply);
+      view?.on("live", infra.refresh);
       // `?updates=<the reference server's /events>` shows what a poller sends to that server.
       const updates = params.get("updates");
       if (view && updates) connectUpdates(view, updates);
       view?.on("camera", showCamera);
       // A double click closes a platform, which leaves nothing selected.
-      view?.on("click", showSelected);
-      view?.on("toggle", showSelected);
-      view?.on("lasso", showSelected);
-      view?.on("doubleClick", showSelected);
+      view?.on("select", () => {
+        showSelected();
+        if (!fromRows) infra.reveal();
+      });
     }
     shown = map;
+    infra.show(map);
     labelSettings.show(map.header?.look);
     if (view) showCamera(view.getViewState().camera);
     shownText = source;
@@ -127,17 +180,27 @@ const draw = async (source: string, { fresh = false }) => {
     report();
     // The text may have asked for another look.
     if (onLibrary()) library.refresh();
-    // An edit may have moved what is selected, or removed it.
+    // The code of what is selected may have moved with the text.
     showSelected();
   } catch (error) {
     if (!stale()) report(error);
   }
 };
 
-/** Highlights the code of what is selected in the diagram. */
+/** What is selected in the diagram: only what was picked, not what it lights. */
+const selectedRefs = () => view?.selected() ?? [];
+
+/** Expands the Collapsed Platforms hiding any of these. */
+const expandPlatformsHiding = (refs: readonly ElementRef[]) => {
+  if (!view || !shown) return;
+  const hiding = platformsHiding(shown, refs, view.getViewState().collapsed);
+  if (hiding.length) view.setCollapsed(hiding, false);
+};
+
+/** Highlights the code of what is selected in the diagram, and marks its rows. */
 const showSelected = () => {
-  const { selection, group = [] } = view?.getViewState() ?? {};
-  const selected: ElementRef[] = selection ? [selection] : group.map((id) => ({ kind: "node", id }));
+  const selected = selectedRefs();
+  infra.mark(selected);
   // Text ahead of the diagram may not match it, so nothing is marked rather than the last thing.
   const current = shown && editor.state.doc.toString() === shownText;
   mark(editor, current ? selected.flatMap((ref) => sourceSpans(shownText!, shown!, ref)) : []);
@@ -309,7 +372,10 @@ const toolbar = createToolbar({
   onPick() {
     // Restyle what is on screen even if the text is currently broken.
     try {
-      if (view && shown) view.setMap(shown, toolbar.settings());
+      if (view && shown) {
+        view.setMap(shown, toolbar.settings());
+        infra.show(shown);
+      }
     } catch {
       // The refresh below reports it.
     }
@@ -340,17 +406,11 @@ const settle = async () => {
   return editor.state.doc.toString() === shownText ? undefined : (status.textContent ?? "");
 };
 
-const hasSelection = () => {
-  const { selection, group } = view?.getViewState() ?? {};
-  return Boolean(selection || group);
-};
-
 const auto = createAutoRelayout({
-  busy: () => dragging || hasSelection() || performance.now() - lastKeystroke < TYPING_MS,
+  busy: () => dragging || selectedRefs().length > 0 || performance.now() - lastKeystroke < TYPING_MS,
   relayout,
 });
 
-element("view").addEventListener("keyup", () => showSelected());
 element("view").addEventListener("pointerdown", () => (dragging = true), { capture: true });
 for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => (dragging = false));
 element("relayout").addEventListener("click", relayout);
@@ -358,10 +418,8 @@ const library = createLibrary({
   list: element("library"),
   diagram: element("view"),
   view: () => view,
-  look: () => {
-    const { renderer = shown?.header?.renderer } = toolbar.settings();
-    return renderer === undefined ? {} : { renderer };
-  },
+  look: pictureLook,
+  studio,
   add(edit) {
     if (editor.state.doc.toString() === shownText) apply(edit);
     else report(new Error(BEHIND));
@@ -466,7 +524,6 @@ if (import.meta.env.DEV) {
         view: () => view,
         viewed() {
           if (view) showCamera(view.getViewState().camera);
-          showSelected();
         },
         look,
         pick: toolbar.pick,

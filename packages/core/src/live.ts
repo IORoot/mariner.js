@@ -54,6 +54,9 @@ export const DEFAULT_BANDS: readonly Band[] = [
 export const bandFor = (bands: readonly Band[], value: number): string | undefined =>
   bands.findLast((band) => value >= band.from)?.colour;
 
+/** An `up` value's dot while it is true. */
+export const UP_COLOUR = "#2f9e44";
+
 /** What a value's text, or a Link's line, turns to once it is too old to trust. */
 export const STALE_COLOUR = "#868e96";
 
@@ -73,7 +76,10 @@ export interface LiveOptions {
 /** A metric an Object or Link has had, as the list for it shows it. `up` is one, though it is always drawn. */
 export interface LiveMetric {
   readonly name: string;
+  readonly value: LiveValue["value"];
   readonly unit?: string;
+  /** The colour the diagram draws it in: `up`'s dot, a percentage's band, or grey once stale. Absent otherwise. */
+  readonly colour?: string;
   readonly shown: boolean;
   /** When it last arrived, in milliseconds since the epoch. */
   readonly at: number;
@@ -206,9 +212,14 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
       return [...(values.get(id) ?? [])].map(([metric, held]) => {
         const { live, at } = held;
         const bands = thresholds.get(id)?.get(metric);
+        // `up` is a dot rather than text, so its colour isn't on the drawn value.
+        const dot = metric === UP && typeof live.value === "boolean" && !isStale(held);
+        const colour = dot ? (live.value ? UP_COLOUR : DOWN_COLOUR) : drawn(id, metric, held).colour;
         return {
           name: metric,
+          value: live.value,
           ...(live.unit !== undefined && { unit: live.unit }),
+          ...(colour !== undefined && { colour }),
           shown: isShown(id, metric),
           at,
           stale: isStale(held),

@@ -18,7 +18,8 @@
     "@mariner/entities-basic": "workspace:*",
     "@mariner/renderer-iso-lowpoly": "workspace:*",
     "@mariner/renderer-iso-pixel": "workspace:*",
-    "@mariner/renderer-iso-styles": "workspace:*"
+    "@mariner/renderer-iso-styles": "workspace:*",
+    "@mariner/renderer-three-base": "workspace:*"
   },
   "devDependencies": {
     "@types/markdown-it": "^14.2.0",

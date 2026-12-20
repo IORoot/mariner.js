@@ -9,7 +9,7 @@ importers:
   .:
     devDependencies:
       '@biomejs/biome':
-        specifier: ^2.6.11
+        specifier: 2.6.11
         version: 2.6.11
       '@types/node':
         specifier: 26.6.12
@@ -77,6 +77,9 @@ importers:
       '@mariner/renderer-iso-styles':
         specifier: workspace:*
         version: link:../renderer-iso-styles
+      '@mariner/renderer-three-base':
+        specifier: workspace:*
+        version: link:../renderer-three-base
     devDependencies:
       '@types/markdown-it':
         specifier: ^14.2.0

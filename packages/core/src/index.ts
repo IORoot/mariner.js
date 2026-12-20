@@ -16,7 +16,7 @@ export { resizeLimit } from "./world.ts";
 export * from "./lines.ts";
 export { type Footprint, refit, type StyleSize, unfit } from "./refit.ts";
 export { EditError, ParseError, UnknownEntityError } from "./errors.ts";
-export { highlighted, type Highlight } from "./highlight.ts";
+export { highlighted, type Highlight, type Picked } from "./highlight.ts";
 export { iconNames, registerIcons, resolveIcon, setIconUrlLoading } from "./icons.ts";
 export type {
   LiveValue,
@@ -36,6 +36,7 @@ export {
   DEFAULT_STALE_AFTER,
   DOWN_COLOUR,
   STALE_COLOUR,
+  UP_COLOUR,
   isLiveBatch,
   splitBatch,
   type LiveBatch,
@@ -81,4 +82,4 @@ export {
   type LookKey,
   type SharedLookKey,
 } from "./look.ts";
-export { createView, DEFAULT_CAMERA, type View, type ViewOptions } from "./view.ts";
+export { type CoreViewEvents, createView, DEFAULT_CAMERA, type View, type ViewOptions } from "./view.ts";

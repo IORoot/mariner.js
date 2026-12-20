@@ -42,7 +42,7 @@ export interface Diagram {
   /** Draws any Source not yet on screen; says why if it can't be. */
   settle(): Promise<string | undefined>;
   view(): View | undefined;
-  /** Call after changing the view's state, which it doesn't announce. */
+  /** Call after changing the view's camera or collapsed Platforms, which it doesn't announce. */
   viewed(): void;
   look(camera: Camera): void;
   pick(renderer: string): void;
@@ -98,7 +98,6 @@ export const diagramCommands = (
     async select({ id }, changed) {
       const { view } = await drawn();
       view.select(id || undefined);
-      diagram.viewed();
       changed();
       return {};
     },

@@ -34,7 +34,7 @@ import { hexFor } from "./themes.ts";
 
 export { glbSkin, type LowpolySkin } from "./glb.ts";
 export { lowpolyModels } from "./models/index.ts";
-export { navy } from "./themes.ts";
+export { hexFor, navy } from "./themes.ts";
 export { createLowpolyIcons } from "./icons.ts";
 export { lighting } from "./lighting.ts";
 

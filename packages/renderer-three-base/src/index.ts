@@ -15,6 +15,7 @@ import {
   type ElementRef,
   type Footprint,
   highlighted,
+  type Picked,
   type MarinerMap,
   refit,
   type Renderer,
@@ -43,7 +44,7 @@ import { createClock } from "./clock.ts";
 import { basis, createControls, type Grab, groundDrag } from "./controls.ts";
 import { exportPng } from "./export.ts";
 import { gridDots, gridLines, type GridFrame, reachOf } from "./grid.ts";
-import { finish, separateFinishes } from "./fade.ts";
+import { fadeUnlit, finish, separateFinishes } from "./fade.ts";
 import { createHandles } from "./handles.ts";
 import { showHighlight } from "./highlight.ts";
 import { createLabelOverlay, type LabelStyle } from "./labels.ts";
@@ -56,6 +57,7 @@ import { locatePoint, pickPoint, pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { primitive } from "./primitives.ts";
+export { richText } from "./rich-text.ts";
 export { cable, drawnAs } from "./cables.ts";
 export { traffic, type TrafficLook } from "./traffic.ts";
 export type { Animate } from "./clock.ts";
@@ -345,6 +347,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let tooltip: ReturnType<typeof createTooltip> | undefined;
   let selection: ElementRef | null = null;
   let group: readonly string[] | undefined;
+  let picked: Picked | undefined;
   let clearHighlight = () => {};
   /** Where the pointer rests over the canvas, in client px. */
   let pointer: { x: number; y: number } | undefined;
@@ -438,10 +441,18 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
   const highlight = () => {
     clearHighlight();
+    clearHighlight = () => {};
+    if (!shown) return;
+    const lit = highlighted(shown, selection, group, picked);
+    // A pick fades everything it doesn't name.
+    const unfade = picked?.alone ? fadeUnlit(content.children[0]!, lit) : undefined;
+    labels?.fade(unfade && lit);
     const colour = theme?.palette[theme.roles.highlight ?? ""];
-    clearHighlight = shown
-      ? showHighlight(content, highlighted(shown, selection, group), colour, drawing.highlightWidth)
-      : () => {};
+    const unmark = showHighlight(content, lit, colour, drawing.highlightWidth);
+    clearHighlight = () => {
+      unmark();
+      unfade?.();
+    };
   };
 
   return {
@@ -610,13 +621,15 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       shown = map;
       selection = viewState.selection;
       group = viewState.group;
-      highlight();
+      picked = viewState;
       showHandles();
       showLines();
 
       // As given, so that its parse and layout timings are still known.
       meter?.setMap(given);
       const anchors = labels?.update(map, content, theme);
+      // After the labels, which a pick fades too.
+      highlight();
       const points = new Map<string, Vector3[]>(map.nodes.map(({ id }) => [id, [...(anchors?.get(id) ?? [])]]));
       content.traverse((object) => {
         const ref = object.userData.ref as ElementRef | undefined;
@@ -661,9 +674,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
     locate: (x, y) => (gl && shown ? locatePoint(content, camera, toDevice(x, y)) : undefined),
 
-    setSelection(next, together) {
+    setSelection(next, together, how) {
       selection = next;
       group = together;
+      picked = how;
       highlight();
       showHandles();
       showLines();

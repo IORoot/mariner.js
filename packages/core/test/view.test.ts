@@ -256,3 +256,98 @@ test("focusing on a node puts its middle in the middle of the view, keeping the 
   expect(view.getViewState().camera.zoom).toBeLessThan(3);
   expect(map.header).toBeUndefined();
 });
+
+test("picking lights only what it names, until something is selected some other way", async () => {
+  const map = await parse("region r {\n  server a\n}\nserver b\nserver c\na --> b\nb --> c");
+  const renderer = fakeRenderer();
+  const view = createView({ element: {} as HTMLElement, renderer: renderer as Renderer, theme: {} as Theme, map });
+  const [a, b, r]: ElementRef[] = ["a", "b", "r"].map((id) => ({ kind: "node", id }));
+  const [ab, bc]: ElementRef[] = map.links.map(({ id }) => ({ kind: "link", id }));
+  const lit = () => {
+    const state = view.getViewState();
+    const { nodes, links } = highlighted(map, state.selection, state.group, state);
+    return [...nodes, ...links];
+  };
+
+  // One is an ordinary selection, but a Platform lights nothing on it and a Link no end Nodes.
+  view.pick([r!]);
+  expect(view.getViewState().selection).toEqual(r);
+  expect(lit()).toEqual(["r"]);
+  view.pick([ab!]);
+  expect(view.getViewState().selection).toEqual(ab);
+  expect(lit()).toEqual([ab!.id]);
+
+  // Several mix Nodes and Links, and what isn't there is dropped.
+  view.pick([a!, b!, bc!, { kind: "node", id: "nope" }]);
+  expect(view.getViewState()).toMatchObject({ selection: null, group: ["a", "b"], groupLinks: [bc!.id] });
+  expect(lit()).toEqual(["a", "b", bc!.id]);
+  view.setMap(map);
+  expect(lit()).toEqual(["a", "b", bc!.id]);
+
+  // A click in the diagram brings the neighbours back and drops the Links.
+  renderer.emit("click", a!);
+  expect(view.getViewState()).not.toHaveProperty("alone");
+  expect(view.getViewState()).not.toHaveProperty("groupLinks");
+  expect(lit()).toEqual(["a", "b", ab!.id]);
+  view.pick([a!, ab!]);
+  renderer.emit("toggle", b!);
+  expect(view.getViewState()).toMatchObject({ group: ["a", "b"] });
+  expect(view.getViewState()).not.toHaveProperty("groupLinks");
+  view.pick([ab!, bc!]);
+  view.setSelection(a!);
+  expect(view.getViewState()).not.toHaveProperty("alone");
+
+  // So does ⌘-click on a Link or empty ground, which drops the picked Links and keeps the Nodes.
+  view.pick([a!, b!, ab!]);
+  renderer.emit("toggle", bc!);
+  expect(view.selected()).toEqual([a, b]);
+  expect(view.getViewState()).not.toHaveProperty("alone");
+  view.pick([r!]);
+  renderer.emit("toggle", null);
+  expect(view.selected()).toEqual([r]);
+  expect(view.getViewState()).not.toHaveProperty("alone");
+  view.pick([ab!]);
+  renderer.emit("toggle", null);
+  expect(view.selected()).toEqual([]);
+
+  // Nothing left of a pick is no pick.
+  view.pick([ab!]);
+  view.setCollapsed(["r"], true);
+  view.pick([a!]);
+  expect(view.getViewState()).toEqual({ camera: view.getViewState().camera, collapsed: ["r"], selection: null });
+});
+
+test("tells of each change to what is selected, however it was made", async () => {
+  const map = await parse("region r {\n  server a\n}\nserver b\na --> b");
+  const renderer = fakeRenderer();
+  const view = createView({ element: {} as HTMLElement, renderer: renderer as Renderer, theme: {} as Theme, map });
+  const [a, b]: ElementRef[] = ["a", "b"].map((id) => ({ kind: "node", id }));
+  const ab: ElementRef = { kind: "link", id: map.links[0]!.id };
+  const told: (readonly ElementRef[])[] = [];
+  const off = view.on("select", (refs) => told.push(refs));
+  const news = () => told.splice(0);
+
+  renderer.emit("click", a!);
+  renderer.emit("toggle", b!);
+  renderer.emit("lasso", ["b"]);
+  view.setSelection(ab);
+  view.select("a");
+  view.setGroup(["a", "b"]);
+  view.pick([a!, ab]);
+  expect(news()).toEqual([[a], [a, b], [b], [ab], [a], [a, b], [a, ab]]);
+
+  // Only a change is told: not the same things again, lit another way or redrawn.
+  view.setMap(map);
+  view.pick([ab, a!]);
+  view.setRenderer(fakeRenderer() as Renderer);
+  expect(news()).toEqual([]);
+
+  // A redraw that hides or removes something selected.
+  view.setCollapsed(["r"], true);
+  view.setMap(await parse("server c"));
+  expect(news()).toEqual([[ab], []]);
+
+  off();
+  view.select("c");
+  expect(news()).toEqual([]);
+});

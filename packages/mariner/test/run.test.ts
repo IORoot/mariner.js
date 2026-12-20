@@ -422,3 +422,30 @@ server b</pre>`;
   expect(document.querySelector('aside [role="alert"]')!.textContent).toContain("b");
   expect(changes).toHaveLength(2);
 });
+
+test("after a Delete, a Link that takes over a deleted one's id isn't selected", async () => {
+  document.body.innerHTML = `<pre class="mariner"></pre>`;
+  // As text: read as HTML, the arrows would be mangled.
+  document.querySelector("pre")!.textContent = `server a
+server b
+a --> b : "one"
+a --> b : "two"
+a --> b : "three"`;
+  drawn.length = 0;
+  const changes: string[] = [];
+  const [view] = await run({ renderer: "fake", editable: true, onChange: (source) => changes.push(source) });
+  const element = document.querySelector('[data-mariner="properties"]')!.parentElement!;
+  const press = () => element.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+  const links = () => drawn[0]!.map!.links.map((link) => link.label);
+
+  view!.select("a>b");
+  press();
+  await expect.poll(links).toEqual(["two", "three"]);
+  expect(view!.selected()).toEqual([]);
+
+  // Among several, the Nodes that stay are left selected.
+  view!.pick([{ kind: "link", id: "a>b" }]);
+  press();
+  await expect.poll(links).toEqual(["three"]);
+  expect(view!.selected()).toEqual([]);
+});

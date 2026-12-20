@@ -1,12 +1,15 @@
-import { expect, test } from "vitest";
-import { render } from "../src/index.ts";
+import { expect, test, vi } from "vitest";
+import { gameboy, linkColours, navy, parse, registerRenderer, render } from "../src/index.ts";
 
 /** Just enough DOM to see what `render` puts in the element; tests run in Node. */
 interface FakeNode {
   style: object;
   textContent: string;
   children: FakeNode[];
+  dataset: Record<string, string>;
   setAttribute(): void;
+  replaceChildren(...next: FakeNode[]): void;
+  remove(): void;
   append(...added: FakeNode[]): void;
 }
 
@@ -14,7 +17,12 @@ const createElement = (): FakeNode => ({
   style: {},
   textContent: "",
   children: [],
+  dataset: {},
   setAttribute() {},
+  replaceChildren(...next) {
+    this.children = next;
+  },
+  remove() {},
   append(...added) {
     this.children.push(...added);
   },
@@ -24,9 +32,6 @@ const fakeElement = () => {
   const element = Object.assign(createElement(), {
     ownerDocument: { createElement },
     querySelector: () => null,
-    replaceChildren(...next: FakeNode[]) {
-      element.children = next;
-    },
   });
   return element;
 };
@@ -45,4 +50,72 @@ test("shows an error box for bad text instead of throwing", async () => {
   // The header picks the renderer.
   await render("%%{ renderer: nope }%%\nserver a", element as unknown as HTMLElement);
   expect(element.children[0]!.children[1]!.textContent).toBe('Unknown renderer "nope"');
+});
+
+test("a link's colours are those its renderer draws it in", async () => {
+  const map = await parse(`server a
+server b
+a --> b
+a --> b [color: red]
+a --> b [color: #12345680]`);
+  const colours = (renderer: string) => map.links.map((link) => linkColours(map, link, { renderer }).line);
+
+  expect(linkColours(map, map.links[0]!).background).toBe(navy.background);
+  const [plain, red, faint] = colours("iso-lowpoly");
+  expect(plain).toBe(navy.palette[navy.roles.link!]);
+  expect(red).toBe(navy.palette["red"]);
+  expect(faint).toBe("#12345680");
+  // A palette-bound renderer draws the nearest of its own.
+  expect(Object.values(gameboy.palette)).toContain(colours("gameboy")[2]!.slice(0, 7));
+});
+
+/** A renderer that draws nothing, as Node has no WebGL. */
+registerRenderer("none", () => ({
+  mount() {},
+  update() {},
+  setEditable() {},
+  locate: () => undefined,
+  setSelection() {},
+  getCamera: () => ({ panX: 0, panY: 0, zoom: 1, yaw: 0 }),
+  setCamera() {},
+  exportPng: async () => new Blob(),
+  on: () => () => {},
+  dispose() {},
+}));
+
+test("tells the host every metric of an id, and when one arrives, goes stale or is removed", async () => {
+  const element = fakeElement() as unknown as HTMLElement;
+  const view = (await render("server a", element, { renderer: "none", staleAfter: 1000 }))!;
+  vi.useFakeTimers();
+  let told = 0;
+  const off = view.on("live", () => told++);
+
+  view.update({ a: { cpu: { value: 95, unit: "%" }, up: true, host: "db1" } });
+
+  // Hidden ones too, in the colour the diagram would draw them.
+  expect(told).toBe(1);
+  expect(view.metrics("a")).toMatchObject([
+    { name: "cpu", value: 95, unit: "%", colour: "#e03131", shown: false, stale: false },
+    { name: "up", value: true, colour: "#2f9e44", shown: true, stale: false },
+    { name: "host", value: "db1", shown: false, stale: false },
+  ]);
+  expect(view.metrics("a")[2]).not.toHaveProperty("colour");
+
+  vi.advanceTimersByTime(1001);
+  expect(told).toBe(2);
+  expect(view.metrics("a").map(({ colour, stale }) => [colour, stale])).toEqual(Array(3).fill(["#868e96", true]));
+
+  view.removeMetric("a", "cpu");
+  expect(told).toBe(3);
+  view.update({ nobody: { cpu: 1 } });
+  view.removeMetric("nobody", "cpu");
+  expect(told).toBe(3);
+  view.setThresholds("a", "up", []);
+  expect(told).toBe(4);
+
+  off();
+  view.update({ a: { cpu: 1 } });
+  expect(told).toBe(4);
+  view.dispose();
+  vi.useRealTimers();
 });

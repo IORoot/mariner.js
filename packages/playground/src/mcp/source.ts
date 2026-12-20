@@ -2,7 +2,7 @@
  * The rules for reading and writing Source, wherever it is kept: a file, or
  * the editor in a browser tab. So nothing here may need Node or the DOM.
  */
-import { parse, ParseError } from "mariner";
+import { parse, ParseError } from "mariner-js";
 
 /** Where one diagram's Source is kept. */
 export interface SourceHolder {

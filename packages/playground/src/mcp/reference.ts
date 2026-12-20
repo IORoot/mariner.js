@@ -9,7 +9,7 @@ import {
   POSITIONS,
   rendererNames,
   TRAFFIC,
-} from "mariner";
+} from "mariner-js";
 
 /** By operator, so that the type checker asks for a new one. */
 const OPERATORS: Record<LinkOperator, string> = {

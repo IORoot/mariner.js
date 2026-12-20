@@ -1,5 +1,5 @@
 /** The renderer picker, the animation and performance panel switches, and PNG export. */
-import { type Backdrop, rendererNames, type RenderOptions } from "mariner";
+import { type Backdrop, rendererNames, type RenderOptions } from "mariner-js";
 
 const element = (id: string) => document.getElementById(id)!;
 

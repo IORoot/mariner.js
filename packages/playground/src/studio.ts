@@ -2,7 +2,7 @@
  * Pictures of single Nodes, for the Library and Infra tabs. One view, off the
  * screen, takes them all, one after another: browsers allow few WebGL canvases.
  */
-import { type Camera, type MapNode, type MarinerMap, render, type RenderOptions, type View } from "mariner";
+import { type Camera, type MapNode, type MarinerMap, render, type RenderOptions, type View } from "mariner-js";
 
 /** A picture's size in CSS px, and what of it the model may fill. */
 const PICTURE = { width: 128, height: 104, fit: 0.86 };

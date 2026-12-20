@@ -1,4 +1,4 @@
-import { parse } from "mariner";
+import { parse } from "mariner-js";
 import { expect, test } from "vitest";
 import { clickedRows, infraRows, type InfraRow, platformsHiding, sameThing } from "../src/infra-rows.ts";
 

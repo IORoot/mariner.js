@@ -2,7 +2,7 @@
  * The Settings tab's controls for every label at once. They write the diagram's
  * header, so the look travels with the text; a label's own settings still win.
  */
-import { createColourPicker, fontChoices, moveOffset, POSITIONS, type LabelLook, type SharedLookKey } from "mariner";
+import { createColourPicker, fontChoices, moveOffset, POSITIONS, type LabelLook, type SharedLookKey } from "mariner-js";
 import { SWATCHES } from "./colour-themes.ts";
 
 export interface LabelSettingsActions {

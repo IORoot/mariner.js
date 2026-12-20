@@ -1,5 +1,5 @@
 import { unified } from "@astrojs/markdown-remark";
-import { remarkMariner } from "mariner/remark";
+import { remarkMariner } from "mariner-js/remark";
 import { defineConfig } from "astro/config";
 
 export default defineConfig({

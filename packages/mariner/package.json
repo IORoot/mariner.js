@@ -1,33 +1,89 @@
 {
-  "name": "mariner",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
+  "name": "mariner-js",
+  "version": "0.1.0",
+  "description": "Draw infrastructure diagrams from plain text: a Mermaid-style language rendered with Three.js, with live values.",
+  "keywords": [
+    "diagram",
+    "infrastructure",
+    "mermaid",
+    "three",
+    "threejs",
+    "isometric",
+    "monitoring",
+    "live"
+  ],
   "license": "MIT",
+  "author": "Andy Pearson",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IORoot/mariner.js.git",
+    "directory": "packages/mariner"
+  },
+  "homepage": "https://github.com/IORoot/mariner.js#readme",
+  "bugs": "https://github.com/IORoot/mariner.js/issues",
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./markdown-it": "./src/markdown-it.ts",
     "./remark": "./src/remark.ts",
     "./update-server": "./src/update-server.ts"
   },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "import": "./dist/index.mjs"
+      },
+      "./markdown-it": {
+        "types": "./dist/markdown-it.d.mts",
+        "import": "./dist/markdown-it.mjs"
+      },
+      "./remark": {
+        "types": "./dist/remark.d.mts",
+        "import": "./dist/remark.mjs"
+      },
+      "./update-server": {
+        "types": "./dist/update-server.d.mts",
+        "import": "./dist/update-server.mjs"
+      }
+    },
+    "main": "./dist/index.mjs",
+    "types": "./dist/index.d.mts"
+  },
   "scripts": {
-    "test": "vitest run --passWithNoTests"
+    "build": "tsdown",
+    "test": "vitest run --passWithNoTests",
+    "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
+    "dompurify": "^3.5.1",
+    "effect": "^4.2.1",
+    "elkjs": "^0.12.2",
+    "markdown-it": "^15.1.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
     "@mariner/core": "workspace:*",
     "@mariner/entities-basic": "workspace:*",
     "@mariner/renderer-iso-lowpoly": "workspace:*",
     "@mariner/renderer-iso-pixel": "workspace:*",
     "@mariner/renderer-iso-styles": "workspace:*",
-    "@mariner/renderer-three-base": "workspace:*"
-  },
-  "devDependencies": {
+    "@mariner/renderer-three-base": "workspace:*",
     "@types/markdown-it": "^14.2.0",
     "happy-dom": "^21.0.4",
-    "markdown-it": "^15.1.0",
     "rehype-stringify": "^10.0.1",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
+    "tsdown": "^0.23.11",
     "unified": "^11.0.5"
   }
 }

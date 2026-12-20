@@ -18,7 +18,7 @@ import {
   sourceSpans,
   splitAlpha,
   type View,
-} from "mariner";
+} from "mariner-js";
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";

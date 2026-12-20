@@ -7,6 +7,7 @@ import { place, type Resting } from "./place.ts";
 import { route } from "./route.ts";
 import { turnRect, turnSize, turnsOf } from "./turn.ts";
 import {
+  connectionIds,
   isConnectionRef,
   type Document,
   type LinkOperator,
@@ -188,25 +189,14 @@ const looked = (written: readonly (readonly [string, string])[]) => {
 export const layout = async (document: Document, registry: Registry, previous?: Previous) => {
   const { nodes, shifts, anchors } = await placeNodes(document, registry, previous);
 
-  const seen = new Map<string, number>();
-  const ids = document.links.map(({ id, from, to, fromUnits }) => {
-    const pair = `${from.text}${fromUnits === undefined ? "" : `@${fromUnits}`}>${to?.text ?? ""}`;
-    const count = (seen.get(pair) ?? 0) + 1;
-    seen.set(pair, count);
-    return id ?? (count === 1 ? pair : `${pair}#${count}`);
-  });
-  // A connection is named by its place in the text, so `1@3` starts on the first one.
-  const fromOf = (index: number) => {
-    const { from } = document.links[index]!;
-    return isConnectionRef(from.text) ? ids[Number(from.text) - 1]! : from.text;
-  };
+  const ids = connectionIds(document.links);
 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
     nodes,
     document.links.map(({ to, point, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
       id: ids[index]!,
-      from: fromOf(index),
+      from: document.links[index]!.from.text,
       ...(to && { to: to.text }),
       ...(point && { toPoint: point }),
       ...(fromSide && { fromSide }),
@@ -241,7 +231,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     ): MapLink => {
       return {
         id: ids[index]!,
-        from: fromOf(index),
+        from: document.links[index]!.from.text,
         ...(to && { to: to.text }),
         ...(point && { toPoint: point }),
         ...(fromSide && { fromSide }),

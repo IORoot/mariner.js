@@ -320,6 +320,7 @@ test.each([
   ["server a\nserver b\na --> b [id: w]\nb --> a [id: w]", 4, 14, 'Duplicate id "w"'],
   ["server a [id: wan1]", 1, 11, 'Unknown node attribute "id"'],
   ["server a\na --> nope", 2, 7, 'Unknown link target "nope"'],
+  ["server a\nserver b\na --> b\n2@1 --> a", 4, 1, 'Unknown connection "2"'],
   ["server a\na-->a [width: 2]", 2, 8, 'Unknown link attribute "width"'],
   ["vpc a {\n  vpc b {\n  }", 1, 7, 'Missing "}"'],
   ["server a\n}", 2, 1, 'Unexpected "}"'],
@@ -346,11 +347,16 @@ test.each([
 
 test("a connection can branch from a unit along an earlier connection, or from its end", async () => {
   registerEntities({ types: { hub: entity(4, 4, 3), leaf: entity(4, 4, 3) } });
-  const { links } = await parse("hub r [at: 0,0]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nr --> a\n1@3 --> b\n1 --> a");
-  const [trunk, branch, end] = links as [MapLink, MapLink, MapLink];
-  expect(links).toHaveLength(3);
+  const { links } = await parse(
+    "hub r [at: 0,0]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nleaf c [at: 30,0]\nr --> a\n1@3 --> b\n1 --> a [id: spur]\n1.1@1 --> c",
+  );
+  const [trunk, branch, end, nested] = links as [MapLink, MapLink, MapLink, MapLink];
+  expect(links).toHaveLength(4);
+  expect([trunk.id, branch.id, nested.id]).toEqual(["1", "1.1", "1.1.1"]);
   expect(branch).toMatchObject({ from: trunk.id, fromUnits: 3, to: "b" });
-  expect(end).toMatchObject({ from: trunk.id, to: "a" });
+  // An explicit id is used as written, and still counts as the next branch.
+  expect(end).toMatchObject({ id: "spur", from: trunk.id, to: "a" });
+  expect(nested).toMatchObject({ from: branch.id, fromUnits: 1, to: "c" });
   // Three steps along the trunk from its start at (4, 2).
   expect(branch.path[0]).toEqual({ x: 7, y: 2, z: 0 });
   // A raised trunk drops a step first, so one step along it is still in the air.

@@ -119,8 +119,34 @@ export interface LinkStatement {
   readonly end: number;
 }
 
-/** A link end written as digits names a connection by its place in the text, from 1. */
-export const isConnectionRef = (text: string) => /^\d+$/.test(text);
+/** A link end written as digits names a connection by its id, such as `1` or `1.2`. */
+export const isConnectionRef = (text: string) => /^\d+(\.\d+)*$/.test(text);
+
+/**
+ * The id of each link, in text order. A diagram that branches numbers its
+ * roots 1, 2, ... and each branch takes its parent's id plus its own index
+ * among that parent's branches (1.1, 1.2, 1.1.1). Otherwise a root keeps its
+ * from>to id, with #n for repeats. An explicit `id` always wins.
+ */
+export const connectionIds = (links: readonly LinkStatement[]): string[] => {
+  const branches = links.some(({ from }) => isConnectionRef(from.text));
+  const children = new Map<string, number>();
+  const pairs = new Map<string, number>();
+  let roots = 0;
+  return links.map(({ id, from, to }) => {
+    if (isConnectionRef(from.text)) {
+      const index = (children.get(from.text) ?? 0) + 1;
+      children.set(from.text, index);
+      return id ?? `${from.text}.${index}`;
+    }
+    roots++;
+    if (branches) return id ?? `${roots}`;
+    const pair = `${from.text}>${to?.text ?? ""}`;
+    const count = (pairs.get(pair) ?? 0) + 1;
+    pairs.set(pair, count);
+    return id ?? (count === 1 ? pair : `${pair}#${count}`);
+  });
+};
 
 export type LinkOperator = "-->" | "<-->" | "---" | "-.->" | "==>";
 

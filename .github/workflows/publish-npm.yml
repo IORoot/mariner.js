@@ -50,12 +50,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+      # pnpm, not npm: only pnpm applies publishConfig (the dist/ exports) to the uploaded package.json.
       # `prepublishOnly` in packages/mariner builds dist/ before the upload.
       - name: Publish
         working-directory: packages/mariner
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --access public --provenance
+        run: pnpm publish --access public --provenance --no-git-checks
 
       - name: Tag the release
         env:

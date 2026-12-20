@@ -151,8 +151,15 @@ export const sameThing = (before: MarinerMap, after: MarinerMap, { kind, id }: E
     if (!link) return;
     const { path: _, ...written } = link;
     const pair = map.links.filter(({ from, to }) => from === link.from && to === link.to).length;
-    return { pair, text: JSON.stringify(written) };
+    return { pair, ends: `${link.from}>${link.to}`, text: JSON.stringify(written) };
   };
   const [was, is] = [read(before), read(after)];
-  return was !== undefined && is !== undefined && was.pair === is.pair && (is.pair === 1 || was.text === is.text);
+  // Ids no longer say where a link runs, so its ends are compared too.
+  return (
+    was !== undefined &&
+    is !== undefined &&
+    was.pair === is.pair &&
+    was.ends === is.ends &&
+    (is.pair === 1 || was.text === is.text)
+  );
 };

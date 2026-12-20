@@ -119,8 +119,61 @@ export interface LinkStatement {
   readonly end: number;
 }
 
-/** A link end written as digits names a connection by its place in the text, from 1. */
-export const isConnectionRef = (text: string) => /^\d+$/.test(text);
+/** A digits-only end names a connection by its ordinal, such as `1` or `1.2`. */
+export const isConnectionRef = (text: string) => /^\d+(\.\d+)*$/.test(text);
+
+/** A link end names a connection when it has units, or when it is a bare ordinal. */
+export const isRefEnd = (name: string, units: number | undefined) => units !== undefined || isConnectionRef(name);
+
+export interface Connections {
+  /** The id of each link: written, or made from the link it branches from. */
+  readonly ids: readonly string[];
+  /**
+   * For each link, the index of the earlier connection its start names, when
+   * it names one. -1 if it names none declared above it.
+   */
+  readonly from: readonly (number | undefined | -1)[];
+  /** As for `from`, for the end of a merge. */
+  readonly to: readonly (number | undefined | -1)[];
+}
+
+/**
+ * Connections are named in text by id, or by ordinal. Roots are numbered 1, 2, ...
+ * in declaration order as they are created, and a branch's id is its parent's
+ * plus its index (1.1, 1.2, 1.1.1). Ids are never renumbered: an explicit `id`
+ * overrides the generated one, and a generated one keeps its number.
+ */
+export const connectionsOf = (links: readonly LinkStatement[]): Connections => {
+  const ids: string[] = [];
+  const ordinals: string[] = [];
+  const children: number[] = [];
+  let roots = 0;
+  const named = (name: string, before: number) => {
+    for (let index = 0; index < before; index++) {
+      if (links[index]!.id === name || ordinals[index] === name) return index;
+    }
+    return -1;
+  };
+  const from: (number | undefined | -1)[] = [];
+  const to: (number | undefined | -1)[] = [];
+  links.forEach(({ id, from: start, fromUnits, to: end, toUnits }, index) => {
+    const parent = isRefEnd(start.text, fromUnits) ? named(start.text, index) : undefined;
+    const target = end && isRefEnd(end.text, toUnits) ? named(end.text, index) : undefined;
+    from.push(parent);
+    to.push(target);
+    if (parent !== undefined && parent >= 0) {
+      const branch = (children[parent] ?? 0) + 1;
+      children[parent] = branch;
+      ordinals.push(`${ordinals[parent]}.${branch}`);
+      ids.push(id ?? `${ids[parent]}.${branch}`);
+    } else {
+      roots++;
+      ordinals.push(`${roots}`);
+      ids.push(id ?? `${roots}`);
+    }
+  });
+  return { ids, from, to };
+};
 
 export type LinkOperator = "-->" | "<-->" | "---" | "-.->" | "==>";
 

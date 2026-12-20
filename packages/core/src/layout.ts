@@ -7,7 +7,8 @@ import { place, type Resting } from "./place.ts";
 import { route, unitsIn } from "./route.ts";
 import { turnRect, turnSize, turnsOf } from "./turn.ts";
 import {
-  isConnectionRef,
+  connectionsOf,
+  isRefEnd,
   type Document,
   type LinkOperator,
   type NodeStatement,
@@ -141,8 +142,8 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     // elk can't also honour model order then.
     layoutOptions: childrenOf.size > 1 ? { ...OPTIONS, "elk.hierarchyHandling": "INCLUDE_CHILDREN" } : FLAT_OPTIONS,
     children: (childrenOf.get(undefined) ?? []).map(elkNode),
-    edges: links.flatMap(({ from, to }, index) =>
-      to && !isConnectionRef(from.text) && !isConnectionRef(to.text)
+    edges: links.flatMap(({ from, fromUnits, to, toUnits }, index) =>
+      to && !isRefEnd(from.text, fromUnits) && !isRefEnd(to.text, toUnits)
         ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }]
         : [],
     ),
@@ -190,25 +191,18 @@ const looked = (written: readonly (readonly [string, string])[]) => {
 export const layout = async (document: Document, registry: Registry, previous?: Previous) => {
   const { nodes, shifts, anchors } = await placeNodes(document, registry, previous);
 
-  const seen = new Map<string, number>();
-  const ids = document.links.map(({ id, from, to, fromUnits, toUnits }) => {
-    const pair = `${from.text}${fromUnits === undefined ? "" : `@${fromUnits}`}>${to?.text ?? ""}${toUnits === undefined ? "" : `@${toUnits}`}`;
-    const count = (seen.get(pair) ?? 0) + 1;
-    seen.set(pair, count);
-    return id ?? (count === 1 ? pair : `${pair}#${count}`);
-  });
-  // A connection is named by its place in the text, so `1@3` starts on the first one.
-  const refOf = (text: string) => (isConnectionRef(text) ? ids[Number(text) - 1]! : text);
-  const fromOf = (index: number) => refOf(document.links[index]!.from.text);
-  const toOf = (index: number) => refOf(document.links[index]!.to!.text);
+  const connections = connectionsOf(document.links);
+  const ids = connections.ids;
+  // A connection end that names another connection is written as that connection's id.
+  const endOf = (text: string, named: number | undefined) => (named === undefined ? text : ids[named]!);
 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
     nodes,
     document.links.map(({ to, toUnits, point, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
       id: ids[index]!,
-      from: fromOf(index),
-      ...(to && { to: toOf(index) }),
+      from: endOf(document.links[index]!.from.text, connections.from[index]),
+      ...(to && { to: endOf(to.text, connections.to[index]) }),
       ...(toUnits !== undefined && { toUnits }),
       ...(point && { toPoint: point }),
       ...(fromSide && { fromSide }),
@@ -221,10 +215,11 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     (type) => registry.type(type)?.anchors,
   );
   // A branch can only start on a unit its parent's path has, so nothing is clamped to the end.
-  const overrun = document.links.find(
-    ({ from, fromUnits }) =>
-      fromUnits !== undefined && isConnectionRef(from.text) && fromUnits > unitsIn(paths[Number(from.text) - 1]!),
-  );
+  const overrunAt = document.links.findIndex(({ fromUnits }, index) => {
+    const parent = connections.from[index];
+    return fromUnits !== undefined && parent !== undefined && fromUnits > unitsIn(paths[parent]!);
+  });
+  const overrun = overrunAt < 0 ? undefined : document.links[overrunAt]!;
   const links = document.links.map(
     (
       {
@@ -248,8 +243,8 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     ): MapLink => {
       return {
         id: ids[index]!,
-        from: fromOf(index),
-        ...(to && { to: toOf(index) }),
+        from: endOf(document.links[index]!.from.text, connections.from[index]),
+        ...(to && { to: endOf(to.text, connections.to[index]) }),
         ...(point && { toPoint: point }),
         ...(fromSide && { fromSide }),
         ...(toSide && { toSide }),
@@ -278,7 +273,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   const map: MarinerMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
   const past = overrun && {
     at: overrun.from.start,
-    message: `Position ${overrun.fromUnits} is past the end of connection "${overrun.from.text}" (${unitsIn(paths[Number(overrun.from.text) - 1]!)} units)`,
+    message: `Position ${overrun.fromUnits} is past the end of connection "${overrun.from.text}" (${unitsIn(paths[connections.from[overrunAt]!]!)} units)`,
   };
   return { map, shifts, anchors, overrun: past };
 };

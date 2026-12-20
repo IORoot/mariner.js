@@ -134,9 +134,9 @@ describe("editing properties", () => {
     );
     expect((await read(next)).label).toBe("**A**\nsecond");
     expect((await read(next)).look).toEqual({ size: 16, href: "https://example.com/a?b=1" });
-    const linked = await edited(source, set("link", "a>b", "background", "#fff"));
+    const linked = await edited(source, set("link", "1", "background", "#fff"));
     expect(linked).toContain("a --> b : go [text-bg: #fff]");
-    expect(await edited(linked, set("link", "a>b", "background", ""))).toBe(source);
+    expect(await edited(linked, set("link", "1", "background", ""))).toBe(source);
     await expect(after(source, set("node", "a", "href", "javascript:alert(1)"))).rejects.toThrow("address");
     await expect(after(source, set("node", "a", "href", "\u0001javascript:alert(1)"))).rejects.toThrow("address");
     // Lists of numbers, which mustn't swallow what follows them.
@@ -151,12 +151,12 @@ describe("editing properties", () => {
     const faded = await edited(source, { type: "opacity", id: "a", opacity: 0.5 });
     expect(faded).toContain("server a [opacity: 0.5]");
     expect(await edited(faded, { type: "reset-style", id: "a" })).toBe(source);
-    expect(await edited(source, { type: "restyle", id: "a>b", color: "#ff000080" })).toContain(
+    expect(await edited(source, { type: "restyle", id: "1", color: "#ff000080" })).toContain(
       "a --> b [color: #ff000080]",
     );
-    const moving = await edited(source, { type: "restyle", id: "a>b", trafficColor: "#00ff00", trafficOpacity: 0.5 });
+    const moving = await edited(source, { type: "restyle", id: "1", trafficColor: "#00ff00", trafficOpacity: 0.5 });
     expect(moving).toContain("a --> b [traffic-color: #00ff00, traffic-opacity: 0.5]");
-    expect(await edited(moving, { type: "restyle", id: "a>b", trafficColor: "", trafficOpacity: "" })).toBe(source);
+    expect(await edited(moving, { type: "restyle", id: "1", trafficColor: "", trafficOpacity: "" })).toBe(source);
   });
 
   it("sets how all labels look in the header, and clears their own styles", async () => {
@@ -326,7 +326,7 @@ describe("lines", () => {
       await edited(source, { type: "link", from: "a", fromSide: "right", to: { x: -3, y: 20 }, operator: "-->" }),
     ).toBe(`${source}a --> -3,20 [from: right]\n`);
 
-    const id = "a>b";
+    const id = "1";
     const via = [
       { x: 6, y: 16 },
       { x: 26, y: 16 },
@@ -365,7 +365,7 @@ describe("lines", () => {
     const text = line(
       "a   -->   b :  go  [  via: 6,16  26,16 ,traffic: comet,  color:   red ,from:bottom 2 ]  %% keep",
     );
-    const id = "a>b";
+    const id = "1";
     // The value changes in place.
     expect(await edited(text, { type: "restyle", id, color: "blue" })).toBe(text.replace("red", "blue"));
     expect(await edited(text, { type: "restyle", id, traffic: "pulses" })).toBe(text.replace("comet", "pulses"));
@@ -450,7 +450,7 @@ describe("lines", () => {
 
   it("keeps where along a side an end was put", async () => {
     const shape = { fromSide: "bottom", fromAt: 1, toSide: "bottom", toAt: 3, via: [{ x: 15, y: 16 }] } as const;
-    const placed = await edited(`${source}a --> b\n`, { type: "reshape", id: "a>b", ...shape });
+    const placed = await edited(`${source}a --> b\n`, { type: "reshape", id: "1", ...shape });
     expect(placed).toContain("a --> b [from: bottom 1, to: bottom 3, via: 15,16]");
     expect(await pathOf(placed)).toEqual([
       [5, 8],
@@ -467,7 +467,7 @@ describe("lines", () => {
     expect([a.position.x, a.size.width]).toEqual([3, 6]);
     expect(fitted.links[0]!.path[0]).toMatchObject({ x: 4 });
     // 2 along the wider object is as far along as 1 along the written one.
-    expect(unfit({ id: "a>b", fromSide: "bottom", fromAt: 2 }, map, fitted).fromAt).toBe(1);
+    expect(unfit({ id: "1", fromSide: "bottom", fromAt: 2 }, map, fitted).fromAt).toBe(1);
   });
 
   it("resizes an object by units about its middle, keeping its proportions", async () => {
@@ -525,8 +525,8 @@ b --> db : 2   %% second
   });
 
   it("removes mixed nodes and links, each link once, by the ids they had before", async () => {
-    // `a>b` also goes with `a`; removing `b>db` first would rename `b>db#2`.
-    const also = ["b>db", "b>db#2", "a>b"];
+    // `1` also goes with `a`; removing `2` first must not change `3`.
+    const also = ["2", "3", "1"];
     expect(await edited(source, { type: "delete", kind: "node", id: "a", also })).toBe(
       source
         .replace("  server a [at: 2,2]   %% going\n", "")
@@ -534,7 +534,7 @@ b --> db : 2   %% second
         .replace("a --> b\nb --> db : 1\nb --> db : 2   %% second\n", ""),
     );
     // A link may come first, with nodes after it.
-    expect(await edited(source, { type: "delete", kind: "link", id: "b>db", also: ["db"] })).toBe(
+    expect(await edited(source, { type: "delete", kind: "link", id: "2", also: ["db"] })).toBe(
       source
         .replace("database db [at: 40,0]\n", "")
         .replace("right-of: a", "at: 10,2")
@@ -543,7 +543,7 @@ b --> db : 2   %% second
   });
 
   it("removes just the chosen link", async () => {
-    expect(await edited(source, { type: "delete", kind: "link", id: "b>db#2" })).toBe(
+    expect(await edited(source, { type: "delete", kind: "link", id: "3" })).toBe(
       source.replace("b --> db : 2   %% second\n", ""),
     );
   });

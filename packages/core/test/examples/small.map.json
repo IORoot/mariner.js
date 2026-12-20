@@ -64,7 +64,7 @@
   ],
   "links": [
     {
-      "id": "internet>web1",
+      "id": "1",
       "from": "internet",
       "to": "web1",
       "style": "solid",
@@ -81,7 +81,7 @@
       ]
     },
     {
-      "id": "web1>api",
+      "id": "2",
       "from": "web1",
       "to": "api",
       "style": "solid",
@@ -89,7 +89,7 @@
       "path": [{ "x": 28, "y": 17, "z": 2 }, { "x": 31, "y": 17, "z": 2 }]
     },
     {
-      "id": "api>db",
+      "id": "3",
       "from": "api",
       "to": "db",
       "style": "thick",
@@ -106,7 +106,7 @@
       ]
     },
     {
-      "id": "api>redis",
+      "id": "4",
       "from": "api",
       "to": "redis",
       "style": "dashed",
@@ -122,7 +122,7 @@
       ]
     },
     {
-      "id": "db>redis",
+      "id": "5",
       "from": "db",
       "to": "redis",
       "style": "solid",

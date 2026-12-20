@@ -142,7 +142,9 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     layoutOptions: childrenOf.size > 1 ? { ...OPTIONS, "elk.hierarchyHandling": "INCLUDE_CHILDREN" } : FLAT_OPTIONS,
     children: (childrenOf.get(undefined) ?? []).map(elkNode),
     edges: links.flatMap(({ from, to }, index) =>
-      to && !isConnectionRef(from.text) ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }] : [],
+      to && !isConnectionRef(from.text) && !isConnectionRef(to.text)
+        ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }]
+        : [],
     ),
   });
 
@@ -189,25 +191,25 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   const { nodes, shifts, anchors } = await placeNodes(document, registry, previous);
 
   const seen = new Map<string, number>();
-  const ids = document.links.map(({ id, from, to, fromUnits }) => {
-    const pair = `${from.text}${fromUnits === undefined ? "" : `@${fromUnits}`}>${to?.text ?? ""}`;
+  const ids = document.links.map(({ id, from, to, fromUnits, toUnits }) => {
+    const pair = `${from.text}${fromUnits === undefined ? "" : `@${fromUnits}`}>${to?.text ?? ""}${toUnits === undefined ? "" : `@${toUnits}`}`;
     const count = (seen.get(pair) ?? 0) + 1;
     seen.set(pair, count);
     return id ?? (count === 1 ? pair : `${pair}#${count}`);
   });
   // A connection is named by its place in the text, so `1@3` starts on the first one.
-  const fromOf = (index: number) => {
-    const { from } = document.links[index]!;
-    return isConnectionRef(from.text) ? ids[Number(from.text) - 1]! : from.text;
-  };
+  const refOf = (text: string) => (isConnectionRef(text) ? ids[Number(text) - 1]! : text);
+  const fromOf = (index: number) => refOf(document.links[index]!.from.text);
+  const toOf = (index: number) => refOf(document.links[index]!.to!.text);
 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
     nodes,
-    document.links.map(({ to, point, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
+    document.links.map(({ to, toUnits, point, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
       id: ids[index]!,
       from: fromOf(index),
-      ...(to && { to: to.text }),
+      ...(to && { to: toOf(index) }),
+      ...(toUnits !== undefined && { toUnits }),
       ...(point && { toPoint: point }),
       ...(fromSide && { fromSide }),
       ...(toSide && { toSide }),
@@ -242,7 +244,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
       return {
         id: ids[index]!,
         from: fromOf(index),
-        ...(to && { to: to.text }),
+        ...(to && { to: toOf(index) }),
         ...(point && { toPoint: point }),
         ...(fromSide && { fromSide }),
         ...(toSide && { toSide }),

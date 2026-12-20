@@ -181,7 +181,7 @@ const reach = (path: Position[], from: Position | undefined, to: MapNode | undef
 /** What of a link decides where it runs. */
 export type Routed = Pick<
   MapLink,
-  "id" | "from" | "fromUnits" | "to" | "toPoint" | "fromSide" | "toSide" | "fromAt" | "toAt" | "via"
+  "id" | "from" | "fromUnits" | "to" | "toUnits" | "toPoint" | "fromSide" | "toSide" | "fromAt" | "toAt" | "via"
 >;
 
 /** The point `units` grid steps along a path, counting vertical steps. */
@@ -299,20 +299,24 @@ export const route = (
   // Paths already routed, by link id: a branch starts on one of them.
   const pathOf = new Map<string, Position[]>();
   const routeLink = (link: Routed): Position[] => {
-    const { from, fromUnits, to, toPoint, fromSide, toSide, fromAt, toAt } = link;
+    const { from, fromUnits, to, toUnits, toPoint, fromSide, toSide, fromAt, toAt } = link;
     const parent = byId.has(from) ? undefined : pathOf.get(from);
     // A branch leaves its parent's path at the unit, or at its end.
     const origin = parent && (fromUnits === undefined ? parent.at(-1)! : pointAlong(parent, fromUnits));
-    const [source, target] = [byId.get(from), to === undefined ? undefined : byId.get(to)!];
+    // A merge ends at a unit along another link's path.
+    const trunk = to === undefined || byId.has(to) ? undefined : pathOf.get(to);
+    const meet = trunk && toUnits !== undefined ? pointAlong(trunk, toUnits) : undefined;
+    const [source, target] = [byId.get(from), to === undefined || meet ? undefined : byId.get(to)!];
     if (link.via?.length && source) return shaped(link, source, target);
     // A branch leaves its parent's path at the unit, or at its end; a self link leaves by one side and comes back by another.
     const sourceEnds = origin
       ? branchEnds(origin)
       : endsOf(source!, fromSide, to !== undefined && isInside(to, from), fromAt);
-    // A loose end is a spot to arrive at from anywhere.
+    // A loose end, or a merge, is a spot to arrive at from anywhere.
+    const spot = meet ?? toPoint!;
     const targetEnds: End[] = target
       ? endsOf(target, toSide, isInside(from, target.id), toAt)
-      : [{ x: toPoint!.x, y: toPoint!.y, out: -1, lead: 0 }];
+      : [{ x: spot.x, y: spot.y, out: -1, lead: 0 }];
     const starts = from === to ? [sourceEnds[0]!] : sourceEnds;
     const goals = from === to ? [targetEnds[1] ?? targetEnds[0]!] : targetEnds;
     const goalAt = new Map(goals.map((end) => [cellAt(...beyond(end)), end]));

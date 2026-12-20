@@ -174,6 +174,9 @@ const draw = async (source: string, { fresh = false }) => {
         showSelected();
         if (!fromRows) infra.reveal();
       });
+      // The panel grows and shrinks with its fields, and the Branch control sits under it.
+      const panel = element("view").querySelector<HTMLElement>('[data-mariner="properties"]');
+      if (panel) new ResizeObserver(showBranch).observe(panel);
     }
     shown = map;
     infra.show(map);
@@ -210,6 +213,7 @@ const showSelected = () => {
   // Text ahead of the diagram may not match it, so nothing is marked rather than the last thing.
   const current = shown && editor.state.doc.toString() === shownText;
   mark(editor, current ? selected.flatMap((ref) => sourceSpans(shownText!, shown!, ref)) : []);
+  showBranch();
 };
 
 /** Those the properties panel asks for, which shows why one can't be made. */
@@ -468,6 +472,21 @@ const setBranching = (on: boolean) => {
   element("branch").setAttribute("aria-pressed", `${on}`);
 };
 element("branch").addEventListener("click", () => setBranching(!branching));
+/**
+ * The Branch control is offered only while a connection is selected, under the properties panel.
+ * Losing that selection ends Branch mode, so the mode is never on where nothing shows it.
+ */
+const showBranch = () => {
+  const branch = element("branch");
+  const connection = view?.getViewState().selection?.kind === "link";
+  branch.hidden = !connection;
+  if (!connection && branching) setBranching(false);
+  const panel = element("view").querySelector<HTMLElement>('[data-mariner="properties"]');
+  if (connection && panel) {
+    const bottom = panel.getBoundingClientRect().bottom - element("view").getBoundingClientRect().top;
+    branch.style.top = `${bottom + 8}px`;
+  }
+};
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && branching) setBranching(false);
 });

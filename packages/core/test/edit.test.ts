@@ -334,6 +334,16 @@ describe("lines", () => {
     expect((await parse(merged)).links[1]).toMatchObject({ id: "2", from: "c", to: "1", toUnits: 3 });
   });
 
+  it("moves a branch's start or a merge's end along its line, and reshapes a merge without detaching it", async () => {
+    const text =
+      "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\na --> b [id: 1]\n1@3 --> c [id: 1.1]\nc --> 1@3 [id: 2]\n";
+    expect(await edited(text, { type: "reshape", id: "1.1", from: "1@5" })).toBe(text.replace("1@3 -->", "1@5 -->"));
+    expect(await edited(text, { type: "reshape", id: "2", to: "1@4" })).toBe(text.replace("1@3 [id", "1@4 [id"));
+    expect(await edited(text, { type: "reshape", id: "2", via: [{ x: 14, y: 4 }] })).toBe(
+      text.replace("[id: 2]", "[id: 2, via: 14,4]"),
+    );
+  });
+
   it("pins the ids a hand-typed diagram gives its connections, so a branch inserted above keeps them", async () => {
     const typed =
       "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\nserver d [at: 20,8]\na --> b\n1@3 --> c\n";

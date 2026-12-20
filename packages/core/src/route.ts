@@ -184,6 +184,13 @@ export type Routed = Pick<
   "id" | "from" | "fromUnits" | "to" | "toUnits" | "toPoint" | "fromSide" | "toSide" | "fromAt" | "toAt" | "via"
 >;
 
+/** How many grid steps a path is, counting vertical ones. */
+export const unitsIn = (path: readonly Position[]): number =>
+  path.slice(1).reduce((total, to, index) => {
+    const from = path[index]!;
+    return total + Math.abs(to.x - from.x) + Math.abs(to.y - from.y) + Math.abs(to.z - from.z);
+  }, 0);
+
 /** The point `units` grid steps along a path, counting vertical steps. */
 const pointAlong = (path: readonly Position[], units: number): Position => {
   let left = units;

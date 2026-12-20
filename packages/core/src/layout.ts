@@ -4,7 +4,7 @@ import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { Registry } from "./entities.ts";
 import type { MarinerMap, MapHeader, MapLink, MapNode } from "./map.ts";
 import { place, type Resting } from "./place.ts";
-import { route } from "./route.ts";
+import { route, unitsIn } from "./route.ts";
 import { turnRect, turnSize, turnsOf } from "./turn.ts";
 import {
   isConnectionRef,
@@ -220,6 +220,11 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     })),
     (type) => registry.type(type)?.anchors,
   );
+  // A branch can only start on a unit its parent's path has, so nothing is clamped to the end.
+  const overrun = document.links.find(
+    ({ from, fromUnits }) =>
+      fromUnits !== undefined && isConnectionRef(from.text) && fromUnits > unitsIn(paths[Number(from.text) - 1]!),
+  );
   const links = document.links.map(
     (
       {
@@ -271,5 +276,9 @@ export const layout = async (document: Document, registry: Registry, previous?: 
 
   const { header } = document;
   const map: MarinerMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
-  return { map, shifts, anchors };
+  const past = overrun && {
+    at: overrun.from.start,
+    message: `Position ${overrun.fromUnits} is past the end of connection "${overrun.from.text}" (${unitsIn(paths[Number(overrun.from.text) - 1]!)} units)`,
+  };
+  return { map, shifts, anchors, overrun: past };
 };

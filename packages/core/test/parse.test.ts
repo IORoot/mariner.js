@@ -342,6 +342,8 @@ test.each([
   ["server a\n%%{ renderer: gameboy }%%", 2, 1, "The header must come before any statement"],
   ["%%{ them: gameboy }%%", 1, 5, 'Unknown header setting "them"'],
   ["%%{ camera: 1,2,0,4 }%%", 1, 13, 'Expected "camera: panX,panY,zoom,yaw"'],
+  ["server a\nserver b\n1@1 --> b", 3, 1, 'Unknown connection "1"'],
+  ["server a\nserver b\na --> b\n1@12 --> a", 4, 1, 'Position 12 is past the end of connection "1" (8 units)'],
 ])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);

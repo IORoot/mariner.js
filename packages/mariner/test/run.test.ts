@@ -28,6 +28,7 @@ const fake = () => {
       seen.theme = theme.name;
     },
     setEditable: (editable) => void (seen.editable = editable),
+    setBranching() {},
     setSelection() {},
     on(event, listener) {
       if (event === "move") seen.move = listener as never;
@@ -440,7 +441,7 @@ server b</pre>`;
   expect(changes).toHaveLength(2);
 });
 
-test("after a Delete, a Link that takes over a deleted one's id isn't selected", async () => {
+test("after a Delete, the Links that stay keep their ids and aren't selected", async () => {
   document.body.innerHTML = `<pre class="mariner"></pre>`;
   // As text: read as HTML, the arrows would be mangled.
   document.querySelector("pre")!.textContent = `server a
@@ -455,13 +456,13 @@ a --> b : "three"`;
   const press = () => element.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
   const links = () => drawn[0]!.map!.links.map((link) => link.label);
 
-  view!.select("a>b");
+  view!.select("1");
   press();
   await expect.poll(links).toEqual(["two", "three"]);
   expect(view!.selected()).toEqual([]);
 
-  // Among several, the Nodes that stay are left selected.
-  view!.pick([{ kind: "link", id: "a>b" }]);
+  // "two" kept its id 2 when "one" went, so picking it again still finds it.
+  view!.pick([{ kind: "link", id: "2" }]);
   press();
   await expect.poll(links).toEqual(["three"]);
   expect(view!.selected()).toEqual([]);

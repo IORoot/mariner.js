@@ -61,13 +61,16 @@ const MapNode = Schema.Struct({
 
 const MapLink = Schema.Struct({
   id: Schema.String,
-  from: Schema.String,
+  from: Schema.optionalKey(Schema.String),
+  fromPoint: Schema.optionalKey(Schema.Struct({ x: Schema.Int, y: Schema.Int })),
   to: Schema.optionalKey(Schema.String),
   toPoint: Schema.optionalKey(Schema.Struct({ x: Schema.Int, y: Schema.Int })),
   fromSide: Schema.optionalKey(Schema.Literals(["left", "top", "right", "bottom"])),
   toSide: Schema.optionalKey(Schema.Literals(["left", "top", "right", "bottom"])),
   fromAt: Schema.optionalKey(Schema.Int),
   toAt: Schema.optionalKey(Schema.Int),
+  fromUnits: Schema.optionalKey(Schema.Int),
+  toUnits: Schema.optionalKey(Schema.Int),
   via: Schema.optionalKey(Schema.Array(Schema.Struct({ x: Schema.Int, y: Schema.Int }))),
   style: Schema.Literals(["solid", "dashed", "thick"]),
   arrows: Schema.Literals(["none", "forward", "both"]),

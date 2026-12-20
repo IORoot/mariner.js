@@ -4,9 +4,18 @@ import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { Registry } from "./entities.ts";
 import type { MarinerMap, MapHeader, MapLink, MapNode } from "./map.ts";
 import { place, type Resting } from "./place.ts";
-import { route } from "./route.ts";
+import { route, unitsIn } from "./route.ts";
 import { turnRect, turnSize, turnsOf } from "./turn.ts";
-import type { Document, LinkOperator, NodeStatement, Offset, Token } from "./syntax.ts";
+import {
+  connectionsOf,
+  isRefEnd,
+  type Document,
+  type LinkOperator,
+  type LinkStatement,
+  type NodeStatement,
+  type Offset,
+  type Token,
+} from "./syntax.ts";
 
 const LINK_KINDS: Record<LinkOperator, Pick<MapLink, "style" | "arrows">> = {
   "-->": { style: "solid", arrows: "forward" },
@@ -134,8 +143,10 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     // elk can't also honour model order then.
     layoutOptions: childrenOf.size > 1 ? { ...OPTIONS, "elk.hierarchyHandling": "INCLUDE_CHILDREN" } : FLAT_OPTIONS,
     children: (childrenOf.get(undefined) ?? []).map(elkNode),
-    edges: links.flatMap(({ from, to }, index) =>
-      to ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }] : [],
+    edges: links.flatMap(({ from, fromPoint, fromUnits, to, toUnits }, index) =>
+      to && !fromPoint && !isRefEnd(from.text, fromUnits) && !isRefEnd(to.text, toUnits)
+        ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }]
+        : [],
     ),
   });
 
@@ -181,34 +192,54 @@ const looked = (written: readonly (readonly [string, string])[]) => {
 export const layout = async (document: Document, registry: Registry, previous?: Previous) => {
   const { nodes, shifts, anchors } = await placeNodes(document, registry, previous);
 
+  const connections = connectionsOf(document.links);
+  const ids = connections.ids;
+  // A connection end that names another connection is written as that connection's id.
+  const endOf = (text: string, named: number | undefined) => (named === undefined ? text : ids[named]!);
+  // A link starts at a point, or at the node or connection it names.
+  const startOf = (link: LinkStatement, index: number) =>
+    link.fromPoint ? { fromPoint: link.fromPoint } : { from: endOf(link.from.text, connections.from[index]) };
+
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
     nodes,
-    document.links.map(({ from, to, point, fromSide, toSide, fromAt, toAt, via }) => ({
-      from: from.text,
-      ...(to && { to: to.text }),
+    document.links.map(({ to, toUnits, point, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
+      id: ids[index]!,
+      ...startOf(document.links[index]!, index),
+      ...(to && { to: endOf(to.text, connections.to[index]) }),
+      ...(toUnits !== undefined && { toUnits }),
       ...(point && { toPoint: point }),
       ...(fromSide && { fromSide }),
       ...(toSide && { toSide }),
       ...(fromAt !== undefined && { fromAt }),
       ...(toAt !== undefined && { toAt }),
+      ...(fromUnits !== undefined && { fromUnits }),
       ...(via && { via }),
     })),
     (type) => registry.type(type)?.anchors,
   );
-  const seen = new Map<string, number>();
+  // A branch starts, and a merge ends, only on a unit its parent's path has: nothing is clamped to the end.
+  const beyondEnd = document.links.flatMap((link, index) =>
+    [
+      { end: link.from, units: link.fromUnits, parent: connections.from[index] },
+      { end: link.to, units: link.toUnits, parent: connections.to[index] },
+    ].flatMap(({ end, units, parent }) =>
+      end && units !== undefined && parent !== undefined && units > unitsIn(paths[parent]!)
+        ? [{ end, units, parent }]
+        : [],
+    ),
+  )[0];
   const links = document.links.map(
     (
       {
-        id,
-        from,
-        operator,
         to,
         point,
         fromSide,
         toSide,
         fromAt,
         toAt,
+        fromUnits,
+        toUnits,
         via,
         label,
         look,
@@ -219,20 +250,19 @@ export const layout = async (document: Document, registry: Registry, previous?: 
       },
       index,
     ): MapLink => {
-      const pair = `${from.text}>${to?.text ?? ""}`;
-      const count = (seen.get(pair) ?? 0) + 1;
-      seen.set(pair, count);
       return {
-        id: id ?? (count === 1 ? pair : `${pair}#${count}`),
-        from: from.text,
-        ...(to && { to: to.text }),
+        id: ids[index]!,
+        ...startOf(document.links[index]!, index),
+        ...(to && { to: endOf(to.text, connections.to[index]) }),
         ...(point && { toPoint: point }),
         ...(fromSide && { fromSide }),
         ...(toSide && { toSide }),
         ...(fromAt !== undefined && { fromAt }),
         ...(toAt !== undefined && { toAt }),
+        ...(fromUnits !== undefined && { fromUnits }),
+        ...(toUnits !== undefined && { toUnits }),
         ...(via && { via }),
-        ...LINK_KINDS[operator.text],
+        ...LINK_KINDS[document.links[index]!.operator.text],
         ...(label && { label: readLabel(label.text) }),
         ...looked(Object.entries(look ?? {}).map(([key, token]) => [key, token.text] as const)),
         ...(color && { color: color.text }),
@@ -250,5 +280,9 @@ export const layout = async (document: Document, registry: Registry, previous?: 
 
   const { header } = document;
   const map: MarinerMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
-  return { map, shifts, anchors };
+  const outside = beyondEnd && {
+    at: beyondEnd.end.start,
+    message: `Position ${beyondEnd.units} is past the end of connection "${beyondEnd.end.text}" (${unitsIn(paths[beyondEnd.parent]!)} units)`,
+  };
+  return { map, shifts, anchors, positionError: outside };
 };

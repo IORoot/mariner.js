@@ -387,10 +387,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let handles: ReturnType<typeof createHandles> | undefined;
   let lineHandles: ReturnType<typeof createLineHandles> | undefined;
   let editable = false;
+  /** In Branch mode nodes don't move: the pointer is for lines. */
+  let branching = false;
   /** Tipped to face up: nothing can be moved from there, so the handles are hidden. */
   let flipped = false;
   const showHandles = () =>
-    handles?.show(shown, editable && !flipped && selection?.kind === "node" ? selection.id : undefined);
+    handles?.show(shown, editable && !flipped && !branching && selection?.kind === "node" ? selection.id : undefined);
   const showLines = () => lineHandles?.show(editable ? shown : undefined, selection);
   /** By node id, the scene vectors that go where it goes: its objects and label. */
   let followers = new Map<string, Vector3[]>();
@@ -399,7 +401,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
   /** Drags the node under the pointer, with everything inside it. */
   const grab = (x: number, y: number): Grab | undefined => {
-    const ref = editable && !flipped && !dropped ? pick(x, y) : null;
+    const ref = editable && !flipped && !branching && !dropped ? pick(x, y) : null;
     if (ref?.kind !== "node" || !shown) return;
     const map = shown;
     // One of a group takes the rest with it.
@@ -564,6 +566,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         size: () => ({ width: parseFloat(canvas.style.width), height: parseFloat(canvas.style.height) }),
         origin: () => canvas.getBoundingClientRect(),
         locate: (x, y) => (shown ? locatePoint(content, camera, toDevice(x, y)) : undefined),
+        branching: () => branching,
         connect: (link) => emit("connect", link),
         reshape: (shape) => emit("reshape", given && shown && drawing.footprint ? unfit(shape, given, shown) : shape),
       });
@@ -659,6 +662,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       editable = next;
       showHandles();
       showLines();
+    },
+
+    setBranching(next) {
+      branching = next;
+      showHandles();
+      lineHandles?.branchChanged();
     },
 
     async exportPng() {

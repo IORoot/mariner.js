@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import {
+  createLiveStore,
+  type MapLink,
   type MarinerMap,
   type MapNode,
   parse,
@@ -14,6 +16,10 @@ import {
 } from "../src/index.ts";
 import expected from "./examples/small.map.json";
 import source from "./examples/small.mariner?raw";
+import fanOut from "./examples/fan-out.map.json";
+import fanOutSource from "./examples/fan-out.mariner?raw";
+import merge from "./examples/merge.map.json";
+import mergeSource from "./examples/merge.mariner?raw";
 
 const entity = (width: number, depth: number, height: number) => ({
   size: { width, depth, height },
@@ -91,6 +97,8 @@ test("puts icons on a node's slots and faces, from registered names or URLs", as
 test("parses a small diagram into a laid-out Map", async () => {
   const map = await parse(source);
   expect(map).toEqual(expected);
+  expect(await parse(fanOutSource)).toEqual(fanOut);
+  expect(await parse(mergeSource)).toEqual(merge);
   // Kept beside the Map, not in it, for the performance meter.
   expect(parseTimings(map)!.layoutMs).toBeGreaterThan(0);
   expect(parseTimings(structuredClone(map))).toBeUndefined();
@@ -202,7 +210,7 @@ test("routes cables at right angles, node to node, around entities and over plat
     }
   }
   // From the ground to a node two platforms up, the cable climbs.
-  const climb = map.links.find((link) => link.id === "n2>n3")!.path.map((p) => p.z);
+  const climb = map.links.find((link) => link.id === "5")!.path.map((p) => p.z);
   expect([climb[0], climb.at(-1)]).toEqual([0, 1]);
 });
 
@@ -316,6 +324,8 @@ test.each([
   ["server a\nserver b\na --> b [id: w]\nb --> a [id: w]", 4, 14, 'Duplicate id "w"'],
   ["server a [id: wan1]", 1, 11, 'Unknown node attribute "id"'],
   ["server a\na --> nope", 2, 7, 'Unknown link target "nope"'],
+  ["server a\nserver b\na --> b\n2@1 --> a", 4, 1, 'Unknown connection "2"'],
+  ["server a\nserver b\na --> b\nb --> 9@1", 4, 7, 'Unknown connection "9"'],
   ["server a\na-->a [width: 2]", 2, 8, 'Unknown link attribute "width"'],
   ["vpc a {\n  vpc b {\n  }", 1, 7, 'Missing "}"'],
   ["server a\n}", 2, 1, 'Unexpected "}"'],
@@ -334,8 +344,50 @@ test.each([
   ["server a\n%%{ renderer: gameboy }%%", 2, 1, "The header must come before any statement"],
   ["%%{ them: gameboy }%%", 1, 5, 'Unknown header setting "them"'],
   ["%%{ camera: 1,2,0,4 }%%", 1, 13, 'Expected "camera: panX,panY,zoom,yaw"'],
+  ["server a\nserver b\n1@1 --> b", 3, 1, 'Unknown connection "1"'],
+  ["server a\nserver b\na --> b\n1@12 --> a", 4, 1, 'Position 12 is past the end of connection "1" (8 units)'],
+  ["server a\nserver b\na --> b\nb --> 1@12", 4, 7, 'Position 12 is past the end of connection "1" (8 units)'],
 ])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);
   expect(error).toMatchObject({ line, column, message: `${line}:${column}: ${message}` });
+});
+
+test("a connection can branch from a unit along an earlier connection, or from its end", async () => {
+  registerEntities({ types: { hub: entity(4, 4, 3), leaf: entity(4, 4, 3) } });
+  const parsed = await parse(
+    "hub r [at: 0,0]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nleaf c [at: 30,0]\nr --> a\n1@3 --> b\n1 --> a [id: spur]\nspur@1 --> c",
+  );
+  const { links } = parsed;
+  const [trunk, branch, end, nested] = links as [MapLink, MapLink, MapLink, MapLink];
+  expect(links).toHaveLength(4);
+  // Roots are numbered in declaration order, and branches take their parent's id plus an index.
+  expect([trunk.id, branch.id, nested.id]).toEqual(["1", "1.1", "spur.1"]);
+  expect(branch).toMatchObject({ from: trunk.id, fromUnits: 3, to: "b" });
+  // An explicit id is used as written, and still counts as the next branch.
+  expect(end).toMatchObject({ id: "spur", from: trunk.id, to: "a" });
+  // A connection can be branched from by its explicit id, as well as by its ordinal.
+  expect(nested).toMatchObject({ from: end.id, fromUnits: 1, to: "c" });
+  // Three steps along the trunk from its start at (4, 2).
+  expect(branch.path[0]).toEqual({ x: 7, y: 2, z: 0 });
+  // A raised trunk drops a step first, so one step along it is still in the air.
+  const raised = await parse("hub r [at: 0,0, z: 2]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nr --> a\n1@1 --> b");
+  expect(raised.links[1]!.path[0]).toEqual({ x: 4, y: 2, z: 1 });
+  expect(end.path[0]).toEqual(trunk.path.at(-1));
+  // Two connections can end on one node, and one can end five steps along the trunk.
+  const merging = await parse("hub r [at: 0,0]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nr --> a\nb --> a\nb --> 1@5");
+  const [, into, onto] = merging.links as [MapLink, MapLink, MapLink];
+  expect(onto).toMatchObject({ from: "b", to: trunk.id, toUnits: 5 });
+  expect(onto.path.at(-1)).toEqual({ x: 9, y: 2, z: 0 });
+  expect(into).toMatchObject({ from: "b", to: "a" });
+  expect(into.id).not.toBe(onto.id);
+  // Live data goes to the one segment it names: its parent and its siblings keep their own.
+  const live = createLiveStore({ now: () => 1000 });
+  live.apply({ "1.1": { "bw-up": { value: 50, unit: "%" } } });
+  expect(live.applyTo(parsed).links.map(({ id, bandwidth }) => [id, bandwidth?.up])).toEqual([
+    ["1", undefined],
+    ["1.1", 50],
+    ["spur", undefined],
+    ["spur.1", undefined],
+  ]);
 });

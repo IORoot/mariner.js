@@ -169,17 +169,74 @@ const drape = (points: readonly Point[], platforms: readonly MapNode[]): Positio
 };
 
 /** A node raised above what the cable lies on is reached by climbing at its edge. */
-const reach = (path: Position[], from: MapNode, to: MapNode | undefined): Position[] => {
+const reach = (path: Position[], from: Position | undefined, to: MapNode | undefined): Position[] => {
   const [first, last] = [path[0]!, path.at(-1)!];
   return corners([
-    ...(from.position.z > first.z ? [{ ...first, z: from.position.z }] : []),
+    ...(from && from.z > first.z ? [{ ...first, z: from.z }] : []),
     ...path,
     ...(to && to.position.z > last.z ? [{ ...last, z: to.position.z }] : []),
   ]);
 };
 
 /** What of a link decides where it runs. */
-export type Routed = Pick<MapLink, "from" | "to" | "toPoint" | "fromSide" | "toSide" | "fromAt" | "toAt" | "via">;
+export type Routed = Pick<
+  MapLink,
+  | "id"
+  | "from"
+  | "fromPoint"
+  | "fromUnits"
+  | "to"
+  | "toUnits"
+  | "toPoint"
+  | "fromSide"
+  | "toSide"
+  | "fromAt"
+  | "toAt"
+  | "via"
+>;
+
+/** The grid steps between two points, counting vertical ones. */
+const stepsBetween = (from: Position, to: Position): number =>
+  Math.abs(to.x - from.x) + Math.abs(to.y - from.y) + Math.abs(to.z - from.z);
+
+/** How many grid steps a path is, counting vertical ones. */
+export const unitsIn = (path: readonly Position[]): number =>
+  path.slice(1).reduce((total, to, index) => total + stepsBetween(path[index]!, to), 0);
+
+/** The point `units` grid steps along a path, counting vertical steps. */
+const pointAlong = (path: readonly Position[], units: number): Position => {
+  let left = units;
+  for (let index = 1; index < path.length; index++) {
+    const [from, to] = [path[index - 1]!, path[index]!];
+    const length = stepsBetween(from, to);
+    if (left <= length) {
+      const step = (axis: "x" | "y" | "z") =>
+        from[axis] + Math.sign(to[axis] - from[axis]) * Math.min(Math.abs(to[axis] - from[axis]), left);
+      return { x: step("x"), y: step("y"), z: step("z") };
+    }
+    left -= length;
+  }
+  return path.at(-1)!;
+};
+
+/** Every grid point along a path, the start and the end included: the one at `n` is `n` steps along it. */
+export const unitPointsIn = (path: readonly Position[]): Position[] =>
+  Array.from({ length: unitsIn(path) + 1 }, (_, units) => pointAlong(path, units));
+
+/**
+ * The unit along `path` whose point is nearest `pointer`, as `to` puts each of
+ * its points on the screen. Ties go to the earlier unit.
+ */
+export const unitNearest = (path: readonly Position[], to: (at: Position) => Point, pointer: Point): number => {
+  let units = 0;
+  let nearest = Infinity;
+  unitPointsIn(path).forEach((at, index) => {
+    const { x, y } = to(at);
+    const reach = Math.hypot(x - pointer.x, y - pointer.y);
+    if (reach < nearest) [units, nearest] = [index, reach];
+  });
+  return units;
+};
 
 /** One path per link, in order. */
 export const route = (
@@ -190,7 +247,7 @@ export const route = (
   if (links.length === 0) return [];
 
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const loose = links.flatMap(({ toPoint }) => (toPoint ? [toPoint] : []));
+  const loose = links.flatMap(({ fromPoint, toPoint }) => [fromPoint, toPoint].flatMap((p) => (p ? [p] : [])));
   const left = Math.min(...nodes.map((n) => n.position.x), ...loose.map((p) => p.x)) - MARGIN;
   const top = Math.min(...nodes.map((n) => n.position.y), ...loose.map((p) => p.y)) - MARGIN;
   const columns =
@@ -213,8 +270,9 @@ export const route = (
     });
     return scaled;
   };
-  const isInside = (id: string, container: string) => {
-    for (let at = byId.get(id)!.parent; at !== undefined; at = byId.get(at)!.parent) if (at === container) return true;
+  const isInside = (id: string | undefined, container: string | undefined) => {
+    if (id === undefined) return false;
+    for (let at = byId.get(id)?.parent; at !== undefined; at = byId.get(at)?.parent) if (at === container) return true;
     return false;
   };
   /** Calls `visit` with each grid point on a node's footprint. */
@@ -260,6 +318,9 @@ export const route = (
   };
   const rectOf = ({ position, size }: MapNode) => ({ ...position, width: size.width, depth: size.depth });
 
+  /** A branch may leave its parent's path in any direction, so the search tries each. */
+  const branchEnds = (at: Position): End[] => [0, 1, 2, 3].map((out) => ({ x: at.x, y: at.y, out, lead: 0 }));
+
   /** Right angles through the corners as written, from the side of one node to the other end. */
   const shaped = (
     { fromSide, toSide, fromAt, toAt, toPoint, via = [] }: Routed,
@@ -271,19 +332,36 @@ export const route = (
     const start = endsOf(source, leaving, false, fromAt)[0] ?? sidePoint(rectOf(source), leaving);
     const goal = target ? (endsOf(target, arriving, false, toAt)[0] ?? sidePoint(rectOf(target), arriving!)) : toPoint!;
     const corners = squared([start, ...via, goal], axisOf(leaving), arriving && axisOf(arriving));
-    return reach(drape(corners, containers), source, target);
+    return reach(drape(corners, containers), source?.position, target);
   };
 
-  return links.map((link) => {
-    const { from, to, toPoint, fromSide, toSide, fromAt, toAt } = link;
-    const [source, target] = [byId.get(from)!, to === undefined ? undefined : byId.get(to)!];
-    if (link.via?.length) return shaped(link, source, target);
-    // A self link leaves by one side and comes back by another.
-    const sourceEnds = endsOf(source, fromSide, to !== undefined && isInside(to, from), fromAt);
-    // A loose end is a spot to arrive at from anywhere.
+  // Paths already routed, by link id: a branch starts on one of them.
+  const pathOf = new Map<string, Position[]>();
+  const routeLink = (link: Routed): Position[] => {
+    const { from, fromPoint, fromUnits, to, toUnits, toPoint, fromSide, toSide, fromAt, toAt } = link;
+    const parent = from === undefined || byId.has(from) ? undefined : pathOf.get(from);
+    // A branch leaves its parent's path at the unit, or at its end; a loose start leaves from its point.
+    const origin =
+      fromPoint !== undefined
+        ? { ...fromPoint, z: 0 }
+        : parent && (fromUnits === undefined ? parent.at(-1)! : pointAlong(parent, fromUnits));
+    // A merge ends at a unit along another link's path.
+    const trunk = to === undefined || byId.has(to) ? undefined : pathOf.get(to);
+    const meet = trunk && toUnits !== undefined ? pointAlong(trunk, toUnits) : undefined;
+    const [source, target] = [
+      from === undefined ? undefined : byId.get(from),
+      to === undefined || meet ? undefined : byId.get(to)!,
+    ];
+    if (link.via?.length && source) return shaped(link, source, target);
+    // A branch leaves its parent's path at the unit, or at its end; a self link leaves by one side and comes back by another.
+    const sourceEnds = origin
+      ? branchEnds(origin)
+      : endsOf(source!, fromSide, to !== undefined && isInside(to, from), fromAt);
+    // A loose end, or a merge, is a spot to arrive at from anywhere.
+    const spot = meet ?? toPoint!;
     const targetEnds: End[] = target
       ? endsOf(target, toSide, isInside(from, target.id), toAt)
-      : [{ x: toPoint!.x, y: toPoint!.y, out: -1, lead: 0 }];
+      : [{ x: spot.x, y: spot.y, out: -1, lead: 0 }];
     const starts = from === to ? [sourceEnds[0]!] : sourceEnds;
     const goals = from === to ? [targetEnds[1] ?? targetEnds[0]!] : targetEnds;
     const goalAt = new Map(goals.map((end) => [cellAt(...beyond(end)), end]));
@@ -346,7 +424,7 @@ export const route = (
         cells.slice(1).forEach((next, index) => used.add(segment(cells[index]!, next)));
         const start = starting.get(first)!;
         const between = cells.map((c) => ({ x: (c % columns) + left, y: Math.floor(c / columns) + top }));
-        return reach(drape([start, ...between, goal], platforms), source, target);
+        return reach(drape([start, ...between, goal], platforms), origin ?? source?.position, target);
       }
 
       if (turned) continue;
@@ -373,6 +451,14 @@ export const route = (
 
     // Walled in (only possible once nodes can be placed by hand): one bend, through whatever is there.
     const [start, end] = [starts[0]!, goals[0]!];
-    return reach(drape([start, { x: end.x, y: start.y }, end], platforms), source, target);
-  });
+    return reach(drape([start, { x: end.x, y: start.y }, end], platforms), origin ?? source?.position, target);
+  };
+
+  const paths: Position[][] = [];
+  for (const link of links) {
+    const path = routeLink(link);
+    paths.push(path);
+    pathOf.set(link.id, path);
+  }
+  return paths;
 };

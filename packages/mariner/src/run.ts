@@ -1,5 +1,5 @@
 /** Draws the diagrams already on a web page, as Mermaid's `run()` does. */
-import { type Edit, editSource, parse, previousFor } from "@mariner/core";
+import { type Edit, editSource, parse, pinConnectionIds, previousFor } from "@mariner/core";
 import { render, type RenderOptions, type View } from "./index.ts";
 
 /** What the Markdown plugins emit, and what a plain Markdown renderer makes of a fence. */
@@ -80,8 +80,10 @@ export const run = async ({
   });
   const views = await Promise.all(
     diagrams.map(async ({ source, element }) => {
-      const view = await render(source, element, options);
-      if (view && options.editable) await follow(view, source, element, onChange);
+      // Ids are written into the text as it comes in, so that the edits made to it keep them.
+      const text = options.editable ? pinConnectionIds(source) : source;
+      const view = await render(text, element, options);
+      if (view && options.editable) await follow(view, text, element, onChange);
       return view;
     }),
   );

@@ -37,7 +37,6 @@
                 <button id="view-flip" type="button" class="btn btn-sm join-item" aria-pressed="false" hidden>Flip</button>
               </div>
               <div class="flex gap-2">
-                <button id="branch" type="button" class="btn btn-sm" aria-pressed="false" title="Click a line to start a branch from it. Escape leaves.">Branch</button>
                 <button id="save-view" type="button" class="btn btn-sm" title="Write the camera and what is closed into the text">Save view</button>
                 <button id="reset" type="button" class="btn btn-sm btn-ghost">Reset view</button>
               </div>
@@ -177,7 +176,7 @@
         <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
       </section>
       <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" class="bg-base-300 hover:bg-primary focus-visible:bg-primary"></div>
-      <section id="view"></section>
+      <section id="view"><button id="branch" type="button" class="btn btn-sm" aria-pressed="false" title="Click a line to start a branch from it. Escape leaves." hidden>Branch</button></section>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

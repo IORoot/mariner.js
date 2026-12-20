@@ -99,6 +99,8 @@ main { display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(
   background: var(--color-base-200) !important; color: var(--color-base-content) !important;
 }
 #view [data-mariner="properties"] button[data-mariner="action"]:not(:disabled):hover { background: var(--color-base-300) !important; }
+/* The Branch control sits under the properties panel, which is as wide as this and whose bottom sets its top. */
+#branch { position: absolute; right: 8px; width: 240px; z-index: 2; }
 #view [data-mariner="properties"] button[data-mariner="action"]:disabled { color: color-mix(in oklab, var(--color-base-content) 35%, transparent) !important; cursor: default !important; }
 
 /* The icon picker, a modal opened from the properties panel. */

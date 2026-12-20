@@ -1,0 +1,67 @@
+name: Publish mariner-js to npm
+
+# Publishes the library when started by hand. Give the version to publish; it must already be the
+# version in packages/mariner/package.json, so the commit that bumps it is the one that is released.
+# Needs the repository secret NPM_TOKEN: a granular npm token that can publish mariner-js.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to publish, e.g. 0.2.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          IN_PACKAGE=$(node -p "require('./packages/mariner/package.json').version")
+          if [ "$IN_PACKAGE" != "$VERSION" ]; then
+            echo "packages/mariner/package.json says $IN_PACKAGE, not $VERSION. Bump it and merge first."
+            exit 1
+          fi
+          if npm view "mariner-js@$VERSION" version >/dev/null 2>&1; then
+            echo "mariner-js@$VERSION is already on npm. Versions cannot be published twice."
+            exit 1
+          fi
+
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+
+      # `prepublishOnly` in packages/mariner builds dist/ before the upload.
+      - name: Publish
+        working-directory: packages/mariner
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --provenance
+
+      - name: Tag the release
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag "mariner-js-v$VERSION"
+          git push origin "mariner-js-v$VERSION"

@@ -22,6 +22,7 @@ import {
   STALE_COLOUR,
   type Theme,
   UP,
+  UP_COLOUR,
 } from "@mariner/core";
 import { type Camera, type Object3D, Vector3 } from "three";
 import { paintText, RICH_CSS, richText } from "./rich-text.ts";
@@ -149,7 +150,7 @@ export const positioned = (
   return { ...size, ...sides[position] };
 };
 
-export const UP_COLOUR = "#2f9e44";
+export { UP_COLOUR };
 
 /** A stretch of a label that is only ever text, in its own colour if it has one. */
 export interface LabelPart {

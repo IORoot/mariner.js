@@ -8,6 +8,7 @@ import {
   createLiveStore,
   type ElementRef,
   type LiveBatch,
+  type LiveMetric,
   type LiveReply,
   type MarinerMap,
   splitBatch,
@@ -23,6 +24,8 @@ export interface LiveViewOptions {
   readonly staleAfter?: number | undefined;
   /** Draws `source` again, with the values on it. */
   readonly redraw: () => void;
+  /** Called after values arrive, are removed, go stale or change colour. */
+  readonly changed: () => void;
 }
 
 export interface LiveView {
@@ -34,6 +37,7 @@ export interface LiveView {
   drew(source: MarinerMap): void;
   /** Lists the metrics of what is selected. */
   showList(selection: ElementRef | null): void;
+  metrics(id: string): readonly LiveMetric[];
   update(batch: LiveBatch): LiveReply;
   setShown(id: string, metric: string, shown: boolean): void;
   setThresholds(id: string, metric: string, bands?: readonly Band[]): void;
@@ -41,11 +45,15 @@ export interface LiveView {
   dispose(): void;
 }
 
-export const createLiveView = ({ element, map, staleAfter, redraw }: LiveViewOptions): LiveView => {
+export const createLiveView = ({ element, map, staleAfter, redraw, changed }: LiveViewOptions): LiveView => {
   const store = createLiveStore({ staleAfter });
   let source = map;
   /** Redraws when the next value goes stale, so a silent poller still turns things grey. */
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const refresh = () => {
+    redraw();
+    changed();
+  };
   const ids = () => new Set([...source.nodes, ...source.links].map(({ id }) => id));
   const setShown: LiveView["setShown"] = (id, metric, shown) => {
     store.setShown(id, metric, shown);
@@ -53,13 +61,13 @@ export const createLiveView = ({ element, map, staleAfter, redraw }: LiveViewOpt
   };
   const setThresholds: LiveView["setThresholds"] = (id, metric, bands) => {
     store.setThresholds(id, metric, bands);
-    redraw();
+    refresh();
   };
   const remove: LiveView["remove"] = (id, metric) => {
     const { reply } = splitBatch(ids(), { [id]: {} });
     if (reply.rejected.length === 0) {
       store.remove(id, metric);
-      redraw();
+      refresh();
     }
     return reply;
   };
@@ -73,16 +81,19 @@ export const createLiveView = ({ element, map, staleAfter, redraw }: LiveViewOpt
       source = next;
       clearTimeout(timer);
       const due = store.nextStale();
-      if (due !== undefined) timer = setTimeout(redraw, Math.max(0, due - Date.now()));
+      if (due !== undefined) timer = setTimeout(refresh, Math.max(0, due - Date.now()));
     },
     showList(selection) {
       const id = selection?.id;
       list.show(id, id === undefined ? [] : store.metrics(id));
     },
+    metrics: (id) => store.metrics(id),
     update(batch) {
       const { known, reply } = splitBatch(ids(), batch);
       store.apply(known);
       redraw();
+      // A batch of unknown ids brings no values.
+      if (Object.keys(known).length > 0) changed();
       return reply;
     },
     setShown,

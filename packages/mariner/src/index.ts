@@ -18,6 +18,7 @@ import {
   type RendererEvents,
   type Theme,
   type View as CoreView,
+  type CoreViewEvents,
 } from "@mariner/core";
 import { basicEntities } from "@mariner/entities-basic";
 import { createIsoLowpolyRenderer, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
@@ -155,7 +156,7 @@ export interface RenderOptions {
   readonly background?: Backdrop;
 }
 
-export interface ViewEvents extends RendererEvents {
+export interface ViewEvents extends CoreViewEvents {
   /**
    * Every change the user makes in an editable view, moves included. A listener
    * that throws, as `editSource` does for an id that is taken, has the message
@@ -365,7 +366,7 @@ export const render = async (
           liveListeners.add(added);
           return () => void liveListeners.delete(added);
         }
-        if (event !== "edit") return view.on(event as keyof RendererEvents, listener as never);
+        if (event !== "edit") return view.on(event as keyof CoreViewEvents, listener as never);
         const added = listener as (edit: Edit) => void;
         edits.add(added);
         return () => void edits.delete(added);

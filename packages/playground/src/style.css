@@ -36,7 +36,8 @@ main { display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(
 .infra-picture { flex: none; align-self: flex-start; width: 3rem; }
 .infra-picture img { width: 100%; aspect-ratio: 128 / 104; object-fit: contain; }
 .infra-picture svg { display: block; margin-block: 0.25rem; }
-.infra-row { cursor: pointer; }
+/* Scrolled to, a row stops short of the search box stuck to the top. */
+.infra-row { cursor: pointer; scroll-margin-top: 3.5rem; }
 .infra-row[aria-current="true"] { background: color-mix(in oklab, var(--color-primary) 14%, transparent); box-shadow: inset 3px 0 var(--color-primary); }
 .infra-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .infra-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; }

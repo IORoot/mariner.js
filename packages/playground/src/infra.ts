@@ -4,9 +4,23 @@
  * redrawn, so what is going on inside a row survives the next Map. Clicking a row selects and
  * double-clicking goes to it; a plain click on its Label edits it in a box instead. Which rows are
  * marked as selected is told to the tab, not kept by it.
+ *
+ * Each row starts with a picture: a Node's is taken off screen while the tab is
+ * on show, and alike Nodes share one; a Link's is a sample of its line.
  */
-import { type Edit, type ElementRef, type LiveMetric, type MarinerMap, richText } from "mariner";
+import {
+  type Edit,
+  type ElementRef,
+  linkColours,
+  type LiveMetric,
+  type MapNode,
+  type MarinerMap,
+  type RenderOptions,
+  richText,
+} from "mariner";
 import { clickedRows, infraRows, type InfraRow, type LinkRow, type NodeRow, rowKey } from "./infra-rows.ts";
+import { lineSample } from "./line-sample.ts";
+import type { Studio } from "./studio.ts";
 
 export interface InfraOptions {
   readonly search: HTMLInputElement;
@@ -14,6 +28,12 @@ export interface InfraOptions {
   readonly links: HTMLElement;
   /** What heads the Links, hidden when none is listed. */
   readonly heading: HTMLElement;
+  /** Takes the Nodes' pictures. */
+  readonly studio: Studio;
+  /** What the diagram is drawn with, which the pictures follow. */
+  look(): RenderOptions;
+  /** Whether the tab is on show: pictures are only taken while it is. */
+  visible(): boolean;
   /** Every metric received for an id. */
   readonly metrics: (id: string) => readonly LiveMetric[];
   /** What is selected now, however it was. */
@@ -28,6 +48,9 @@ export interface InfraOptions {
 
 interface Row {
   readonly element: HTMLLIElement;
+  readonly picture: HTMLElement;
+  /** What `picture` is to show: the key of a Node's picture, or of the sample drawn for a Link. */
+  wanted?: string;
   readonly type: HTMLElement;
   readonly id: HTMLElement;
   readonly ends: HTMLElement;
@@ -56,10 +79,16 @@ const createRow = (kind: "node" | "link"): Row => {
   // A row only has the parts its kind shows.
   head.append(...(kind === "node" ? [type, id] : [id]));
   body.append(head, ...(kind === "link" ? [ends] : []), label);
+  const picture = part("picture");
+  if (kind === "node") {
+    const image = document.createElement("img");
+    image.alt = "";
+    picture.append(image);
+  }
   // Empty, it takes no room.
   body.append(metrics);
-  element.append(body);
-  return { element, type, id, ends, label, metrics };
+  element.append(picture, body);
+  return { element, picture, type, id, ends, label, metrics };
 };
 
 /** Leaves alone what already says so. */
@@ -93,7 +122,8 @@ const OWN_CLICKS = "a, input, textarea";
 /** Whether a click is for selecting, wherever in the row it lands. */
 const selecting = ({ metaKey, ctrlKey, shiftKey }: MouseEvent) => metaKey || ctrlKey || shiftKey;
 
-export const createInfra = ({ search, nodes, links, heading, metrics, selected, pick, focus, save }: InfraOptions) => {
+export const createInfra = (options: InfraOptions) => {
+  const { search, nodes, links, heading, studio, look, visible, metrics, selected, pick, focus, save } = options;
   /** By kind and id. */
   let rows = new Map<string, Row>();
   let shown: MarinerMap | undefined;
@@ -105,6 +135,47 @@ export const createInfra = ({ search, nodes, links, heading, metrics, selected, 
   let marked = new Set<string>();
   /** Rows are being moved or removed, which takes the keyboard from a box without the user leaving it. */
   let arranging = false;
+
+  /** Each picture's address by what it is of and how it is drawn, kept while a row wants it. */
+  const pictures = new Map<string, Promise<string | undefined>>();
+  let wanted = new Set<string>();
+
+  const take = (key: string, node: MapNode, options: RenderOptions) => {
+    const none = () => void pictures.delete(key);
+    const taking = studio
+      .take(node, options, () => wanted.has(key))
+      .then((shot) => (shot ? URL.createObjectURL(shot) : none()))
+      .catch((error: unknown) => {
+        console.warn("Couldn't picture a Node", error);
+        return none();
+      });
+    pictures.set(key, taking);
+    return taking;
+  };
+
+  /** Fills in the Nodes' pictures, each row keeping its old one until the new one is taken. */
+  const photograph = (drawn: readonly (readonly [Row, NodeRow])[]) => {
+    const options = look();
+    const keys = new Set<string>();
+    wanted = keys;
+    const taking = drawn.map(([row, { picture }]) => {
+      const key = JSON.stringify([options, picture]);
+      keys.add(key);
+      row.wanted = key;
+      return (pictures.get(key) ?? take(key, picture, options)).then((url) => {
+        const image = row.picture.firstElementChild as HTMLImageElement;
+        if (url && row.wanted === key && image.getAttribute("src") !== url) image.src = url;
+      });
+    });
+    // Once every row has its own, those no row wants are let go.
+    void Promise.all(taking).then(() => {
+      for (const [key, picture] of pictures) {
+        if (wanted.has(key)) continue;
+        pictures.delete(key);
+        void picture.then((url) => url && URL.revokeObjectURL(url));
+      }
+    });
+  };
 
   const showMark = ({ element }: Row, key: string) => element.setAttribute("aria-current", `${marked.has(key)}`);
 
@@ -202,14 +273,23 @@ export const createInfra = ({ search, nodes, links, heading, metrics, selected, 
       writeMetrics(drawn.metrics, metrics(row.id));
       return drawn;
     };
+    const pictured: [Row, NodeRow][] = [];
     const node = (row: NodeRow) => {
       const drawn = update(row);
+      pictured.push([drawn, row]);
       write(drawn.type, row.type);
       return drawn.element;
     };
     const link = (row: LinkRow) => {
       const drawn = update(row);
       write(drawn.ends, `${row.from} → ${row.to}`);
+      const colours = linkColours(shown!, row.line, look());
+      const sample = [row.line.style, row.line.arrows, colours.line, colours.background].join(" ");
+      if (drawn.wanted !== sample) {
+        drawn.wanted = sample;
+        drawn.picture.replaceChildren(lineSample(row.line, colours.line));
+        drawn.picture.style.background = colours.background;
+      }
       return drawn.element;
     };
     const nodeRows = listed.nodes.map(node);
@@ -224,18 +304,19 @@ export const createInfra = ({ search, nodes, links, heading, metrics, selected, 
     }
     heading.hidden = !listed.links.some((row) => row.shown);
     rows = kept;
+    if (visible()) photograph(pictured);
   };
 
   search.addEventListener("input", draw);
 
   return {
+    /** Brings the rows up to date with the live values, and takes any pictures that are wanting. */
+    refresh: draw,
     /** Lists what is in `map`. */
     show(map: MarinerMap) {
       shown = map;
       draw();
     },
-    /** Brings the rows up to date with the live values. */
-    refresh: draw,
     /** Marks the rows of what is selected, filtered out or not. */
     mark(refs: readonly ElementRef[]) {
       marked = new Set(refs.map(rowKey));

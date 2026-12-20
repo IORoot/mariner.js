@@ -75,6 +75,10 @@ Labels are the only thing edited in rows, one at a time. There is no bulk set.
 
 The `delete` Edit's `also` may name Links as well as Nodes. A Link's default id counts statements between the same pair, so all selected Links are removed against the original Map before any Node is. A Link that also goes with a deleted Node is removed once.
 
+### Link colours
+
+`linkColours(map, link, options)` gives the CSS colours of a Link's line and of the background it is drawn on, as the diagram's Renderer would, for the row's line sample.
+
 ### Telling the host
 
 - `View.on("select", …)` fires whenever what is selected changes, however it changed (click, drag-select, keys, `select`, `pick`, a redraw that removed something). The playground's current per-event wiring moves to it.

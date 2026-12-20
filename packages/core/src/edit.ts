@@ -598,6 +598,34 @@ const deleteNodes = (source: string, map: MarinerMap, ids: readonly string[]): s
  * reference like `2@1` counts the roots, so removing root 1 would otherwise silently move it. Ends that
  * named a removed connection are exempt, since those are the loose ends the delete leaves behind.
  */
+/** The indices in the Map of the links a delete leaves: not removed, and not on a removed node. */
+const survivorsOf = (map: MarinerMap, ids: ReadonlySet<string>, doomed: ReadonlySet<string>): number[] =>
+  map.links.flatMap((link, index) =>
+    ids.has(link.id) ||
+    (link.from !== undefined && doomed.has(link.from)) ||
+    (link.to !== undefined && doomed.has(link.to))
+      ? []
+      : [index],
+  );
+
+/**
+ * Writes `[id: ...]` on each surviving link whose id the text would now give it differently, so that
+ * a delete renumbers nothing. Run after `referencesHold`, which has checked the text parses.
+ */
+const pinIds = (text: string, map: MarinerMap, survivors: readonly number[]): string => {
+  const { links } = documentOf(text);
+  const now = connectionsOf(links).ids;
+  return apply(
+    text,
+    links.flatMap((statement, at) => {
+      const id = map.links[survivors[at]!]!.id;
+      if (now[at] === id) return [];
+      const was = writtenIn(text, statement);
+      return linkChanges(text, statement, was, { ...was, id });
+    }),
+  );
+};
+
 const referencesHold = (
   before: string,
   after: string,
@@ -605,13 +633,7 @@ const referencesHold = (
   ids: ReadonlySet<string>,
   doomed: ReadonlySet<string>,
 ) => {
-  const survivors = map.links.flatMap((link, index) =>
-    ids.has(link.id) ||
-    (link.from !== undefined && doomed.has(link.from)) ||
-    (link.to !== undefined && doomed.has(link.to))
-      ? []
-      : [index],
-  );
+  const survivors = survivorsOf(map, ids, doomed);
   const was = connectionsOf(documentOf(before).links);
   let now: ReturnType<typeof connectionsOf>;
   try {
@@ -662,7 +684,7 @@ const deleteElements = (source: string, map: MarinerMap, ids: ReadonlySet<string
   const doomed = new Set(nodeIds.flatMap((id) => [...subtree(items, id)]));
   const next = deleteNodes(apply(source, cuts), map, nodeIds);
   referencesHold(before, next, map, ids, doomed);
-  return next;
+  return pinIds(next, map, survivorsOf(map, ids, doomed));
 };
 
 const saveCamera = (source: string, { header }: Document, camera: Camera): Change => {

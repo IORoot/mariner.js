@@ -512,7 +512,10 @@ b --> db : 2   %% second
       source
         .replace("  server a [at: 2,2]   %% going\n", "")
         .replace("right-of: a", "at: 10,2")
-        .replace("a --> b\n", ""),
+        .replace("a --> b\n", "")
+        // The two links left keep the ids 2 and 3 they had, though they are now the first and second.
+        .replace("b --> db : 1\n", "b --> db : 1 [id: 2]\n")
+        .replace("b --> db : 2   %% second\n", "b --> db : 2 [id: 3]   %% second\n"),
     );
   });
 
@@ -576,6 +579,13 @@ b --> db : 2   %% second
       "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 0,8]\nserver d [at: 12,8]\na --> b\nc --> d\n2@1 --> d\n";
     await expect(edited(counted, { type: "delete", kind: "link", id: "1" })).rejects.toThrow(EditError);
     expect(await edited(counted, { type: "delete", kind: "link", id: "2.1" })).toBe(counted.replace("2@1 --> d\n", ""));
+    // Roots 1, 2, 3: removing 2 leaves 1 and 3 as they were, and a root added after takes the next number.
+    const three =
+      "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 0,8]\nserver d [at: 12,8]\nserver e [at: 0,16]\nserver f [at: 12,16]\na --> b\nc --> d\ne --> f\n";
+    const gap = await edited(three, { type: "delete", kind: "link", id: "2" });
+    expect(gap).toBe(three.replace("c --> d\n", "").replace("e --> f\n", "e --> f [id: 3]\n"));
+    const grown = await edited(gap, { type: "link", from: "f", to: "e", operator: "-->" });
+    expect((await parse(grown)).links.map((link) => link.id)).toEqual(["1", "3", "4"]);
   });
 });
 

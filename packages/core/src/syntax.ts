@@ -150,7 +150,10 @@ export const connectionsOf = (links: readonly LinkStatement[]): Connections => {
   const ids: string[] = [];
   const ordinals: string[] = [];
   const children: number[] = [];
-  let roots = 0;
+  // Roots are counted by position for refs, but numbered from the highest id given so far: a deleted
+  // number is never reused, and a root that keeps its id leaves the others as they are.
+  let position = 0;
+  let top = 0;
   const named = (name: string, before: number) => {
     for (let index = 0; index < before; index++) {
       if (links[index]!.id === name || ordinals[index] === name) return index;
@@ -170,9 +173,10 @@ export const connectionsOf = (links: readonly LinkStatement[]): Connections => {
       ordinals.push(`${ordinals[parent]}.${branch}`);
       ids.push(id ?? `${ids[parent]}.${branch}`);
     } else {
-      roots++;
-      ordinals.push(`${roots}`);
-      ids.push(id ?? `${roots}`);
+      position++;
+      ordinals.push(`${position}`);
+      top = /^\d+$/.test(id ?? "") ? Math.max(top + 1, Number(id)) : top + 1;
+      ids.push(id ?? `${top}`);
     }
   });
   return { ids, from, to };

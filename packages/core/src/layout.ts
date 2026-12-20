@@ -143,7 +143,9 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     layoutOptions: childrenOf.size > 1 ? { ...OPTIONS, "elk.hierarchyHandling": "INCLUDE_CHILDREN" } : FLAT_OPTIONS,
     children: (childrenOf.get(undefined) ?? []).map(elkNode),
     edges: links.flatMap(({ from, to }, index) =>
-      to && !isConnectionRef(from.text) ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }] : [],
+      to && !isConnectionRef(from.text) && !isConnectionRef(to.text)
+        ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }]
+        : [],
     ),
   });
 
@@ -194,10 +196,11 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
     nodes,
-    document.links.map(({ to, point, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
+    document.links.map(({ to, toUnits, point, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
       id: ids[index]!,
       from: document.links[index]!.from.text,
       ...(to && { to: to.text }),
+      ...(toUnits !== undefined && { toUnits }),
       ...(point && { toPoint: point }),
       ...(fromSide && { fromSide }),
       ...(toSide && { toSide }),

@@ -129,7 +129,7 @@ export const isConnectionRef = (text: string) => /^\d+(\.\d+)*$/.test(text);
  * from>to id, with #n for repeats. An explicit `id` always wins.
  */
 export const connectionIds = (links: readonly LinkStatement[]): string[] => {
-  const branches = links.some(({ from }) => isConnectionRef(from.text));
+  const branches = links.some(({ from, to }) => isConnectionRef(from.text) || (to && isConnectionRef(to.text)));
   const children = new Map<string, number>();
   const pairs = new Map<string, number>();
   let roots = 0;

@@ -3,14 +3,24 @@ import { Effect } from "effect";
 import { EntityRegistry, type EntityType, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
 import type { Camera } from "./renderer.ts";
-import type { Attribute, Document, Header, LinkOperator, LinkStatement, NodeStatement, Token } from "./syntax.ts";
+import {
+  type Attribute,
+  type Document,
+  type Header,
+  isConnectionRef,
+  type LinkOperator,
+  type LinkStatement,
+  type NodeStatement,
+  type Token,
+} from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
 // A word stops before `--` and `-.`, so that `a-->b` needs no spaces.
+// A ref is a connection named by its place in the text, with an optional `@units`.
 const TOKEN =
-  /(?<space>\s+)|(?<comment>%%.*)|(?<string>"[^"]*"?)|(?<operator><-->|-->|---|-\.->|==>)|(?<word>[A-Za-z_](?:\w|-(?![-.]))*)|(?<other>.)/y;
+  /(?<space>\s+)|(?<comment>%%.*)|(?<string>"[^"]*"?)|(?<operator><-->|-->|---|-\.->|==>)|(?<ref>\d+(?:@\d+)?)|(?<word>[A-Za-z_](?:\w|-(?![-.]))*)|(?<other>.)/y;
 
-type Kind = "string" | "operator" | "word" | "other";
+type Kind = "string" | "operator" | "word" | "ref" | "other";
 
 interface Lexeme extends Token {
   readonly kind: Kind;
@@ -125,8 +135,12 @@ const POINT = /^(-?\d+)\s*,\s*(-?\d+)$/;
 
 /** `<from> <operator> <to or x,y> [: label] [[color: value, from: side, to: side, via: x,y x,y]]` */
 const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): LinkStatement => {
-  const [from, operator, ...rest] = lexemes as [Lexeme, Lexeme, ...Lexeme[]];
-  if (from.kind !== "word") fail(`Expected an id before "${operator.text}"`, from.start);
+  const [start, operator, ...rest] = lexemes as [Lexeme, Lexeme, ...Lexeme[]];
+  if (start.kind !== "word" && start.kind !== "ref") fail(`Expected an id before "${operator.text}"`, start.start);
+  const [named, units] = start.kind === "ref" ? start.text.split("@") : [start.text];
+  const from =
+    start.kind === "ref" ? { text: named!, start: start.start, end: start.start + named!.length } : token(start);
+  const fromUnits = units === undefined ? undefined : Number(units);
 
   let next = 1;
   let to: Lexeme | undefined;
@@ -174,8 +188,9 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
   if (left[0]) fail(`Unexpected "${left[0].text}"`, left[0].start);
 
   return {
-    from: token(from),
+    from,
     operator: token(operator) as LinkStatement["operator"] & { text: LinkOperator },
+    ...(fromUnits !== undefined && { fromUnits }),
     ...(to && { to: token(to) }),
     ...(point && pointAt && { point, pointAt }),
     ...(label && { label }),
@@ -262,6 +277,11 @@ const parseStatements = (source: string, registry: Registry): Document => {
       nodes[closed!.index] = { ...nodes[closed!.index]!, braces: { open: closed!.brace, close: type.start } };
     } else if (id?.kind === "operator") {
       const link = parseLink(source, lexemes, fail);
+      if (isConnectionRef(link.from.text)) {
+        // A connection is only ever named by one declared above it.
+        if (Number(link.from.text) < 1 || Number(link.from.text) > links.length)
+          fail(`Unknown connection "${link.from.text}"`, link.from.start);
+      } else targets.push({ id: link.from, fail });
       if (link.id !== undefined) {
         if (ids.has(link.id) || linkIds.has(link.id))
           fail(
@@ -271,7 +291,6 @@ const parseStatements = (source: string, registry: Registry): Document => {
         linkIds.add(link.id);
       }
       links.push(link);
-      targets.push({ id: link.from, fail });
       if (link.to) targets.push({ id: link.to, fail });
     } else if (type) {
       if (type.kind !== "word") fail("Expected an entity type", type.start);

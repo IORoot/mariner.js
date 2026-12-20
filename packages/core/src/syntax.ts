@@ -119,6 +119,9 @@ export interface LinkStatement {
   readonly end: number;
 }
 
+/** A link end written as digits names a connection by its place in the text, from 1. */
+export const isConnectionRef = (text: string) => /^\d+$/.test(text);
+
 export type LinkOperator = "-->" | "<-->" | "---" | "-.->" | "==>";
 
 export interface Token {

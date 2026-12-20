@@ -211,7 +211,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   // A branch can only start on a unit its parent's path has, so nothing is clamped to the end.
   const overrun = document.links.find(
     ({ from, fromUnits }) =>
-      fromUnits !== undefined && isConnectionRef(from.text) && fromUnits > unitsIn(paths[Number(from.text) - 1]!),
+      fromUnits !== undefined && isConnectionRef(from.text) && fromUnits > unitsIn(paths[ids.indexOf(from.text)]!),
   );
   const links = document.links.map(
     (
@@ -266,7 +266,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   const map: MarinerMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
   const past = overrun && {
     at: overrun.from.start,
-    message: `Position ${overrun.fromUnits} is past the end of connection "${overrun.from.text}" (${unitsIn(paths[Number(overrun.from.text) - 1]!)} units)`,
+    message: `Position ${overrun.fromUnits} is past the end of connection "${overrun.from.text}" (${unitsIn(paths[ids.indexOf(overrun.from.text)]!)} units)`,
   };
   return { map, shifts, anchors, overrun: past };
 };

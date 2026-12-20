@@ -5,6 +5,14 @@
 
 /* Layout */
 main { display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; }
+/* Collapsed: the sidebar takes no width at all, and only the toggle is left, floating over the diagram's top left. */
+main[data-collapsed] { grid-template-columns: 0 minmax(0, 1fr); }
+main[data-collapsed] #splitter { display: none; }
+main[data-collapsed] #source > :not(header) { display: none; }
+main[data-collapsed] #source > header > :not(#sidebar-toggle) { display: none; }
+/* The meter moves in to clear the toggle. */
+main[data-collapsed] #view [data-mariner="meter"] { left: 3.25rem !important; }
+main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5rem; z-index: 20; background: var(--color-base-100); box-shadow: 0 1px 6px rgb(0 0 0 / 0.2); }
 #source { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #splitter { cursor: col-resize; touch-action: none; }
 #view { min-width: 0; min-height: 0; overflow: hidden; }

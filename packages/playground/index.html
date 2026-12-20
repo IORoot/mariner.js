@@ -9,6 +9,9 @@
     <main>
       <section id="source" class="bg-base-200">
         <header class="navbar min-h-0 gap-2 border-b border-base-300 bg-base-100 px-3 py-2">
+          <button id="sidebar-toggle" type="button" class="btn btn-sm btn-ghost btn-square" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+          </button>
           <div class="flex min-w-0 flex-1 items-center gap-2">
             <a href="https://ioroot.github.io/mariner-docs/" class="flex min-w-0 items-center gap-2 no-underline" title="Back to the docs">
               <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-content">m</span>
@@ -102,7 +105,7 @@
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="background">
             <summary class="collapse-title">
               <span class="block text-sm font-semibold">Background</span>
-              <span class="block text-xs opacity-60">Colour and grid behind every diagram</span>
+              <span class="block text-xs opacity-60">Colour, texture and grid behind every diagram</span>
             </summary>
             <div class="collapse-content flex flex-col gap-3">
               <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
@@ -113,11 +116,26 @@
                 </span>
               </label>
               <label class="flex items-center justify-between gap-2 text-sm text-base-content">
+                Texture
+                <select id="bg-texture" class="select select-sm w-40" aria-label="Ground texture">
+                  <option value="none">None</option>
+                  <option value="grass">Grass</option>
+                  <option value="fields">Fields</option>
+                  <option value="sea">Sea</option>
+                  <option value="sand">Sand</option>
+                  <option value="forest">Forest</option>
+                  <option value="snow">Snow</option>
+                  <option value="tarmac">Tarmac</option>
+                </select>
+              </label>
+              <label class="flex items-center justify-between gap-2 text-sm text-base-content">
                 Grid
                 <select id="bg-grid" class="select select-sm w-40" aria-label="Grid pattern">
                   <option value="none">None</option>
                   <option value="line">Lines</option>
                   <option value="dot">Dots</option>
+                  <option value="cross">Crosses</option>
+                  <option value="triangle">Triangles</option>
                 </select>
               </label>
               <div class="flex items-center justify-between gap-2 text-sm text-base-content">

@@ -49,11 +49,13 @@ export interface Backdrop {
   /** CSS hex colour behind everything, in place of the theme's. */
   readonly colour?: string;
   readonly grid?: BackdropGrid;
+  /** A ground texture under the diagram: grass, fields, sea, sand, forest, snow or tarmac. It is drawn in place of the colour on the ground. */
+  readonly texture?: "grass" | "fields" | "sea" | "sand" | "forest" | "snow" | "tarmac";
 }
 
 export interface BackdropGrid {
-  /** Straight lines, or dots at their crossings. */
-  readonly kind: "line" | "dot";
+  /** Straight lines, dots or pluses at their crossings, or triangles of three line families. */
+  readonly kind: "line" | "dot" | "cross" | "triangle";
   /** The spacing: in map units, or in screen px. */
   readonly size: number;
   readonly unit: "units" | "px";

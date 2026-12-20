@@ -33,6 +33,7 @@ import { createColourThemes } from "./colour-themes.ts";
 import { createLabelSettings } from "./label-settings.ts";
 import { createAutoRelayout } from "./relayout.ts";
 import { shareHash, sharedText } from "./share.ts";
+import { createCollapse } from "./collapse.ts";
 import { createSplitter } from "./splitter.ts";
 import { createTabs } from "./tabs.ts";
 import { createToolbar } from "./toolbar.ts";
@@ -51,6 +52,7 @@ const generated = Number(params.get("nodes"));
 const initial = generated > 0 ? generateSource(generated) : allEntities;
 
 const element = (id: string) => document.getElementById(id)!;
+createCollapse(element("sidebar-toggle") as HTMLButtonElement);
 createSplitter(element("splitter"));
 createTabs(element("tabs"));
 const studio = createStudio();

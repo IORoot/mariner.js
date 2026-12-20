@@ -306,17 +306,18 @@ describe("lines", () => {
       source.replace("%% first\n", "%% first\nb -.-> a\n"),
     );
 
-    // A branch is written as `line@units`, and reads back as a leg of that line; restyling it changes only it.
-    const forked = "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\na --> b\n";
+    // A branch is written as `line@units`, and reads back as a leg of that line. It copies its parent's style
+    // when made, and restyling it afterwards changes only it.
+    const forked = "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\na -.-> b [color: red]\n";
     // A press on the line snaps to the unit nearest the pointer: the third unit of this one is at (7, 2).
     const [trunk] = (await parse(forked)).links;
     expect(unitNearest(trunk!.path, ({ x, y }) => ({ x, y }), { x: 7.4, y: 2.3 })).toBe(3);
     const branched = await edited(forked, { type: "link", from: "1@3", to: "c", operator: "-->" });
-    expect(branched).toBe(`${forked}1@3 --> c\n`);
+    expect(branched).toBe(`${forked}1@3 -.-> c [color: red]\n`);
     const { links } = await parse(branched);
-    expect(links[1]).toMatchObject({ id: "1.1", from: "1", fromUnits: 3, to: "c" });
-    const restyled = await edited(branched, { type: "restyle", id: "1.1", label: "leg", color: "red" });
-    expect(restyled).toBe(`${forked}1@3 --> c : "leg" [color: red]\n`);
+    expect(links[1]).toMatchObject({ id: "1.1", from: "1", fromUnits: 3, to: "c", style: "dashed" });
+    const restyled = await edited(branched, { type: "restyle", id: "1.1", label: "leg", color: "blue" });
+    expect(restyled).toBe(`${forked}1@3 -.-> c : "leg" [color: blue]\n`);
     expect((await parse(restyled)).links[0]).toEqual(links[0]);
   });
 

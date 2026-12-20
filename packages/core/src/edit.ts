@@ -216,6 +216,19 @@ const rewriteLink = (source: string, map: MarinerMap, id: string, change: (was: 
 /** A line placed by hand is in the diagram's coordinates, so everything has to stay put around it. */
 const pinned = (source: string, map: MarinerMap) => write(source, itemsOf(map));
 
+/**
+ * A branch starts on a `line@units`, and takes its parent's type, colour and look when it is made; after
+ * that the two are independent. Anything else keeps the style it was given.
+ */
+const styleFrom = (source: string, map: MarinerMap, from: string, operator: LinkOperator) => {
+  const parent = /^(.+)@\d+$/.exec(from)?.[1];
+  const index = map.links.findIndex((link) => link.id === parent);
+  const statement = index < 0 ? undefined : documentOf(source).links[index];
+  if (!statement) return { operator };
+  const { operator: parentOperator, color, look } = writtenIn(source, statement);
+  return { operator: parentOperator, color, look };
+};
+
 const connect = (
   source: string,
   map: MarinerMap,
@@ -223,7 +236,7 @@ const connect = (
 ): string => {
   if (fromSide || toSide || typeof to !== "string") source = pinned(source, map);
   const { links } = documentOf(source);
-  const statement = writeLink({ from, operator, to, fromSide, toSide });
+  const statement = writeLink({ from, to, fromSide, toSide, ...styleFrom(source, map, from, operator) });
   const last = links.at(-1);
   if (!last) return apply(source, [lastLine(source, statement)]);
   const indent = indentOf(source, last.from.start);

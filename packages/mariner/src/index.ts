@@ -1,5 +1,6 @@
 /** The public bundle. Plain TypeScript and Promises. */
 import {
+  type Backdrop,
   type Band,
   createView,
   type Edit,
@@ -56,6 +57,8 @@ export {
   type NodeMove,
   parse,
   ParseError,
+  type Backdrop,
+  type BackdropGrid,
   previousFor,
   sourceSpans,
   registerEntities,
@@ -139,6 +142,8 @@ export interface RenderOptions {
    * a new view.
    */
   readonly staleAfter?: number;
+  /** The global background and grid behind the diagram, in place of the theme's background. Changes take effect at once. */
+  readonly background?: Backdrop;
 }
 
 export interface ViewEvents extends RendererEvents {
@@ -215,7 +220,7 @@ export const render = async (
     const make = (create: CreateRenderer) => create({ meter: settings.meter ?? false, animate: settings.animate ?? true, labels });
     renderer = make(initial.create);
     const editable = options.editable ?? false;
-    const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable });
+    const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable, ...(options.background && { backdrop: options.background }) });
     let shown = map;
     const live = createLiveView({ element, map, staleAfter: options.staleAfter, redraw: () => setMap(live.source) });
     const edits = new Set<(edit: Edit) => void>();
@@ -255,7 +260,9 @@ export const render = async (
     }
     view.on("click", showPanel);
     view.on("toggle", showPanel);
+    view.on("lasso", showPanel);
 
+    let previousBackdrop = options.background;
     const setMap = (next: MarinerMap, nextSettings: RenderOptions = settings): void => {
       const source = next;
       // Live values outlive the Source: they are put back on whatever Map comes next.
@@ -274,6 +281,9 @@ export const render = async (
       // A line's id says what it joins, so moving an end renames it: it is still the same statement.
       const { selection } = view.getViewState();
       const index = selection?.kind === "link" ? shown.links.findIndex((link) => link.id === selection.id) : -1;
+      // Compared by value: the playground passes a new object with each refresh.
+      if (JSON.stringify(nextSettings.background) !== JSON.stringify(previousBackdrop)) view.setBackdrop(nextSettings.background);
+      previousBackdrop = nextSettings.background;
       view.setMap(next);
       const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;
       if (moved !== undefined && moved !== selection!.id) view.setSelection({ kind: "link", id: moved });

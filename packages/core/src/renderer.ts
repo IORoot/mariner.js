@@ -30,6 +30,25 @@ export interface ViewState {
   readonly selection: ElementRef | null;
   /** Two or more nodes selected together, in place of `selection`. */
   readonly group?: readonly string[];
+  /** The global background, when the user has set one; otherwise the theme's. */
+  readonly backdrop?: Backdrop;
+}
+
+/** What is drawn behind the diagram, for every diagram alike. */
+export interface Backdrop {
+  /** CSS hex colour behind everything, in place of the theme's. */
+  readonly colour?: string;
+  readonly grid?: BackdropGrid;
+}
+
+export interface BackdropGrid {
+  /** Straight lines, or dots at their crossings. */
+  readonly kind: "line" | "dot";
+  /** The spacing: in map units, or in screen px. */
+  readonly size: number;
+  readonly unit: "units" | "px";
+  /** CSS hex colour of the grid. */
+  readonly colour: string;
 }
 
 export interface Theme {
@@ -132,6 +151,8 @@ export interface RendererEvents {
   click: ElementRef | null;
   /** A click with Cmd or Ctrl held, which adds to the selection or takes away from it. */
   toggle: ElementRef | null;
+  /** A Shift + drag box: the ids of the nodes whose middle is in it (possibly none). */
+  lasso: readonly string[];
   /** Follows the two `click`s of a double-click. */
   doubleClick: ElementRef | null;
   /** Fires when the hovered element changes; `null` when nothing is. */

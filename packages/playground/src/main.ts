@@ -98,6 +98,7 @@ const draw = async (source: string, { fresh = false }) => {
       // A double click closes a platform, which leaves nothing selected.
       view?.on("click", showSelected);
       view?.on("toggle", showSelected);
+      view?.on("lasso", showSelected);
       view?.on("doubleClick", showSelected);
     }
     shown = map;

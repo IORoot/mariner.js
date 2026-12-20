@@ -25,7 +25,7 @@ export { parse, type ParseOptions, type ParseTimings, parseTimings } from "./par
 export type { LinkOperator } from "./syntax.ts";
 export type { Location } from "./renderer.ts";
 export { NODE_SIDES, TRAFFIC } from "./renderer.ts";
-export type { Camera, ElementRef, LinkShape, NewLink, NodeMove, NodeResize, NodeScale, NodeSide, NodeTurn, Renderer, RendererEvents, Theme, Traffic, ViewState } from "./renderer.ts";
+export type { Backdrop, BackdropGrid, Camera, ElementRef, LinkShape, NewLink, NodeMove, NodeResize, NodeScale, NodeSide, NodeTurn, Renderer, RendererEvents, Theme, Traffic, ViewState } from "./renderer.ts";
 export { extendTheme, type ThemeChanges } from "./theme.ts";
 export { joinAlpha, splitAlpha } from "./colour.ts";
 export { FONTS, fontChoices, isSafeAddress, moveOffset, POSITIONS, type LabelPosition, type LabelLook, type LookKey, type SharedLookKey } from "./look.ts";

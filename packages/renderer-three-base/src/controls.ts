@@ -4,8 +4,9 @@
  * nothing selected, what is under the pointer.
  *
  * A press on something that can be grabbed drags it instead of panning.
- * Mouse: drag pans (as does Shift + middle drag), right or middle drag (or Shift + drag) orbits (sideways spins,
- * up and down tips), Ctrl + drag up or down rolls, wheel zooms.
+ * Mouse: drag pans (as does Cmd + middle drag), right or middle drag (or Cmd + drag) orbits (sideways spins,
+ * up and down tips), Ctrl + drag up or down rolls, Shift + drag draws a box that selects the nodes in it,
+ * wheel zooms.
  * Trackpad: two-finger scroll pans, pinch zooms, twist spins (Safari only).
  * Touch: one finger pans; two fingers pan, pinch-zoom and twist to spin.
  */
@@ -158,12 +159,31 @@ export interface ControlsOptions {
   pivot?(x: number, y: number): Vec | undefined;
   /** The selected element's middle, from the diagram's centre: it takes the pointer's place. */
   focus?(): Vec | undefined;
+  /** A Shift + drag box, as the two opposite corners in client px. */
+  lasso(from: Point, to: Point): void;
 }
 
-export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus }: ControlsOptions) => {
+export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus, lasso }: ControlsOptions) => {
   const pointers = new Map<number, Point>();
   /** What a drag does, decided when it starts. */
-  let mode: "pan" | "orbit" | "roll" = "pan";
+  let mode: "pan" | "orbit" | "roll" | "lasso" = "pan";
+  /** The box a lasso drag shows, while it is drawn. */
+  let box: HTMLElement | undefined;
+  const drawBox = (from: Point, to: Point) => {
+    if (!box) {
+      box = canvas.ownerDocument.createElement("div");
+      box.dataset["mariner"] = "lasso";
+      box.style.cssText = "position:fixed;pointer-events:none;border:1px dashed #6b8cff;background:rgba(107,140,255,0.12)";
+      canvas.ownerDocument.body.append(box);
+    }
+    Object.assign(box.style, {
+      left: `${Math.min(from.x, to.x)}px`,
+      top: `${Math.min(from.y, to.y)}px`,
+      width: `${Math.abs(to.x - from.x)}px`,
+      height: `${Math.abs(to.y - from.y)}px`,
+    });
+  };
+  const hideBox = () => box?.remove();
   let about: Vec = { x: 0, y: 0, z: 0 };
   let dragged = false;
   let grabbed: Grab | undefined;
@@ -211,10 +231,12 @@ export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus
       mode = event.ctrlKey
         ? "roll"
         : event.button === 1
-          ? event.shiftKey ? "pan" : "orbit"
-          : event.button === 2 || event.shiftKey
+          ? event.metaKey ? "pan" : "orbit"
+          : event.button === 2 || event.metaKey
             ? "orbit"
-            : "pan";
+            : event.shiftKey
+              ? "lasso"
+              : "pan";
       const { x, y } = fromCentre(point.x, point.y);
       about = (mode !== "pan" && (focus?.() ?? pivot?.(point.x, point.y))) || groundAt(getCamera(), x, y);
       grabbed = mode === "pan" && event.button === 0 ? grab?.(point.x, point.y) : undefined;
@@ -238,6 +260,11 @@ export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus
     if (grabbed) {
       pointers.set(event.pointerId, point);
       grabbed.move(point.x - origin.x, point.y - origin.y);
+      return;
+    }
+    if (mode === "lasso") {
+      pointers.set(event.pointerId, point);
+      drawBox(origin, point);
       return;
     }
     if (pointers.size === 1) {
@@ -265,6 +292,7 @@ export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus
   });
 
   const release = (event: PointerEvent) => {
+    hideBox();
     // Lost capture follows `pointerup`, by when there is nothing left to let go.
     if (pointers.delete(event.pointerId)) letGo();
   };
@@ -272,6 +300,11 @@ export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus
     if (dragged) grabbed?.drop();
     else grabbed?.cancel();
     grabbed = undefined;
+    if (mode === "lasso" && dragged && pointers.size === 1) {
+      const to = pointers.get(event.pointerId);
+      if (to) lasso(origin, to);
+    }
+    if (mode === "lasso") hideBox();
     pointers.delete(event.pointerId);
   });
   canvas.addEventListener("pointercancel", release);

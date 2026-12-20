@@ -1,5 +1,5 @@
 /** The renderer picker, the animation and performance panel switches, and PNG export. */
-import { rendererNames, type RenderOptions } from "mariner";
+import { type Backdrop, rendererNames, type RenderOptions } from "mariner";
 
 const element = (id: string) => document.getElementById(id)!;
 
@@ -36,10 +36,63 @@ export interface ToolbarOptions {
   onError(error: unknown): void;
 }
 
+/** Where the background choice is kept between visits. */
+const BACKGROUND_KEY = "mariner.background";
+
+/** The background controls: whether a colour and a grid are drawn, read back from `BACKGROUND_KEY`. */
+const backgroundControls = (onPick: () => void) => {
+  const colour = element("bg-colour") as HTMLInputElement;
+  const custom = element("bg-custom") as HTMLInputElement;
+  const grid = element("bg-grid") as HTMLSelectElement;
+  const size = element("bg-size") as HTMLInputElement;
+  const unit = element("bg-unit") as HTMLSelectElement;
+  const gridColour = element("bg-grid-colour") as HTMLInputElement;
+  const all = [colour, custom, grid, size, unit, gridColour];
+
+  const saved = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(BACKGROUND_KEY) ?? "null") as Record<string, unknown> | null;
+    } catch {
+      return null;
+    }
+  })();
+  if (saved) {
+    custom.checked = saved["custom"] === true;
+    if (typeof saved["colour"] === "string") colour.value = saved["colour"];
+    // Only the grids still offered: a setting saved for a removed one falls back to none.
+    if (typeof saved["grid"] === "string" && ["none", "line", "dot"].includes(saved["grid"])) grid.value = saved["grid"];
+    if (typeof saved["size"] === "number") size.value = String(saved["size"]);
+    if (typeof saved["unit"] === "string") unit.value = saved["unit"];
+    if (typeof saved["gridColour"] === "string") gridColour.value = saved["gridColour"];
+  }
+
+  for (const input of all) {
+    input.addEventListener("change", () => {
+      localStorage.setItem(BACKGROUND_KEY, JSON.stringify({
+        custom: custom.checked,
+        colour: colour.value,
+        grid: grid.value,
+        size: Number(size.value),
+        unit: unit.value,
+        gridColour: gridColour.value,
+      }));
+      onPick();
+    });
+  }
+
+  return (): Backdrop | undefined => {
+    const spacing = Number(size.value);
+    const grids = grid.value === "none" || !(spacing > 0) ? undefined : { kind: grid.value as "line" | "dot", size: spacing, unit: unit.value as "units" | "px", colour: gridColour.value };
+    if (!custom.checked && !grids) return undefined;
+    return { ...(custom.checked && { colour: colour.value }), ...(grids && { grid: grids }) };
+  };
+};
+
 export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) => {
   const renderer = picker("renderer", rendererNames(), onPick);
   const animate = element("animate") as HTMLInputElement;
   animate.addEventListener("change", onPick);
+  const background = backgroundControls(onPick);
   /** Empty for the renderer the text asks for. */
   const pick = (name: string) => {
     renderer.value = name;
@@ -68,10 +121,14 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
   return {
     pick,
     /** What is picked, to override the text's header with. */
-    settings: (): RenderOptions => ({
+    settings: (): RenderOptions => {
+      const chosen = background();
+      return {
       ...(renderer.value && { renderer: renderer.value }),
       animate: animate.checked,
       meter: meter.checked,
-    }),
+      ...(chosen && { background: chosen }),
+      };
+    },
   };
 };

@@ -6,7 +6,7 @@ import { DEFAULT_YAW, diagramMiddle, TILT, UNIT_PX } from "./camera.ts";
 import { collapse } from "./collapse.ts";
 import { getEntityType } from "./entities.ts";
 import type { MarinerMap, MapNode } from "./map.ts";
-import type { Camera, ElementRef, Location, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
+import type { Backdrop, Camera, ElementRef, Location, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
 
 export const DEFAULT_CAMERA: Camera = { panX: 0, panY: 0, zoom: 1, yaw: 0 };
 
@@ -21,10 +21,14 @@ export interface ViewOptions {
    * as `move`; apply them to the Source with `editSource`.
    */
   readonly editable?: boolean;
+  /** The global background to start with (see `View.setBackdrop`). */
+  readonly backdrop?: Backdrop;
 }
 
 export interface View {
   setMap(map: MarinerMap): void;
+  /** Sets the global background, or the theme's with none. Takes effect at once. */
+  setBackdrop(backdrop: Backdrop | undefined): void;
   /** Disposes the current renderer and draws with this one; view state and listeners carry over. */
   setRenderer(renderer: Renderer): void;
   getViewState(): ViewState;
@@ -110,7 +114,12 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   let map = initialMap;
   const themeFor = typeof theme === "function" ? theme : () => theme;
   let currentTheme = themeFor(map);
-  let viewState: ViewState = { camera: map.header?.camera ?? DEFAULT_CAMERA, collapsed: collapsedIn(map), selection: null };
+  let viewState: ViewState = {
+    camera: map.header?.camera ?? DEFAULT_CAMERA,
+    collapsed: collapsedIn(map),
+    selection: null,
+    ...(options.backdrop && { backdrop: options.backdrop }),
+  };
   /** The Map as drawn: `map` with the collapsed containers closed. */
   let visible = collapse(map, viewState.collapsed);
   let renderer: Renderer;
@@ -188,6 +197,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       const { selection, group = selection?.kind === "node" ? [selection.id] : [] } = viewState;
       select(null, group.includes(ref.id) ? group.filter((id) => id !== ref.id) : [...group, ref.id]);
     });
+    renderer.on("lasso", (ids) => select(null, ids));
     renderer.on("doubleClick", (ref) => {
       if (ref?.kind !== "node" || !holds(ref.id)) return;
       setCollapsed([ref.id], !viewState.collapsed.includes(ref.id));
@@ -210,6 +220,11 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     setRenderer(next) {
       renderer.dispose();
       use(next);
+    },
+    setBackdrop(backdrop) {
+      const { backdrop: _, ...rest } = viewState;
+      viewState = { ...rest, ...(backdrop && { backdrop }) };
+      redraw();
     },
     getViewState: () => viewState,
     setCamera,

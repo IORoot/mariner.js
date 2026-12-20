@@ -10,7 +10,8 @@ import { type MarinerMap, parseTimings, type Position } from "@mariner/core";
 import { type Camera, Vector3, type WebGLRenderer } from "three";
 
 /** A ground-and-elevation point in clip space, -1 to 1 across the view. */
-const projector = (camera: Camera) => {
+/** Map x, y, z to the canvas's -1..1 square, as `onScreenCounts` reads it. */
+export const projector = (camera: Camera) => {
   const point = new Vector3();
   return (x: number, y: number, z: number) => {
     point.set(x, z, y).project(camera);

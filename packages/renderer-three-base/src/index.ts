@@ -8,6 +8,7 @@
  * World axes: Map x → three x, Map y → three z, Map z (elevation) → three y.
  */
 import {
+  type Backdrop,
   type Camera,
   DEFAULT_CAMERA,
   diagramMiddle,
@@ -22,17 +23,33 @@ import {
   UNIT_PX,
   unfit,
 } from "@mariner/core";
-import { Color, Group, type Object3D, OrthographicCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import {
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
+  Group,
+  LineBasicMaterial,
+  LineSegments,
+  type Object3D,
+  OrthographicCamera,
+  Points,
+  PointsMaterial,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 import { createClock } from "./clock.ts";
 import { basis, createControls, type Grab, groundDrag } from "./controls.ts";
 import { exportPng } from "./export.ts";
+import { gridDots, gridLines, type GridFrame, reachOf } from "./grid.ts";
 import { finish, separateFinishes } from "./fade.ts";
 import { createHandles } from "./handles.ts";
 import { showHighlight } from "./highlight.ts";
 import { createLabelOverlay, type LabelStyle } from "./labels.ts";
 import { createLineHandles } from "./line-handles.ts";
 import { isPlatform } from "./overlaps.ts";
-import { createMeter } from "./meter.ts";
+import { createMeter, projector } from "./meter.ts";
 import { createMotion } from "./motion.ts";
 import { createResolution } from "./resolution.ts";
 import { locatePoint, pickPoint, pickRef } from "./picking.ts";
@@ -136,11 +153,18 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     move: new Set(),
     resize: new Set(),
     rotate: new Set(),
+    lasso: new Set(),
     scale: new Set(),
     connect: new Set(),
     reshape: new Set(),
   };
   scene.add(content);
+  // Below the diagram: the grid lies on the ground, under whatever stands on it.
+  const gridGroup = new Group();
+  gridGroup.position.y = -0.01;
+  scene.add(gridGroup);
+  let backdrop: Backdrop | undefined;
+  let gridKey = "";
 
   let view: Camera = DEFAULT_CAMERA;
   let gl: WebGLRenderer | undefined;
@@ -217,6 +241,40 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   };
 
   /** Returns the device pixels per rendered pixel, or nothing if there is nowhere to draw. */
+  /** The grid behind the diagram, rebuilt only when what it shows has changed. */
+  const drawGrid = (target: Vector3, halfWidth: number, halfHeight: number, ratio: number) => {
+    const spec = backdrop?.grid;
+    const frame: GridFrame = {
+      pxPerUnit: UNIT_PX * view.zoom,
+      centre: { x: target.x, z: target.z },
+      reach: reachOf(halfWidth, halfHeight, view),
+    };
+    const key = JSON.stringify([spec, frame.pxPerUnit, frame.centre, frame.reach, view.yaw, view.pitch, view.roll]);
+    if (key === gridKey) return;
+    gridKey = key;
+    disposeTree(gridGroup);
+    gridGroup.clear();
+    if (!spec) return;
+    // Lattice values are (x, z) pairs; the scene is y up, so each one goes in at height 0.
+    const onGround = (flat: number[]) => {
+      const out = new Float32Array((flat.length / 2) * 3);
+      for (let i = 0; i < flat.length / 2; i++) {
+        out[3 * i] = flat[2 * i]!;
+        out[3 * i + 2] = flat[2 * i + 1]!;
+      }
+      const geometry = new BufferGeometry();
+      geometry.setAttribute("position", new Float32BufferAttribute(out, 3));
+      return geometry;
+    };
+    if (spec.kind === "dot") {
+      gridGroup.add(new Points(onGround(gridDots(spec, frame)), new PointsMaterial({ color: spec.colour, size: 2.5 * ratio, sizeAttenuation: false })));
+    } else {
+      gridGroup.add(
+        new LineSegments(onGround(gridLines(spec, frame)), new LineBasicMaterial({ color: spec.colour, transparent: true, opacity: 0.35, depthWrite: false })),
+      );
+    }
+  };
+
   const draw = (): number | undefined => {
     const host = gl?.domElement.parentElement;
     if (!gl || !host || !theme) return;
@@ -247,6 +305,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     camera.up.set(up.x, up.y, up.z);
     camera.lookAt(target);
     camera.updateMatrixWorld();
+    drawGrid(target, halfWidth, halfHeight, ratio);
 
     gl.domElement.style.width = `${cssWidth}px`;
     gl.domElement.style.height = `${cssHeight}px`;
@@ -397,6 +456,19 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
           return at && { x: at.x - centre.x, y: at.y - centre.y, z: at.z - centre.z };
         },
         getCamera: () => view,
+        lasso(from, to) {
+          if (!shown) return;
+          const [a, b] = [toDevice(from.x, from.y), toDevice(to.x, to.y)];
+          const [left, right] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+          const [bottom, top] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+          const project = projector(camera);
+          // A node is picked when its middle is in the box.
+          const inside = shown.nodes.filter(({ position: p, size }) => {
+            const c = project(p.x + size.width / 2, p.y + size.depth / 2, p.z + size.height / 2);
+            return c.x >= left && c.x <= right && c.y >= bottom && c.y <= top;
+          });
+          emit("lasso", inside.map((n) => n.id));
+        },
         onChange(next) {
           view = next;
           draw();
@@ -478,7 +550,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       content.add(drawing.build(drawn.map, theme, draw));
       // What was built is one group of the nodes' and lines' objects.
       finish(content.children[0]!, drawn.finishes, theme);
-      scene.background = new Color(theme.background);
+      backdrop = viewState.backdrop;
+      scene.background = new Color(backdrop?.colour ?? theme.background);
 
       // Positions can be negative once nodes have been kept in place across edits.
       const before = centre.clone();

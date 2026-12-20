@@ -631,14 +631,46 @@ const survivorsOf = (map: MarinerMap, ids: ReadonlySet<string>, doomed: Readonly
 const keepIds = (text: string, map: MarinerMap, survivors: readonly number[]): string => {
   const { links } = documentOf(text);
   const now = connectionsOf(links).ids;
+  return writeIds(
+    text,
+    links.map((_, at) => {
+      const id = map.links[survivors[at]!]!.id;
+      return now[at] === id ? undefined : id;
+    }),
+  );
+};
+
+/** Writes `[id: ...]` on each link of `text` that `ids` gives one for, one entry per link, leaving the rest of its line as typed. */
+const writeIds = (text: string, ids: readonly (string | undefined)[]): string => {
+  const { links } = documentOf(text);
   return apply(
     text,
     links.flatMap((statement, at) => {
-      const id = map.links[survivors[at]!]!.id;
-      if (now[at] === id) return [];
+      const id = ids[at];
+      if (id === undefined) return [];
       const was = writtenIn(text, statement);
       return linkChanges(text, statement, was, { ...was, id });
     }),
+  );
+};
+
+/**
+ * Writes `[id: ...]` on each connection that has none, numbered as `connectionsOf` gives it, so the id it
+ * has now is the one it keeps when a connection is typed in above it later. Text that doesn't parse is
+ * returned as it is.
+ */
+export const pinConnectionIds = (text: string): string => {
+  let links: Document["links"];
+  try {
+    ({ links } = documentOf(text));
+  } catch (thrown) {
+    if (thrown instanceof ParseError) return text;
+    throw thrown;
+  }
+  const { ids } = connectionsOf(links);
+  return writeIds(
+    text,
+    links.map((statement, at) => (statement.id === undefined ? ids[at] : undefined)),
   );
 };
 

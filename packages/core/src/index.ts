@@ -11,7 +11,7 @@ export {
   registerEntities,
   type Side,
 } from "./entities.ts";
-export { type Edit, editSource, previousFor, sourceSpans } from "./edit.ts";
+export { type Edit, editSource, pinConnectionIds, previousFor, sourceSpans } from "./edit.ts";
 export { resizeLimit } from "./world.ts";
 export * from "./lines.ts";
 export { type Footprint, refit, type StyleSize, unfit } from "./refit.ts";

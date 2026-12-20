@@ -17,8 +17,6 @@
     "test:changed": "vitest run --changed",
     "drive": "node scripts/drive.mjs",
     "update-server": "node packages/mariner/src/update-server-cli.ts",
-    "poller": "node packages/poller/src/cli.ts",
-    "fake-exporter": "node scripts/fake-exporter.mjs",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
   },
   "devDependencies": {

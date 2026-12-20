@@ -135,7 +135,7 @@ Mariner keeps only the current value of each metric, with the time it last arriv
 - **Metric list and display state** (view state, in `mariner`): for each Object and Link, the list of metric names, each with show/hide, threshold overrides and removal. It is kept with the rest of view state and is not written into the Source.
 - **Renderer changes**: each renderer shows the dot, the red recolour when down, the stale grey, metric labels for shown metrics, and Link thickness and colour. Renderers read the Map's live section and do no fetching.
 - **Link `id` attribute** (in `core`, through the attribute-definitions module): an optional attribute on Links, unique across the diagram, accepted only on Links.
-- **Poller** (new package in this repo): reads a YAML config, scrapes exporters on a schedule, applies name mapping and calculations, and posts batches to the update API. It reloads its config when the file changes.
+- **Poller** (now its own project, `mariner-poller`, outside this repo): reads a YAML config, scrapes exporters on a schedule, applies name mapping and calculations, and posts batches to the update API. It reloads its config when the file changes.
 - **Poller language:** TypeScript on Node, so the poller shares the update types with Mariner. Rust was considered and set aside for v1.
 
 ### Update API contract
@@ -210,7 +210,7 @@ A good test checks what a diagram viewer, a poller operator or a host app develo
 **Tests through the Link `id` attribute** (text in, text out, prior art `packages/entities-basic/test/pack.test.ts`):
 - A Link with `id` round-trips through an Edit. A Link without `id` is unchanged.
 
-**Tests through the poller** (new package, using fixture exporter text and a fake update endpoint):
+**Tests through the poller** (in `mariner-poller`, using fixture exporter text and a fake update endpoint):
 - A fixture exporter's CPU counters become the expected CPU percentage.
 - A failed scrape sends `up: false` and a successful one sends `up: true`.
 - A config reload adds a target without resetting the others.

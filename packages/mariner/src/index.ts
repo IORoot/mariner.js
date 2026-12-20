@@ -155,6 +155,8 @@ export interface ViewEvents extends RendererEvents {
    * shown in the properties panel if the change came from there.
    */
   edit: Edit;
+  /** Values have arrived, been removed, gone stale or changed colour: `metrics` has the news. */
+  live: void;
 }
 
 export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
@@ -172,6 +174,11 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
    * is not applied; the reply lists it, and the known ids in the batch still apply.
    */
   update(batch: LiveBatch): LiveReply;
+  /**
+   * Every metric an Object or Link has had, shown or not, with its latest value and
+   * the colour the diagram draws it in. In the order they first arrived.
+   */
+  metrics(id: string): readonly LiveMetric[];
   /**
    * Shows or hides one metric on an Object or Link. A new metric starts hidden,
    * and a hidden one keeps its value. This changes the view, not the Source.
@@ -232,7 +239,16 @@ export const render = async (
       ...(options.background && { backdrop: options.background }),
     });
     let shown = map;
-    const live = createLiveView({ element, map, staleAfter: options.staleAfter, redraw: () => setMap(live.source) });
+    const liveListeners = new Set<() => void>();
+    const live = createLiveView({
+      element,
+      map,
+      staleAfter: options.staleAfter,
+      redraw: () => setMap(live.source),
+      changed() {
+        for (const listener of liveListeners) listener();
+      },
+    });
     const edits = new Set<(edit: Edit) => void>();
     const emit = (edit: Edit) => {
       for (const listener of edits) listener(edit);
@@ -311,6 +327,11 @@ export const render = async (
     return {
       ...view,
       on(event, listener) {
+        if (event === "live") {
+          const added = listener as () => void;
+          liveListeners.add(added);
+          return () => void liveListeners.delete(added);
+        }
         if (event !== "edit") return view.on(event as keyof RendererEvents, listener as never);
         const added = listener as (edit: Edit) => void;
         edits.add(added);
@@ -340,6 +361,7 @@ export const render = async (
       },
       setMap,
       update: live.update,
+      metrics: live.metrics,
       setThresholds: live.setThresholds,
       setMetricShown: live.setShown,
       removeMetric: live.remove,

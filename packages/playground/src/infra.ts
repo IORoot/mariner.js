@@ -4,7 +4,7 @@
  * redrawn, so what is going on inside a row survives the next Map. A row's Label is edited in a
  * box beside it.
  */
-import { type Edit, type ElementRef, type MarinerMap, richText } from "mariner";
+import { type Edit, type ElementRef, type LiveMetric, type MarinerMap, richText } from "mariner";
 import { infraRows, type InfraRow, type LinkRow, type NodeRow } from "./infra-rows.ts";
 
 export interface InfraOptions {
@@ -13,6 +13,8 @@ export interface InfraOptions {
   readonly links: HTMLElement;
   /** What heads the Links, hidden when none is listed. */
   readonly heading: HTMLElement;
+  /** Every metric received for an id. */
+  readonly metrics: (id: string) => readonly LiveMetric[];
   /** Makes an edit, and says whether it could. */
   readonly save: (edit: Edit) => boolean;
 }
@@ -23,6 +25,7 @@ interface Row {
   readonly id: HTMLElement;
   readonly ends: HTMLElement;
   readonly label: HTMLElement;
+  readonly metrics: HTMLElement;
   /** The text `label` was last formatted from. */
   written?: string | undefined;
   /** Where the Label is being typed, in place of `label`. */
@@ -42,17 +45,31 @@ const createRow = (kind: "node" | "link"): Row => {
   const [body, head] = [part("body"), part("head")];
   const [type, id] = [part("type", "span"), part("id", "span")];
   const [ends, label] = [part("ends"), part("label")];
+  const metrics = part("metrics");
   // A row only has the parts its kind shows.
   head.append(...(kind === "node" ? [type, id] : [id]));
   body.append(head, ...(kind === "link" ? [ends] : []), label);
+  // Empty, it takes no room.
+  body.append(metrics);
   element.append(body);
-  return { element, type, id, ends, label };
+  return { element, type, id, ends, label, metrics };
 };
 
 /** Leaves alone what already says so. */
 const write = (element: HTMLElement, text: string) => {
   if (element.textContent !== text) element.textContent = text;
 };
+
+/** Each metric as `name value unit`, in the colour the diagram would give it. */
+const writeMetrics = (element: HTMLElement, metrics: readonly LiveMetric[]) =>
+  element.replaceChildren(
+    ...metrics.map(({ name, value, unit, colour }) => {
+      const metric = part("metric", "span");
+      metric.textContent = `${name} ${value}${unit === undefined ? "" : ` ${unit}`}`;
+      metric.style.color = colour ?? "";
+      return metric;
+    }),
+  );
 
 /** Makes `list` hold `elements` in this order, moving as few as it can: a moved element loses the keyboard. */
 const arrange = (list: HTMLElement, elements: readonly Element[]) => {
@@ -63,7 +80,7 @@ const arrange = (list: HTMLElement, elements: readonly Element[]) => {
   }
 };
 
-export const createInfra = ({ search, nodes, links, heading, save }: InfraOptions) => {
+export const createInfra = ({ search, nodes, links, heading, metrics, save }: InfraOptions) => {
   /** By kind and id. */
   let rows = new Map<string, Row>();
   let shown: MarinerMap | undefined;
@@ -139,6 +156,7 @@ export const createInfra = ({ search, nodes, links, heading, save }: InfraOption
         drawn.written = row.label;
         drawn.label.replaceChildren(row.label === undefined ? "" : richText(document, row.label, false));
       }
+      writeMetrics(drawn.metrics, metrics(row.id));
       return drawn;
     };
     const node = (row: NodeRow) => {
@@ -173,5 +191,7 @@ export const createInfra = ({ search, nodes, links, heading, save }: InfraOption
       shown = map;
       draw();
     },
+    /** Brings the rows up to date with the live values. */
+    refresh: draw,
   };
 };

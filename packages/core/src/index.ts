@@ -36,6 +36,7 @@ export {
   DEFAULT_STALE_AFTER,
   DOWN_COLOUR,
   STALE_COLOUR,
+  UP_COLOUR,
   isLiveBatch,
   splitBatch,
   type LiveBatch,

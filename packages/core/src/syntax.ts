@@ -107,6 +107,12 @@ export interface LinkStatement {
   /** Units along that side from its minimum corner; the middle if absent. */
   readonly fromAt?: number;
   readonly toAt?: number;
+  /**
+   * Set when `from` or `to` names a connection rather than a node: the point
+   * this many grid steps along that connection's routed path.
+   */
+  readonly fromUnits?: number;
+  readonly toUnits?: number;
   /** The corners of a hand-shaped route. */
   readonly via?: readonly Offset[];
   /** Where the statement ends, ahead of any comment. */

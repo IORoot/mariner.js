@@ -162,7 +162,7 @@ test("collapsing by double-click hides a container's contents and re-attaches it
   expect(block.position.x).toBe(platform.position.x + Math.floor((platform.size.width - block.size.width) / 2));
   // Links into it end on its edge, under their own ids; those inside it are gone.
   expect(links()).toEqual(["out>v", "v>c", "v>v"]);
-  expect(renderer.map!.links[0]).toMatchObject({ id: "out>a", label: "in" });
+  expect(renderer.map!.links[0]).toMatchObject({ id: "3", label: "in" });
   const end = renderer.map!.links[0]!.path.at(-1)!;
   const { position, size } = block;
   expect([position.x, position.x + size.width, position.y, position.y + size.depth]).toContain(

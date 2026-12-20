@@ -138,16 +138,15 @@ export interface Connections {
 }
 
 /**
- * Connections are named in text by id, or by ordinal: roots are numbered 1, 2, ...
- * in text order and a branch's ordinal is its parent's plus its index (1.1, 1.2).
- * Ids never change once written: a root keeps its from>to id, with #n for repeats,
- * and a branch takes its parent's id plus its index (`a>b.1`).
+ * Connections are named in text by id, or by ordinal. Roots are numbered 1, 2, ...
+ * in declaration order as they are created, and a branch's id is its parent's
+ * plus its index (1.1, 1.2, 1.1.1). Ids are never renumbered: an explicit `id`
+ * overrides the generated one, and a generated one keeps its number.
  */
 export const connectionsOf = (links: readonly LinkStatement[]): Connections => {
   const ids: string[] = [];
   const ordinals: string[] = [];
   const children: number[] = [];
-  const pairs = new Map<string, number>();
   let roots = 0;
   const named = (name: string, before: number) => {
     for (let index = 0; index < before; index++) {
@@ -167,19 +166,11 @@ export const connectionsOf = (links: readonly LinkStatement[]): Connections => {
       children[parent] = branch;
       ordinals.push(`${ordinals[parent]}.${branch}`);
       ids.push(id ?? `${ids[parent]}.${branch}`);
-      return;
+    } else {
+      roots++;
+      ordinals.push(`${roots}`);
+      ids.push(id ?? `${roots}`);
     }
-    roots++;
-    ordinals.push(`${roots}`);
-    if (id !== undefined) {
-      ids.push(id);
-      return;
-    }
-    const at = (units: number | undefined) => (units === undefined ? "" : `@${units}`);
-    const pair = `${start.text}${at(fromUnits)}>${end?.text ?? ""}${at(toUnits)}`;
-    const count = (pairs.get(pair) ?? 0) + 1;
-    pairs.set(pair, count);
-    ids.push(count === 1 ? pair : `${pair}#${count}`);
   });
   return { ids, from, to };
 };

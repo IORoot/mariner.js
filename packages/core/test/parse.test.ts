@@ -209,7 +209,7 @@ test("routes cables at right angles, node to node, around entities and over plat
     }
   }
   // From the ground to a node two platforms up, the cable climbs.
-  const climb = map.links.find((link) => link.id === "n2>n3")!.path.map((p) => p.z);
+  const climb = map.links.find((link) => link.id === "5")!.path.map((p) => p.z);
   expect([climb[0], climb.at(-1)]).toEqual([0, 1]);
 });
 
@@ -358,8 +358,8 @@ test("a connection can branch from a unit along an earlier connection, or from i
   );
   const [trunk, branch, end, nested] = links as [MapLink, MapLink, MapLink, MapLink];
   expect(links).toHaveLength(4);
-  // Ids are never renumbered: the trunk keeps its from>to id once it has branches.
-  expect([trunk.id, branch.id, nested.id]).toEqual(["r>a", "r>a.1", "spur.1"]);
+  // Roots are numbered in declaration order, and branches take their parent's id plus an index.
+  expect([trunk.id, branch.id, nested.id]).toEqual(["1", "1.1", "spur.1"]);
   expect(branch).toMatchObject({ from: trunk.id, fromUnits: 3, to: "b" });
   // An explicit id is used as written, and still counts as the next branch.
   expect(end).toMatchObject({ id: "spur", from: trunk.id, to: "a" });

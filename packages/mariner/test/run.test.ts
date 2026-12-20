@@ -455,13 +455,13 @@ a --> b : "three"`;
   const press = () => element.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
   const links = () => drawn[0]!.map!.links.map((link) => link.label);
 
-  view!.select("a>b");
+  view!.select("1");
   press();
   await expect.poll(links).toEqual(["two", "three"]);
   expect(view!.selected()).toEqual([]);
 
   // Among several, the Nodes that stay are left selected.
-  view!.pick([{ kind: "link", id: "a>b" }]);
+  view!.pick([{ kind: "link", id: "1" }]);
   press();
   await expect.poll(links).toEqual(["three"]);
   expect(view!.selected()).toEqual([]);

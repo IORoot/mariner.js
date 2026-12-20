@@ -41,6 +41,9 @@ region region "region" [right-of: zone, gap: 8] {
 phone --> load-balancer : HTTPS
 load-balancer --> server
 server ==> database
+%% Fan-out: 2@3 and 3@2 start three and two grid steps along links 2 and 3.
+2@3 --> cache
+3@2 --> bucket
 
 zone shapes "shapes" [below: zone, gap: 10] {
   square square

@@ -143,11 +143,35 @@ const splitRef = (lexeme: Lexeme): { name: Token; units?: number } => {
   };
 };
 
+/** A link is a line with an operator after its start: an id, or the `x,y` of a loose start. */
+const isLink = (source: string, lexemes: readonly Lexeme[]): boolean => {
+  const at = lexemes.findIndex((lexeme) => lexeme.kind === "operator");
+  if (at === 1) return true;
+  return at > 1 && POINT.test(source.slice(lexemes[0]!.start, lexemes[at - 1]!.end));
+};
+
 /** `<from> <operator> <to or x,y> [: label] [[color: value, from: side, to: side, via: x,y x,y]]` */
 const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): LinkStatement => {
-  const [start, operator, ...rest] = lexemes as [Lexeme, Lexeme, ...Lexeme[]];
-  if (start.kind !== "word" && start.kind !== "ref") fail(`Expected an id before "${operator.text}"`, start.start);
-  const { name: from, units: fromUnits } = start.kind === "ref" ? splitRef(start) : { name: token(start) };
+  // The start is everything before the operator: an id, or the `x,y` of a loose start.
+  const at = lexemes.findIndex((lexeme) => lexeme.kind === "operator");
+  const startLexemes = lexemes.slice(0, at);
+  const [first, last] = [startLexemes[0]!, startLexemes.at(-1)!];
+  const operator = lexemes[at]!;
+  const rest = lexemes.slice(at + 1);
+  let from: Token;
+  let fromUnits: number | undefined;
+  let fromPoint: { x: number; y: number } | undefined;
+  if (startLexemes.length === 1 && (first.kind === "word" || first.kind === "ref")) {
+    const ref = first.kind === "ref" ? splitRef(first) : undefined;
+    from = ref?.name ?? token(first);
+    fromUnits = ref?.units;
+  } else {
+    const written = source.slice(first.start, last.end);
+    const match = POINT.exec(written);
+    if (!match) fail(`Expected an id before "${operator.text}"`, first.start);
+    fromPoint = { x: Number(match![1]), y: Number(match![2]) };
+    from = { text: written, start: first.start, end: last.end };
+  }
 
   let next = 1;
   let to: Token | undefined;
@@ -198,6 +222,7 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
 
   return {
     from,
+    ...(fromPoint && { fromPoint }),
     operator: token(operator) as LinkStatement["operator"] & { text: LinkOperator },
     ...(fromUnits !== undefined && { fromUnits }),
     ...(to && { to }),
@@ -287,12 +312,14 @@ const parseStatements = (source: string, registry: Registry): Document => {
       const closed = open.pop();
       if (!closed) fail('Unexpected "}"', type.start);
       nodes[closed!.index] = { ...nodes[closed!.index]!, braces: { open: closed!.brace, close: type.start } };
-    } else if (id?.kind === "operator") {
+    } else if (isLink(source, lexemes)) {
       const link = parseLink(source, lexemes, fail);
       // A connection end names a connection by its id, declared above this one: checked at the end.
-      if (isRefEnd(link.from.text, link.fromUnits))
-        refs.push({ end: link.from, side: "from", index: links.length, fail });
-      else targets.push({ id: link.from, fail });
+      if (!link.fromPoint) {
+        if (isRefEnd(link.from.text, link.fromUnits))
+          refs.push({ end: link.from, side: "from", index: links.length, fail });
+        else targets.push({ id: link.from, fail });
+      }
       if (link.to && isRefEnd(link.to.text, link.toUnits))
         refs.push({ end: link.to, side: "to", index: links.length, fail });
       else if (link.to) targets.push({ id: link.to, fail });

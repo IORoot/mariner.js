@@ -142,8 +142,8 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     // elk can't also honour model order then.
     layoutOptions: childrenOf.size > 1 ? { ...OPTIONS, "elk.hierarchyHandling": "INCLUDE_CHILDREN" } : FLAT_OPTIONS,
     children: (childrenOf.get(undefined) ?? []).map(elkNode),
-    edges: links.flatMap(({ from, fromUnits, to, toUnits }, index) =>
-      to && !isRefEnd(from.text, fromUnits) && !isRefEnd(to.text, toUnits)
+    edges: links.flatMap(({ from, fromPoint, fromUnits, to, toUnits }, index) =>
+      to && !fromPoint && !isRefEnd(from.text, fromUnits) && !isRefEnd(to.text, toUnits)
         ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }]
         : [],
     ),
@@ -199,9 +199,9 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
     nodes,
-    document.links.map(({ to, toUnits, point, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
+    document.links.map(({ to, toUnits, point, fromPoint, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
       id: ids[index]!,
-      from: endOf(document.links[index]!.from.text, connections.from[index]),
+      ...(fromPoint ? { fromPoint } : { from: endOf(document.links[index]!.from.text, connections.from[index]) }),
       ...(to && { to: endOf(to.text, connections.to[index]) }),
       ...(toUnits !== undefined && { toUnits }),
       ...(point && { toPoint: point }),
@@ -225,6 +225,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
       {
         to,
         point,
+        fromPoint,
         fromSide,
         toSide,
         fromAt,
@@ -243,7 +244,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     ): MapLink => {
       return {
         id: ids[index]!,
-        from: endOf(document.links[index]!.from.text, connections.from[index]),
+        ...(fromPoint ? { fromPoint } : { from: endOf(document.links[index]!.from.text, connections.from[index]) }),
         ...(to && { to: endOf(to.text, connections.to[index]) }),
         ...(point && { toPoint: point }),
         ...(fromSide && { fromSide }),

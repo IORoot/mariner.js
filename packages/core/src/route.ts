@@ -181,7 +181,18 @@ const reach = (path: Position[], from: Position | undefined, to: MapNode | undef
 /** What of a link decides where it runs. */
 export type Routed = Pick<
   MapLink,
-  "id" | "from" | "fromUnits" | "to" | "toUnits" | "toPoint" | "fromSide" | "toSide" | "fromAt" | "toAt" | "via"
+  | "id"
+  | "from"
+  | "fromPoint"
+  | "fromUnits"
+  | "to"
+  | "toUnits"
+  | "toPoint"
+  | "fromSide"
+  | "toSide"
+  | "fromAt"
+  | "toAt"
+  | "via"
 >;
 
 /** How many grid steps a path is, counting vertical ones. */
@@ -216,7 +227,7 @@ export const route = (
   if (links.length === 0) return [];
 
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const loose = links.flatMap(({ toPoint }) => (toPoint ? [toPoint] : []));
+  const loose = links.flatMap(({ fromPoint, toPoint }) => [fromPoint, toPoint].flatMap((p) => (p ? [p] : [])));
   const left = Math.min(...nodes.map((n) => n.position.x), ...loose.map((p) => p.x)) - MARGIN;
   const top = Math.min(...nodes.map((n) => n.position.y), ...loose.map((p) => p.y)) - MARGIN;
   const columns =
@@ -239,7 +250,8 @@ export const route = (
     });
     return scaled;
   };
-  const isInside = (id: string, container: string) => {
+  const isInside = (id: string | undefined, container: string | undefined) => {
+    if (id === undefined) return false;
     for (let at = byId.get(id)?.parent; at !== undefined; at = byId.get(at)?.parent) if (at === container) return true;
     return false;
   };
@@ -306,14 +318,20 @@ export const route = (
   // Paths already routed, by link id: a branch starts on one of them.
   const pathOf = new Map<string, Position[]>();
   const routeLink = (link: Routed): Position[] => {
-    const { from, fromUnits, to, toUnits, toPoint, fromSide, toSide, fromAt, toAt } = link;
-    const parent = byId.has(from) ? undefined : pathOf.get(from);
-    // A branch leaves its parent's path at the unit, or at its end.
-    const origin = parent && (fromUnits === undefined ? parent.at(-1)! : pointAlong(parent, fromUnits));
+    const { from, fromPoint, fromUnits, to, toUnits, toPoint, fromSide, toSide, fromAt, toAt } = link;
+    const parent = from === undefined || byId.has(from) ? undefined : pathOf.get(from);
+    // A branch leaves its parent's path at the unit, or at its end; a loose start leaves from its point.
+    const origin =
+      fromPoint !== undefined
+        ? { ...fromPoint, z: 0 }
+        : parent && (fromUnits === undefined ? parent.at(-1)! : pointAlong(parent, fromUnits));
     // A merge ends at a unit along another link's path.
     const trunk = to === undefined || byId.has(to) ? undefined : pathOf.get(to);
     const meet = trunk && toUnits !== undefined ? pointAlong(trunk, toUnits) : undefined;
-    const [source, target] = [byId.get(from), to === undefined || meet ? undefined : byId.get(to)!];
+    const [source, target] = [
+      from === undefined ? undefined : byId.get(from),
+      to === undefined || meet ? undefined : byId.get(to)!,
+    ];
     if (link.via?.length && source) return shaped(link, source, target);
     // A branch leaves its parent's path at the unit, or at its end; a self link leaves by one side and comes back by another.
     const sourceEnds = origin

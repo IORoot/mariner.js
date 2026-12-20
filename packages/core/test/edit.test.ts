@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type Edit,
   editSource,
+  EditError,
   ParseError,
   parse,
   previousFor,
@@ -298,11 +299,21 @@ server1 --> v
 });
 
 describe("lines", () => {
-  it("writes a link of the chosen type after the others", async () => {
+  it("writes a link of the chosen type after the others, and a branch from a unit along a line", async () => {
     const source = "server a\nserver b\n\na --> b : x  %% first\n\n%% end\n";
     expect(await edited(source, { type: "link", from: "b", to: "a", operator: "-.->" })).toBe(
       source.replace("%% first\n", "%% first\nb -.-> a\n"),
     );
+
+    // A branch is written as `line@units`, and reads back as a leg of that line; restyling it changes only it.
+    const forked = "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\na --> b\n";
+    const branched = await edited(forked, { type: "link", from: "1@3", to: "c", operator: "-->" });
+    expect(branched).toBe(`${forked}1@3 --> c\n`);
+    const { links } = await parse(branched);
+    expect(links[1]).toMatchObject({ id: "1.1", from: "1", fromUnits: 3, to: "c" });
+    const restyled = await edited(branched, { type: "restyle", id: "1.1", label: "leg", color: "red" });
+    expect(restyled).toBe(`${forked}1@3 --> c : "leg" [color: red]\n`);
+    expect((await parse(restyled)).links[0]).toEqual(links[0]);
   });
 
   const source = `vpc v [at: 0,0, size: 40x30] {
@@ -501,7 +512,10 @@ b --> db : 2   %% second
       source
         .replace("  server a [at: 2,2]   %% going\n", "")
         .replace("right-of: a", "at: 10,2")
-        .replace("a --> b\n", ""),
+        .replace("a --> b\n", "")
+        // The two links left keep the ids 2 and 3 they had, though they are now the first and second.
+        .replace("b --> db : 1\n", "b --> db : 1 [id: 2]\n")
+        .replace("b --> db : 2   %% second\n", "b --> db : 2 [id: 3]   %% second\n"),
     );
   });
 
@@ -542,10 +556,36 @@ b --> db : 2   %% second
     );
   });
 
-  it("removes just the chosen link", async () => {
+  it("removes just the chosen link, keeping what branched or merged on it as loose ends", async () => {
     expect(await edited(source, { type: "delete", kind: "link", id: "3" })).toBe(
       source.replace("b --> db : 2   %% second\n", ""),
     );
+    // A leg keeps its route from where it left the line, under its own id; a leg of that leg keeps its id too.
+    // A merge keeps its route up to where it met the line.
+    const forked =
+      "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\nserver d [at: 20,8]\na --> b\n1@3 --> c\n1.1@2 --> d\nc --> 1@5\n";
+    const left = await edited(forked, { type: "delete", kind: "link", id: "1" });
+    expect(left).toBe(
+      "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\nserver d [at: 20,8]\n7,2 --> c [id: 1.1]\n1.1@2 --> d\nc --> 9,2\n",
+    );
+    const { links } = await parse(left);
+    expect(links.map((link) => link.id)).toEqual(["1.1", "1.1.1", "2"]);
+    expect(links[0]).toMatchObject({ fromPoint: { x: 7, y: 2 }, to: "c" });
+    expect(links[0]!.from).toBeUndefined();
+    expect(links[2]).toMatchObject({ from: "c", toPoint: { x: 9, y: 2 } });
+    // `2@1` counts the roots, so removing root 1 would make it name a different line: that delete is refused,
+    // while removing the branch it names goes ahead.
+    const counted =
+      "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 0,8]\nserver d [at: 12,8]\na --> b\nc --> d\n2@1 --> d\n";
+    await expect(edited(counted, { type: "delete", kind: "link", id: "1" })).rejects.toThrow(EditError);
+    expect(await edited(counted, { type: "delete", kind: "link", id: "2.1" })).toBe(counted.replace("2@1 --> d\n", ""));
+    // Roots 1, 2, 3: removing 2 leaves 1 and 3 as they were, and a root added after takes the next number.
+    const three =
+      "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 0,8]\nserver d [at: 12,8]\nserver e [at: 0,16]\nserver f [at: 12,16]\na --> b\nc --> d\ne --> f\n";
+    const gap = await edited(three, { type: "delete", kind: "link", id: "2" });
+    expect(gap).toBe(three.replace("c --> d\n", "").replace("e --> f\n", "e --> f [id: 3]\n"));
+    const grown = await edited(gap, { type: "link", from: "f", to: "e", operator: "-->" });
+    expect((await parse(grown)).links.map((link) => link.id)).toEqual(["1", "3", "4"]);
   });
 });
 

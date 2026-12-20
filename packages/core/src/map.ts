@@ -103,7 +103,9 @@ export interface MapBandwidth {
 
 export interface MapLink {
   readonly id: string;
-  readonly from: string;
+  /** Absent for a loose start, which `fromPoint` places. */
+  readonly from?: string;
+  readonly fromPoint?: { readonly x: number; readonly y: number };
   /** Absent for a loose end, which `toPoint` places. */
   readonly to?: string;
   readonly toPoint?: { readonly x: number; readonly y: number };

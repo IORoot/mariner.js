@@ -2,6 +2,7 @@
  * The renderer contract. Every renderer (iso-pixel, and later ones) implements
  * `Renderer`; the shared view layer (`view.ts`) is what drives it.
  */
+import type { Alone } from "./highlight.ts";
 import type { MarinerMap } from "./map.ts";
 
 /** Plain numbers, so it can be saved and handed from one renderer to another. */
@@ -30,6 +31,10 @@ export interface ViewState {
   readonly selection: ElementRef | null;
   /** Two or more nodes selected together, in place of `selection`. */
   readonly group?: readonly string[];
+  /** Links picked along with others; `group` then holds the Nodes, however many. */
+  readonly groupLinks?: readonly string[];
+  /** The selection lights only what it names, as `View.pick` leaves it. */
+  readonly alone?: boolean;
   /** The global background, when the user has set one; otherwise the theme's. */
   readonly backdrop?: Backdrop;
 }
@@ -188,7 +193,7 @@ export interface Renderer {
   /** What is at these client px, e.g. where something is being dropped. `undefined` if nothing is on screen. */
   locate(clientX: number, clientY: number): Location | undefined;
   /** Shows the selection, along with everything `highlighted` says goes with it. */
-  setSelection(selection: ElementRef | null, group?: readonly string[]): void;
+  setSelection(selection: ElementRef | null, group?: readonly string[], alone?: Alone): void;
   /** The current view as a PNG, labels included, at device resolution. */
   exportPng(): Promise<Blob>;
   /** Returns a function that removes the listener. */

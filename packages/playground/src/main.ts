@@ -23,6 +23,7 @@ import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createInfra } from "./infra.ts";
+import { platformsHiding } from "./infra-rows.ts";
 import { createLibrary } from "./library.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
@@ -56,6 +57,20 @@ const infra = createInfra({
   links: element("infra-links"),
   heading: element("infra-connections"),
   metrics: (id) => view?.metrics(id) ?? [],
+  selected: () => selectedRefs(),
+  pick(refs) {
+    open(refs);
+    view?.pick(refs);
+    showSelected();
+  },
+  focus(ref) {
+    // A Link is gone to by the end it starts from.
+    const id = ref.kind === "node" ? ref.id : shown?.links.find((link) => link.id === ref.id)?.from;
+    if (!view || id === undefined) return;
+    open([{ kind: "node", id }]);
+    view.focus(id);
+    showCamera(view.getViewState().camera);
+  },
 });
 // The editor can't scroll while it is hidden, so it does on coming back.
 element("tab-editor").addEventListener("click", () => showSelected());
@@ -144,10 +159,27 @@ const draw = async (source: string, { fresh = false }) => {
   }
 };
 
-/** Highlights the code of what is selected in the diagram. */
+/** What is selected in the diagram: only what was picked, not what it lights. */
+const selectedRefs = (): ElementRef[] => {
+  const { selection, group = [], groupLinks = [] } = view?.getViewState() ?? {};
+  if (selection) return [selection];
+  return [
+    ...group.map((id): ElementRef => ({ kind: "node", id })),
+    ...groupLinks.map((id): ElementRef => ({ kind: "link", id })),
+  ];
+};
+
+/** Opens any Collapsed Platform hiding one of these. */
+const open = (refs: readonly ElementRef[]) => {
+  if (!view || !shown) return;
+  const hiding = platformsHiding(shown, refs, view.getViewState().collapsed);
+  if (hiding.length) view.setCollapsed(hiding, false);
+};
+
+/** Highlights the code of what is selected in the diagram, and marks its rows. */
 const showSelected = () => {
-  const { selection, group = [] } = view?.getViewState() ?? {};
-  const selected: ElementRef[] = selection ? [selection] : group.map((id) => ({ kind: "node", id }));
+  const selected = selectedRefs();
+  infra.mark(selected);
   // Text ahead of the diagram may not match it, so nothing is marked rather than the last thing.
   const current = shown && editor.state.doc.toString() === shownText;
   mark(editor, current ? selected.flatMap((ref) => sourceSpans(shownText!, shown!, ref)) : []);
@@ -350,13 +382,8 @@ const settle = async () => {
   return editor.state.doc.toString() === shownText ? undefined : (status.textContent ?? "");
 };
 
-const hasSelection = () => {
-  const { selection, group } = view?.getViewState() ?? {};
-  return Boolean(selection || group);
-};
-
 const auto = createAutoRelayout({
-  busy: () => dragging || hasSelection() || performance.now() - lastKeystroke < TYPING_MS,
+  busy: () => dragging || selectedRefs().length > 0 || performance.now() - lastKeystroke < TYPING_MS,
   relayout,
 });
 

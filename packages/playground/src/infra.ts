@@ -1,10 +1,12 @@
 /**
  * The Infra tab: a row for every Node and Link of the Map on screen, with a search box over them.
  * Each row's element lasts as long as the thing it lists, and only the parts that changed are
- * redrawn, so what is going on inside a row survives the next Map.
+ * redrawn, so what is going on inside a row survives the next Map. Clicking a row selects and
+ * double-clicking goes to it; a row's Label is left to itself. Which rows are marked as selected is
+ * told to the tab, not kept by it.
  */
-import { type LiveMetric, type MarinerMap, richText } from "mariner";
-import { infraRows, type InfraRow, type LinkRow, type NodeRow } from "./infra-rows.ts";
+import { type ElementRef, type LiveMetric, type MarinerMap, richText } from "mariner";
+import { clickedRows, infraRows, type InfraRow, type LinkRow, type NodeRow, rowKey } from "./infra-rows.ts";
 
 export interface InfraOptions {
   readonly search: HTMLInputElement;
@@ -14,6 +16,12 @@ export interface InfraOptions {
   readonly heading: HTMLElement;
   /** Every metric received for an id. */
   readonly metrics: (id: string) => readonly LiveMetric[];
+  /** What is selected now, however it was. */
+  selected(): readonly ElementRef[];
+  /** A click asks for exactly these to be selected. */
+  pick(refs: readonly ElementRef[]): void;
+  /** A double-click asks to see this one. */
+  focus(ref: ElementRef): void;
 }
 
 interface Row {
@@ -75,19 +83,54 @@ const arrange = (list: HTMLElement, elements: readonly Element[]) => {
   }
 };
 
-export const createInfra = ({ search, nodes, links, heading, metrics }: InfraOptions) => {
+/** What in a row has clicks of its own. */
+const OWN_CLICKS = ".infra-label, a, input, textarea";
+
+export const createInfra = ({ search, nodes, links, heading, metrics, selected, pick, focus }: InfraOptions) => {
   /** By kind and id. */
   let rows = new Map<string, Row>();
   let shown: MarinerMap | undefined;
+  /** The rows the search leaves listed, in the order shown. */
+  let listedRefs: ElementRef[] = [];
+  /** The row last clicked without Shift, which a Shift-click ranges from. */
+  let anchor: ElementRef | undefined;
+  /** The keys of the rows marked as selected. */
+  let marked = new Set<string>();
+
+  const showMark = ({ element }: Row, key: string) => element.setAttribute("aria-current", `${marked.has(key)}`);
+
+  const listen = (element: HTMLElement, ref: ElementRef) => {
+    const own = (event: Event) => (event.target as Element).closest(OWN_CLICKS) !== null;
+    // Shift-click would otherwise select the text in between.
+    element.addEventListener("mousedown", (event) => {
+      if (event.shiftKey && !own(event)) event.preventDefault();
+    });
+    element.addEventListener("click", (event) => {
+      if (own(event)) return;
+      const mods = { toggle: event.metaKey || event.ctrlKey, range: event.shiftKey };
+      const next = clickedRows(selected(), listedRefs, anchor, ref, mods);
+      if (!mods.range) anchor = ref;
+      pick(next);
+    });
+    element.addEventListener("dblclick", (event) => {
+      if (!own(event)) focus(ref);
+    });
+  };
 
   const draw = () => {
     if (!shown) return;
     const listed = infraRows(shown, search.value);
+    listedRefs = [...listed.nodes, ...listed.links].filter((row) => row.shown).map((row) => row.ref);
     const kept = new Map<string, Row>();
     const update = (row: InfraRow) => {
-      const key = `${row.ref.kind}:${row.id}`;
-      const drawn = rows.get(key) ?? createRow(row.ref.kind);
+      const key = rowKey(row.ref);
+      let drawn = rows.get(key);
+      if (!drawn) {
+        drawn = createRow(row.ref.kind);
+        listen(drawn.element, row.ref);
+      }
       kept.set(key, drawn);
+      showMark(drawn, key);
       drawn.element.hidden = !row.shown;
       drawn.element.style.setProperty("--depth", `${row.depth}`);
       write(drawn.id, row.id);
@@ -124,5 +167,10 @@ export const createInfra = ({ search, nodes, links, heading, metrics }: InfraOpt
     },
     /** Brings the rows up to date with the live values. */
     refresh: draw,
+    /** Marks the rows of what is selected, filtered out or not. */
+    mark(refs: readonly ElementRef[]) {
+      marked = new Set(refs.map(rowKey));
+      for (const [key, row] of rows) showMark(row, key);
+    },
   };
 };

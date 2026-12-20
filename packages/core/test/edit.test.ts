@@ -90,6 +90,19 @@ describe("editing properties", () => {
   };
   const read = async (source: string) => (await parse(source)).nodes[0]!;
 
+  it("changes an entity type without changing its text properties or position", async () => {
+    registerEntities({ types: { laptop: { ...entity, size: { width: 8, depth: 5, height: 2 } } } });
+    const source = 'server a "A" [color: red]  %% main\n';
+    const before = await parse(source);
+    const edit = { type: "entity-type", id: "a", entity: "laptop" } as const;
+    const next = editSource(source, before, edit);
+    expect(next).toBe('laptop a "A" [color: red]  %% main\n');
+    expect(await parse(next, { previous: previousFor(before, edit) })).toMatchObject({
+      nodes: [{ type: "laptop", position: before.nodes[0]!.position }],
+    });
+    expect(() => editSource(source, before, { ...edit, entity: "unknown" })).toThrow("Unknown entity type");
+  });
+
   it("writes the label", async () => {
     const source = "server a [color: red]  %% main\n";
     const labelled = await after(source, { type: "label", label: "Web, front" });

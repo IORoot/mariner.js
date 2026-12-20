@@ -6,6 +6,7 @@
 import {
   type Edit,
   type ElementRef,
+  entityTypeNames,
   fontChoices,
   getEntityType,
   moveOffset,
@@ -299,8 +300,17 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
 
     const { id } = node!;
     const type = getEntityType(node!.type);
+    const entityType = create("select", `${control};width:100%`, { name: "entityType" });
+    entityType.dataset["mariner"] = "entity-type";
+    entityType.append(
+      ...entityTypeNames()
+        .filter((name) => Boolean(getEntityType(name)?.platform) === Boolean(type?.platform))
+        .map((name) => create("option", "", { value: name, textContent: name })),
+    );
+    entityType.value = node!.type;
+    entityType.addEventListener("change", () => void attempt({ type: "entity-type", id, entity: entityType.value }));
     const rows: HTMLElement[] = [
-      create("strong", "", { textContent: node!.type }),
+      field("Type", entityType),
       field(
         "ID",
         input("id", id, (to) => void attempt({ type: "rename", id, to: to.trim() })),

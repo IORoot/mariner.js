@@ -23,6 +23,8 @@ export interface Change {
 export type PropertyEdit =
   /** Gives the node a new id, everywhere it is referred to. */
   | { readonly type: "rename"; readonly id: string; readonly to: string }
+  /** Changes a node's entity type. */
+  | { readonly type: "entity-type"; readonly id: string; readonly entity: string }
   /** An empty `label` takes it away. */
   | { readonly type: "label"; readonly id: string; readonly label: string }
   /** An empty `color` goes back to the renderer's; without a `role`, every role does. */

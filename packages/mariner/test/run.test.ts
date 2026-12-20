@@ -400,6 +400,23 @@ test("the properties panel reports a down Object's own colour, not the red it is
   expect(panel).not.toContain(DOWN_COLOUR);
 });
 
+test("changes an object's type in the properties panel without moving it", async () => {
+  document.body.innerHTML = `<pre class="mariner">server a [at: 10,12]</pre>`;
+  drawn.length = 0;
+  const changes: string[] = [];
+  const [view] = await run({ renderer: "fake", editable: true, onChange: (source) => changes.push(source) });
+  const before = drawn[0]!.map!.nodes[0]!;
+  view!.setSelection({ kind: "node", id: "a" });
+  const type = document.querySelector<HTMLSelectElement>('select[data-mariner="entity-type"]')!;
+  expect([...type.options].map((option) => option.value)).toContain("laptop");
+  expect([...type.options].map((option) => option.value)).not.toContain("vpc");
+  type.value = "laptop";
+  type.dispatchEvent(new Event("change"));
+  await expect.poll(() => changes).toHaveLength(1);
+  expect(changes[0]).toBe("laptop a [at: 10,12]");
+  expect(drawn[0]!.map!.nodes[0]).toMatchObject({ type: "laptop", position: before.position });
+});
+
 test("applies edits in an editable diagram to its own text", async () => {
   document.body.innerHTML = `<pre class="mariner">server a
 server b</pre>`;

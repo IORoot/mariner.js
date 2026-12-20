@@ -2,6 +2,7 @@
 import { spaceStart, replace, resetStyle, setColour, setFlag, setIcon, setLook, setOpacity } from "./attributes.ts";
 import type { Change, PropertyEdit } from "./edit-types.ts";
 import { EditError } from "./errors.ts";
+import { getEntityType } from "./entities.ts";
 import { type LookKey, writeLabel } from "./look.ts";
 import type { Document, NodeStatement } from "./syntax.ts";
 
@@ -22,6 +23,15 @@ const rename = ({ nodes, links }: Document, node: NodeStatement, to: string): Ch
   return references.filter((token) => token.text === from).map((token) => replace(token, to));
 };
 
+const entityType = (node: NodeStatement, name: string): Change[] => {
+  const was = getEntityType(node.type.text)!;
+  const next = getEntityType(name);
+  if (!next) throw new EditError(`Unknown entity type "${name}"`);
+  if (next.platform !== was.platform)
+    throw new EditError("An object's type must stay an object; a platform's must stay a platform");
+  return node.type.text === name ? [] : [replace(node.type, name)];
+};
+
 const label = (source: string, { id, label }: NodeStatement, text: string): Change[] => {
   if (text.includes('"')) throw new EditError("A label can't hold double quotes: use single ones");
   text = writeLabel(text);
@@ -40,6 +50,8 @@ export const propertyChanges = (
   switch (edit.type) {
     case "rename":
       return rename(document, node, edit.to);
+    case "entity-type":
+      return entityType(node, edit.entity);
     case "label":
       return label(source, node, edit.label);
     case "color":

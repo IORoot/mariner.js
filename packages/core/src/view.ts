@@ -44,6 +44,12 @@ export interface View {
   /** Selects several nodes together; one alone is an ordinary selection. Fires no event. */
   setGroup(ids: readonly string[]): void;
   /**
+   * Selects exactly these Nodes and Links, lighting nothing else with them. Those
+   * not on show are dropped. Any other way of selecting goes back to the usual
+   * highlighting. Fires no event.
+   */
+  pick(refs: readonly ElementRef[]): void;
+  /**
    * Collapses or opens these Platforms, leaving the rest as they are, and the
    * Source as it is. Throws, changing nothing, for an id that is no Node, a Node
    * that is not a Platform, or collapsing one with nothing on it. Fires no event.
@@ -131,24 +137,62 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   /** Each puts a caller's listener on a renderer; its value takes it off again. */
   const listeners = new Map<(to: Renderer) => () => void, () => void>();
 
+  /** The view state with nothing of the selection in it but `selection`, still to be set. */
+  const unselected = () => {
+    const { group: _, groupLinks: __, alone: ___, ...rest } = viewState;
+    return rest;
+  };
+
+  /** The view state with exactly these selected, as far as they are on show. */
+  const picking = (refs: readonly ElementRef[]): ViewState => {
+    const there = refs.filter((ref) => exists(visible, ref));
+    const ids = (kind: ElementRef["kind"]) => [...new Set(there.filter((ref) => ref.kind === kind).map((r) => r.id))];
+    const [nodes, links] = [ids("node"), ids("link")];
+    const rest = unselected();
+    if (nodes.length + links.length === 0) return { ...rest, selection: null };
+    if (nodes.length + links.length === 1) return { ...rest, selection: there[0]!, alone: true };
+    return {
+      ...rest,
+      selection: null,
+      ...(nodes.length && { group: nodes }),
+      ...(links.length && { groupLinks: links }),
+      alone: true,
+    };
+  };
+
   /** The view state with these nodes selected, as far as they are on show. */
   const choosing = (selection: ElementRef | null, ids: readonly string[] = []): ViewState => {
-    const { group: _, ...rest } = viewState;
+    const rest = unselected();
     const there = [...new Set(ids)].filter((id) => exists(visible, { kind: "node", id }));
     if (there.length > 1) return { ...rest, selection: null, group: there };
     const one: ElementRef | null = there.length ? { kind: "node", id: there[0]! } : selection;
     return { ...rest, selection: exists(visible, one) ? one : null };
   };
 
+  const showSelection = () => {
+    const { selection, group, alone } = viewState;
+    renderer.setSelection(selection, group, alone ? viewState : undefined);
+  };
+
   const select = (selection: ElementRef | null, ids?: readonly string[]) => {
     viewState = choosing(selection, ids);
-    renderer.setSelection(viewState.selection, viewState.group);
+    showSelection();
+  };
+
+  /** What `pick` chose, as refs. */
+  const picked = (): ElementRef[] => {
+    const { selection, group = [], groupLinks = [] } = viewState;
+    if (selection) return [selection];
+    return [
+      ...group.map((id): ElementRef => ({ kind: "node", id })),
+      ...groupLinks.map((id): ElementRef => ({ kind: "link", id })),
+    ];
   };
 
   /** Call when `map` or what is collapsed changes. */
   const redraw = () => {
     visible = collapse(map, viewState.collapsed);
-    viewState = choosing(viewState.selection, viewState.group);
+    viewState = viewState.alone ? picking(picked()) : choosing(viewState.selection, viewState.group);
     renderer.update(visible, viewState, currentTheme);
   };
 
@@ -193,9 +237,8 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     renderer.update(visible, viewState, currentTheme);
     // Ahead of the callers' listeners, so that they see the new selection.
     renderer.on("click", (selection) => {
-      const { group: _, ...rest } = viewState;
-      viewState = { ...rest, selection };
-      renderer.setSelection(selection);
+      viewState = { ...unselected(), selection };
+      showSelection();
     });
     renderer.on("toggle", (ref) => {
       // Only nodes gather into a group.
@@ -236,6 +279,10 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     setCamera,
     setSelection: (selection) => select(selection),
     setGroup: (ids) => select(null, ids),
+    pick(refs) {
+      viewState = picking(refs);
+      showSelection();
+    },
     setCollapsed,
     select(id) {
       if (id === undefined) return select(null);

@@ -1,6 +1,6 @@
 import { parse } from "mariner";
 import { expect, test } from "vitest";
-import { infraRows, type InfraRow } from "../src/infra-rows.ts";
+import { clickedRows, infraRows, type InfraRow, platformsHiding } from "../src/infra-rows.ts";
 
 const map = () =>
   parse(`server lone "Front **door**"
@@ -75,4 +75,34 @@ server host {
   expect(picture("full")).not.toHaveProperty("childCount");
   // One that holds others only because the Source puts them on it still looks a platform.
   expect(picture("host")).toMatchObject({ type: "server", childCount: 0 });
+});
+
+test("click selects a row, ⌘-click adds or removes one, Shift-click takes the range from the last clicked", async () => {
+  const { nodes, links } = infraRows(await map());
+  const listed = [...nodes, ...links].map((row) => row.ref);
+  const [lone, eu, web, a] = listed;
+  const link = links[0]!.ref;
+  const plain = { toggle: false, range: false };
+  const toggle = { ...plain, toggle: true };
+  const range = { ...plain, range: true };
+
+  expect(clickedRows([lone!, link], listed, lone, eu!, plain)).toEqual([eu]);
+  expect(clickedRows([eu!], listed, eu, link, toggle)).toEqual([eu, link]);
+  expect(clickedRows([eu!, link], listed, link, { ...eu! }, toggle)).toEqual([link]);
+  // Either way round, and across Nodes into Links.
+  expect(clickedRows([web!], listed, web, lone!, range)).toEqual([lone, eu, web]);
+  expect(clickedRows([], listed, listed[5], link, range)).toEqual([listed[5], link]);
+  // With nothing to range from, as when a search has hidden it.
+  expect(clickedRows([a!], listed.slice(0, 2), a, eu!, range)).toEqual([eu]);
+});
+
+test("what hides an item is every Collapsed Platform above it, or above either end of a Link", async () => {
+  const drawn = await map();
+  const hiding = (kind: "node" | "link", id: string) => platformsHiding(drawn, [{ kind, id }], ["eu", "web", "other"]);
+
+  expect(hiding("node", "a")).toEqual(["web", "eu"]);
+  // A Collapsed Platform is itself on show.
+  expect(hiding("node", "eu")).toEqual([]);
+  expect(hiding("link", "a>db")).toEqual(["web", "eu"]);
+  expect(hiding("link", "lone>")).toEqual([]);
 });

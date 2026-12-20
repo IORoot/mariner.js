@@ -5,10 +5,10 @@ import {
   getEntityType,
   parse,
   primitiveNames,
-  render,
   type RenderOptions,
   type View,
 } from "mariner";
+import type { Studio } from "./studio.ts";
 
 export interface LibraryOptions {
   /** Where the types are listed. */
@@ -17,27 +17,13 @@ export interface LibraryOptions {
   readonly diagram: HTMLElement;
   view(): View | undefined;
   add(edit: Edit): void;
+  /** Takes the pictures. */
+  readonly studio: Studio;
   /** What the diagram is drawn with, which the pictures follow. */
   look(): RenderOptions;
 }
 
-/** A picture's size in CSS px, and what of it the model may fill. */
-const PICTURE = { width: 128, height: 104, fit: 0.86 };
-/** CSS px per unit at zoom 1. */
-const UNIT_PX = 8;
-
-/** One of `type`, framed to fill the picture. */
-const portrait = (type: string, index: number) => {
-  const { width, depth, height } = getEntityType(type)!.size;
-  // An isometric box is this wide and tall on screen, in units.
-  const across = (width + depth) * Math.SQRT1_2;
-  const down = (width + depth) * 0.41 + height * 0.82;
-  const zoom = (PICTURE.fit * Math.min(PICTURE.width / across, PICTURE.height / down)) / UNIT_PX;
-  // Aimed at the middle of the box rather than the ground under it.
-  return `%%{ camera: ${-height / 2},${-height / 2},${zoom.toFixed(3)},0 }%%\n${type} picture${index}`;
-};
-
-export const createLibrary = ({ list, diagram, view, add, look }: LibraryOptions) => {
+export const createLibrary = ({ list, diagram, view, add, look, studio }: LibraryOptions) => {
   const drop = (entity: string, x: number, y: number) => {
     // Only the drawing takes a drop, not the controls over it.
     const under = document.elementFromPoint(x, y);
@@ -99,23 +85,17 @@ export const createLibrary = ({ list, diagram, view, add, look }: LibraryOptions
   }
   list.append(shapes);
 
-  /** One view, off the screen, takes every picture in turn: browsers allow few WebGL canvases. */
-  const studio = document.createElement("div");
-  studio.style.cssText = `position:fixed;left:-10000px;width:${PICTURE.width}px;height:${PICTURE.height}px`;
-  let camera: View | undefined;
   /** The look the pictures were last taken with. */
   let taken: string | undefined;
   let queue = Promise.resolve();
 
   const photograph = async (options: RenderOptions) => {
-    document.body.append(studio);
-    for (const [index, [entity, picture]] of [...pictures].entries()) {
-      const source = portrait(entity, index);
-      if (camera) camera.setMap(await parse(source), options);
-      else camera = await render(source, studio, { ...options, labels: false, animate: false });
-      if (!camera) return;
+    for (const [entity, picture] of pictures) {
+      const [node] = (await parse(`${entity} picture`)).nodes;
+      const shot = await studio.take(node!, options);
+      if (!shot) continue;
       const old = picture.src;
-      picture.src = URL.createObjectURL(await camera.exportPng());
+      picture.src = URL.createObjectURL(shot);
       if (old) URL.revokeObjectURL(old);
     }
   };

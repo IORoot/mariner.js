@@ -24,6 +24,7 @@ import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createInfra } from "./infra.ts";
 import { createLibrary } from "./library.ts";
+import { createStudio } from "./studio.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
 import { createColourThemes } from "./colour-themes.ts";
@@ -50,12 +51,22 @@ const initial = generated > 0 ? generateSource(generated) : allEntities;
 const element = (id: string) => document.getElementById(id)!;
 createSplitter(element("splitter"));
 createTabs(element("tabs"));
+const studio = createStudio();
+/** What the diagram is drawn with, which the pictures in the tabs follow. */
+const pictureLook = () => {
+  const { renderer = shown?.header?.renderer } = toolbar.settings();
+  return renderer === undefined ? {} : { renderer };
+};
 const infra = createInfra({
+  studio,
+  look: pictureLook,
+  visible: () => !element("infra").hidden,
   search: element("infra-search") as HTMLInputElement,
   nodes: element("infra-nodes"),
   links: element("infra-links"),
   heading: element("infra-connections"),
 });
+element("tab-infra").addEventListener("click", () => infra.refresh());
 // The editor can't scroll while it is hidden, so it does on coming back.
 element("tab-editor").addEventListener("click", () => showSelected());
 const status = element("status");
@@ -317,7 +328,10 @@ const toolbar = createToolbar({
   onPick() {
     // Restyle what is on screen even if the text is currently broken.
     try {
-      if (view && shown) view.setMap(shown, toolbar.settings());
+      if (view && shown) {
+        view.setMap(shown, toolbar.settings());
+        infra.show(shown);
+      }
     } catch {
       // The refresh below reports it.
     }
@@ -366,10 +380,8 @@ const library = createLibrary({
   list: element("library"),
   diagram: element("view"),
   view: () => view,
-  look: () => {
-    const { renderer = shown?.header?.renderer } = toolbar.settings();
-    return renderer === undefined ? {} : { renderer };
-  },
+  look: pictureLook,
+  studio,
   add(edit) {
     if (editor.state.doc.toString() === shownText) apply(edit);
     else report(new Error(BEHIND));

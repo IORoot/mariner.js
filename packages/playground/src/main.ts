@@ -147,6 +147,9 @@ const refresh = (source: string, options: { fresh?: boolean } = {}) => (drawing 
 /** The latest `refresh`. */
 let drawing: Promise<void> = Promise.resolve();
 
+/** Branch mode, kept across Maps: a view made while it is on starts in it. */
+let branching = false;
+
 const draw = async (source: string, { fresh = false }) => {
   const run = ++latest;
   // Stale once a newer run starts, or the text moves on while this one is parsing.
@@ -159,6 +162,7 @@ const draw = async (source: string, { fresh = false }) => {
     else {
       view = await render(source, element("view"), { ...toolbar.settings(), editable: true });
       view?.on("edit", apply);
+      view?.setBranching(branching);
       view?.on("live", infra.refresh);
       // `?updates=<the reference server's /events>` shows what a poller sends to that server.
       const updates = params.get("updates");
@@ -448,6 +452,17 @@ element("view-flip").addEventListener("click", () => {
   if (!view) return;
   view.setFlipped(!view.getViewState().flipped);
   showView();
+});
+/** Branch mode: a line's units show, and a press on one starts a branch. Escape leaves it. */
+const setBranching = (on: boolean) => {
+  branching = on;
+  view?.setBranching(on);
+  element("branch").classList.toggle("btn-active", on);
+  element("branch").setAttribute("aria-pressed", `${on}`);
+};
+element("branch").addEventListener("click", () => setBranching(!branching));
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && branching) setBranching(false);
 });
 element("reset").addEventListener("click", () => look(DEFAULT_CAMERA));
 for (const from of ["iso", "top"] as const) {

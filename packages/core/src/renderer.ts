@@ -194,6 +194,8 @@ export interface Renderer {
   getCamera(): Camera;
   /** Lets the user edit the diagram in the view. Off until asked for. */
   setEditable(editable: boolean): void;
+  /** Branch mode, for a renderer that draws lines to branch from (only when editable). Off until asked for. */
+  setBranching?(branching: boolean): void;
   setCamera(camera: Camera): void;
   /** What is at these client px, e.g. where something is being dropped. `undefined` if nothing is on screen. */
   locate(clientX: number, clientY: number): Location | undefined;

@@ -51,6 +51,7 @@ export { parse, type ParseOptions, type ParseTimings, parseTimings } from "./par
 export type { LinkOperator } from "./syntax.ts";
 export type { Location } from "./renderer.ts";
 export { NODE_SIDES, TRAFFIC } from "./renderer.ts";
+export { unitNearest, unitPointsIn } from "./route.ts";
 export type {
   Backdrop,
   BackdropGrid,

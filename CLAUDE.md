@@ -8,6 +8,22 @@ The project was called inframap: ` ```inframap ` blocks and settings saved under
 
 A new entity type also needs: a voxel skin beside it in `entities-basic`, a place in `entities-basic/examples/all-entities.mariner`, and the lists in the `entities-basic` and `renderer-iso-lowpoly` tests. An object (not a platform) needs a model in `renderer-iso-lowpoly` and in every style of `renderer-iso-styles`, unless it is a plain shape built by `renderer-three-base/src/primitives.ts`.
 
+## Adding a render option
+
+Five places, listed in `docs/agents/render-options.md`.
+
+## Secrets
+
+Infisical: fetch one named key with `get-secret`. Never `list-secrets` with values, which prints every value into the transcript.
+
+## Features
+
+Write the spec in `docs/superpowers/specs/` before the first code change. Don't leave it to the end.
+
+## Formatting
+
+Biome formats TS, JS and JSON: run `pnpm format` before committing. The pre-commit hook and CI run `pnpm format:check`. Review standards: `CODING_STANDARDS.md`.
+
 ## Seeing it run
 
 `pnpm drive smoke` draws every renderer in headless Chrome and fails on console errors: run it after touching a renderer or a shader. `pnpm drive steps.json` clicks, types and screenshots (format at the top of `scripts/drive.mjs`).

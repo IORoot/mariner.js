@@ -72,6 +72,8 @@ export { navy } from "@mariner/renderer-iso-lowpoly";
 export { gameboy, pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-pixel";
 
 export { primitiveNames } from "@mariner/entities-basic";
+/** A Label's Markdown or HTML, made safe to show outside the diagram. */
+export { richText } from "@mariner/renderer-three-base";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
 export { connectUpdates } from "./update-stream.ts";

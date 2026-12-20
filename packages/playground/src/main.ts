@@ -22,6 +22,7 @@ import {
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
+import { createInfra } from "./infra.ts";
 import { createLibrary } from "./library.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
@@ -49,6 +50,12 @@ const initial = generated > 0 ? generateSource(generated) : allEntities;
 const element = (id: string) => document.getElementById(id)!;
 createSplitter(element("splitter"));
 createTabs(element("tabs"));
+const infra = createInfra({
+  search: element("infra-search") as HTMLInputElement,
+  nodes: element("infra-nodes"),
+  links: element("infra-links"),
+  heading: element("infra-connections"),
+});
 // The editor can't scroll while it is hidden, so it does on coming back.
 element("tab-editor").addEventListener("click", () => showSelected());
 const status = element("status");
@@ -118,6 +125,7 @@ const draw = async (source: string, { fresh = false }) => {
       view?.on("doubleClick", showSelected);
     }
     shown = map;
+    infra.show(map);
     labelSettings.show(map.header?.look);
     if (view) showCamera(view.getViewState().camera);
     shownText = source;

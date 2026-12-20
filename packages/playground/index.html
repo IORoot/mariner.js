@@ -46,12 +46,21 @@
         <div id="tabs" role="tablist" class="tabs tabs-box mx-3 mt-3 bg-base-300/60">
           <button id="tab-editor" type="button" role="tab" class="tab flex-1" aria-controls="editor" aria-selected="true">Code</button>
           <button id="tab-library" type="button" role="tab" class="tab flex-1" aria-controls="library" aria-selected="false">Library</button>
+          <button id="tab-infra" type="button" role="tab" class="tab flex-1" aria-controls="infra" aria-selected="false">Infra</button>
           <button id="tab-history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false">History</button>
           <button id="tab-settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false">Settings</button>
         </div>
         <div id="editor" role="tabpanel" class="panel"></div>
         <div id="library" role="tabpanel" class="panel p-3" hidden>
           <p class="col-span-full text-xs opacity-60">Drag one onto the diagram.</p>
+        </div>
+        <div id="infra" role="tabpanel" class="panel" hidden>
+          <div class="infra-search">
+            <input id="infra-search" type="search" class="input input-sm w-full" placeholder="Search id, type or label" aria-label="Search the diagram" />
+          </div>
+          <ul id="infra-nodes"></ul>
+          <h2 id="infra-connections" class="infra-section" hidden>Connections</h2>
+          <ul id="infra-links"></ul>
         </div>
         <ol id="history" role="tabpanel" class="panel menu menu-sm w-auto flex-nowrap" hidden></ol>
         <div id="settings" role="tabpanel" class="panel p-3" hidden>

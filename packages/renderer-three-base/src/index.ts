@@ -56,6 +56,7 @@ import { locatePoint, pickPoint, pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { primitive } from "./primitives.ts";
+export { richText } from "./rich-text.ts";
 export { cable, drawnAs } from "./cables.ts";
 export { traffic, type TrafficLook } from "./traffic.ts";
 export type { Animate } from "./clock.ts";

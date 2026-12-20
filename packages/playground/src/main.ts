@@ -13,6 +13,7 @@ import {
   parse,
   ParseError,
   getEntityType,
+  pinConnectionIds,
   previousFor,
   render,
   sourceSpans,
@@ -230,7 +231,7 @@ const apply = (edit: Edit) => {
   const text = editor.state.doc.toString();
   // Text that has moved on from what is on screen is left alone.
   const stale = !shown || text !== shownText;
-  const next = stale ? text : editSource(text, shown!, edit);
+  const next = stale ? text : pinConnectionIds(editSource(text, shown!, edit));
   if (next === text) {
     // An emptied route is the panel's "Reset route"; a dragged one just springs back.
     if (stale && (PROPERTY_EDITS.includes(edit.type) || (edit.type === "reshape" && edit.via?.length === 0))) {
@@ -245,7 +246,9 @@ const apply = (edit: Edit) => {
 };
 
 /** Changes the text as one step, and shows it at once. */
-const replaceText = (next: string, userEvent: string, annotations: Annotation<unknown>[] = []) => {
+const replaceText = (given: string, userEvent: string, annotations: Annotation<unknown>[] = []) => {
+  // Every way text comes in (history, the AI, a pause in typing) gets its connection ids written.
+  const next = pinConnectionIds(given);
   const text = editor.state.doc.toString();
   // Only the part that differs, so the cursor and the scroll position stay.
   let from = 0;
@@ -272,7 +275,9 @@ const unreadableLink = () => report(new Error("Couldn't read the shared link"));
 let linkIsBad = false;
 const shared = await sharedText(location.hash).catch(() => void (linkIsBad = true));
 
-const versions = createHistory(shared ?? initial);
+// The text as it starts: connections typed in by hand get their ids written.
+const start = pinConnectionIds(shared ?? initial);
+const versions = createHistory(start);
 let versionTimer: ReturnType<typeof setTimeout> | undefined;
 const historyList = element("history");
 const undoButton = element("undo") as HTMLButtonElement;
@@ -317,7 +322,7 @@ const goTo = (index: number) => {
 };
 
 const editor = new EditorView({
-  doc: shared ?? initial,
+  doc: start,
   parent: element("editor"),
   extensions: [
     basicSetup,
@@ -336,6 +341,8 @@ const editor = new EditorView({
       clearTimeout(timer);
       timer = setTimeout(() => {
         const text = update.state.doc.toString();
+        // Connections typed in since the last pause get their ids, as a step of their own.
+        if (pinConnectionIds(text) !== text) return replaceText(text, "pin-ids");
         void publish(text);
         void refresh(text);
       }, DELAY_MS);

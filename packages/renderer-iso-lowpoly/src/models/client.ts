@@ -10,9 +10,14 @@ export const client = model([10, 10, 8], (kit, { body, accent, light }) => {
   kit.box(accent, [1.5, 3.5, 0.6], [8.5, 8.6, 1.4], { bevel: 0.3 });
   kit.box(DARK, [0.6, 2.9, 2.6], [9.4, 9.4, 3]);
   kit.screen("main", light, [5, 6.15, 3.02], 8.2, 5.9);
-  kit.part("led:power", [8.6, 2.55, 2.9], (led) => led.box(light, [8.2, 2.4, 2.7], [9, 2.75, 2.95], { glow: true, bevel: 0 }), {
-    period: 2.5,
-  });
+  kit.part(
+    "led:power",
+    [8.6, 2.55, 2.9],
+    (led) => led.box(light, [8.2, 2.4, 2.7], [9, 2.75, 2.95], { glow: true, bevel: 0 }),
+    {
+      period: 2.5,
+    },
+  );
   // Keyboard and mouse.
   kit.box(body, [0.6, 0, 4.8], [7.6, 0.7, 7.8], { bevel: 0.2 });
   for (let row = 0; row < 3; row++) {

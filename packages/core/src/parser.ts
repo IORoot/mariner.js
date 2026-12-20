@@ -70,7 +70,11 @@ const parseAttributes = (source: string, lexemes: readonly Lexeme[], fail: Fail)
     };
   });
   const [from, to] = [lexemes[0]!.start, lexemes[close]!.end];
-  return { attributes, brackets: { text: source.slice(from, to), start: from, end: to }, rest: lexemes.slice(close + 1) };
+  return {
+    attributes,
+    brackets: { text: source.slice(from, to), start: from, end: to },
+    rest: lexemes.slice(close + 1),
+  };
 };
 
 /** Relative placement must name a sibling, and the chain of them must end. */
@@ -84,9 +88,14 @@ const checkPlacements = (nodes: readonly NodeStatement[], fails: ReadonlyMap<str
     if (!other) fail(`Unknown placement target "${target.text}"`, target.start);
     if (other!.parent !== parent) fail(`"${target.text}" is not in the same container as "${id.text}"`, target.start);
     const walked = new Set<string>();
-    for (let at = other; at?.placement.beside && !walked.has(at.id.text); at = byId.get(at.placement.beside.target.text)) {
+    for (
+      let at = other;
+      at?.placement.beside && !walked.has(at.id.text);
+      at = byId.get(at.placement.beside.target.text)
+    ) {
       walked.add(at.id.text);
-      if (at.placement.beside.target.text === id.text) fail(`Placement of "${id.text}" goes round in a circle`, target.start);
+      if (at.placement.beside.target.text === id.text)
+        fail(`Placement of "${id.text}" goes round in a circle`, target.start);
     }
     if (target.text === id.text) fail(`Placement of "${id.text}" goes round in a circle`, target.start);
   }
@@ -189,7 +198,8 @@ const parseHeader = (inside: string, start: number, fail: Fail): Omit<Header, "s
     const [key, colon, first] = lexemes.slice(at, at + 3);
     const setting = headerSetting(key!.text);
     if (!setting) fail(`Unknown header setting "${key!.text}"`, key!.start);
-    if (Object.hasOwn(header, key!.text) || Object.hasOwn(look, key!.text)) fail(`Duplicate header setting "${key!.text}"`, key!.start);
+    if (Object.hasOwn(header, key!.text) || Object.hasOwn(look, key!.text))
+      fail(`Duplicate header setting "${key!.text}"`, key!.start);
     if (colon?.text !== ":" || !first || (!setting!.runs && first.kind !== "word")) {
       fail(`Expected "${key!.text}: <${setting!.shape}>"`, key!.end);
     }
@@ -207,7 +217,12 @@ const parseHeader = (inside: string, start: number, fail: Fail): Omit<Header, "s
     if (comma && comma.text !== ",") fail(`Unexpected "${comma.text}"`, comma.start);
     at = next + 1;
   }
-  return { ...(header as Pick<Header, "renderer" | "camera" | "stale-after">), ...(Object.keys(look).length && { look }), entries, end };
+  return {
+    ...(header as Pick<Header, "renderer" | "camera" | "stale-after">),
+    ...(Object.keys(look).length && { look }),
+    entries,
+    end,
+  };
 };
 
 const parseStatements = (source: string, registry: Registry): Document => {
@@ -248,7 +263,11 @@ const parseStatements = (source: string, registry: Registry): Document => {
     } else if (id?.kind === "operator") {
       const link = parseLink(source, lexemes, fail);
       if (link.id !== undefined) {
-        if (ids.has(link.id) || linkIds.has(link.id)) fail(`Duplicate id "${link.id}"`, link.attributes.find((attribute) => attribute.key.text === "id")!.value!.start);
+        if (ids.has(link.id) || linkIds.has(link.id))
+          fail(
+            `Duplicate id "${link.id}"`,
+            link.attributes.find((attribute) => attribute.key.text === "id")!.value!.start,
+          );
         linkIds.add(link.id);
       }
       links.push(link);
@@ -273,7 +292,13 @@ const parseStatements = (source: string, registry: Registry): Document => {
         if (left[0]) fail(`Unexpected "${left[0].text}"`, left[0].start);
 
         const parent = open.at(-1)?.id;
-        const { placement, colors, icons, alsoIn } = readNodeAttributes(attributes, type.text, entityType, registry, fail);
+        const { placement, colors, icons, alsoIn } = readNodeAttributes(
+          attributes,
+          type.text,
+          entityType,
+          registry,
+          fail,
+        );
         fails.set(id.text, fail);
         nodes.push({
           type,

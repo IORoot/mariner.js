@@ -1,7 +1,15 @@
 /** A flat, fast store with a lightning bolt charging over it. */
 import { DARK, METAL, model, shade } from "./kit.ts";
 
-const BOLT = [[5.6, 18], [10.6, 18], [7.4, 12.6], [10.8, 12.6], [2.6, 3.8], [5, 10.6], [1.6, 10.6]] as const;
+const BOLT = [
+  [5.6, 18],
+  [10.6, 18],
+  [7.4, 12.6],
+  [10.8, 12.6],
+  [2.6, 3.8],
+  [5, 10.6],
+  [1.6, 10.6],
+] as const;
 
 export const cache = model([12, 18, 6], (kit, { body, accent, light }) => {
   const oval = { scale: [1, 1, 0.5] as const, sides: 24 };
@@ -17,7 +25,8 @@ export const cache = model([12, 18, 6], (kit, { body, accent, light }) => {
     "led:drum",
     [6, 1.45, 6],
     (led) => {
-      for (const { x, z } of lamps) led.box(light, [x + 0.1, 1.2, z - 0.1], [x + 0.5, 1.7, z + 0.15], { glow: true, bevel: 0 });
+      for (const { x, z } of lamps)
+        led.box(light, [x + 0.1, 1.2, z - 0.1], [x + 0.5, 1.7, z + 0.15], { glow: true, bevel: 0 });
     },
     { period: 0.45 },
   );

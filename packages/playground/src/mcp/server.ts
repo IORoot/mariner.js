@@ -52,7 +52,9 @@ export const startMcpServer = async ({ root, env, tabs }: McpOptions): Promise<M
 
   await new Promise<void>((resolve, reject) => {
     const failed = (error: NodeJS.ErrnoException) =>
-      reject(error.code === "EADDRINUSE" ? new Error(`port ${port} is taken: set MARINER_MCP_PORT to a free one`) : error);
+      reject(
+        error.code === "EADDRINUSE" ? new Error(`port ${port} is taken: set MARINER_MCP_PORT to a free one`) : error,
+      );
     server.once("error", failed);
     // With no host, Node listens on every address.
     server.listen({ port, host }, () => {
@@ -62,7 +64,8 @@ export const startMcpServer = async ({ root, env, tabs }: McpOptions): Promise<M
   });
 
   const bound = (server.address() as AddressInfo).port;
-  const reached = host === undefined || host === "0.0.0.0" || host === "::" ? "localhost" : host.includes(":") ? `[${host}]` : host;
+  const reached =
+    host === undefined || host === "0.0.0.0" || host === "::" ? "localhost" : host.includes(":") ? `[${host}]` : host;
   return {
     url: `http://${reached}:${bound}${PATH}`,
     token,

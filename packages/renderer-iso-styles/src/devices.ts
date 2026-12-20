@@ -14,7 +14,11 @@ export const brush = (kit: Kit, scale: Point): Brush => {
     box(colour, min, max, { bevel, glow } = {}) {
       // Slivers are left unlined, or the ink would swallow them.
       const thin = [0, 1, 2].filter((axis) => max[axis]! - min[axis]! < 0.3).length > 1;
-      kit.box(colour, at(min), at(max), { surface: glow ? "glow" : "solid", edges: !thin, ...(bevel === undefined ? {} : { bevel: bevel * sx }) });
+      kit.box(colour, at(min), at(max), {
+        surface: glow ? "glow" : "solid",
+        edges: !thin,
+        ...(bevel === undefined ? {} : { bevel: bevel * sx }),
+      });
     },
     cylinder(colour, centre, radius, length, { axis = "y", glow, tilt } = {}) {
       const surface = glow ? "glow" : "solid";
@@ -25,28 +29,69 @@ export const brush = (kit: Kit, scale: Point): Brush => {
         return;
       }
       const along = { x: sx, y: sy, z: sz }[axis];
-      kit.cylinder(colour, at(centre), radius * sx, length * along, { axis, surface, edges, sides: radius < 0.5 ? 10 : 24 });
+      kit.cylinder(colour, at(centre), radius * sx, length * along, {
+        axis,
+        surface,
+        edges,
+        sides: radius < 0.5 ? 10 : 24,
+      });
     },
-    ball: (colour, centre, radius, { glow } = {}) => kit.sphere(colour, at(centre), radius * sx, { surface: glow ? "glow" : "solid", edges: false }),
+    ball: (colour, centre, radius, { glow } = {}) =>
+      kit.sphere(colour, at(centre), radius * sx, { surface: glow ? "glow" : "solid", edges: false }),
     ring: (colour, centre, radius, thickness, { axis = "y", glow } = {}) =>
-      kit.torus(colour, at(centre), radius * sx, thickness * sx, { axis, surface: glow ? "glow" : "solid", edges: false }),
+      kit.torus(colour, at(centre), radius * sx, thickness * sx, {
+        axis,
+        surface: glow ? "glow" : "solid",
+        edges: false,
+      }),
     beam: (colour, from, to, thickness) => kit.tube(colour, [at(from), at(to)], (thickness * sx) / 2),
     slab(colour, outline, from, to, axis) {
-      if (axis === "y") kit.prism(colour, outline.map(([x, z]) => [x * sx, z * sz]), from * sy, to * sy);
-      else kit.slab(colour, outline.map(([z, y]) => [z * sz, y * sy]), from * sx, to * sx, { axis: "x" });
+      if (axis === "y")
+        kit.prism(
+          colour,
+          outline.map(([x, z]) => [x * sx, z * sz]),
+          from * sy,
+          to * sy,
+        );
+      else
+        kit.slab(
+          colour,
+          outline.map(([z, y]) => [z * sz, y * sy]),
+          from * sx,
+          to * sx,
+          { axis: "x" },
+        );
     },
     screen(colour, [x, y, z], width, height) {
       const [left, bottom] = [x - width / 2, y - height / 2];
-      self.box(mix(colour, "#000000", 0.75), [left, bottom, z - 0.08], [left + width, bottom + height, z], { bevel: 0 });
+      self.box(mix(colour, "#000000", 0.75), [left, bottom, z - 0.08], [left + width, bottom + height, z], {
+        bevel: 0,
+      });
       for (let row = 0; row < 4; row++) {
         const top = bottom + height * (0.82 - row * 0.2);
-        self.box(colour, [left + width * 0.08, top - height * 0.07, z - 0.02], [left + width * (0.9 - ((row * 3) % 4) * 0.14), top, z + 0.02], { glow: true, bevel: 0 });
+        self.box(
+          colour,
+          [left + width * 0.08, top - height * 0.07, z - 0.02],
+          [left + width * (0.9 - ((row * 3) % 4) * 0.14), top, z + 0.02],
+          { glow: true, bevel: 0 },
+        );
       }
       // A bright line travelling down the picture.
-      self.move("slide", [x, bottom + height * 0.9, z], (scan) => scan.box(mix(colour, "#ffffff", 0.6), [left, bottom + height * 0.88, z], [left + width, bottom + height * 0.92, z + 0.04], { glow: true, bevel: 0 }), {
-        period: 2.5,
-        by: [0, -height * 0.84, 0],
-      });
+      self.move(
+        "slide",
+        [x, bottom + height * 0.9, z],
+        (scan) =>
+          scan.box(
+            mix(colour, "#ffffff", 0.6),
+            [left, bottom + height * 0.88, z],
+            [left + width, bottom + height * 0.92, z + 0.04],
+            { glow: true, bevel: 0 },
+          ),
+        {
+          period: 2.5,
+          by: [0, -height * 0.84, 0],
+        },
+      );
     },
     move(motion, pivot, draw, { period, by } = {}) {
       kit.animate(motion, at(pivot), (part) => draw(brush(part, scale)), {

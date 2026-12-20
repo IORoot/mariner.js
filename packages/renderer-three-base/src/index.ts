@@ -15,6 +15,7 @@ import {
   type ElementRef,
   type Footprint,
   highlighted,
+  type Picked,
   type MarinerMap,
   refit,
   type Renderer,
@@ -43,7 +44,7 @@ import { createClock } from "./clock.ts";
 import { basis, createControls, type Grab, groundDrag } from "./controls.ts";
 import { exportPng } from "./export.ts";
 import { gridDots, gridLines, type GridFrame, reachOf } from "./grid.ts";
-import { finish, separateFinishes } from "./fade.ts";
+import { fadeUnlit, finish, separateFinishes } from "./fade.ts";
 import { createHandles } from "./handles.ts";
 import { showHighlight } from "./highlight.ts";
 import { createLabelOverlay, type LabelStyle } from "./labels.ts";
@@ -56,6 +57,7 @@ import { locatePoint, pickPoint, pickRef } from "./picking.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { primitive } from "./primitives.ts";
+export { richText } from "./rich-text.ts";
 export { cable, drawnAs } from "./cables.ts";
 export { traffic, type TrafficLook } from "./traffic.ts";
 export type { Animate } from "./clock.ts";
@@ -66,7 +68,15 @@ export { boxName, roleName } from "./colours.ts";
 export { equipment } from "./gadgets/equipment.ts";
 export { home } from "./gadgets/home.ts";
 export type { Brush, Gadget, Motion, Paint, Point } from "./gadgets/brush.ts";
-export { createIconPainter, faceGeometry, facePoint, type FaceSquare, fitted, type IconRect, type IconStyle } from "./icons.ts";
+export {
+  createIconPainter,
+  faceGeometry,
+  facePoint,
+  type FaceSquare,
+  fitted,
+  type IconRect,
+  type IconStyle,
+} from "./icons.ts";
 
 export interface ThreeDrawing {
   /**
@@ -267,10 +277,18 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       return geometry;
     };
     if (spec.kind === "dot") {
-      gridGroup.add(new Points(onGround(gridDots(spec, frame)), new PointsMaterial({ color: spec.colour, size: 2.5 * ratio, sizeAttenuation: false })));
+      gridGroup.add(
+        new Points(
+          onGround(gridDots(spec, frame)),
+          new PointsMaterial({ color: spec.colour, size: 2.5 * ratio, sizeAttenuation: false }),
+        ),
+      );
     } else {
       gridGroup.add(
-        new LineSegments(onGround(gridLines(spec, frame)), new LineBasicMaterial({ color: spec.colour, transparent: true, opacity: 0.35, depthWrite: false })),
+        new LineSegments(
+          onGround(gridLines(spec, frame)),
+          new LineBasicMaterial({ color: spec.colour, transparent: true, opacity: 0.35, depthWrite: false }),
+        ),
       );
     }
   };
@@ -329,6 +347,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let tooltip: ReturnType<typeof createTooltip> | undefined;
   let selection: ElementRef | null = null;
   let group: readonly string[] | undefined;
+  let picked: Picked | undefined;
   let clearHighlight = () => {};
   /** Where the pointer rests over the canvas, in client px. */
   let pointer: { x: number; y: number } | undefined;
@@ -367,8 +386,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let handles: ReturnType<typeof createHandles> | undefined;
   let lineHandles: ReturnType<typeof createLineHandles> | undefined;
   let editable = false;
-  const showHandles = () =>
-    handles?.show(shown, editable && selection?.kind === "node" ? selection.id : undefined);
+  const showHandles = () => handles?.show(shown, editable && selection?.kind === "node" ? selection.id : undefined);
   const showLines = () => lineHandles?.show(editable ? shown : undefined, selection);
   /** By node id, the scene vectors that go where it goes: its objects and label. */
   let followers = new Map<string, Vector3[]>();
@@ -415,7 +433,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       cancel() {
         if (resting) place(0, 0);
         showHandles();
-      showLines();
+        showLines();
         draw();
       },
     };
@@ -423,8 +441,18 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
   const highlight = () => {
     clearHighlight();
+    clearHighlight = () => {};
+    if (!shown) return;
+    const lit = highlighted(shown, selection, group, picked);
+    // A pick fades everything it doesn't name.
+    const unfade = picked?.alone ? fadeUnlit(content.children[0]!, lit) : undefined;
+    labels?.fade(unfade && lit);
     const colour = theme?.palette[theme.roles.highlight ?? ""];
-    clearHighlight = shown ? showHighlight(content, highlighted(shown, selection, group), colour, drawing.highlightWidth) : () => {};
+    const unmark = showHighlight(content, lit, colour, drawing.highlightWidth);
+    clearHighlight = () => {
+      unmark();
+      unfade?.();
+    };
   };
 
   return {
@@ -467,7 +495,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
             const c = project(p.x + size.width / 2, p.y + size.depth / 2, p.z + size.height / 2);
             return c.x >= left && c.x <= right && c.y >= bottom && c.y <= top;
           });
-          emit("lasso", inside.map((n) => n.id));
+          emit(
+            "lasso",
+            inside.map((n) => n.id),
+          );
         },
         onChange(next) {
           view = next;
@@ -477,7 +508,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         },
       });
       canvas.addEventListener("click", (event) => {
-        if (!controls.wasDrag()) emit(event.metaKey || event.ctrlKey ? "toggle" : "click", pick(event.clientX, event.clientY));
+        if (!controls.wasDrag())
+          emit(event.metaKey || event.ctrlKey ? "toggle" : "click", pick(event.clientX, event.clientY));
       });
       canvas.addEventListener("dblclick", (event) => {
         if (!controls.wasDrag()) emit("doubleClick", pick(event.clientX, event.clientY));
@@ -579,7 +611,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         const was = from?.get(id);
         return was ? [{ x: position.x - was.x, y: position.y - was.y }] : [];
       });
-      const stayed = moved.some(({ x, y }) => x === 0 && y === 0) || (moved.length > 1 && moved.every(({ x, y }) => x === moved[0]!.x && y === moved[0]!.y));
+      const stayed =
+        moved.some(({ x, y }) => x === 0 && y === 0) ||
+        (moved.length > 1 && moved.every(({ x, y }) => x === moved[0]!.x && y === moved[0]!.y));
       if (!chosen && stayed && !centre.equals(before)) {
         view = { ...view, panX: view.panX + before.x - centre.x, panY: view.panY + before.z - centre.z };
         emit("camera", view);
@@ -587,13 +621,15 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       shown = map;
       selection = viewState.selection;
       group = viewState.group;
-      highlight();
+      picked = viewState;
       showHandles();
       showLines();
 
       // As given, so that its parse and layout timings are still known.
       meter?.setMap(given);
       const anchors = labels?.update(map, content, theme);
+      // After the labels, which a pick fades too.
+      highlight();
       const points = new Map<string, Vector3[]>(map.nodes.map(({ id }) => [id, [...(anchors?.get(id) ?? [])]]));
       content.traverse((object) => {
         const ref = object.userData.ref as ElementRef | undefined;
@@ -638,9 +674,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
     locate: (x, y) => (gl && shown ? locatePoint(content, camera, toDevice(x, y)) : undefined),
 
-    setSelection(next, together) {
+    setSelection(next, together, how) {
       selection = next;
       group = together;
+      picked = how;
       highlight();
       showHandles();
       showLines();

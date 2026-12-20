@@ -12,9 +12,23 @@ import { models } from "./models.ts";
 import { CREAM, INK } from "./parts.ts";
 
 const palette: Record<PaletteName, string> = {
-  black: "#35302e", "dark-blue": "#4d6279", "dark-purple": "#74506f", "dark-green": "#58794a", brown: "#96643c",
-  "dark-grey": "#75757c", grey: "#b7b2a4", white: "#f2e8ce", red: "#bd5440", orange: "#d9894a", yellow: "#e6bd52",
-  green: "#9cb457", blue: "#549aab", lavender: "#a596b4", pink: "#dc8f8c", peach: "#ecc096", teal: "#5b9c8e",
+  black: "#35302e",
+  "dark-blue": "#4d6279",
+  "dark-purple": "#74506f",
+  "dark-green": "#58794a",
+  brown: "#96643c",
+  "dark-grey": "#75757c",
+  grey: "#b7b2a4",
+  white: "#f2e8ce",
+  red: "#bd5440",
+  orange: "#d9894a",
+  yellow: "#e6bd52",
+  green: "#9cb457",
+  blue: "#549aab",
+  lavender: "#a596b4",
+  pink: "#dc8f8c",
+  peach: "#ecc096",
+  teal: "#5b9c8e",
 };
 
 /** Walls, roof or trim, and lamp of each object, by palette name. */
@@ -54,7 +68,13 @@ const meadow: Theme = theme({
     light: "yellow",
     link: "red",
     highlight: "pink",
-    ...Object.fromEntries(Object.entries(objects).flatMap(([type, [body, accent, light]]) => [[`${type}.body`, body], [`${type}.accent`, accent], [`${type}.light`, light]])),
+    ...Object.fromEntries(
+      Object.entries(objects).flatMap(([type, [body, accent, light]]) => [
+        [`${type}.body`, body],
+        [`${type}.accent`, accent],
+        [`${type}.light`, light],
+      ]),
+    ),
     "zone.body": "yellow",
     "region.body": "green",
     "vpc.body": "grey",
@@ -73,8 +93,19 @@ const road = (link: MapLink) => {
     const [a, b] = [link.path[i - 1]!, link.path[i]!];
     if (a.z !== b.z) continue;
     const [dx, dy] = [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
-    const at = (end: { x: number; y: number }, reach: number, side: number) => [end.x + dx * reach - dy * half * side, a.z + 0.01, end.y + dy * reach + dx * half * side];
-    corners.push(...at(a, -half, 1), ...at(b, half, 1), ...at(b, half, -1), ...at(a, -half, 1), ...at(b, half, -1), ...at(a, -half, -1));
+    const at = (end: { x: number; y: number }, reach: number, side: number) => [
+      end.x + dx * reach - dy * half * side,
+      a.z + 0.01,
+      end.y + dy * reach + dx * half * side,
+    ];
+    corners.push(
+      ...at(a, -half, 1),
+      ...at(b, half, 1),
+      ...at(b, half, -1),
+      ...at(a, -half, 1),
+      ...at(b, half, -1),
+      ...at(a, -half, -1),
+    );
     for (const side of [1, -1]) kerbs.push(...at(a, half, side), ...at(b, -half, side));
   }
   if (!corners.length) return [];
@@ -100,7 +131,13 @@ export const storybook: Style = {
     ...roomy,
   },
   finish(shown) {
-    const solid = cel({ tones: [1, 0.9, 0.7], shadow: "#4a2f5c", warmShadow: "#8c3a22", hatch: { colour: shown.outline, strength: 0.3, spacing: 5 }, grain: 0.1 });
+    const solid = cel({
+      tones: [1, 0.9, 0.7],
+      shadow: "#4a2f5c",
+      warmShadow: "#8c3a22",
+      hatch: { colour: shown.outline, strength: 0.3, spacing: 5 },
+      grain: 0.1,
+    });
     const glow = cel({ tones: [1, 0.97, 0.9], grain: 0.05 });
     const glass = cel({ tones: [1, 1, 1], opacity: 0.25 });
     return {

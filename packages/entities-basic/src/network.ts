@@ -5,7 +5,11 @@ import { round, voxels } from "./voxels.ts";
 export const loadBalancer = () => {
   const v = voxels(14, 11, 4).paint("a", [0, 13], [0, 10], 0);
   // The wires: a trunk, a spine across and a branch to each.
-  v.paint("l", [3, 7], 5, 0).paint("l", 7, [1, 9], 0).paint("l", [8, 10], 1, 0).paint("l", [8, 10], 5, 0).paint("l", [8, 10], 9, 0);
+  v.paint("l", [3, 7], 5, 0)
+    .paint("l", 7, [1, 9], 0)
+    .paint("l", [8, 10], 1, 0)
+    .paint("l", [8, 10], 5, 0)
+    .paint("l", [8, 10], 9, 0);
   v.paint("b", [0, 2], [4, 6], [0, 3]);
   for (const y of [0, 4, 8]) v.paint("b", [11, 13], [y, y + 2], [0, 1]);
   return entity(v.skin(), [
@@ -100,7 +104,8 @@ export const cdn = () => {
     // The equator.
     .paint("l", [2, 10], [2, 10], 7, ball)
     .paint("a", 6, 6, [0, 2]);
-  for (const x of [0, 10]) for (const y of [0, 10]) v.paint("b", [x, x + 2], [y, y + 2], [0, 2]).paint("l", x + 1, y + 1, 2);
+  for (const x of [0, 10])
+    for (const y of [0, 10]) v.paint("b", [x, x + 2], [y, y + 2], [0, 2]).paint("l", x + 1, y + 1, 2);
   return entity(v.skin(), [
     { name: "front", face: "front", u: 5, v: 8, width: 3, height: 2, inset: 2 },
     { name: "top", face: "top", u: 5, v: 5, width: 3, height: 3 },

@@ -19,9 +19,21 @@ export const platform = (kit: Kit, { width, depth, height }: Required<StyleSize>
   });
   const y = height - 0.008;
   // Deck seams.
-  for (let x = 7; x < width - 4; x += 7) kit.line([[x, y, RIM], [x, y, RIM + 1.4]]);
-  for (let x = 7; x < width - 4; x += 7) kit.line([[x, y, depth - RIM - 1.4], [x, y, depth - RIM]]);
-  for (let z = 7; z < depth - 4; z += 7) kit.line([[width - RIM - 1.4, y, z], [width - RIM, y, z]]);
+  for (let x = 7; x < width - 4; x += 7)
+    kit.line([
+      [x, y, RIM],
+      [x, y, RIM + 1.4],
+    ]);
+  for (let x = 7; x < width - 4; x += 7)
+    kit.line([
+      [x, y, depth - RIM - 1.4],
+      [x, y, depth - RIM],
+    ]);
+  for (let z = 7; z < depth - 4; z += 7)
+    kit.line([
+      [width - RIM - 1.4, y, z],
+      [width - RIM, y, z],
+    ]);
   // Fittings in the hull.
   const r = Math.min(0.34, lip * 0.45);
   const fit = (face: Face, length: number) => {
@@ -32,22 +44,37 @@ export const platform = (kit: Kit, { width, depth, height }: Required<StyleSize>
   };
   fit(front(depth - 0.12), width);
   fit(side(width - 0.12), depth);
-  kit.line([[radius, lip * 0.2, depth - 0.1], [width - radius, lip * 0.2, depth - 0.1]]);
-  kit.line([[width - 0.1, lip * 0.2, radius], [width - 0.1, lip * 0.2, depth - radius]]);
-  kit.line([[width / 2, 0, depth - 0.1], [width / 2, lip, depth - 0.1]]);
+  kit.line([
+    [radius, lip * 0.2, depth - 0.1],
+    [width - radius, lip * 0.2, depth - 0.1],
+  ]);
+  kit.line([
+    [width - 0.1, lip * 0.2, radius],
+    [width - 0.1, lip * 0.2, depth - radius],
+  ]);
+  kit.line([
+    [width / 2, 0, depth - 0.1],
+    [width / 2, lip, depth - 0.1],
+  ]);
 };
 
 /** What is on or over the deck and must be left clear: objects, other platforms and lines. */
 const taken = (map: MarinerMap, node: MapNode) => {
   const parents = new Map(map.nodes.map((n) => [n.id, n.parent]));
-  const holds = (outer: string, id: string | undefined): boolean => id !== undefined && (id === outer || holds(outer, parents.get(id)));
+  const holds = (outer: string, id: string | undefined): boolean =>
+    id !== undefined && (id === outer || holds(outer, parents.get(id)));
   const boxes = map.nodes
     .filter((other) => !holds(other.id, node.id) && getEntityType(other.type))
     .map(({ position: p, size: s }) => ({ x0: p.x, z0: p.y, x1: p.x + s.width, z1: p.y + s.depth }));
   const lines = map.links.flatMap(({ path }) =>
     path.slice(1).map((b, i) => {
       const a = path[i]!;
-      return { x0: Math.min(a.x, b.x) - 0.5, z0: Math.min(a.y, b.y) - 0.5, x1: Math.max(a.x, b.x) + 0.5, z1: Math.max(a.y, b.y) + 0.5 };
+      return {
+        x0: Math.min(a.x, b.x) - 0.5,
+        z0: Math.min(a.y, b.y) - 0.5,
+        x1: Math.max(a.x, b.x) + 0.5,
+        z1: Math.max(a.y, b.y) + 0.5,
+      };
     }),
   );
   return [...boxes, ...lines];
@@ -85,7 +112,16 @@ export const scenery = (kit: Kit, { width, depth, height }: Required<StyleSize>,
       if (back && chance(key + 5) > 0.6) bush(kit, x + (flat ? 1.2 : 0), y, z + (flat ? 0 : 1.2), r * 0.6, key + 9);
       // Spilling over the front and right edges.
       if (face && clear(x + (flat ? 0 : 1), z + (flat ? 1 : 0), 0.2)) {
-        for (let k = 0; k < 2; k++) vine(kit, face, along - 0.45 + k * 0.9, height + 0.05, height * (0.55 + chance(key + 6 + k) * 0.4), key + k, 0.08);
+        for (let k = 0; k < 2; k++)
+          vine(
+            kit,
+            face,
+            along - 0.45 + k * 0.9,
+            height + 0.05,
+            height * (0.55 + chance(key + 6 + k) * 0.4),
+            key + k,
+            0.08,
+          );
       }
     }
   });

@@ -52,7 +52,17 @@ test("one clock drives every animated part, and stops while paused or switched o
 });
 
 test("traffic flows the way the arrows point, flat like its line, and the text can choose or stop it", () => {
-  const link = { id: "a>b", from: "a", to: "b", style: "solid", arrows: "forward", path: [{ x: 0, y: 0, z: 0 }, { x: 20, y: 0, z: 0 }] } as const;
+  const link = {
+    id: "a>b",
+    from: "a",
+    to: "b",
+    style: "solid",
+    arrows: "forward",
+    path: [
+      { x: 0, y: 0, z: 0 },
+      { x: 20, y: 0, z: 0 },
+    ],
+  } as const;
   const look = { kind: "pulses", colour: "#ffffff" } as const;
   const flow = (extra: Partial<MapLink>) => {
     const mesh = traffic({ ...link, ...extra }, look);
@@ -62,7 +72,9 @@ test("traffic flows the way the arrows point, flat like its line, and the text c
     mesh.geometry.computeBoundingBox();
     expect(mesh.geometry.boundingBox!.max.y - mesh.geometry.boundingBox!.min.y).toBe(0);
     /** Which way each stream runs: `flow` at the far end less that at the near one. */
-    return Array.from({ length: position!.count / 6 }, (_, i) => Math.sign((flow!.getX(i * 6 + 1) - flow!.getX(i * 6)) * (position!.getX(i * 6 + 1) - position!.getX(i * 6))));
+    return Array.from({ length: position!.count / 6 }, (_, i) =>
+      Math.sign((flow!.getX(i * 6 + 1) - flow!.getX(i * 6)) * (position!.getX(i * 6 + 1) - position!.getX(i * 6))),
+    );
   };
   expect(flow({})).toEqual([1]);
   expect(flow({ arrows: "both" })).toEqual([1, -1]);

@@ -4,7 +4,16 @@
  */
 import type { MapLink } from "@mariner/core";
 import { cable, drawnAs } from "@mariner/renderer-three-base";
-import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, Vector3 } from "three";
+import {
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Float32BufferAttribute,
+  Mesh,
+  MeshBasicMaterial,
+  type Object3D,
+  Vector3,
+} from "three";
 import { violet } from "./parts.ts";
 
 /** Each tube's radius, and how far its middle is from the link's path. */
@@ -24,10 +33,15 @@ const run = (path: readonly Vector3[], by: number): Vector3[] => {
   const ways = path.slice(1).map((to, i) => to.clone().sub(path[i]!).normalize());
   const flat = ways.map((way) => (Math.abs(way.y) > 0.5 ? undefined : new Vector3().crossVectors(UP, way)));
   // A vertical leg takes its side from the leg before it, or the one after.
-  const sides = flat.map((side, i) => side ?? flat.slice(0, i).findLast((s) => s) ?? flat.slice(i).find((s) => s) ?? new Vector3(1, 0, 0));
+  const sides = flat.map(
+    (side, i) => side ?? flat.slice(0, i).findLast((s) => s) ?? flat.slice(i).find((s) => s) ?? new Vector3(1, 0, 0),
+  );
   const corners = path.map((point, i) => {
     const [a, b] = [sides[Math.max(0, i - 1)]!, sides[Math.min(i, sides.length - 1)]!];
-    const miter = a.clone().add(b).multiplyScalar(1 / Math.max(0.5, 1 + a.dot(b)));
+    const miter = a
+      .clone()
+      .add(b)
+      .multiplyScalar(1 / Math.max(0.5, 1 + a.dot(b)));
     return point.clone().addScaledVector(miter, by);
   });
   const out = [corners[0]!];
@@ -38,7 +52,13 @@ const run = (path: readonly Vector3[], by: number): Vector3[] => {
     const to = at.clone().add(after.clone().sub(at).setLength(r));
     for (let k = 0; k <= 7; k++) {
       const t = k / 7;
-      out.push(from.clone().multiplyScalar((1 - t) ** 2).addScaledVector(at, 2 * t * (1 - t)).addScaledVector(to, t * t));
+      out.push(
+        from
+          .clone()
+          .multiplyScalar((1 - t) ** 2)
+          .addScaledVector(at, 2 * t * (1 - t))
+          .addScaledVector(to, t * t),
+      );
     }
   }
   out.push(corners.at(-1)!);
@@ -69,7 +89,8 @@ const triangles = () => {
   return {
     positions,
     add(...corners: (readonly [Vector3, Color])[]) {
-      for (const [point, colour] of corners) positions.push(point.x, point.y, point.z), colours.push(colour.r, colour.g, colour.b);
+      for (const [point, colour] of corners)
+        positions.push(point.x, point.y, point.z), colours.push(colour.r, colour.g, colour.b);
     },
     geometry() {
       const geometry = new BufferGeometry();
@@ -108,9 +129,13 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
     let side = new Vector3();
     points.forEach((point, i) => {
       if (i) gone += point.distanceTo(points[i - 1]!);
-      const way = points[Math.min(i + 1, points.length - 1)]!.clone().sub(points[Math.max(0, i - 1)]!).normalize();
+      const way = points[Math.min(i + 1, points.length - 1)]!.clone()
+        .sub(points[Math.max(0, i - 1)]!)
+        .normalize();
       // Carried along from ring to ring, so that the tube never twists.
-      side = previous ? side.addScaledVector(way, -side.dot(way)).normalize() : new Vector3().crossVectors(way, Math.abs(way.y) > 0.9 ? new Vector3(1, 0, 0) : UP).normalize();
+      side = previous
+        ? side.addScaledVector(way, -side.dot(way)).normalize()
+        : new Vector3().crossVectors(way, Math.abs(way.y) > 0.9 ? new Vector3(1, 0, 0) : UP).normalize();
       const other2 = new Vector3().crossVectors(way, side);
       const base = shade(gone / whole);
       const ring = Array.from({ length: SIDES + 1 }, (_, k) => {
@@ -121,37 +146,55 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
         return [point.clone().addScaledVector(normal, radius), lit] as const;
       });
       if (previous) {
-        for (let k = 0; k < SIDES; k++) solid.add(previous[k]!, ring[k]!, ring[k + 1]!, previous[k]!, ring[k + 1]!, previous[k + 1]!);
+        for (let k = 0; k < SIDES; k++)
+          solid.add(previous[k]!, ring[k]!, ring[k + 1]!, previous[k]!, ring[k + 1]!, previous[k + 1]!);
       }
       previous = ring;
     });
     // Both ends closed.
     for (const end of [0, points.length - 1]) {
-      const cap = shade(end ? 1 : 0).clone().lerp(WHITE, 0.3);
-      const forward = points[end ? end : 1]!.clone().sub(points[end ? end - 1 : 0]!).normalize();
+      const cap = shade(end ? 1 : 0)
+        .clone()
+        .lerp(WHITE, 0.3);
+      const forward = points[end ? end : 1]!.clone()
+        .sub(points[end ? end - 1 : 0]!)
+        .normalize();
       const u = new Vector3().crossVectors(forward, Math.abs(forward.y) > 0.9 ? new Vector3(1, 0, 0) : UP).normalize();
       const v = new Vector3().crossVectors(forward, u);
       const at = (k: number) => {
         const a = (k / SIDES) * Math.PI * 2;
-        return [points[end]!.clone().addScaledVector(u, Math.cos(a) * radius).addScaledVector(v, Math.sin(a) * radius), cap] as const;
+        return [
+          points[end]!.clone()
+            .addScaledVector(u, Math.cos(a) * radius)
+            .addScaledVector(v, Math.sin(a) * radius),
+          cap,
+        ] as const;
       };
       for (let k = 0; k < SIDES; k++) solid.add([points[end]!, cap], at(k), at(k + 1));
     }
   };
 
-  for (const [side, from, to] of [[1, other, main], [-1, other.clone().lerp(main, 0.35), main.clone().lerp(other, 0.15)]] as const) {
+  for (const [side, from, to] of [
+    [1, other, main],
+    [-1, other.clone().lerp(main, 0.35), main.clone().lerp(other, 0.15)],
+  ] as const) {
     const points = run(path, side * apart);
     const whole = length(points);
     const shade = (t: number) => from.clone().lerp(to, Math.min(1, t));
     if (link.style !== "dashed") sweep(points, shade, 0, whole);
-    else for (let at = 0; at < whole; at += 2 * DASH) sweep(cut(points, at, Math.min(at + DASH, whole)), shade, at, whole);
+    else
+      for (let at = 0; at < whole; at += 2 * DASH) sweep(cut(points, at, Math.min(at + DASH, whole)), shade, at, whole);
   }
 
   /** A chunky arrowhead `distance` along the link. */
   const arrow = (distance: number, forward: boolean) => {
     const [a, b] = cut(middle, Math.max(0, distance - 0.05), Math.min(total, distance + 0.05));
     if (!a || !b) return;
-    const way = b.clone().sub(a).normalize().multiplyScalar(forward ? 1 : -1);
+    const way = b
+      .clone()
+      .sub(a)
+      .normalize()
+      .multiplyScalar(forward ? 1 : -1);
     const side = new Vector3().crossVectors(UP, way);
     if (side.lengthSq() < 0.1) side.set(1, 0, 0);
     side.normalize();
@@ -160,15 +203,34 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
     const shade = other.clone().lerp(main, distance / total);
     const top = shade.clone().lerp(WHITE, 0.12);
     const wall = shade.clone().multiplyScalar(0.62);
-    const outline = [[size / 2, 0], [-size / 2, size / 2], [-size / 4, 0], [-size / 2, -size / 2]] as const;
+    const outline = [
+      [size / 2, 0],
+      [-size / 2, size / 2],
+      [-size / 4, 0],
+      [-size / 2, -size / 2],
+    ] as const;
     const corner = (k: number, lift: number) => {
       const [along, across] = outline[k % 4]!;
       return centre.clone().addScaledVector(way, along).addScaledVector(side, across).addScaledVector(UP, lift);
     };
     const [low, high] = [-radius, radius + 0.25];
-    solid.add([corner(0, high), top], [corner(1, high), top], [corner(2, high), top], [corner(0, high), top], [corner(2, high), top], [corner(3, high), top]);
+    solid.add(
+      [corner(0, high), top],
+      [corner(1, high), top],
+      [corner(2, high), top],
+      [corner(0, high), top],
+      [corner(2, high), top],
+      [corner(3, high), top],
+    );
     for (let k = 0; k < 4; k++) {
-      solid.add([corner(k, low), wall], [corner(k + 1, low), wall], [corner(k + 1, high), shade], [corner(k, low), wall], [corner(k + 1, high), shade], [corner(k, high), shade]);
+      solid.add(
+        [corner(k, low), wall],
+        [corner(k + 1, low), wall],
+        [corner(k + 1, high), shade],
+        [corner(k, low), wall],
+        [corner(k + 1, high), shade],
+        [corner(k, high), shade],
+      );
     }
   };
   // As the plain cable places them: clear of the node they arrive at.
@@ -186,7 +248,14 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
       // Only where the link lies flat.
       if (Math.abs(centre[i]!.y - centre[i - 1]!.y) > 0.01) continue;
       for (const edge of [left, right]) {
-        const corners = [[edge, i - 1, 0], [centre, i - 1, 1], [centre, i, 1], [edge, i - 1, 0], [centre, i, 1], [edge, i, 0]] as const;
+        const corners = [
+          [edge, i - 1, 0],
+          [centre, i - 1, 1],
+          [centre, i, 1],
+          [edge, i - 1, 0],
+          [centre, i, 1],
+          [edge, i, 0],
+        ] as const;
         for (const [points, k, strength] of corners) {
           const point = corner(points, k);
           glow.positions.push(point.x, point.y, point.z);
@@ -198,7 +267,10 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(glow.positions, 3));
     geometry.setAttribute("color", new Float32BufferAttribute(clear, 4));
-    const halo = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide }));
+    const halo = new Mesh(
+      geometry,
+      new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide }),
+    );
     // Not part of the link to a selection or a pointer.
     halo.userData.pulse = true;
     halo.raycast = () => {};

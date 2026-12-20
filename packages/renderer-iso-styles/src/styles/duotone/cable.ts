@@ -4,7 +4,16 @@
  */
 import type { MapLink } from "@mariner/core";
 import { cable, drawnAs } from "@mariner/renderer-three-base";
-import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, Vector3 } from "three";
+import {
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Float32BufferAttribute,
+  Mesh,
+  MeshBasicMaterial,
+  type Object3D,
+  Vector3,
+} from "three";
 
 /** Half the belt's width, in units. */
 const HALF = { solid: 0.8, dashed: 0.8, thick: 1.25 } as const;
@@ -29,7 +38,13 @@ const rounded = (path: readonly Vector3[]) => {
     const to = at.clone().add(after.clone().sub(at).setLength(r));
     for (let k = 0; k <= 8; k++) {
       const t = k / 8;
-      out.push(from.clone().multiplyScalar((1 - t) ** 2).addScaledVector(at, 2 * t * (1 - t)).addScaledVector(to, t * t));
+      out.push(
+        from
+          .clone()
+          .multiplyScalar((1 - t) ** 2)
+          .addScaledVector(at, 2 * t * (1 - t))
+          .addScaledVector(to, t * t),
+      );
     }
   }
   out.push(path.at(-1)!);
@@ -98,7 +113,13 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
         strip(bed, -half, 0, half, 0);
         for (const k of [-0.05, 0.05]) {
           const shift = out.clone().multiplyScalar(k);
-          quad(bed, corner(i - 1, -half, 0, leg).add(shift), corner(i, -half, 0, leg).add(shift), corner(i, half, 0, leg).add(shift), corner(i - 1, half, 0, leg).add(shift));
+          quad(
+            bed,
+            corner(i - 1, -half, 0, leg).add(shift),
+            corner(i, -half, 0, leg).add(shift),
+            corner(i, half, 0, leg).add(shift),
+            corner(i - 1, half, 0, leg).add(shift),
+          );
         }
         continue;
       }
@@ -120,13 +141,19 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
   const across = (tone: Color, distance: number, long: number, wide: number) => {
     const { at, way, side } = locate(distance);
     if (Math.abs(way.y) > 0.5) return;
-    const p = (u: number, v: number) => at.clone().addScaledVector(way, u).addScaledVector(side, v).addScaledVector(UP, LIFT + 0.04);
+    const p = (u: number, v: number) =>
+      at
+        .clone()
+        .addScaledVector(way, u)
+        .addScaledVector(side, v)
+        .addScaledVector(UP, LIFT + 0.04);
     quad(tone, p(-long / 2, -wide), p(long / 2, -wide), p(long / 2, wide), p(-long / 2, wide));
   };
 
   const stretches: [number, number][] = [];
   if (link.style !== "dashed") stretches.push([0, total]);
-  else for (let at = 0; at < total; at += DASH.length + DASH.gap) stretches.push([at, Math.min(total, at + DASH.length)]);
+  else
+    for (let at = 0; at < total; at += DASH.length + DASH.gap) stretches.push([at, Math.min(total, at + DASH.length)]);
   for (const [from, to] of stretches) {
     run(from, to);
     for (let at = from + SLAT / 2; at < to - 0.2; at += SLAT) across(slat, at, 0.3, half - 0.3);
@@ -137,7 +164,8 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
     const { at, way, side } = locate(distance);
     if (!forward) way.negate();
     const size = half + 0.75;
-    const p = (u: number, v: number, up: number) => at.clone().addScaledVector(way, u).addScaledVector(side, v).addScaledVector(UP, up);
+    const p = (u: number, v: number, up: number) =>
+      at.clone().addScaledVector(way, u).addScaledVector(side, v).addScaledVector(UP, up);
     const head = (tone: Color, scale: number, up: number) => {
       const s = size * scale;
       const tip = p(s, 0, up);
@@ -181,11 +209,36 @@ const cartonGeometry = (colour: string, mark: string) => {
   const box = (tone: string, w: number, y0: number, y1: number, d: number, tones: readonly number[]) => {
     const [x, z] = [w / 2, d / 2];
     const faces = [
-      [[-x, y1, z], [x, y1, z], [x, y1, -z], [-x, y1, -z]],
-      [[-x, y0, z], [x, y0, z], [x, y1, z], [-x, y1, z]],
-      [[x, y0, z], [x, y0, -z], [x, y1, -z], [x, y1, z]],
-      [[-x, y0, -z], [-x, y0, z], [-x, y1, z], [-x, y1, -z]],
-      [[x, y0, -z], [-x, y0, -z], [-x, y1, -z], [x, y1, -z]],
+      [
+        [-x, y1, z],
+        [x, y1, z],
+        [x, y1, -z],
+        [-x, y1, -z],
+      ],
+      [
+        [-x, y0, z],
+        [x, y0, z],
+        [x, y1, z],
+        [-x, y1, z],
+      ],
+      [
+        [x, y0, z],
+        [x, y0, -z],
+        [x, y1, -z],
+        [x, y1, z],
+      ],
+      [
+        [-x, y0, -z],
+        [-x, y0, z],
+        [-x, y1, z],
+        [-x, y1, -z],
+      ],
+      [
+        [x, y0, -z],
+        [-x, y0, -z],
+        [-x, y1, -z],
+        [x, y1, -z],
+      ],
     ] as const;
     faces.forEach((face, i) => {
       const paint = new Color(tone).lerp(new Color(mark), tones[i]!);

@@ -39,13 +39,16 @@ const beside = ({ side, gap }: NonNullable<Placement["beside"]>, size: Size, tar
  */
 export const clearSpot = (node: Rect, others: readonly Rect[], least: number): Offset => {
   const candidates = (from: "x" | "y", extent: "width" | "depth") =>
-    [node[from], ...others.flatMap((o) => [o[from] - node[extent] - CLEARANCE, o[from] + o[extent] + CLEARANCE])].filter(
-      (value) => value >= least,
-    );
+    [
+      node[from],
+      ...others.flatMap((o) => [o[from] - node[extent] - CLEARANCE, o[from] + o[extent] + CLEARANCE]),
+    ].filter((value) => value >= least);
   const distance = (spot: Offset) => Math.abs(spot.x - node.x) + Math.abs(spot.y - node.y);
   const ys = candidates("y", "depth");
   const spots = candidates("x", "width").flatMap((x) => ys.map((y) => ({ x, y })));
-  return spots.sort((a, b) => distance(a) - distance(b)).find((spot) => !others.some((o) => near({ ...node, ...spot }, o)))!;
+  return spots
+    .sort((a, b) => distance(a) - distance(b))
+    .find((spot) => !others.some((o) => near({ ...node, ...spot }, o)))!;
 };
 
 interface Child {
@@ -95,7 +98,14 @@ const arrange = (children: readonly Child[], least: number): Map<string, Rect> =
     } else if ([...settled].some((other) => near(rect, rects.get(other)!))) {
       // A node still waiting for its side isn't anywhere yet, so it isn't in the way.
       const others = children.filter((c) => c.id !== id && (settled.has(c.id) || !c.placement.beside));
-      rects.set(id, { ...rect, ...clearSpot(rect, others.map((c) => rects.get(c.id)!), least) });
+      rects.set(id, {
+        ...rect,
+        ...clearSpot(
+          rect,
+          others.map((c) => rects.get(c.id)!),
+          least,
+        ),
+      });
     }
     settled.add(id);
   };

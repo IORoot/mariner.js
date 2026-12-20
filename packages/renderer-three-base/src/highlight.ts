@@ -38,7 +38,8 @@ export const showHighlight = (
     side: DoubleSide,
   });
   // WebGL lines are 1px; wider ones have to be built out of triangles.
-  const line = width > 1 ? new LineMaterial({ color: colour, linewidth: width }) : new LineBasicMaterial({ color: colour });
+  const line =
+    width > 1 ? new LineMaterial({ color: colour, linewidth: width }) : new LineBasicMaterial({ color: colour });
   const trace = (mesh: Mesh) => {
     const edges = new EdgesGeometry(outlineOf(mesh));
     if (!(line instanceof LineMaterial)) return new LineSegments(edges, line);
@@ -57,9 +58,11 @@ export const showHighlight = (
     // A group with an outline of its own, such as a model, is traced by that.
     const ref = mesh.isMesh || mesh.userData.outline ? refOf(mesh) : null;
     // Traffic keeps its own colour, so it still shows on a lit cable.
-    if (ref?.kind === "link" && links.has(ref.id) && !mesh.userData.pulse) lit.push([mesh, new Mesh(mesh.geometry, fill)]);
+    if (ref?.kind === "link" && links.has(ref.id) && !mesh.userData.pulse)
+      lit.push([mesh, new Mesh(mesh.geometry, fill)]);
     // Not what is mounted on a node, such as its icons.
-    if (ref?.kind === "node" && nodes.has(ref.id) && !covered(mesh) && !mesh.userData.decal) lit.push([mesh, trace(mesh)]);
+    if (ref?.kind === "node" && nodes.has(ref.id) && !covered(mesh) && !mesh.userData.decal)
+      lit.push([mesh, trace(mesh)]);
   });
   for (const [mesh, overlay] of lit) {
     // Drawn after what it covers, so it wins at equal depth.

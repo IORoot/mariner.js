@@ -21,9 +21,23 @@ export const paper: Theme = {
     text: INK,
     textBackground: "#ffffff",
     palette: {
-      black: "#1c2b3c", "dark-blue": "#14568a", "dark-purple": "#4a5f8c", "dark-green": "#6f9c7b", brown: "#b98a52",
-      "dark-grey": "#6d7b8a", grey: "#dfe3e9", white: "#ffffff", red: "#e0705f", orange: "#f2a93b", yellow: "#f7c531",
-      green: "#cde2cf", blue: "#2f7db5", lavender: "#c4d9ec", pink: "#f3d5c6", peach: "#f5ddbd", teal: "#7fb7c4",
+      black: "#1c2b3c",
+      "dark-blue": "#14568a",
+      "dark-purple": "#4a5f8c",
+      "dark-green": "#6f9c7b",
+      brown: "#b98a52",
+      "dark-grey": "#6d7b8a",
+      grey: "#dfe3e9",
+      white: "#ffffff",
+      red: "#e0705f",
+      orange: "#f2a93b",
+      yellow: "#f7c531",
+      green: "#cde2cf",
+      blue: "#2f7db5",
+      lavender: "#c4d9ec",
+      pink: "#f3d5c6",
+      peach: "#f5ddbd",
+      teal: "#7fb7c4",
     },
   }),
   // Its own throughout: white and pale blue walls, deep blue and yellow for the rest.
@@ -55,7 +69,12 @@ export const paper: Theme = {
 /** A rectangle with round corners, as `[x, z]` points. */
 const rounded = (x0: number, z0: number, x1: number, z1: number, radius: number): [number, number][] => {
   const r = Math.max(0.01, Math.min(radius, (x1 - x0) / 2, (z1 - z0) / 2));
-  const corners = [[x1 - r, z1 - r, 0], [x0 + r, z1 - r, 1], [x0 + r, z0 + r, 2], [x1 - r, z0 + r, 3]] as const;
+  const corners = [
+    [x1 - r, z1 - r, 0],
+    [x0 + r, z1 - r, 1],
+    [x0 + r, z0 + r, 2],
+    [x1 - r, z0 + r, 3],
+  ] as const;
   return corners.flatMap(([x, z, quarter]) =>
     Array.from({ length: 6 }, (_, i): [number, number] => {
       const a = ((quarter + i / 5) * Math.PI) / 2;
@@ -70,7 +89,9 @@ const platform = (kit: Kit, width: number, depth: number, height: number, colour
   // Everything stays at or under `height`, where lines and objects sit.
   kit.prism(mix(colour, "#6f8aa6", 0.3), rounded(0, 0, width, depth, 1.6), 0, height - 0.08);
   // The paving, unedged so that each slab has one line round its top.
-  kit.prism(ground, rounded(0.02, 0.02, width - 0.02, depth - 0.02, 1.58), height - 0.1, height - 0.06, { edges: false });
+  kit.prism(ground, rounded(0.02, 0.02, width - 0.02, depth - 0.02, 1.58), height - 0.1, height - 0.06, {
+    edges: false,
+  });
   const inlay = (colour: string, inset: number, y: number) => {
     const outline = rounded(inset, inset, width - inset, depth - inset, 1.8 - inset / 2);
     kit.prism(colour, outline, height - 0.1, y, { edges: false });
@@ -125,10 +146,21 @@ export const minimal: Style = {
       if (a.z !== b.z) continue;
       const [dx, dy] = [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
       // Ends reach past the corners so that they close.
-      const [from, to] = [{ x: a.x - dx * half, y: a.y - dy * half }, { x: b.x + dx * half, y: b.y + dy * half }];
-      const at = (end: { x: number; y: number }, side: number) => [end.x - dy * half * side, a.z + 0.005, end.y + dx * half * side];
+      const [from, to] = [
+        { x: a.x - dx * half, y: a.y - dy * half },
+        { x: b.x + dx * half, y: b.y + dy * half },
+      ];
+      const at = (end: { x: number; y: number }, side: number) => [
+        end.x - dy * half * side,
+        a.z + 0.005,
+        end.y + dx * half * side,
+      ];
       corners.push(...at(from, 1), ...at(to, 1), ...at(to, -1), ...at(from, 1), ...at(to, -1), ...at(from, -1));
-      for (const side of [1, -1]) kerbs.push(...at({ x: a.x + dx * half, y: a.y + dy * half }, side), ...at({ x: b.x - dx * half, y: b.y - dy * half }, side));
+      for (const side of [1, -1])
+        kerbs.push(
+          ...at({ x: a.x + dx * half, y: a.y + dy * half }, side),
+          ...at({ x: b.x - dx * half, y: b.y - dy * half }, side),
+        );
     }
     if (corners.length) {
       // The cable and its traffic sit just above the road.

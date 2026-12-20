@@ -3,17 +3,7 @@ import type { EntityPack } from "@mariner/core";
 import { container, lambda, server, vm } from "./compute.ts";
 import { platform } from "./containers.ts";
 import { bucket, cache, database, queue } from "./data.ts";
-import {
-  camera,
-  lightbulb,
-  modem,
-  nas,
-  powerStrip,
-  speaker,
-  tablet,
-  tv,
-  wifiHotspot,
-} from "./devices.ts";
+import { camera, lightbulb, modem, nas, powerStrip, speaker, tablet, tv, wifiHotspot } from "./devices.ts";
 import {
   accessPoint,
   cellTower,

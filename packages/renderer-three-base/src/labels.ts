@@ -10,8 +10,23 @@
  * sits beside the object's position.
  * Labels that would overlap fade out, node labels outlasting the others.
  */
-import { BW_DOWN, BW_UP, DOWN_COLOUR, type ElementRef, type LabelLook, type LabelPosition, type MapNode, type MarinerMap, STALE_COLOUR, type Theme, UP } from "@mariner/core";
+import {
+  BW_DOWN,
+  BW_UP,
+  DOWN_COLOUR,
+  type ElementRef,
+  type Highlight,
+  type LabelLook,
+  type LabelPosition,
+  type MapNode,
+  type MarinerMap,
+  STALE_COLOUR,
+  type Theme,
+  UP,
+  UP_COLOUR,
+} from "@mariner/core";
 import { type Camera, type Object3D, Vector3 } from "three";
+import { FADED } from "./fade.ts";
 import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
 /** Departure Mono (SIL OFL 1.1, see `fonts/`), a pixel font drawn for 11px. */
@@ -63,7 +78,10 @@ export const uncrowded = (candidates: readonly Candidate[]): (number | undefined
   const chosen: (number | undefined)[] = candidates.map(() => undefined);
   const kept: Box[] = [];
   const ranked = [...candidates.entries()].sort(
-    ([, a], [, b]) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || b.priority - a.priority || Number(b.last !== undefined) - Number(a.last !== undefined),
+    ([, a], [, b]) =>
+      Number(b.pinned ?? false) - Number(a.pinned ?? false) ||
+      b.priority - a.priority ||
+      Number(b.last !== undefined) - Number(a.last !== undefined),
   );
   for (const [index, { spots, last, pinned }] of ranked) {
     const order = [...spots.keys()];
@@ -94,10 +112,17 @@ interface Point {
  * Where a platform's label may go, best first, given its top face's corners on
  * screen (CSS px, y down) in order round the face.
  */
-export const platformSpots = (corners: readonly Point[], size: { readonly width: number; readonly height: number }): Box[] => {
+export const platformSpots = (
+  corners: readonly Point[],
+  size: { readonly width: number; readonly height: number },
+): Box[] => {
   const front = corners.reduce((best, corner, index) => (corner.y > corners[best]!.y ? index : best), 0);
   const tip = corners[front]!;
-  const centred = ({ x, y }: Point, down = -0.5): Box => ({ ...size, left: x - size.width / 2, top: y + down * size.height });
+  const centred = ({ x, y }: Point, down = -0.5): Box => ({
+    ...size,
+    left: x - size.width / 2,
+    top: y + down * size.height,
+  });
   const edges = [1, 3].map((step) => {
     const end = corners[(front + step) % 4]!;
     return { x: (tip.x + end.x) / 2, y: (tip.y + end.y) / 2, run: Math.abs(tip.x - end.x) };
@@ -127,7 +152,7 @@ export const positioned = (
   return { ...size, ...sides[position] };
 };
 
-export const UP_COLOUR = "#2f9e44";
+export { UP_COLOUR };
 
 /** A stretch of a label that is only ever text, in its own colour if it has one. */
 export interface LabelPart {
@@ -158,6 +183,10 @@ export const statusDot = (live: MapNode["live"], stale = false): string | undefi
 
 interface Label {
   readonly element: HTMLElement;
+  /** The Node or Link it names, if either. */
+  ref?: ElementRef | undefined;
+  /** Left out by a pick. */
+  faded?: boolean;
   /** World position the label belongs to; a platform's top corners, in order round it. */
   readonly anchors: readonly Vector3[];
   readonly priority: number;
@@ -198,15 +227,31 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
   /** A palette name stands for the theme's colour of that name. */
   const colourOf = (colour: string) => theme.palette[colour] ?? colour;
   const familyOf = (name: string) =>
-    ({ pixel: `${FAMILY},monospace`, sans: "system-ui,sans-serif", serif: "Georgia,serif", mono: "ui-monospace,monospace" })[name] ??
-    `"${name}",sans-serif`;
+    ({
+      pixel: `${FAMILY},monospace`,
+      sans: "system-ui,sans-serif",
+      serif: "Georgia,serif",
+      mono: "ui-monospace,monospace",
+    })[name] ?? `"${name}",sans-serif`;
 
   /** `rich` is a label from the Source, which may hold Markdown or HTML; an id is only ever text. */
   const create = (
     text: string,
     anchors: readonly Vector3[],
     priority: number,
-    { rich = false, look = {}, badge, dot, parts = [] }: { rich?: boolean; look?: LabelLook | undefined; badge?: string; dot?: string | undefined; parts?: readonly LabelPart[] } = {},
+    {
+      rich = false,
+      look = {},
+      badge,
+      dot,
+      parts = [],
+    }: {
+      rich?: boolean;
+      look?: LabelLook | undefined;
+      badge?: string;
+      dot?: string | undefined;
+      parts?: readonly LabelPart[];
+    } = {},
   ): Label => {
     const pinned = look.position !== undefined || look.offset !== undefined;
     // What the label says for itself wins over what the diagram says for all.
@@ -224,9 +269,8 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
 
     // A link takes the padding, so that the whole box can be clicked.
     const body = document.createElement(look.href ? "a" : "div");
-    body.style.padding = look.padding === undefined
-        ? `${PADDING.y}px ${PADDING.x}px`
-        : look.padding.map((side) => `${side}px`).join(" ");
+    body.style.padding =
+      look.padding === undefined ? `${PADDING.y}px ${PADDING.x}px` : look.padding.map((side) => `${side}px`).join(" ");
     if (rich) body.append(richText(document, text, Boolean(look.href)));
     else body.textContent = text;
     /** Where text that follows the label goes: on its last line. */
@@ -302,18 +346,28 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
               [x, x + size.width].flatMap((across) => [z, z + size.depth].map((deep) => new Vector3(across, up, deep))),
             )
           : platforms.has(id) || below
-          ? [
-              new Vector3(x, floor, z),
-              new Vector3(x + size.width, floor, z),
-              new Vector3(x + size.width, floor, z + size.depth),
-              new Vector3(x, floor, z + size.depth),
-            ]
-          : [new Vector3(x + size.width / 2, y, z + size.depth / 2)];
+            ? [
+                new Vector3(x, floor, z),
+                new Vector3(x + size.width, floor, z),
+                new Vector3(x + size.width, floor, z + size.depth),
+                new Vector3(x, floor, z + size.depth),
+              ]
+            : [new Vector3(x + size.width / 2, y, z + size.depth / 2)];
         // A collapsed container's label says what it is hiding, so it outranks the
         // rest. A platform has other spots to go to, so it gives way to entities.
         const dot = statusDot(live, stale);
-        if (childCount !== undefined) return { ...create(text, anchors, 2, { rich: label !== undefined, look, badge: String(childCount), dot, parts }), below };
-        return { ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot, parts }), below };
+        const ref: ElementRef = { kind: "node", id };
+        if (childCount !== undefined)
+          return {
+            ...create(text, anchors, 2, { rich: label !== undefined, look, badge: String(childCount), dot, parts }),
+            below,
+            ref,
+          };
+        return {
+          ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot, parts }),
+          below,
+          ref,
+        };
       });
       content.updateMatrixWorld();
       content.traverse((object) => {
@@ -324,12 +378,29 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
         while (owner && !owner.userData.ref) owner = owner.parent;
         const ref = owner?.userData.ref as ElementRef | undefined;
         const link = ref?.kind === "link" ? map.links.find(({ id }) => id === ref.id) : undefined;
-        labels.push(create(text, [object.getWorldPosition(new Vector3())], 0, { rich: text !== "", look: link?.look, ...(parts && { parts }) }));
+        labels.push({
+          ...create(text, [object.getWorldPosition(new Vector3())], 0, {
+            rich: text !== "",
+            look: link?.look,
+            ...(parts && { parts }),
+          }),
+          ref,
+        });
       });
       const style = document.createElement("style");
       style.textContent = RICH_CSS;
       element.replaceChildren(style, ...labels.map((label) => label.element));
       return new Map(map.nodes.map(({ id }, index) => [id, labels[index]!.anchors]));
+    },
+
+    /** Fades the labels of whatever isn't `lit`, or with nothing given, none. Call after `update`. */
+    fade(lit: Highlight | undefined) {
+      for (const label of labels) {
+        const { ref } = label;
+        label.faded = Boolean(lit && ref && !(ref.kind === "node" ? lit.nodes : lit.links).has(ref.id));
+        // Inside the box, whose own opacity says whether there is room for it.
+        (label.element.firstElementChild as HTMLElement).style.opacity = label.faded ? String(FADED) : "";
+      }
     },
 
     /**
@@ -359,19 +430,23 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
               return t >= 0 && t <= 1 ? from.y + (to.y - from.y) * t : -Infinity;
             }),
           );
-          return [0.05, 1.15].map((down) => ({ ...size, left: middle - size.width / 2, top: edge + down * size.height }));
+          return [0.05, 1.15].map((down) => ({
+            ...size,
+            left: middle - size.width / 2,
+            top: edge + down * size.height,
+          }));
         };
         const automatic = label.position
           ? [positioned(label.position, points, size)]
           : label.below
-          ? under()
-          : points.length > 1
-            ? platformSpots(points, size)
-            : (label.priority > 0 ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
-                ...size,
-                left: x + across * size.width,
-                top: y + down * size.height,
-              }));
+            ? under()
+            : points.length > 1
+              ? platformSpots(points, size)
+              : (label.priority > 0 ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
+                  ...size,
+                  left: x + across * size.width,
+                  top: y + down * size.height,
+                }));
         const [dx, dy] = label.offset ?? [0, 0];
         const boxes = automatic.map((box) => ({ ...box, left: box.left + dx, top: box.top + dy }));
         const spots = boxes.map((box) => ({ ...box, left: snap(box.left), top: snap(box.top) }));
@@ -406,9 +481,11 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
      * a context scaled to CSS px.
      */
     paint(context: CanvasRenderingContext2D) {
-      for (const { element, box, spot } of labels) {
+      for (const { element, box, spot, faded } of labels) {
+        context.globalAlpha = faded ? FADED : 1;
         if (box && spot !== undefined) paintText(context, element, box);
       }
+      context.globalAlpha = 1;
     },
 
     dispose() {

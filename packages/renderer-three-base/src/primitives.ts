@@ -38,8 +38,24 @@ const SHAPES: Readonly<Record<string, (size: Size) => BufferGeometry>> = {
   square: (size) => centred(new BoxGeometry(1, 1, 1), size),
   rectangle: (size) => centred(new BoxGeometry(1, 1, 1), size),
   sphere: (size) => centred(new SphereGeometry(0.5, SIDES, SIDES / 2), size),
-  triangle: ({ width, depth, height }) => across([[0, 0], [width, 0], [width / 2, height]], depth),
-  wedge: ({ width, depth, height }) => across([[0, 0], [width, 0], [0, height]], depth),
+  triangle: ({ width, depth, height }) =>
+    across(
+      [
+        [0, 0],
+        [width, 0],
+        [width / 2, height],
+      ],
+      depth,
+    ),
+  wedge: ({ width, depth, height }) =>
+    across(
+      [
+        [0, 0],
+        [width, 0],
+        [0, height],
+      ],
+      depth,
+    ),
   diamond: (size) => centred(new OctahedronGeometry(0.5), size),
   cylinder: (size) => centred(new CylinderGeometry(0.5, 0.5, 1, SIDES), size),
   cone: (size) => centred(new ConeGeometry(0.5, 1, SIDES), size),

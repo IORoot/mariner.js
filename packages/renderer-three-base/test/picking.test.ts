@@ -20,11 +20,17 @@ const box = (id: string, x: number, z: number) => {
 test("picks what is under the pointer at any spin and zoom", () => {
   const content = new Group().add(box("a", 0, 0), box("b", 8, 0), box("c", 0, 8));
   content.updateMatrixWorld();
-  for (const [yaw, zoom] of [[45, 1], [115, 0.2], [-160, 6]] as const) {
+  for (const [yaw, zoom] of [
+    [45, 1],
+    [115, 0.2],
+    [-160, 6],
+  ] as const) {
     const half = 40 / zoom;
     const camera = new OrthographicCamera(-half, half, half, -half, 0, 4000);
     const [spin, tilt] = [(yaw * Math.PI) / 180, Math.atan(Math.SQRT1_2)];
-    camera.position.set(Math.cos(tilt) * Math.sin(spin), Math.sin(tilt), Math.cos(tilt) * Math.cos(spin)).multiplyScalar(1000);
+    camera.position
+      .set(Math.cos(tilt) * Math.sin(spin), Math.sin(tilt), Math.cos(tilt) * Math.cos(spin))
+      .multiplyScalar(1000);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
     const at = (x: number, y: number, z: number) => {

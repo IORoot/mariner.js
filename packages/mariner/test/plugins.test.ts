@@ -9,7 +9,7 @@ import { marinerMarkdownIt } from "../src/markdown-it.ts";
 import { remarkMariner } from "../src/remark.ts";
 
 test("both plugins turn a fence into the block `run` finds, and leave other fences alone", async () => {
-  const text = "```mariner\nserver a \"<b>\"\na --> a\n```\n\n```js\n1\n```\n";
+  const text = '```mariner\nserver a "<b>"\na --> a\n```\n\n```js\n1\n```\n';
   const block = /<pre class="mariner"( v-pre)?>server a "?(&quot;)?(<|&lt;|&#x3C;)b/;
 
   const fromMarkdownIt = new MarkdownIt().use(marinerMarkdownIt).render(text);
@@ -27,8 +27,14 @@ test("both plugins turn a fence into the block `run` finds, and leave other fenc
 });
 
 test("every diagram on the example pages parses, and names a renderer there is", async () => {
-  const pages = import.meta.glob("../../../examples/{astro/src/pages,vitepress}/*.md", { query: "?raw", import: "default", eager: true });
-  const sources = Object.values(pages).flatMap((page) => [...(page as string).matchAll(/^```mariner\n(.*?)^```/gms)].map((fence) => fence[1]!));
+  const pages = import.meta.glob("../../../examples/{astro/src/pages,vitepress}/*.md", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  const sources = Object.values(pages).flatMap((page) =>
+    [...(page as string).matchAll(/^```mariner\n(.*?)^```/gms)].map((fence) => fence[1]!),
+  );
   expect(sources.length).toBeGreaterThan(2);
   for (const source of sources) {
     const { header } = await parse(source);

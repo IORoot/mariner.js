@@ -14,7 +14,12 @@ import {
 
 const SIZE = { width: 128, height: 64 };
 /** Softboxes: where round the room (0 to 1), how high (0 floor, 1 ceiling), how wide and tall. */
-const BOXES = [[0.12, 0.72, 0.07, 0.1], [0.38, 0.62, 0.04, 0.14], [0.66, 0.8, 0.12, 0.06], [0.88, 0.6, 0.03, 0.18]] as const;
+const BOXES = [
+  [0.12, 0.72, 0.07, 0.1],
+  [0.38, 0.62, 0.04, 0.14],
+  [0.66, 0.8, 0.12, 0.06],
+  [0.88, 0.6, 0.03, 0.18],
+] as const;
 
 let studioSky: DataTexture | undefined;
 
@@ -33,7 +38,12 @@ export const sky = () => {
     }
   }
   studioSky = new DataTexture(data, SIZE.width, SIZE.height);
-  Object.assign(studioSky, { mapping: EquirectangularReflectionMapping, colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearFilter });
+  Object.assign(studioSky, {
+    mapping: EquirectangularReflectionMapping,
+    colorSpace: SRGBColorSpace,
+    magFilter: LinearFilter,
+    minFilter: LinearFilter,
+  });
   studioSky.needsUpdate = true;
   return studioSky;
 };

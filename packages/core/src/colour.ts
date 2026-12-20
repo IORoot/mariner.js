@@ -10,7 +10,14 @@ export const splitAlpha = (colour: string): readonly [colour: string, opacity: n
 
 /** A hex colour at an opacity; a solid one, or a name, is left as it is. */
 export const joinAlpha = (colour: string, opacity: number): string => {
-  const long = /^#[\da-f]{3}$/i.test(colour) ? `#${[...colour.slice(1)].map((digit) => digit + digit).join("")}` : colour;
+  const long = /^#[\da-f]{3}$/i.test(colour)
+    ? `#${[...colour.slice(1)].map((digit) => digit + digit).join("")}`
+    : colour;
   if (opacity >= 1 || !/^#[\da-f]{6}$/i.test(long)) return colour;
-  return long + Math.round(opacity * 255).toString(16).padStart(2, "0");
+  return (
+    long +
+    Math.round(opacity * 255)
+      .toString(16)
+      .padStart(2, "0")
+  );
 };

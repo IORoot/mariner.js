@@ -111,7 +111,10 @@ ${speed}
 test("a Link sends only up, bw-up and bw-down: percentages of its interface speed, over the time between scrapes", async () => {
   // 1 Gbit/s is 125,000,000 bytes a second. In 10 seconds, 500,000,000 bytes came in (40%) and 125,000,000 went out (10%).
   const speed = 'node_network_speed_bytes{device="eth0"} 125000000';
-  const { fetch, posted } = fakeNetwork([interfaceScrape(1000, 2000, speed), interfaceScrape(500_001_000, 125_002_000, speed)]);
+  const { fetch, posted } = fakeNetwork([
+    interfaceScrape(1000, 2000, speed),
+    interfaceScrape(500_001_000, 125_002_000, speed),
+  ]);
   let time = 0;
   const poller = createPoller({ config: linkConfig, fetch: fetch as typeof globalThis.fetch, now: () => time });
 
@@ -126,7 +129,10 @@ test("a Link sends only up, bw-up and bw-down: percentages of its interface spee
 });
 
 test("a Link whose interface has no speed is a config error, and its bandwidth is not guessed", async () => {
-  const { fetch, posted } = fakeNetwork([interfaceScrape(1000, 2000, ""), interfaceScrape(500_001_000, 125_002_000, "")]);
+  const { fetch, posted } = fakeNetwork([
+    interfaceScrape(1000, 2000, ""),
+    interfaceScrape(500_001_000, 125_002_000, ""),
+  ]);
   let time = 0;
   const poller = createPoller({ config: linkConfig, fetch: fetch as typeof globalThis.fetch, now: () => time });
 
@@ -161,8 +167,12 @@ targets:
 });
 
 test("a refused update and each unknown id in the reply are reported", async () => {
-  const answers = [new Response("unauthorised", { status: 401 }), Response.json({ rejected: [{ id: "web01", reason: "unknown id" }] })];
-  const fetch = async (url: string | URL) => (String(url) === config.endpoint ? answers.shift()! : new Response(firstScrape));
+  const answers = [
+    new Response("unauthorised", { status: 401 }),
+    Response.json({ rejected: [{ id: "web01", reason: "unknown id" }] }),
+  ];
+  const fetch = async (url: string | URL) =>
+    String(url) === config.endpoint ? answers.shift()! : new Response(firstScrape);
   const poller = createPoller({ config, fetch: fetch as typeof globalThis.fetch, now: ticking() });
 
   expect(await poller.pollOnce()).toEqual(["update refused: 401 unauthorised"]);
@@ -181,7 +191,8 @@ targets:
   const asked: string[] = [];
   const posted: unknown[] = [];
   const fetch = async (url: string | URL, init?: RequestInit): Promise<Response> => {
-    if (String(url) === two.endpoint) return posted.push(JSON.parse(String(init?.body))), Response.json({ rejected: [] });
+    if (String(url) === two.endpoint)
+      return (posted.push(JSON.parse(String(init?.body))), Response.json({ rejected: [] }));
     asked.push(new URL(url).hostname);
     if (new URL(url).hostname !== "slow.lan") return new Response("");
     return new Promise((_, reject) => init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason)));
@@ -210,7 +221,12 @@ test("a failed scrape sends up false, and the next successful one sends up true 
 });
 
 /** A windows_exporter scrape: two cores, whose privileged time already counts their interrupts, and drives C: and D:. */
-const windowsScrape = (idle: number, user: number, received: number, temperature: number) => `windows_cpu_time_total{core="0,0",mode="idle"} ${idle}
+const windowsScrape = (
+  idle: number,
+  user: number,
+  received: number,
+  temperature: number,
+) => `windows_cpu_time_total{core="0,0",mode="idle"} ${idle}
 windows_cpu_time_total{core="0,0",mode="user"} ${user}
 windows_cpu_time_total{core="0,0",mode="privileged"} 10
 windows_cpu_time_total{core="0,0",mode="interrupt"} ${user}
@@ -250,7 +266,7 @@ targets:
   let time = 0;
   const fetch = async (url: string | URL, init?: RequestInit) => {
     if (String(url) !== windows.endpoint) return new Response(scrapes[time === 0 ? 0 : 1]);
-    return posted.push(JSON.parse(String(init?.body))), Response.json({ rejected: [] });
+    return (posted.push(JSON.parse(String(init?.body))), Response.json({ rejected: [] }));
   };
   const poller = createPoller({ config: windows, fetch: fetch as typeof globalThis.fetch, now: () => time });
 
@@ -365,7 +381,7 @@ targets:
   const posted: unknown[] = [];
   const fetch = async (url: string | URL, init?: RequestInit) => {
     if (String(url) !== mac.endpoint) return new Response(macScrape(received));
-    return posted.push(JSON.parse(String(init?.body))), Response.json({ rejected: [] });
+    return (posted.push(JSON.parse(String(init?.body))), Response.json({ rejected: [] }));
   };
   let time = 0;
   const poller = createPoller({ config: mac, fetch: fetch as typeof globalThis.fetch, now: () => time });

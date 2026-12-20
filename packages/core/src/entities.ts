@@ -83,7 +83,8 @@ const check = (name: string, { size, anchors = [] }: EntityType) => {
   }
   for (const { side, offset } of anchors) {
     const length = side === "front" || side === "back" ? size.width : size.depth;
-    if (!Number.isInteger(offset) || offset < 0 || offset > length) fail(`anchor offset ${offset} is not on the ${side} side`);
+    if (!Number.isInteger(offset) || offset < 0 || offset > length)
+      fail(`anchor offset ${offset} is not on the ${side} side`);
   }
 };
 

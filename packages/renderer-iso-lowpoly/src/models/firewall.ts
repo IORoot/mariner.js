@@ -23,17 +23,26 @@ export const firewall = model([11, 9, 3], (kit, { body, accent, light }) => {
   kit.box(DARK, [3.85, 2.45, 2.5], [7.15, 5.35, 2.72], { bevel: 0.08 });
   kit.screen("main", light, [5.5, 3.9, 2.74], 3, 2.6);
 
-  for (const [x, name] of [[0.15, "left"], [9.15, "right"]] as const) {
+  for (const [x, name] of [
+    [0.15, "left"],
+    [9.15, "right"],
+  ] as const) {
     const mid = x + 0.85;
     kit.box(accent, [x, 0.6, 0.15], [x + 1.7, 7.6, 2.85], { bevel: 0.35 });
     kit.box(METAL, [x - 0.1, 7.3, 0.1], [x + 1.8, 7.85, 2.9], { bevel: 0.18 });
-    for (let i = 0; i < 4; i++) kit.box(DARK, [x + 0.35, 1.5 + i * 0.55, 2.8], [x + 1.35, 1.8 + i * 0.55, 2.92], { bevel: 0 });
+    for (let i = 0; i < 4; i++)
+      kit.box(DARK, [x + 0.35, 1.5 + i * 0.55, 2.8], [x + 1.35, 1.8 + i * 0.55, 2.92], { bevel: 0 });
     kit.box(light, [x + 0.65, 4.2, 2.8], [x + 1.05, 6.6, 2.93], { glow: true, bevel: 0 });
     kit.cylinder(DARK, [mid, 8.05, 1.5], 0.65, 0.45, { sides: 10 });
     kit.ball(shade(body, -0.3), [mid, 8.35, 1.5], 0.55);
-    kit.part(`led:${name}`, [mid, 8.4, 1.5], (led) => led.ball(shade(light, 0.2), [mid, 8.4, 1.5], 0.6, { glow: true }), {
-      period: 1,
-    });
+    kit.part(
+      `led:${name}`,
+      [mid, 8.4, 1.5],
+      (led) => led.ball(shade(light, 0.2), [mid, 8.4, 1.5], 0.6, { glow: true }),
+      {
+        period: 1,
+      },
+    );
   }
 
   // A beam that sweeps the face of the wall.

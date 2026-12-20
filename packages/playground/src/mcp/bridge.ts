@@ -13,7 +13,10 @@ export interface TabBridge {
   /** For the dev server's `upgrade` event. Leaves every other path alone. */
   readonly upgrade: (request: IncomingMessage, socket: Duplex, head: Buffer) => void;
   /** Asks the tab focused most recently. Throws, with a message for whoever asked, if there is none or it is silent. */
-  ask<Name extends keyof TabCommands>(command: Name, args: Parameters<TabCommands[Name]>[0]): Promise<ReturnType<TabCommands[Name]>>;
+  ask<Name extends keyof TabCommands>(
+    command: Name,
+    args: Parameters<TabCommands[Name]>[0],
+  ): Promise<ReturnType<TabCommands[Name]>>;
   close(): void;
 }
 
@@ -84,7 +87,8 @@ export const tabBridge = ({ address, timeout = 10_000, allowedHosts = [] }: TabB
   return {
     upgrade(request, socket, head) {
       if (request.url !== TAB_PATH) return;
-      if (!thisMachine(request) || !ownPage(request)) return void socket.on("error", () => {}).end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      if (!thisMachine(request) || !ownPage(request))
+        return void socket.on("error", () => {}).end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       sockets.handleUpgrade(request, socket, head, connected);
     },
 
@@ -104,7 +108,8 @@ export const tabBridge = ({ address, timeout = 10_000, allowedHosts = [] }: TabB
           else if ("result" in answer) resolve(answer.result as ReturnType<TabCommands[typeof command]>);
         };
         const timer = setTimeout(
-          () => answered(new Error(`The tab did not answer in time, so it may or may not have done this: read it to see.`)),
+          () =>
+            answered(new Error(`The tab did not answer in time, so it may or may not have done this: read it to see.`)),
           timeout,
         );
         tab.waiting.set(id, answered);

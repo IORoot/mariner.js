@@ -85,8 +85,11 @@ export const panBy = (camera: Camera, dx: number, dy: number): Camera => {
 export const groundAt = (camera: Camera, x: number, y: number): Vec => {
   const axes = basis(camera);
   const scale = UNIT_PX * camera.zoom;
-  const at = solve(axes, x / scale + camera.panX * axes.right.x + camera.panY * axes.right.z,
-    -y / scale + camera.panX * axes.up.x + camera.panY * axes.up.z);
+  const at = solve(
+    axes,
+    x / scale + camera.panX * axes.right.x + camera.panY * axes.right.z,
+    -y / scale + camera.panX * axes.up.x + camera.panY * axes.up.z,
+  );
   return { x: at.x, y: 0, z: at.z };
 };
 
@@ -173,7 +176,8 @@ export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus
     if (!box) {
       box = canvas.ownerDocument.createElement("div");
       box.dataset["mariner"] = "lasso";
-      box.style.cssText = "position:fixed;pointer-events:none;border:1px dashed #6b8cff;background:rgba(107,140,255,0.12)";
+      box.style.cssText =
+        "position:fixed;pointer-events:none;border:1px dashed #6b8cff;background:rgba(107,140,255,0.12)";
       canvas.ownerDocument.body.append(box);
     }
     Object.assign(box.style, {
@@ -231,7 +235,9 @@ export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus
       mode = event.ctrlKey
         ? "roll"
         : event.button === 1
-          ? event.metaKey ? "pan" : "orbit"
+          ? event.metaKey
+            ? "pan"
+            : "orbit"
           : event.button === 2 || event.metaKey
             ? "orbit"
             : event.shiftKey

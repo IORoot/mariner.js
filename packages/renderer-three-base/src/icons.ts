@@ -84,7 +84,12 @@ export const faceGeometry = (
   for (const square of squares) {
     const first = positions.length / 3;
     // Anticlockwise from outside.
-    for (const [di, dj] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) {
+    for (const [di, dj] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ] as const) {
       const [a, b] = [square.a + di * square.width, square.b + dj * square.height];
       positions.push(...facePoint(face, footprint.width, footprint.depth, a, b, square.depth));
       uvs.push((a - u) / width, (b - v) / height);

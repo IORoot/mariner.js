@@ -1,4 +1,13 @@
-import { editSource, type EntityType, getEntityType, getSkin, type IconSlot, parse, registerEntities, type Size } from "@mariner/core";
+import {
+  editSource,
+  type EntityType,
+  getEntityType,
+  getSkin,
+  type IconSlot,
+  parse,
+  registerEntities,
+  type Size,
+} from "@mariner/core";
 import { expect, test } from "vitest";
 import source from "../examples/all-entities.mariner?raw";
 import { basicEntities, primitiveNames } from "../src/index.ts";
@@ -38,7 +47,9 @@ const backed = ({ layers }: Skin, { width, depth, height }: Size, slot: IconSlot
       right: [width - 1 - inset, depth - 1 - u, v, 1, 0, 0],
       left: [inset, u, v, -1, 0, 0],
     }[slot.face] as [number, number, number, number, number, number];
-    const outwards = Array.from({ length: inset + 1 }, (_, n) => solid(x + dx * (n + 1), y + dy * (n + 1), z + dz * (n + 1)));
+    const outwards = Array.from({ length: inset + 1 }, (_, n) =>
+      solid(x + dx * (n + 1), y + dy * (n + 1), z + dz * (n + 1)),
+    );
     return solid(x, y, z) && !outwards.includes(true);
   }).every(Boolean);
 };
@@ -52,12 +63,17 @@ test("every entity of the starter pack has a skin that fits it, and is used by t
     const found = getSkin("iso-pixel", name) as Skin | ((size: Size) => Skin);
     const skin = typeof found === "function" ? found(type.size) : found;
     const { width, depth, height } = type.size;
-    expect([name, skin.layers.length, ...new Set(skin.layers.flatMap((l) => [l.length, ...l.map((r) => r.length + 100)]))]).toEqual(
-      [name, height, depth, width + 100],
-    );
+    expect([
+      name,
+      skin.layers.length,
+      ...new Set(skin.layers.flatMap((l) => [l.length, ...l.map((r) => r.length + 100)])),
+    ]).toEqual([name, height, depth, width + 100]);
     // A platform's grid and border are shades the renderer makes of its body.
     const roles = type.platform ? [...type.colourRoles, "grid", "edge"] : type.colourRoles;
-    expect(Object.values(skin.colours).filter((role) => !roles.includes(role)), name).toEqual([]);
+    expect(
+      Object.values(skin.colours).filter((role) => !roles.includes(role)),
+      name,
+    ).toEqual([]);
     // A plain shape has no flat face promised for an icon.
     if (primitiveNames.includes(name)) continue;
     expect(type.iconSlots?.length, name).toBeGreaterThan(0);
@@ -81,7 +97,9 @@ test("adding a node into a platform puts it where asked and moves nothing else",
     const next = await parse(editSource(source, map, { type: "add", entity: "server", parent, at }), { previous: map });
     expect(next.nodes.find((n) => n.id === "server1")!.position).toMatchObject(at);
     for (const node of map.nodes.filter((n) => inside(n.id, parent))) {
-      expect(next.nodes.find((n) => n.id === node.id)!.position, `${node.id} after adding to ${parent}`).toEqual(node.position);
+      expect(next.nodes.find((n) => n.id === node.id)!.position, `${node.id} after adding to ${parent}`).toEqual(
+        node.position,
+      );
     }
   }
 });

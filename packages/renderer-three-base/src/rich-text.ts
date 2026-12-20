@@ -14,13 +14,38 @@ const keepUnknown = (html: string, page: Document) =>
     page.createElement(name) instanceof page.defaultView!.HTMLUnknownElement || name.includes("-") ? "&lt;" : open,
   );
 for (const rule of ["html_inline", "html_block"] as const) {
-  markdown.renderer.rules[rule] = (tokens, index, _options, env) => keepUnknown(tokens[index]!.content, env!["document"] as Document);
+  markdown.renderer.rules[rule] = (tokens, index, _options, env) =>
+    keepUnknown(tokens[index]!.content, env!["document"] as Document);
 }
 
 /** Formatting only: nothing that loads, runs, takes input or lays itself over the page. */
 export const TAGS = [
-  "a", "b", "blockquote", "br", "code", "del", "div", "em", "h1", "h2", "h3", "h4", "hr", "i", "li", "ol", "p", "pre",
-  "s", "small", "span", "strong", "sub", "sup", "u", "ul",
+  "a",
+  "b",
+  "blockquote",
+  "br",
+  "code",
+  "del",
+  "div",
+  "em",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "hr",
+  "i",
+  "li",
+  "ol",
+  "p",
+  "pre",
+  "s",
+  "small",
+  "span",
+  "strong",
+  "sub",
+  "sup",
+  "u",
+  "ul",
 ];
 /** What a `style` may say. */
 const STYLES = ["color", "background-color", "font-weight", "font-style", "font-size", "text-align", "text-decoration"];
@@ -40,7 +65,9 @@ export const richText = (document: Document, source: string, linked: boolean): D
     RETURN_DOM_FRAGMENT: true,
   })!;
   for (const element of made.querySelectorAll<HTMLElement>("[style]")) {
-    const kept = STYLES.map((name) => [name, element.style.getPropertyValue(name)] as const).filter(([, value]) => value && !value.includes("url("));
+    const kept = STYLES.map((name) => [name, element.style.getPropertyValue(name)] as const).filter(
+      ([, value]) => value && !value.includes("url("),
+    );
     element.removeAttribute("style");
     for (const [name, value] of kept) element.style.setProperty(name, value);
   }
@@ -52,7 +79,8 @@ export const richText = (document: Document, source: string, linked: boolean): D
   // Bullets as text, which the PNG export can paint.
   for (const item of made.querySelectorAll("li")) {
     const list = item.parentElement!;
-    const mark = list.tagName === "OL" ? `${Number(list.getAttribute("start") ?? 1) + [...list.children].indexOf(item)}. ` : "• ";
+    const mark =
+      list.tagName === "OL" ? `${Number(list.getAttribute("start") ?? 1) + [...list.children].indexOf(item)}. ` : "• ";
     (item.querySelector("p") ?? item).prepend(mark);
   }
   return made;

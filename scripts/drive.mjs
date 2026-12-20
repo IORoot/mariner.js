@@ -34,11 +34,17 @@ if (!task) {
 const findChrome = () => {
   if (process.env.CHROME) return process.env.CHROME;
   const cache = join(homedir(), "Library/Caches/ms-playwright");
-  for (const build of existsSync(cache) ? readdirSync(cache).filter((d) => d.startsWith("chromium_headless_shell-")) : []) {
+  for (const build of existsSync(cache)
+    ? readdirSync(cache).filter((d) => d.startsWith("chromium_headless_shell-"))
+    : []) {
     const folder = readdirSync(join(cache, build)).find((d) => d.startsWith("chrome-"));
     if (folder) return join(cache, build, folder, "chrome-headless-shell");
   }
-  const installed = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"];
+  const installed = [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+  ];
   const found = installed.find((path) => existsSync(path));
   if (!found) throw new Error("No Chrome found: set CHROME to its path");
   return found;
@@ -46,12 +52,26 @@ const findChrome = () => {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const server = await createServer({ root: fileURLToPath(new URL("../packages/playground", import.meta.url)), logLevel: "error" });
+const server = await createServer({
+  root: fileURLToPath(new URL("../packages/playground", import.meta.url)),
+  logLevel: "error",
+});
 await server.listen(5199);
 const url = server.resolvedUrls.local[0];
 
 const profile = mkdtempSync(join(tmpdir(), "mariner-drive-"));
-const chrome = spawn(findChrome(), ["--headless", "--remote-debugging-port=0", "--use-angle=default", "--enable-unsafe-swiftshader", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+const chrome = spawn(
+  findChrome(),
+  [
+    "--headless",
+    "--remote-debugging-port=0",
+    "--use-angle=default",
+    "--enable-unsafe-swiftshader",
+    `--user-data-dir=${profile}`,
+    "about:blank",
+  ],
+  { stdio: "ignore" },
+);
 const problems = [];
 
 try {
@@ -78,11 +98,17 @@ try {
   };
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
-      pending.set(++id, ({ error, result }) => (error ? reject(new Error(`${method}: ${error.message}`)) : resolve(result)));
+      pending.set(++id, ({ error, result }) =>
+        error ? reject(new Error(`${method}: ${error.message}`)) : resolve(result),
+      );
       socket.send(JSON.stringify({ id, method, params }));
     });
   const evaluate = async (expression) => {
-    const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    const { result, exceptionDetails } = await send("Runtime.evaluate", {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
     return result.value;
   };
@@ -96,14 +122,26 @@ try {
   const modifiers = (names = []) => names.reduce((sum, name) => sum | MODS[name], 0);
   const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46, Backspace: 8, Escape: 27 };
   const mouse = (type, x, y, buttons, mods) =>
-    send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" && !buttons ? "none" : "left", buttons, modifiers: mods, clickCount: 1 });
+    send("Input.dispatchMouseEvent", {
+      type,
+      x,
+      y,
+      button: type === "mouseMoved" && !buttons ? "none" : "left",
+      buttons,
+      modifiers: mods,
+      clickCount: 1,
+    });
   const pick = (name) =>
-    evaluate(`(()=>{const s=document.querySelector('#renderer');s.value=${JSON.stringify(name)};s.dispatchEvent(new Event('change'))})()`);
+    evaluate(
+      `(()=>{const s=document.querySelector('#renderer');s.value=${JSON.stringify(name)};s.dispatchEvent(new Event('change'))})()`,
+    );
 
   const run = async (step) => {
     const mods = modifiers(step.mods);
     if (step.source !== undefined) {
-      await evaluate(`(()=>{document.querySelector('.cm-content').focus();document.execCommand('selectAll');document.execCommand('insertText',false,${JSON.stringify(step.source)})})()`);
+      await evaluate(
+        `(()=>{document.querySelector('.cm-content').focus();document.execCommand('selectAll');document.execCommand('insertText',false,${JSON.stringify(step.source)})})()`,
+      );
       await sleep(1200);
     } else if (step.renderer !== undefined) {
       await pick(step.renderer);
@@ -121,12 +159,14 @@ try {
       const [x1, y1, x2, y2] = step.drag;
       await mouse("mouseMoved", x1, y1, 0, mods);
       await mouse("mousePressed", x1, y1, 1, mods);
-      for (let i = 1; i <= 8; i++) await mouse("mouseMoved", x1 + ((x2 - x1) * i) / 8, y1 + ((y2 - y1) * i) / 8, 1, mods);
+      for (let i = 1; i <= 8; i++)
+        await mouse("mouseMoved", x1 + ((x2 - x1) * i) / 8, y1 + ((y2 - y1) * i) / 8, 1, mods);
       await mouse("mouseReleased", x2, y2, 0, mods);
       await sleep(900);
     } else if (step.key) {
       const code = KEYS[step.key] ?? step.key.toUpperCase().charCodeAt(0);
-      for (const type of ["rawKeyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: step.key, windowsVirtualKeyCode: code, modifiers: mods });
+      for (const type of ["rawKeyDown", "keyUp"])
+        await send("Input.dispatchKeyEvent", { type, key: step.key, windowsVirtualKeyCode: code, modifiers: mods });
       await sleep(900);
     } else if (step.eval) {
       console.log(JSON.stringify(await evaluate(step.eval)));

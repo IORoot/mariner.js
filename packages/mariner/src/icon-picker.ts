@@ -7,7 +7,8 @@
 
 const LIST_URL = "https://cdn.jsdelivr.net/npm/simple-icons@latest/data/simple-icons.json";
 /** An icon's address: in its brand's colour, or in the `#rrggbb` one given. */
-export const simpleIconUrl = (slug: string, colour = ""): string => `https://cdn.simpleicons.org/${slug}${colour && `/${colour.slice(1)}`}`;
+export const simpleIconUrl = (slug: string, colour = ""): string =>
+  `https://cdn.simpleicons.org/${slug}${colour && `/${colour.slice(1)}`}`;
 
 /** The icon and colour an address names, if it is one of these. The colour is "" unless written as hex. */
 export const readSimpleIcon = (url: string): { readonly slug: string; readonly colour: string } | undefined => {
@@ -53,7 +54,13 @@ const search = (icons: readonly Listed[], typed: string): readonly Listed[] => {
   return icons
     .flatMap((icon) => {
       const names = [icon.title, icon.slug, ...(icon.aliases?.aka ?? [])].map((name) => name.toLowerCase());
-      const rank = names.includes(wanted) ? 0 : names.some((name) => name.startsWith(wanted)) ? 1 : names.some((name) => name.includes(wanted)) ? 2 : undefined;
+      const rank = names.includes(wanted)
+        ? 0
+        : names.some((name) => name.startsWith(wanted))
+          ? 1
+          : names.some((name) => name.includes(wanted))
+            ? 2
+            : undefined;
       return rank === undefined ? [] : [{ icon, rank }];
     })
     .sort((a, b) => a.rank - b.rank)
@@ -84,7 +91,8 @@ export const openIconPicker = (
   );
   dialog.setAttribute("aria-label", "Pick an icon");
   // Keys and clicks in here are not the diagram's: Delete mustn't remove the node.
-  for (const type of ["keydown", "pointerdown", "click", "wheel"]) dialog.addEventListener(type, (event) => event.stopPropagation());
+  for (const type of ["keydown", "pointerdown", "click", "wheel"])
+    dialog.addEventListener(type, (event) => event.stopPropagation());
   dialog.addEventListener("close", () => dialog.remove());
   // The backdrop's clicks are reported as the dialog's own.
   dialog.addEventListener("click", (event) => {
@@ -94,7 +102,13 @@ export const openIconPicker = (
   const body = create("div", "icon-picker-body", "display:flex;flex-direction:column;gap:8px;height:100%");
   const head = create("div", "icon-picker-head", "display:flex;gap:6px");
   const query = create("input", "icon-search", `${control};flex:1;min-width:0;padding:4px 8px`);
-  Object.assign(query, { type: "search", name: "icon.search", placeholder: "Search Simple Icons…", spellcheck: false, autofocus: true });
+  Object.assign(query, {
+    type: "search",
+    name: "icon.search",
+    placeholder: "Search Simple Icons…",
+    spellcheck: false,
+    autofocus: true,
+  });
   query.setAttribute("aria-label", "Search icons");
   const close = create("button", "icon-close", `${control};cursor:pointer;padding:0 8px`);
   Object.assign(close, { type: "button", textContent: "×" });
@@ -104,13 +118,21 @@ export const openIconPicker = (
   const status = create("div", "icon-status", "opacity:0.7");
   status.setAttribute("role", "status");
   status.textContent = "Loading…";
-  const grid = create("div", "icon-grid", "display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:4px;overflow:auto;min-height:0;align-content:start");
+  const grid = create(
+    "div",
+    "icon-grid",
+    "display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:4px;overflow:auto;min-height:0;align-content:start",
+  );
   let colour = initial;
   const colours = create("div", "icon-colours", "display:flex;flex-wrap:wrap;align-items:center;gap:6px");
   const custom = create("input", "icon-custom", "width:32px;height:22px;padding:0;cursor:pointer");
   Object.assign(custom, { type: "color", name: "icon.colour", title: "Any colour", value: initial || "#3b82f6" });
   custom.setAttribute("aria-label", "Custom icon colour");
-  const choices = [["Brand", ""], ["White", "#ffffff"], ["Black", "#000000"]].map(([label, value]) => {
+  const choices = [
+    ["Brand", ""],
+    ["White", "#ffffff"],
+    ["Black", "#000000"],
+  ].map(([label, value]) => {
     const made = create("button", "icon-colour", `${control};cursor:pointer;padding:2px 8px`);
     Object.assign(made, { type: "button", textContent: label });
     made.addEventListener("click", () => recolour(value!));
@@ -134,15 +156,27 @@ export const openIconPicker = (
   dialog.append(body);
 
   const tile = ({ title, slug }: Listed) => {
-    const made = create("button", "icon", `${control};cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;min-width:0`);
+    const made = create(
+      "button",
+      "icon",
+      `${control};cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;min-width:0`,
+    );
     made.type = "button";
     made.title = title;
     // A light tile, so that a dark brand colour shows in a dark theme; a dark one behind a pale colour.
-    const backing = create("span", "icon-image", `display:flex;padding:4px;background:${colour && isPale(colour) ? "#333" : "#fff"};border-radius:4px`);
+    const backing = create(
+      "span",
+      "icon-image",
+      `display:flex;padding:4px;background:${colour && isPale(colour) ? "#333" : "#fff"};border-radius:4px`,
+    );
     const image = create("img", "icon-art", "width:28px;height:28px");
     Object.assign(image, { loading: "lazy", alt: "", src: simpleIconUrl(slug, colour) });
     backing.append(image);
-    const name = create("span", "icon-name", "max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap");
+    const name = create(
+      "span",
+      "icon-name",
+      "max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap",
+    );
     name.textContent = title;
     made.append(backing, name);
     made.addEventListener("click", () => {

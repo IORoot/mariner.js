@@ -17,7 +17,12 @@ export const laptop = model([10, 8, 8], (kit, { body, accent, light }) => {
   kit.box(body, [0, 1, 0], [10, 8, 0.85], { bevel: 0.3 });
   kit.box(DARK, [0.45, 1.45, 0.6], [9.55, 7.55, 0.98]);
   kit.screen("main", light, [5, 4.5, 1], 8.5, 5.5);
-  kit.part("led:power", [8.8, 0.45, 8], (led) => led.box(light, [8.4, 0.3, 7.85], [9.2, 0.6, 8], { glow: true, bevel: 0 }), {
-    period: 2.2,
-  });
+  kit.part(
+    "led:power",
+    [8.8, 0.45, 8],
+    (led) => led.box(light, [8.4, 0.3, 7.85], [9.2, 0.6, 8], { glow: true, bevel: 0 }),
+    {
+      period: 2.2,
+    },
+  );
 });

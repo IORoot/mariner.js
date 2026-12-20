@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { type Edit, editSource, parse, previousFor, sourceSpans, registerEntities, moveStretch, bump, moveCorner, removeCorner, refit, unfit } from "../src/index.ts";
+import {
+  type Edit,
+  editSource,
+  parse,
+  previousFor,
+  sourceSpans,
+  registerEntities,
+  moveStretch,
+  bump,
+  moveCorner,
+  removeCorner,
+  refit,
+  unfit,
+} from "../src/index.ts";
 
 const entity = { size: { width: 4, depth: 4, height: 3 }, colourRoles: ["body", "light"] };
 registerEntities({ types: Object.fromEntries(["server", "database", "cache", "queue"].map((name) => [name, entity])) });
@@ -28,7 +41,10 @@ server db [below: web, gap: 6]
     );
     // From the text alone, with nothing remembered.
     const after = await parse(next);
-    expect(after.nodes.map((n) => n.position)).toEqual([{ ...before.nodes[0]!.position, x: -6 }, ...before.nodes.slice(1).map((n) => n.position)]);
+    expect(after.nodes.map((n) => n.position)).toEqual([
+      { ...before.nodes[0]!.position, x: -6 },
+      ...before.nodes.slice(1).map((n) => n.position),
+    ]);
     expect(await drag(source, "web", 0, 0)).toBe(source);
   });
 
@@ -44,7 +60,9 @@ server db [below: web, gap: 6]
 vpc w [at: 16,0, size: 12x12]
 `;
     const inside = await drag(source, "a", 17, 0);
-    expect(inside).toBe("vpc v [at: 0,0, size: 12x12] {\n}\nvpc w [at: 16,0, size: 12x12] {\n  server a [at: 3,2]\n}\n");
+    expect(inside).toBe(
+      "vpc v [at: 0,0, size: 12x12] {\n}\nvpc w [at: 16,0, size: 12x12] {\n  server a [at: 3,2]\n}\n",
+    );
     const out = await drag(source, "a", 0, 20);
     expect(await nodeIn(out, "a")).toMatchObject({ position: { x: 2, y: 22 } });
     expect((await nodeIn(out, "a")).parent).toBeUndefined();
@@ -53,7 +71,7 @@ vpc w [at: 16,0, size: 12x12]
     const shared = await drag(source, "w", -12, 0);
     expect(shared).toContain("server a [at: 2,2, also-in: w]");
     expect((await nodeIn(shared, "a")).alsoIn).toEqual(["w"]);
-    expect((await drag(shared, "w", 12, 0))).toBe(source.replace("size: 12x12]\n", "size: 12x12]\n"));
+    expect(await drag(shared, "w", 12, 0)).toBe(source.replace("size: 12x12]\n", "size: 12x12]\n"));
     const carried = await drag(shared, "v", 0, 30);
     expect(await nodeIn(carried, "a")).toMatchObject({ parent: "v", position: { x: 2, y: 32 } });
     expect((await nodeIn(carried, "a")).alsoIn).toBeUndefined();
@@ -84,12 +102,22 @@ describe("editing properties", () => {
 
   it("sets how a label looks and where it leads, on a node or a line", async () => {
     const source = 'server a "A"  %% main\nserver b\na --> b : go\n';
-    const set = (kind: "node" | "link", id: string, key: "size" | "href" | "background", value: string) =>
-      ({ type: "look" as const, kind, id, key, value });
-    const next = await after(source, set("node", "a", "size", "16"), set("node", "a", "href", "https://example.com/a?b=1"), {
-      type: "label",
-      label: "**A**\nsecond",
+    const set = (kind: "node" | "link", id: string, key: "size" | "href" | "background", value: string) => ({
+      type: "look" as const,
+      kind,
+      id,
+      key,
+      value,
     });
+    const next = await after(
+      source,
+      set("node", "a", "size", "16"),
+      set("node", "a", "href", "https://example.com/a?b=1"),
+      {
+        type: "label",
+        label: "**A**\nsecond",
+      },
+    );
     expect((await read(next)).label).toBe("**A**\nsecond");
     expect((await read(next)).look).toEqual({ size: 16, href: "https://example.com/a?b=1" });
     const linked = await edited(source, set("link", "a>b", "background", "#fff"));
@@ -98,7 +126,9 @@ describe("editing properties", () => {
     await expect(after(source, set("node", "a", "href", "javascript:alert(1)"))).rejects.toThrow("address");
     await expect(after(source, set("node", "a", "href", "\u0001javascript:alert(1)"))).rejects.toThrow("address");
     // Lists of numbers, which mustn't swallow what follows them.
-    const boxed = await read('%%{ text-padding: 4,8, renderer: sketch }%%\nserver a [text-position: left, text-offset: -4,12, text-size: 12]\n');
+    const boxed = await read(
+      "%%{ text-padding: 4,8, renderer: sketch }%%\nserver a [text-position: left, text-offset: -4,12, text-size: 12]\n",
+    );
     expect(boxed.look).toEqual({ position: "left", offset: [-4, 12], size: 12 });
   });
 
@@ -107,7 +137,9 @@ describe("editing properties", () => {
     const faded = await edited(source, { type: "opacity", id: "a", opacity: 0.5 });
     expect(faded).toContain("server a [opacity: 0.5]");
     expect(await edited(faded, { type: "reset-style", id: "a" })).toBe(source);
-    expect(await edited(source, { type: "restyle", id: "a>b", color: "#ff000080" })).toContain("a --> b [color: #ff000080]");
+    expect(await edited(source, { type: "restyle", id: "a>b", color: "#ff000080" })).toContain(
+      "a --> b [color: #ff000080]",
+    );
     const moving = await edited(source, { type: "restyle", id: "a>b", trafficColor: "#00ff00", trafficOpacity: 0.5 });
     expect(moving).toContain("a --> b [traffic-color: #00ff00, traffic-opacity: 0.5]");
     expect(await edited(moving, { type: "restyle", id: "a>b", trafficColor: "", trafficOpacity: "" })).toBe(source);
@@ -116,13 +148,17 @@ describe("editing properties", () => {
   it("sets how all labels look in the header, and clears their own styles", async () => {
     // Only what is asked changes: the odd spacing stays.
     const spaced = "%%{renderer:sketch,  text-padding: 4,8 }%%\nserver a\n";
-    expect(await edited(spaced, { type: "label-defaults", key: "padding", value: "2" })).toBe(spaced.replace("4,8", "2"));
+    expect(await edited(spaced, { type: "label-defaults", key: "padding", value: "2" })).toBe(
+      spaced.replace("4,8", "2"),
+    );
     expect(await edited(spaced, { type: "label-defaults", value: "" })).toBe("%%{renderer:sketch }%%\nserver a\n");
     const source = "%%{ renderer: sketch }%%\nserver a [text-size: 9, href: /a]\nserver b\na --> b [text-bg: #fff]\n";
     const all = await edited(source, { type: "label-defaults", key: "background", value: "#00000080" });
     expect(all).toContain("%%{ renderer: sketch, text-bg: #00000080 }%%");
     expect(await edited(all, { type: "label-defaults", value: "" })).toBe(source);
-    expect(await edited(source, { type: "clear-label-styles" })).toBe("%%{ renderer: sketch }%%\nserver a [href: /a]\nserver b\na --> b\n");
+    expect(await edited(source, { type: "clear-label-styles" })).toBe(
+      "%%{ renderer: sketch }%%\nserver a [href: /a]\nserver b\na --> b\n",
+    );
   });
 
   it("writes a colour for each role", async () => {
@@ -139,9 +175,9 @@ describe("editing properties", () => {
     await expect(after(source, color("body", "not a colour"))).rejects.toThrow("Invalid color");
     // Several nodes at once; what is written is changed, and what is not is added.
     const paint = { type: "paint", ids: ["a", "v"], colors: { body: "#f00", light: "green" } } as const;
-    expect(await after("server a [color: red, at: 0,0]\nserver b [color: red]\n", { type: "paint", ids: ["a", "b"] })).toBe(
-      "server a [at: 0,0]\nserver b\n",
-    );
+    expect(
+      await after("server a [color: red, at: 0,0]\nserver b [color: red]\n", { type: "paint", ids: ["a", "b"] }),
+    ).toBe("server a [at: 0,0]\nserver b\n");
     expect(await after("server a [color: red]\nvpc v {\n  server b\n}\n", paint)).toBe(
       "server a [color: #f00, color.light: green]\nvpc v [color.body: #f00, color.light: green] {\n  server b\n}\n",
     );
@@ -210,7 +246,8 @@ api --> db
 
   it("rejects an id that is taken or can't be written", async () => {
     await expect(rename("web", "db")).rejects.toThrow('There is already a node "db"');
-    for (const to of ["", "two words", "1st", "a--b", "a-"]) await expect(rename("web", to)).rejects.toThrow("Invalid id");
+    for (const to of ["", "two words", "1st", "a--b", "a-"])
+      await expect(rename("web", to)).rejects.toThrow("Invalid id");
   });
 
   it("leaves the node where it was", async () => {
@@ -262,17 +299,32 @@ describe("lines", () => {
   const pathOf = async (text: string) => (await parse(text)).links[0]!.path.map(({ x, y }) => [x, y]);
 
   it("draws from a side to another or to a loose end, and reshapes it", async () => {
-    const drawn = await edited(source, { type: "link", from: "a", fromSide: "bottom", to: "b", toSide: "bottom", operator: "-->" });
+    const drawn = await edited(source, {
+      type: "link",
+      from: "a",
+      fromSide: "bottom",
+      to: "b",
+      toSide: "bottom",
+      operator: "-->",
+    });
     expect(drawn).toBe(`${source}a --> b [from: bottom, to: bottom]\n`);
-    expect(await edited(source, { type: "link", from: "a", fromSide: "right", to: { x: -3, y: 20 }, operator: "-->" })).toBe(
-      `${source}a --> -3,20 [from: right]\n`,
-    );
+    expect(
+      await edited(source, { type: "link", from: "a", fromSide: "right", to: { x: -3, y: 20 }, operator: "-->" }),
+    ).toBe(`${source}a --> -3,20 [from: right]\n`);
 
     const id = "a>b";
-    const via = [{ x: 6, y: 16 }, { x: 26, y: 16 }];
+    const via = [
+      { x: 6, y: 16 },
+      { x: 26, y: 16 },
+    ];
     const shaped = await edited(drawn, { type: "reshape", id, via });
     expect(shaped).toBe(`${source}a --> b [from: bottom, to: bottom, via: 6,16 26,16]\n`);
-    expect(await pathOf(shaped)).toEqual([[6, 8], [6, 16], [26, 16], [26, 8]]);
+    expect(await pathOf(shaped)).toEqual([
+      [6, 8],
+      [6, 16],
+      [26, 16],
+      [26, 8],
+    ]);
     // No corners hands it back to automatic.
     expect(await edited(shaped, { type: "reshape", id, via: [] })).toBe(drawn);
 
@@ -284,22 +336,37 @@ describe("lines", () => {
 
   it("changes only the part of a line an edit concerns", async () => {
     const line = (rest: string) => `${source}${rest}\n`;
-    const text = line("a   -->   b :  go  [  via: 6,16  26,16 ,traffic: comet,  color:   red ,from:bottom 2 ]  %% keep");
+    const text = line(
+      "a   -->   b :  go  [  via: 6,16  26,16 ,traffic: comet,  color:   red ,from:bottom 2 ]  %% keep",
+    );
     const id = "a>b";
     // The value changes in place.
     expect(await edited(text, { type: "restyle", id, color: "blue" })).toBe(text.replace("red", "blue"));
     expect(await edited(text, { type: "restyle", id, traffic: "pulses" })).toBe(text.replace("comet", "pulses"));
     expect(await edited(text, { type: "restyle", id, label: "up" })).toBe(text.replace("go", '"up"'));
     expect(await edited(text, { type: "restyle", id, operator: "==>" })).toBe(text.replace("-->", "==>"));
-    expect(await edited(text, { type: "reshape", id, via: [{ x: 7, y: 16 }, { x: 26, y: 16 }] })).toBe(text.replace("6,16  26", "7,16 26"));
+    expect(
+      await edited(text, {
+        type: "reshape",
+        id,
+        via: [
+          { x: 7, y: 16 },
+          { x: 26, y: 16 },
+        ],
+      }),
+    ).toBe(text.replace("6,16  26", "7,16 26"));
     // A new one goes last, a removed one takes its comma, and the rest stays as typed.
-    expect(await edited(text, { type: "look", kind: "link", id, key: "size", value: "12" })).toBe(text.replace(" ]", ", text-size: 12 ]"));
+    expect(await edited(text, { type: "look", kind: "link", id, key: "size", value: "12" })).toBe(
+      text.replace(" ]", ", text-size: 12 ]"),
+    );
     expect(await edited(text, { type: "restyle", id, color: "" })).toBe(text.replace(",  color:   red", ""));
     expect(await edited(text, { type: "restyle", id, label: "" })).toBe(text.replace(" :  go", ""));
     // The last attribute takes the brackets with it, and the first one its comma.
     const one = line("a --> b [color: red]  %% keep");
     expect(await edited(one, { type: "restyle", id, color: "" })).toBe(line("a --> b  %% keep"));
-    expect(await edited(one, { type: "restyle", id, label: "x", traffic: "comet" })).toBe(line('a --> b : "x" [color: red, traffic: comet]  %% keep'));
+    expect(await edited(one, { type: "restyle", id, label: "x", traffic: "comet" })).toBe(
+      line('a --> b : "x" [color: red, traffic: comet]  %% keep'),
+    );
   });
 
   it("keeps corners where they are unless both ends travel", async () => {
@@ -307,7 +374,12 @@ describe("lines", () => {
     const one = await drag(shaped, "a", 2, 0);
     expect(one).toContain("via: 6,16 26,16");
     // The first stretch turns once to reach them.
-    expect(await pathOf(one)).toEqual([[8, 8], [8, 16], [26, 16], [26, 8]]);
+    expect(await pathOf(one)).toEqual([
+      [8, 8],
+      [8, 16],
+      [26, 16],
+      [26, 8],
+    ]);
     const both = await drag(shaped, "v", 10, 5);
     expect(both).toContain("via: 16,21 36,21");
     // The loose end is on the platform.
@@ -315,24 +387,51 @@ describe("lines", () => {
   });
 
   it("takes corners out, and moves and adds them in right angles", () => {
-    const path = [{ x: 0, y: 0 }, { x: 0, y: 8 }, { x: 20, y: 8 }, { x: 20, y: 0 }];
+    const path = [
+      { x: 0, y: 0 },
+      { x: 0, y: 8 },
+      { x: 20, y: 8 },
+      { x: 20, y: 0 },
+    ];
     expect(moveStretch(path, 1, 2)).toEqual([path[0], { x: 0, y: 10 }, { x: 20, y: 10 }, path[3]]);
     // An end stays put, with a short leg to the moved stretch.
-    expect(moveStretch(path, 0, 3)).toEqual([path[0], { x: 0, y: 2 }, { x: 3, y: 2 }, { x: 3, y: 8 }, path[2], path[3]]);
+    expect(moveStretch(path, 0, 3)).toEqual([
+      path[0],
+      { x: 0, y: 2 },
+      { x: 3, y: 2 },
+      { x: 3, y: 8 },
+      path[2],
+      path[3],
+    ]);
     const bumped = bump(path, 1, 4);
-    expect(bumped.slice(2, 6)).toEqual([{ x: 8, y: 8 }, { x: 8, y: 12 }, { x: 12, y: 12 }, { x: 12, y: 8 }]);
+    expect(bumped.slice(2, 6)).toEqual([
+      { x: 8, y: 8 },
+      { x: 8, y: 12 },
+      { x: 12, y: 12 },
+      { x: 12, y: 8 },
+    ]);
     expect(removeCorner(bumped, 3)).toEqual(path);
     // An end that can slide goes along instead.
     const reach = { x: [0, 8] as const, y: [0, 0] as const };
     expect(moveStretch(path, 0, 3, { from: reach })).toEqual([{ x: 3, y: 0 }, { x: 3, y: 8 }, path[2], path[3]]);
-    expect(moveCorner(path, 1, { x: 4, y: 12 }, { from: reach })).toEqual([{ x: 4, y: 0 }, { x: 4, y: 12 }, { x: 20, y: 12 }, path[3]]);
+    expect(moveCorner(path, 1, { x: 4, y: 12 }, { from: reach })).toEqual([
+      { x: 4, y: 0 },
+      { x: 4, y: 12 },
+      { x: 20, y: 12 },
+      path[3],
+    ]);
   });
 
   it("keeps where along a side an end was put", async () => {
     const shape = { fromSide: "bottom", fromAt: 1, toSide: "bottom", toAt: 3, via: [{ x: 15, y: 16 }] } as const;
     const placed = await edited(`${source}a --> b\n`, { type: "reshape", id: "a>b", ...shape });
     expect(placed).toContain("a --> b [from: bottom 1, to: bottom 3, via: 15,16]");
-    expect(await pathOf(placed)).toEqual([[5, 8], [5, 16], [27, 16], [27, 8]]);
+    expect(await pathOf(placed)).toEqual([
+      [5, 8],
+      [5, 16],
+      [27, 16],
+      [27, 8],
+    ]);
   });
 
   it("shows a style's footprint about the same middle, and takes line ends back to the text's terms", async () => {
@@ -381,8 +480,11 @@ b --> db : 2   %% second
   });
 
   it("removes a platform with its contents, keeping unrelated links written inside it", async () => {
-    const nested = "server x [at: 0,0]\nserver y [at: 8,0]\nvpc v [at: 0,8, size: 12x12] {\n  server a [at: 2,2]\n  x --> y\n  a --> x\n}\ny --> a\n";
-    expect(await edited(nested, { type: "delete", kind: "node", id: "v" })).toBe("server x [at: 0,0]\nserver y [at: 8,0]\nx --> y\n");
+    const nested =
+      "server x [at: 0,0]\nserver y [at: 8,0]\nvpc v [at: 0,8, size: 12x12] {\n  server a [at: 2,2]\n  x --> y\n  a --> x\n}\ny --> a\n";
+    expect(await edited(nested, { type: "delete", kind: "node", id: "v" })).toBe(
+      "server x [at: 0,0]\nserver y [at: 8,0]\nx --> y\n",
+    );
   });
 
   it("moves and removes several selected nodes at once", async () => {
@@ -394,6 +496,24 @@ b --> db : 2   %% second
     // A platform and what stands on it, both selected.
     const nested = "vpc v [at: 0,0, size: 12x12] {\n  server a [at: 2,2]\n}\nserver x [at: 20,0]\n";
     expect(await edited(nested, { type: "delete", kind: "node", id: "v", also: ["a"] })).toBe("server x [at: 20,0]\n");
+  });
+
+  it("removes mixed nodes and links, each link once, by the ids they had before", async () => {
+    // `a>b` also goes with `a`; removing `b>db` first would rename `b>db#2`.
+    const also = ["b>db", "b>db#2", "a>b"];
+    expect(await edited(source, { type: "delete", kind: "node", id: "a", also })).toBe(
+      source
+        .replace("  server a [at: 2,2]   %% going\n", "")
+        .replace("right-of: a", "at: 10,2")
+        .replace("a --> b\nb --> db : 1\nb --> db : 2   %% second\n", ""),
+    );
+    // A link may come first, with nodes after it.
+    expect(await edited(source, { type: "delete", kind: "link", id: "b>db", also: ["db"] })).toBe(
+      source
+        .replace("database db [at: 40,0]\n", "")
+        .replace("right-of: a", "at: 10,2")
+        .replace("b --> db : 1\nb --> db : 2   %% second\n", ""),
+    );
   });
 
   it("removes just the chosen link", async () => {
@@ -476,7 +596,8 @@ it("drags every side of a platform, stopping at what it meets", async () => {
   server a [at: 8,8]
 }
 `;
-  const resize = (side: "left" | "top" | "right" | "bottom", by: number) => edited(source, { type: "resize", id: "v", side, by });
+  const resize = (side: "left" | "top" | "right" | "bottom", by: number) =>
+    edited(source, { type: "resize", id: "v", side, by });
   for (const [side, position, size] of [
     ["left", { x: 7, y: 0 }, { width: 13, depth: 20 }],
     ["top", { x: 0, y: 7 }, { width: 20, depth: 13 }],

@@ -63,7 +63,6 @@ export const createClock = (redraw: () => void, frames: Frames = BROWSER) => {
       sync();
     },
 
-
     stop() {
       parts = [];
       stop();

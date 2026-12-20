@@ -56,7 +56,9 @@ export const diagramFolder = (folder: string): DiagramFolder => {
         throw error;
       }
       if (!(await leadsInside(part, part === full))) {
-        throw new Error(`"${path}" is not allowed: it leads out of the diagrams folder, or to what is not a ${EXTENSION} file`);
+        throw new Error(
+          `"${path}" is not allowed: it leads out of the diagrams folder, or to what is not a ${EXTENSION} file`,
+        );
       }
       break;
     }
@@ -76,7 +78,8 @@ export const diagramFolder = (folder: string): DiagramFolder => {
       entries.map(async (entry) => {
         const full = join(directory, entry.name);
         if (entry.isDirectory()) return walk(full);
-        const isFile = entry.isFile() || (entry.isSymbolicLink() && (await leadsInside(full, true)) && (await stat(full)).isFile());
+        const isFile =
+          entry.isFile() || (entry.isSymbolicLink() && (await leadsInside(full, true)) && (await stat(full)).isFile());
         return isFile && entry.name.endsWith(EXTENSION) ? [relative(root, full).split(sep).join("/")] : [];
       }),
     );
@@ -116,7 +119,8 @@ export const diagramFolder = (folder: string): DiagramFolder => {
       try {
         await writeFile(full, source, { flag: "wx" });
       } catch (error) {
-        if (code(error) === "EEXIST") throw new Error(`"${path}" already exists: to write over it, read it and give its revision`);
+        if (code(error) === "EEXIST")
+          throw new Error(`"${path}" already exists: to write over it, read it and give its revision`);
         throw error;
       }
     },

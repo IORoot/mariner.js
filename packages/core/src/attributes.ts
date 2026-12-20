@@ -32,7 +32,8 @@ export const colourValue = ({ key, value }: Attribute, fail: Fail, valid = OBJEC
 };
 
 export const opacityValue = ({ key, value }: Attribute, fail: Fail): Token => {
-  if (!value || !/^(0|1|0?\.\d+)$/.test(value.text)) fail(`"${key.text}" takes a number from 0 to 1`, value?.start ?? key.end);
+  if (!value || !/^(0|1|0?\.\d+)$/.test(value.text))
+    fail(`"${key.text}" takes a number from 0 to 1`, value?.start ?? key.end);
   return value!;
 };
 
@@ -58,26 +59,45 @@ export const spaceStart = (source: string, at: number) => {
 const endOf = ({ key, value }: Attribute) => (value ?? key).end;
 
 /** Takes items out of a comma-separated list, each along with its comma. At least one item must stay. */
-export const without = (items: readonly { readonly start: number; readonly end: number }[], gone: (index: number) => boolean): Change[] => {
+export const without = (
+  items: readonly { readonly start: number; readonly end: number }[],
+  gone: (index: number) => boolean,
+): Change[] => {
   const first = items.findIndex((_, index) => !gone(index));
   const leading = first > 0 ? [{ start: items[0]!.start, end: items[first]!.start, text: "" }] : [];
-  const later = items.flatMap((item, index) => (index > first && gone(index) ? [{ start: items[index - 1]!.end, end: item.end, text: "" }] : []));
+  const later = items.flatMap((item, index) =>
+    index > first && gone(index) ? [{ start: items[index - 1]!.end, end: item.end, text: "" }] : [],
+  );
   return [...leading, ...later];
 };
 
-const spansOf = (attributes: readonly Attribute[]) => attributes.map((attribute) => ({ start: attribute.key.start, end: endOf(attribute) }));
+const spansOf = (attributes: readonly Attribute[]) =>
+  attributes.map((attribute) => ({ start: attribute.key.start, end: endOf(attribute) }));
 
 /** Takes the `[ ]` out, with the space before them. */
-const bracketsOut = (source: string, brackets: { start: number; end: number }): Change => ({ start: spaceStart(source, brackets.start), end: brackets.end, text: "" });
+const bracketsOut = (source: string, brackets: { start: number; end: number }): Change => ({
+  start: spaceStart(source, brackets.start),
+  end: brackets.end,
+  text: "",
+});
 
 /** Takes attributes out, each along with its comma, and the `[ ]` if none are left. */
-export const dropAttributes = (source: string, { attributes, brackets }: NodeStatement, gone: readonly Attribute[]): Change[] => {
+export const dropAttributes = (
+  source: string,
+  { attributes, brackets }: NodeStatement,
+  gone: readonly Attribute[],
+): Change[] => {
   if (attributes.every((attribute) => gone.includes(attribute))) return [bracketsOut(source, brackets!)];
   return without(spansOf(attributes), (index) => gone.includes(attributes[index]!));
 };
 
 /** Changes the value of one of the node's attributes, or (`null`) takes it out. */
-export const changeValue = (source: string, node: NodeStatement, attribute: Attribute, value: string | null): Change[] => {
+export const changeValue = (
+  source: string,
+  node: NodeStatement,
+  attribute: Attribute,
+  value: string | null,
+): Change[] => {
   if (value === null) return dropAttributes(source, node, [attribute]);
   return value === attribute.value?.text ? [] : [replace(attribute.value!, value)];
 };
@@ -144,7 +164,10 @@ export interface NodeAttribute {
 
 const define = (
   name: string,
-  rest: Omit<NodeAttribute, "name" | "places" | "claims"> & { claims?: NodeAttribute["claims"]; places?: readonly Place[] },
+  rest: Omit<NodeAttribute, "name" | "places" | "claims"> & {
+    claims?: NodeAttribute["claims"];
+    places?: readonly Place[];
+  },
 ): NodeAttribute => ({
   name,
   places: ["node"],
@@ -199,7 +222,8 @@ const side = (name: Side, example: Example) =>
     placing: true,
     check: ({ key, value }, reading) => {
       checkNotCombined(key, reading);
-      if (!value || !/^[A-Za-z_][\w-]*$/.test(value.text)) reading.fail(`Expected "${key.text}: <id>"`, value?.start ?? key.end);
+      if (!value || !/^[A-Za-z_][\w-]*$/.test(value.text))
+        reading.fail(`Expected "${key.text}: <id>"`, value?.start ?? key.end);
       reading.placement.beside = { side: name, target: value!, gap: DEFAULT_GAP };
     },
     example,
@@ -262,14 +286,19 @@ const looks = LOOKS.map(({ key, name, places, text, expect }) =>
 
 export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
   offset("at", "x,y", { text: "at: 4,2", expect: { position: { x: 4, y: 2 } }, noRemoval: NO_EDIT_REMOVES }),
-  offset("nudge", "dx,dy", { text: "right-of: b, nudge: 3,0", expect: { position: { x: 11, y: 0 } }, noRemoval: NO_EDIT_REMOVES }),
+  offset("nudge", "dx,dy", {
+    text: "right-of: b, nudge: 3,0",
+    expect: { position: { x: 11, y: 0 } },
+    noRemoval: NO_EDIT_REMOVES,
+  }),
   side("right-of", { text: "right-of: b", expect: { position: { x: 8, y: 0 } }, noRemoval: NO_EDIT_REMOVES }),
   side("left-of", { text: "left-of: b", expect: { position: { x: -8, y: 0 } }, noRemoval: NO_EDIT_REMOVES }),
   side("above", { text: "above: b", expect: { position: { x: 0, y: -8 } }, noRemoval: NO_EDIT_REMOVES }),
   side("below", { text: "below: b", expect: { position: { x: 0, y: 8 } }, noRemoval: NO_EDIT_REMOVES }),
   define("gap", {
     placing: true,
-    check: (attribute, reading) => void (reading.gap = { key: attribute.key, units: distance(attribute, reading.fail) }),
+    check: (attribute, reading) =>
+      void (reading.gap = { key: attribute.key, units: distance(attribute, reading.fail) }),
     resolve: ({ gap, placement, fail }) => {
       if (!gap) return;
       if (!placement.beside) fail('"gap" needs "right-of", "left-of", "above" or "below"', gap.key.start);
@@ -300,14 +329,21 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
   define("size", {
     check: ({ key, value }, { placement, fail }) => {
       const [, width, depth] = /^(\d+)\s*x\s*(\d+)$/.exec(value?.text ?? "") ?? [];
-      if (!(Number(width) > 0 && Number(depth) > 0)) fail('Expected "size: <width>x<depth>" in whole units', value?.start ?? key.end);
+      if (!(Number(width) > 0 && Number(depth) > 0))
+        fail('Expected "size: <width>x<depth>" in whole units', value?.start ?? key.end);
       placement.size = { width: Number(width), depth: Number(depth) };
     },
-    example: { type: "vpc", text: "size: 12x12", expect: { size: { width: 12, depth: 12 } }, noRemoval: NO_EDIT_REMOVES },
+    example: {
+      type: "vpc",
+      text: "size: 12x12",
+      expect: { size: { width: 12, depth: 12 } },
+      noRemoval: NO_EDIT_REMOVES,
+    },
   }),
   define("also-in", {
     check: ({ key, value }, reading) => {
-      if (!value || !/^[A-Za-z_][\w-]*(\s+[A-Za-z_][\w-]*)*$/.test(value.text)) reading.fail('Expected "also-in: <id> <id>"', value?.start ?? key.end);
+      if (!value || !/^[A-Za-z_][\w-]*(\s+[A-Za-z_][\w-]*)*$/.test(value.text))
+        reading.fail('Expected "also-in: <id> <id>"', value?.start ?? key.end);
       reading.alsoIn = [...value!.text.matchAll(/\S+/g)].map(({ 0: text, index: at }) => ({
         text,
         start: value!.start + at,
@@ -319,7 +355,11 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
   }),
   flag("collapsed", {
     toMap: ({ attributes }) => (attributes.some((a) => a.key.text === "collapsed") ? { collapsed: true } : {}),
-    example: { text: "collapsed", expect: { collapsed: true }, remove: { type: "flag", flag: "collapsed", set: false } },
+    example: {
+      text: "collapsed",
+      expect: { collapsed: true },
+      remove: { type: "flag", flag: "collapsed", set: false },
+    },
   }),
   CRISP,
   define("color", {
@@ -333,8 +373,13 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
       if (Object.hasOwn(colors, role!)) fail(`Duplicate colour for role "${role}"`, key.start);
       colors[role!] = colourValue(attribute, fail);
     },
-    toMap: ({ colors }) => (colors ? { colors: Object.fromEntries(Object.entries(colors).map(([role, token]) => [role, token.text])) } : {}),
-    example: { text: "color.light: blue", expect: { colors: { light: "blue" } }, remove: { type: "color", role: "light", color: "" } },
+    toMap: ({ colors }) =>
+      colors ? { colors: Object.fromEntries(Object.entries(colors).map(([role, token]) => [role, token.text])) } : {},
+    example: {
+      text: "color.light: blue",
+      expect: { colors: { light: "blue" } },
+      remove: { type: "color", role: "light", color: "" },
+    },
   }),
   define("icon", {
     repeats: true,
@@ -351,14 +396,30 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
       icons.push({ source, on });
     },
     toMap: ({ icons, attributes }) =>
-      icons.length ? { icons: icons.map((icon) => ({ ...icon, ...(attributes.some(({ key }) => CRISP.claims(key.text)) && { crisp: true }) })) } : {},
-    example: { text: "icon: cloud on top", expect: { icons: [{ source: "cloud", on: "top" }] }, remove: { type: "icon", index: 0 } },
+      icons.length
+        ? {
+            icons: icons.map((icon) => ({
+              ...icon,
+              ...(attributes.some(({ key }) => CRISP.claims(key.text)) && { crisp: true }),
+            })),
+          }
+        : {},
+    example: {
+      text: "icon: cloud on top",
+      expect: { icons: [{ source: "cloud", on: "top" }] },
+      remove: { type: "icon", index: 0 },
+    },
   }),
   ...looks,
 ];
 
 /** The definition that claims an attribute's key, or a failure for an unknown one. */
-const claimedBy = <T extends { readonly claims: (key: string) => boolean }>(definitions: readonly T[], { key }: Attribute, kind: string, fail: Fail): T => {
+const claimedBy = <T extends { readonly claims: (key: string) => boolean }>(
+  definitions: readonly T[],
+  { key }: Attribute,
+  kind: string,
+  fail: Fail,
+): T => {
   const definition = definitions.find((one) => one.claims(key.text));
   if (!definition) fail(`Unknown ${kind} attribute "${key.text}"`, key.start);
   return definition!;
@@ -370,7 +431,8 @@ const FACES = ["top", "front", "left", "right"];
 const named = (name: string) => NODE_ATTRIBUTES.find((attribute) => attribute.name === name)!;
 
 /** Whether a written key is part of where a node is put: `at`, `nudge`, `gap` or a side. */
-export const isPlacing = (key: string): boolean => NODE_ATTRIBUTES.some((attribute) => attribute.placing && attribute.claims(key));
+export const isPlacing = (key: string): boolean =>
+  NODE_ATTRIBUTES.some((attribute) => attribute.placing && attribute.claims(key));
 
 /** What a node's attributes say: where it goes, its colours and icons, the platforms it also stands on. */
 export interface NodeReading {
@@ -381,7 +443,13 @@ export interface NodeReading {
 }
 
 /** Reads and checks every attribute of a node, failing at the first mistake. */
-export const readNodeAttributes = (attributes: readonly Attribute[], type: string, entityType: EntityType, registry: Registry, fail: Fail): NodeReading => {
+export const readNodeAttributes = (
+  attributes: readonly Attribute[],
+  type: string,
+  entityType: EntityType,
+  registry: Registry,
+  fail: Fail,
+): NodeReading => {
   const reading: Reading = { fail, type, entityType, registry, placement: {}, colors: {}, icons: [] };
   const seen = new Set<string>();
   for (const attribute of attributes) {
@@ -395,7 +463,8 @@ export const readNodeAttributes = (attributes: readonly Attribute[], type: strin
   }
   for (const definition of NODE_ATTRIBUTES) definition.resolve?.(reading);
   for (const definition of NODE_ATTRIBUTES.filter((one) => one.checkAfter)) {
-    for (const attribute of attributes.filter(({ key }) => definition.claims(key.text))) definition.checkAfter!(attribute, reading);
+    for (const attribute of attributes.filter(({ key }) => definition.claims(key.text)))
+      definition.checkAfter!(attribute, reading);
   }
   return {
     placement: reading.placement,
@@ -410,14 +479,16 @@ export const nodeFields = (node: NodeStatement): Partial<MapNode> => {
   let fields: Partial<MapNode> = {};
   for (const definition of NODE_ATTRIBUTES) {
     const next = definition.toMap?.(node);
-    if (next) fields = { ...fields, ...next, ...(fields.look && next.look && { look: { ...fields.look, ...next.look } }) };
+    if (next)
+      fields = { ...fields, ...next, ...(fields.look && next.look && { look: { ...fields.look, ...next.look } }) };
   }
   return fields;
 };
 
 // --- Writing and removing, for the properties an Edit changes ---
 
-const attributesOf = (node: NodeStatement, definition: NodeAttribute) => node.attributes.filter(({ key }) => definition.claims(key.text));
+const attributesOf = (node: NodeStatement, definition: NodeAttribute) =>
+  node.attributes.filter(({ key }) => definition.claims(key.text));
 
 export const setOpacity = (source: string, node: NodeStatement, value: number): Change[] => {
   if (!(value >= 0 && value <= 1)) throw new EditError("Opacity is a number from 0 to 1");
@@ -438,7 +509,12 @@ export const setColour = (source: string, node: NodeStatement, role: string, val
   return value ? addAttribute(node, `color.${role}: ${value}`) : [];
 };
 
-export const setIcon = (source: string, node: NodeStatement, index: number | undefined, icon: Icon | undefined): Change[] => {
+export const setIcon = (
+  source: string,
+  node: NodeStatement,
+  index: number | undefined,
+  icon: Icon | undefined,
+): Change[] => {
   // Anything that would end the value early or swallow what follows it.
   if (icon && (!icon.source.trim() || /[\]"\n\r]|%%|,\s*[A-Za-z_]/.test(icon.source))) {
     throw new EditError(`Can't write "${icon.source}" as an icon`);
@@ -489,7 +565,11 @@ export const resetStyle = (source: string, node: NodeStatement): Change[] => {
 };
 
 /** Gives a node each of `colors` that its type has a role for. */
-export const paintChanges = (node: NodeStatement, colors: Readonly<Record<string, string>>, next?: number): Change[] => {
+export const paintChanges = (
+  node: NodeStatement,
+  colors: Readonly<Record<string, string>>,
+  next?: number,
+): Change[] => {
   const roles = getEntityType(node.type.text)?.colourRoles.filter((role) => colors[role]) ?? [];
   const changes: Change[] = [];
   const added: string[] = [];
@@ -548,7 +628,11 @@ export interface LinkValues {
 }
 
 /** An Edit of one link, without its id. */
-type LinkRemoval = Edit extends infer E ? (E extends { type: "restyle" | "look" | "reshape"; id: string } ? Omit<E, "id"> : never) : never;
+type LinkRemoval = Edit extends infer E
+  ? E extends { type: "restyle" | "look" | "reshape"; id: string }
+    ? Omit<E, "id">
+    : never
+  : never;
 
 export interface LinkAttribute {
   readonly name: string;
@@ -577,49 +661,64 @@ const defineLink = (
 /** `reshape` rewrites a side from where the line runs: it never leaves the side unwritten. */
 const SIDES_STAY = "a side is rewritten by reshape, never removed";
 
-const linkSide = (name: "from" | "to", example: LinkAttribute["example"]): LinkAttribute => defineLink(name, {
-  check: ({ key, value }, { fail, loose, sides, offsets }) => {
-    const [, written, at] = SIDE_VALUE.exec(value?.text ?? "") ?? [];
-    const side = NODE_SIDES.find((one) => one === written);
-    if (!side) fail(`Expected "${key.text}: left, top, right or bottom"`, value?.start ?? key.end);
-    if (at !== undefined) offsets[name] = Number(at);
-    if (name === "to" && loose) fail("A loose end has no side", key.start);
-    sides[name] = side!;
-  },
-  write: (values, loose) => {
-    const side = values[`${name}Side`];
-    const at = values[`${name}At`];
-    return side && (name === "from" || !loose) ? [`${name}: ${at === undefined ? side : `${side} ${at}`}`] : [];
-  },
-  example,
-});
+const linkSide = (name: "from" | "to", example: LinkAttribute["example"]): LinkAttribute =>
+  defineLink(name, {
+    check: ({ key, value }, { fail, loose, sides, offsets }) => {
+      const [, written, at] = SIDE_VALUE.exec(value?.text ?? "") ?? [];
+      const side = NODE_SIDES.find((one) => one === written);
+      if (!side) fail(`Expected "${key.text}: left, top, right or bottom"`, value?.start ?? key.end);
+      if (at !== undefined) offsets[name] = Number(at);
+      if (name === "to" && loose) fail("A loose end has no side", key.start);
+      sides[name] = side!;
+    },
+    write: (values, loose) => {
+      const side = values[`${name}Side`];
+      const at = values[`${name}At`];
+      return side && (name === "from" || !loose) ? [`${name}: ${at === undefined ? side : `${side} ${at}`}`] : [];
+    },
+    example,
+  });
 
-const linkColour = (name: "traffic-color" | "traffic-opacity", field: "trafficColor" | "trafficOpacity", example: LinkAttribute["example"]): LinkAttribute => defineLink(name, {
-  // Only a line may have opacity in its colour: a Node has its own attribute for it.
-  check: (attribute, reading) => {
-    reading[field] = name === "traffic-color" ? colourValue(attribute, reading.fail, COLOUR) : opacityValue(attribute, reading.fail);
-  },
-  write: (values) => (values[field] ? [`${name}: ${values[field]}`] : []),
-  example,
-});
+const linkColour = (
+  name: "traffic-color" | "traffic-opacity",
+  field: "trafficColor" | "trafficOpacity",
+  example: LinkAttribute["example"],
+): LinkAttribute =>
+  defineLink(name, {
+    // Only a line may have opacity in its colour: a Node has its own attribute for it.
+    check: (attribute, reading) => {
+      reading[field] =
+        name === "traffic-color" ? colourValue(attribute, reading.fail, COLOUR) : opacityValue(attribute, reading.fail);
+    },
+    write: (values) => (values[field] ? [`${name}: ${values[field]}`] : []),
+    example,
+  });
 
-const linkLooks: LinkAttribute[] = LOOKS.map(({ key, name, places, text, expect }) => defineLink(name, {
-  places,
-  check: (attribute, { fail, look }) => void (look[attribute.key.text] = lookValue(attribute, fail)),
-  // All the look attributes a link has, in the order it has them.
-  write: (values) => (key === LOOK_KEYS[0] ? Object.entries(values.look ?? {}).map(([name, value]) => `${name}: ${value}`) : []),
-  example: { text, expect: { look: expect }, remove: { type: "look", kind: "link", key, value: "" } },
-}));
+const linkLooks: LinkAttribute[] = LOOKS.map(({ key, name, places, text, expect }) =>
+  defineLink(name, {
+    places,
+    check: (attribute, { fail, look }) => void (look[attribute.key.text] = lookValue(attribute, fail)),
+    // All the look attributes a link has, in the order it has them.
+    write: (values) =>
+      key === LOOK_KEYS[0] ? Object.entries(values.look ?? {}).map(([name, value]) => `${name}: ${value}`) : [],
+    example: { text, expect: { look: expect }, remove: { type: "look", kind: "link", key, value: "" } },
+  }),
+);
 
 export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
   defineLink("id", {
     check: ({ key, value }, reading) => {
-      if (!value || !/^[A-Za-z_][\w-]*$/.test(value.text)) reading.fail(`Expected "${key.text}: <id>"`, value?.start ?? key.end);
+      if (!value || !/^[A-Za-z_][\w-]*$/.test(value.text))
+        reading.fail(`Expected "${key.text}: <id>"`, value?.start ?? key.end);
       reading.id = value!.text;
     },
     write: ({ id }) => (id ? [`id: ${id}`] : []),
     // Set by hand in the Source: no Edit changes it, so live values keep finding the Link.
-    example: { text: "id: wan1", expect: { id: "wan1" }, noRemoval: "a link's id is written by hand, so no Edit changes it" },
+    example: {
+      text: "id: wan1",
+      expect: { id: "wan1" },
+      noRemoval: "a link's id is written by hand, so no Edit changes it",
+    },
   }),
   defineLink("color", {
     check: (attribute, reading) => void (reading.color = colourValue(attribute, reading.fail, COLOUR)),
@@ -650,11 +749,24 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
   linkSide("to", { text: "to: left", expect: { toSide: "left" }, noRemoval: SIDES_STAY }),
   defineLink("via", {
     check: ({ key, value }, reading) => {
-      if (!POINTS.test(value?.text ?? "")) reading.fail('Expected "via: x,y x,y" in whole units', value?.start ?? key.end);
-      reading.via = [...value!.text.matchAll(/(-?\d+)\s*,\s*(-?\d+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
+      if (!POINTS.test(value?.text ?? ""))
+        reading.fail('Expected "via: x,y x,y" in whole units', value?.start ?? key.end);
+      reading.via = [...value!.text.matchAll(/(-?\d+)\s*,\s*(-?\d+)/g)].map(([, x, y]) => ({
+        x: Number(x),
+        y: Number(y),
+      }));
     },
     write: ({ via }) => (via?.length ? [`via: ${via.map(({ x, y }) => `${x},${y}`).join(" ")}`] : []),
-    example: { text: "via: 4,4 6,4", expect: { via: [{ x: 4, y: 4 }, { x: 6, y: 4 }] }, remove: { type: "reshape", via: [] } },
+    example: {
+      text: "via: 4,4 6,4",
+      expect: {
+        via: [
+          { x: 4, y: 4 },
+          { x: 6, y: 4 },
+        ],
+      },
+      remove: { type: "reshape", via: [] },
+    },
   }),
 ];
 
@@ -681,7 +793,8 @@ export const readLinkAttributes = (attributes: readonly Attribute[], loose: bool
 };
 
 /** The attributes a link is written with, in their order, to go between `[ ]`; empty if it has none. */
-export const writeLinkAttributes = (values: LinkValues, loose: boolean): string => LINK_ATTRIBUTES.flatMap((one) => one.write(values, loose)).join(", ");
+export const writeLinkAttributes = (values: LinkValues, loose: boolean): string =>
+  LINK_ATTRIBUTES.flatMap((one) => one.write(values, loose)).join(", ");
 
 // --- The Header ---
 
@@ -700,7 +813,13 @@ const cameraValue = ({ text, start }: Token, fail: Fail): Camera => {
   if ((parts.length !== 4 && parts.length !== 6) || !parts.every((part) => NUMBER.test(part)) || !(zoom! > 0)) {
     fail('Expected "camera: panX,panY,zoom,yaw"', start);
   }
-  return { panX: panX!, panY: panY!, zoom: zoom!, yaw: yaw!, ...(parts.length === 6 && { pitch: pitch!, roll: roll! }) };
+  return {
+    panX: panX!,
+    panY: panY!,
+    zoom: zoom!,
+    yaw: yaw!,
+    ...(parts.length === 6 && { pitch: pitch!, roll: roll! }),
+  };
 };
 
 export interface HeaderSetting {
@@ -734,7 +853,11 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
     runs: false,
     look: false,
     check: () => undefined,
-    example: { text: "renderer: iso-lowpoly", expect: { renderer: "iso-lowpoly" }, noRemoval: "the header setting for the renderer has no Edit" },
+    example: {
+      text: "renderer: iso-lowpoly",
+      expect: { renderer: "iso-lowpoly" },
+      noRemoval: "the header setting for the renderer has no Edit",
+    },
   },
   {
     name: CAMERA,
@@ -743,7 +866,11 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
     runs: true,
     look: false,
     check: cameraValue,
-    example: { text: `${CAMERA}: 1,2,3,45`, expect: { camera: { panX: 1, panY: 2, zoom: 3, yaw: 45 } }, noRemoval: "save-view only writes a camera, never takes it away" },
+    example: {
+      text: `${CAMERA}: 1,2,3,45`,
+      expect: { camera: { panX: 1, panY: 2, zoom: 3, yaw: 45 } },
+      noRemoval: "save-view only writes a camera, never takes it away",
+    },
   },
   {
     name: STALE_AFTER,
@@ -756,7 +883,11 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
       if (!(NUMBER.test(text) && Number(text) > 0)) fail(`"${STALE_AFTER}" takes a number of seconds`, start);
       return undefined;
     },
-    example: { text: `${STALE_AFTER}: 90`, expect: { staleAfter: 90 }, noRemoval: "the stale timeout is written by hand, so no Edit changes it" },
+    example: {
+      text: `${STALE_AFTER}: 90`,
+      expect: { staleAfter: 90 },
+      noRemoval: "the stale timeout is written by hand, so no Edit changes it",
+    },
   },
   ...LOOKS.filter(({ places }) => places.includes("header")).map(
     ({ key, name, text, expect }): HeaderSetting => ({
@@ -770,12 +901,17 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
         if (problem) fail(problem, start);
         return undefined;
       },
-      example: { text, expect: { look: expect }, remove: { type: "label-defaults", key: key as SharedLookKey, value: "" } },
+      example: {
+        text,
+        expect: { look: expect },
+        remove: { type: "label-defaults", key: key as SharedLookKey, value: "" },
+      },
     }),
   ),
 ];
 
-export const headerSetting = (name: string): HeaderSetting | undefined => HEADER_SETTINGS.find((one) => one.name === name);
+export const headerSetting = (name: string): HeaderSetting | undefined =>
+  HEADER_SETTINGS.find((one) => one.name === name);
 
 /** The settings of every label's look, which an Edit can set or take away together. */
 export const LABEL_SETTINGS: readonly string[] = HEADER_SETTINGS.filter((one) => one.look).map((one) => one.name);
@@ -822,7 +958,12 @@ export const linkAttributeChanges = (
   for (const [key, value] of now) {
     const attribute = last(key);
     if (!attribute) added.push(`${key}: ${value}`);
-    else if (old.get(key) !== value) changes.push(attribute.value ? replace(attribute.value, value) : { start: attribute.key.end, end: attribute.key.end, text: `: ${value}` });
+    else if (old.get(key) !== value)
+      changes.push(
+        attribute.value
+          ? replace(attribute.value, value)
+          : { start: attribute.key.end, end: attribute.key.end, text: `: ${value}` },
+      );
   }
   if (!brackets) return added.length ? [{ start: end, end, text: ` [${added.join(", ")}]` }] : [];
   const kept = attributes.filter((attribute) => !gone.includes(attribute));

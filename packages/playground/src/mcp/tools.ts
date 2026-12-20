@@ -11,18 +11,27 @@ import type { CameraChange } from "./tab-protocol.ts";
 const reply = (text: string) => ({ content: [{ type: "text" as const, text }] });
 
 const path = z.string().describe("Relative to the diagrams folder, ending .mariner, e.g. prod/web.mariner");
-const revision = z.string().describe("The revision that reading, or your last write, gave. The write is refused if the Source has changed since");
+const revision = z
+  .string()
+  .describe(
+    "The revision that reading, or your last write, gave. The write is refused if the Source has changed since",
+  );
 const passage = z.string().min(1).describe("Text exactly as it is in the Source, occurring there exactly once");
 const replacement = z.string().describe("What to put in its place; empty takes the passage out");
 
 /** The Source and its revision, apart, so that the first is the Source and nothing else. */
-const sourceReply = (source: string) => ({ content: [...reply(source).content, ...reply(`Revision: ${revisionOf(source)}`).content] });
+const sourceReply = (source: string) => ({
+  content: [...reply(source).content, ...reply(`Revision: ${revisionOf(source)}`).content],
+});
 
 export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => {
   const server = new McpServer({ name: "mariner", version: "0.0.0" });
   server.registerTool(
     "reference",
-    { description: "The syntax of the Source, and the Entity types, Icons and Renderers there are. Read it before writing Source." },
+    {
+      description:
+        "The syntax of the Source, and the Entity types, Icons and Renderers there are. Read it before writing Source.",
+    },
     async () => reply(reference()),
   );
   server.registerTool("list_files", { description: "Lists the .mariner diagram files." }, async () =>
@@ -30,7 +39,10 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
   );
   server.registerTool(
     "read_file",
-    { description: "Reads the Source (the text) of a diagram file, and its revision.", inputSchema: z.object({ path }) },
+    {
+      description: "Reads the Source (the text) of a diagram file, and its revision.",
+      inputSchema: z.object({ path }),
+    },
     async ({ path }) => sourceReply(await folder.read(path)),
   );
   const create = async (path: string, source: string) => {
@@ -41,7 +53,8 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
   server.registerTool(
     "create_file",
     {
-      description: "Creates a new diagram file. Source that does not parse is refused; an existing file is not written over.",
+      description:
+        "Creates a new diagram file. Source that does not parse is refused; an existing file is not written over.",
       inputSchema: z.object({ path, source: z.string().describe("The diagram's text") }),
     },
     async ({ path, source }) => create(path, source),
@@ -67,7 +80,10 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
 
   server.registerTool(
     "read_tab",
-    { description: "Reads the Source in the playground tab the person focused last, and its revision. What they are looking at." },
+    {
+      description:
+        "Reads the Source in the playground tab the person focused last, and its revision. What they are looking at.",
+    },
     async () => sourceReply((await tabs.ask("read", {})).source),
   );
   const writeTab = async (revision: string, rewrite: Rewrite) =>
@@ -75,7 +91,8 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
   server.registerTool(
     "replace_in_tab",
     {
-      description: "Replaces one passage of the Source in the tab, which the person sees at once. A result that does not parse is refused.",
+      description:
+        "Replaces one passage of the Source in the tab, which the person sees at once. A result that does not parse is refused.",
       inputSchema: z.object({ passage, replacement, revision }),
     },
     async ({ revision, ...rewrite }) => writeTab(revision, rewrite),
@@ -83,7 +100,8 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
   server.registerTool(
     "replace_tab",
     {
-      description: "Replaces all of the Source in the tab, which the person sees at once. Source that does not parse is refused.",
+      description:
+        "Replaces all of the Source in the tab, which the person sees at once. Source that does not parse is refused.",
       inputSchema: z.object({ source: z.string().describe("The diagram's whole new text"), revision }),
     },
     async ({ revision, source }) => writeTab(revision, { source }),
@@ -102,7 +120,10 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
     {
       description:
         "Saves the Source in the tab to a diagram file. A new file needs no revision; writing over an existing one needs that file's revision. Source that does not parse is refused.",
-      inputSchema: z.object({ path, revision: revision.describe("The file's revision, only when writing over one").optional() }),
+      inputSchema: z.object({
+        path,
+        revision: revision.describe("The file's revision, only when writing over one").optional(),
+      }),
     },
     async ({ path, revision }) => {
       const { source } = await tabs.ask("read", {});
@@ -111,11 +132,17 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
   );
   server.registerTool(
     "picture",
-    { description: "A picture of the diagram in the tab, Labels included, as the person sees it. Look at it to check your work." },
+    {
+      description:
+        "A picture of the diagram in the tab, Labels included, as the person sees it. Look at it to check your work.",
+    },
     async () => {
       const { png, problem } = await tabs.ask("picture", {});
       const image = { type: "image" as const, data: png, mimeType: "image/png" };
-      const behind = problem === undefined ? [] : reply(`This is not the Source as it is now, which can't be drawn: ${problem}`).content;
+      const behind =
+        problem === undefined
+          ? []
+          : reply(`This is not the Source as it is now, which can't be drawn: ${problem}`).content;
       return { content: [image, ...behind] };
     },
   );
@@ -129,7 +156,10 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
         panX: z.number().describe("Units right (Map x) of the diagram's centre that the view is centred on").optional(),
         panY: z.number().describe("The same, along Map y").optional(),
         zoom: z.number().min(0.1).max(16).describe("1 is the normal size").optional(),
-        yaw: z.number().describe("Degrees of turn. The isometric angle is 0; the top one is square-on at -45").optional(),
+        yaw: z
+          .number()
+          .describe("Degrees of turn. The isometric angle is 0; the top one is square-on at -45")
+          .optional(),
       }),
     },
     // What was not given is left out, not undefined, which the schema's type can't say.
@@ -138,8 +168,11 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
   server.registerTool(
     "set_renderer",
     {
-      description: "Switches the Renderer, the look the tab draws with, as its Renderer picker does. The Source is not changed.",
-      inputSchema: z.object({ renderer: z.enum(["", ...rendererNames()]).describe("Empty for the one the Source asks for") }),
+      description:
+        "Switches the Renderer, the look the tab draws with, as its Renderer picker does. The Source is not changed.",
+      inputSchema: z.object({
+        renderer: z.enum(["", ...rendererNames()]).describe("Empty for the one the Source asks for"),
+      }),
     },
     async ({ renderer }) => {
       await tabs.ask("renderer", { renderer });
@@ -148,7 +181,10 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
   );
   server.registerTool(
     "relayout",
-    { description: "Re-layout: places every Node in the tab afresh, forgetting where each was. The Source is not changed." },
+    {
+      description:
+        "Re-layout: places every Node in the tab afresh, forgetting where each was. The Source is not changed.",
+    },
     async () => {
       await tabs.ask("relayout", {});
       return reply("Laid out afresh.");
@@ -159,7 +195,11 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
     {
       description: "Selects a Node or Link in the tab, to point it out to the person. The Source is not changed.",
       inputSchema: z.object({
-        id: z.string().describe("A Node's id, or a Link's: its `id` attribute, else from>to (a>b#2 for the second). Empty to select nothing"),
+        id: z
+          .string()
+          .describe(
+            "A Node's id, or a Link's: its `id` attribute, else from>to (a>b#2 for the second). Empty to select nothing",
+          ),
       }),
     },
     async ({ id }) => {

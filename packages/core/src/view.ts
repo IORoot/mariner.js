@@ -1,6 +1,7 @@
 /**
- * The shared view layer. It owns view state (camera, collapsed containers) so
- * that every renderer behaves the same and switching renderer keeps it.
+ * The shared view layer. It owns view state (camera, collapsed containers, what
+ * is selected) so that every renderer behaves the same and switching renderer
+ * keeps it, and says when the selection changes.
  */
 import { DEFAULT_YAW, diagramMiddle, TILT, UNIT_PX } from "./camera.ts";
 import { collapse } from "./collapse.ts";
@@ -25,6 +26,14 @@ export interface ViewOptions {
   readonly backdrop?: Backdrop;
 }
 
+export interface CoreViewEvents extends RendererEvents {
+  /**
+   * What is selected has changed, however it did: in the view, by a call, or by a
+   * redraw that hid or removed something. Has everything now selected.
+   */
+  select: readonly ElementRef[];
+}
+
 export interface View {
   setMap(map: MarinerMap): void;
   /** Sets the global background, or the theme's with none. Takes effect at once. */
@@ -32,21 +41,30 @@ export interface View {
   /** Disposes the current renderer and draws with this one; view state and listeners carry over. */
   setRenderer(renderer: Renderer): void;
   getViewState(): ViewState;
+  /** Everything selected: what was picked, not what it lights. */
+  selected(): readonly ElementRef[];
   setCamera(camera: Camera): void;
-  /** Selects as a click would; an element that isn't there selects nothing. Fires no event. */
+  /** Selects as a click would; an element that isn't there selects nothing. Fires no click. */
   setSelection(selection: ElementRef | null): void;
   /**
    * Selects the Node or Link with this id, or nothing without one. Unlike
    * `setSelection`, throws, changing nothing, for an id that is neither, or one
-   * hidden in a Collapsed Platform. Fires no event.
+   * hidden in a Collapsed Platform. Fires no click.
    */
   select(id?: string): void;
-  /** Selects several nodes together; one alone is an ordinary selection. Fires no event. */
+  /** Selects several nodes together; one alone is an ordinary selection. Fires no click. */
   setGroup(ids: readonly string[]): void;
+  /**
+   * Selects exactly these Nodes and Links, lighting nothing else with them. Those
+   * not on show are dropped. Any other way of selecting goes back to the usual
+   * highlighting. Fires no click.
+   */
+  pick(refs: readonly ElementRef[]): void;
   /**
    * Collapses or opens these Platforms, leaving the rest as they are, and the
    * Source as it is. Throws, changing nothing, for an id that is no Node, a Node
-   * that is not a Platform, or collapsing one with nothing on it. Fires no event.
+   * that is not a Platform, or collapsing one with nothing on it. Fires no event but
+   * `select`, when something selected is hidden.
    */
   setCollapsed(ids: readonly string[], collapsed: boolean): void;
   /**
@@ -59,7 +77,7 @@ export interface View {
   exportPng(): Promise<Blob>;
   /** What is at these client px; see `Renderer.locate`. */
   locate(clientX: number, clientY: number): Location | undefined;
-  on<E extends keyof RendererEvents>(event: E, listener: (payload: RendererEvents[E]) => void): () => void;
+  on<E extends keyof CoreViewEvents>(event: E, listener: (payload: CoreViewEvents[E]) => void): () => void;
   dispose(): void;
 }
 
@@ -71,7 +89,12 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180;
  * The camera on `node`, in a view of this many px. Pan is a spot on the ground,
  * so what is aimed at is where the line of sight through the Node's middle meets it.
  */
-const focusedOn = (map: MarinerMap, node: MapNode, camera: Camera, { clientWidth, clientHeight }: HTMLElement): Camera => {
+const focusedOn = (
+  map: MarinerMap,
+  node: MapNode,
+  camera: Camera,
+  { clientWidth, clientHeight }: HTMLElement,
+): Camera => {
   const middle = diagramMiddle(map.nodes);
   const { position, size } = node;
   // Absent pitch is the isometric view's.
@@ -126,25 +149,77 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   /** Each puts a caller's listener on a renderer; its value takes it off again. */
   const listeners = new Map<(to: Renderer) => () => void, () => void>();
 
+  /** The view state with nothing of the selection in it but `selection`, still to be set. */
+  const unselected = () => {
+    const { group: _, groupLinks: __, alone: ___, ...rest } = viewState;
+    return rest;
+  };
+
+  /** The view state with exactly these selected, as far as they are on show. */
+  const picking = (refs: readonly ElementRef[]): ViewState => {
+    const there = refs.filter((ref) => exists(visible, ref));
+    const ids = (kind: ElementRef["kind"]) => [...new Set(there.filter((ref) => ref.kind === kind).map((r) => r.id))];
+    const [nodes, links] = [ids("node"), ids("link")];
+    const rest = unselected();
+    if (nodes.length + links.length === 0) return { ...rest, selection: null };
+    if (nodes.length + links.length === 1) return { ...rest, selection: there[0]!, alone: true };
+    return {
+      ...rest,
+      selection: null,
+      ...(nodes.length && { group: nodes }),
+      ...(links.length && { groupLinks: links }),
+      alone: true,
+    };
+  };
+
   /** The view state with these nodes selected, as far as they are on show. */
   const choosing = (selection: ElementRef | null, ids: readonly string[] = []): ViewState => {
-    const { group: _, ...rest } = viewState;
+    const rest = unselected();
     const there = [...new Set(ids)].filter((id) => exists(visible, { kind: "node", id }));
     if (there.length > 1) return { ...rest, selection: null, group: there };
     const one: ElementRef | null = there.length ? { kind: "node", id: there[0]! } : selection;
     return { ...rest, selection: exists(visible, one) ? one : null };
   };
 
+  const showSelection = () => {
+    renderer.setSelection(viewState.selection, viewState.group, viewState);
+    tellSelected();
+  };
+
   const select = (selection: ElementRef | null, ids?: readonly string[]) => {
     viewState = choosing(selection, ids);
-    renderer.setSelection(viewState.selection, viewState.group);
+    showSelection();
+  };
+
+  const selected = (): ElementRef[] => {
+    const { selection, group = [], groupLinks = [] } = viewState;
+    if (selection) return [selection];
+    return [
+      ...group.map((id): ElementRef => ({ kind: "node", id })),
+      ...groupLinks.map((id): ElementRef => ({ kind: "link", id })),
+    ];
+  };
+
+  const selectListeners = new Set<(refs: readonly ElementRef[]) => void>();
+  /** What the listeners were last told of, in any order. */
+  let told = "";
+  const tellSelected = () => {
+    const refs = selected();
+    const next = refs
+      .map(({ kind, id }) => `${kind} ${id}`)
+      .sort()
+      .join("\n");
+    if (next === told) return;
+    told = next;
+    for (const listener of selectListeners) listener(refs);
   };
 
   /** Call when `map` or what is collapsed changes. */
   const redraw = () => {
     visible = collapse(map, viewState.collapsed);
-    viewState = choosing(viewState.selection, viewState.group);
+    viewState = viewState.alone ? picking(selected()) : choosing(viewState.selection, viewState.group);
     renderer.update(visible, viewState, currentTheme);
+    tellSelected();
   };
 
   const nodeCalled = (id: string): MapNode => {
@@ -171,7 +246,8 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     if (drawn) return drawn;
     // The outermost one that is closed is the block on screen.
     let around = nodeCalled(id).parent;
-    while (around !== undefined && !visible.nodes.some((node) => node.id === around)) around = nodeCalled(around).parent;
+    while (around !== undefined && !visible.nodes.some((node) => node.id === around))
+      around = nodeCalled(around).parent;
     throw new Error(`"${id}" is hidden inside Collapsed "${around}": open it first`);
   };
 
@@ -187,14 +263,16 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     renderer.update(visible, viewState, currentTheme);
     // Ahead of the callers' listeners, so that they see the new selection.
     renderer.on("click", (selection) => {
-      const { group: _, ...rest } = viewState;
-      viewState = { ...rest, selection };
-      renderer.setSelection(selection);
+      viewState = { ...unselected(), selection };
+      showSelection();
     });
     renderer.on("toggle", (ref) => {
-      // Only nodes gather into a group.
-      if (ref?.kind !== "node") return;
-      const { selection, group = selection?.kind === "node" ? [selection.id] : [] } = viewState;
+      const { selection, group = selection?.kind === "node" ? [selection.id] : [], alone } = viewState;
+      // Only nodes gather into a group. Elsewhere it just ends a pick, leaving its nodes lit as usual.
+      if (ref?.kind !== "node") {
+        if (alone) select(null, group);
+        return;
+      }
       select(null, group.includes(ref.id) ? group.filter((id) => id !== ref.id) : [...group, ref.id]);
     });
     renderer.on("lasso", (ids) => select(null, ids));
@@ -227,16 +305,26 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       redraw();
     },
     getViewState: () => viewState,
+    selected,
     setCamera,
     setSelection: (selection) => select(selection),
     setGroup: (ids) => select(null, ids),
+    pick(refs) {
+      viewState = picking(refs);
+      showSelection();
+    },
     setCollapsed,
     select(id) {
       if (id === undefined) return select(null);
-      const kind = map.nodes.some((node) => node.id === id) ? "node" : map.links.some((link) => link.id === id) ? "link" : undefined;
+      const kind = map.nodes.some((node) => node.id === id)
+        ? "node"
+        : map.links.some((link) => link.id === id)
+          ? "link"
+          : undefined;
       if (!kind) throw new Error(`There is no Node or Link "${id}"`);
       if (kind === "node") onShow(id);
-      else if (!exists(visible, { kind, id })) throw new Error(`"${id}" is hidden inside a Collapsed Platform: open it first`);
+      else if (!exists(visible, { kind, id }))
+        throw new Error(`"${id}" is hidden inside a Collapsed Platform: open it first`);
       select({ kind, id });
     },
     focus(id) {
@@ -245,7 +333,12 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     exportPng: () => renderer.exportPng(),
     locate: (clientX, clientY) => renderer.locate(clientX, clientY),
     on(event, listener) {
-      const attach = (to: Renderer) => to.on(event, listener);
+      if (event === "select") {
+        const added = listener as (refs: readonly ElementRef[]) => void;
+        selectListeners.add(added);
+        return () => void selectListeners.delete(added);
+      }
+      const attach = (to: Renderer) => to.on(event as keyof RendererEvents, listener as never);
       listeners.set(attach, attach(renderer));
       return () => {
         listeners.get(attach)?.();

@@ -26,7 +26,12 @@ const EDGE_COST = 3;
 /** Extra cost per unit over a container that neither end of the link is in. */
 const TRESPASS_COST = 4;
 /** +x, +y, -x, -y. */
-const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+const STEPS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+] as const;
 
 interface End {
   /** Where the cable meets the node's edge. */
@@ -188,7 +193,8 @@ export const route = (
   const loose = links.flatMap(({ toPoint }) => (toPoint ? [toPoint] : []));
   const left = Math.min(...nodes.map((n) => n.position.x), ...loose.map((p) => p.x)) - MARGIN;
   const top = Math.min(...nodes.map((n) => n.position.y), ...loose.map((p) => p.y)) - MARGIN;
-  const columns = Math.max(...nodes.map((n) => n.position.x + n.size.width), ...loose.map((p) => p.x)) + MARGIN - left + 1;
+  const columns =
+    Math.max(...nodes.map((n) => n.position.x + n.size.width), ...loose.map((p) => p.x)) + MARGIN - left + 1;
   const rows = Math.max(...nodes.map((n) => n.position.y + n.size.depth), ...loose.map((p) => p.y)) + MARGIN - top + 1;
   const cellAt = (x: number, y: number) => (y - top) * columns + (x - left);
 
@@ -227,7 +233,10 @@ export const route = (
 
   /** Grid segments that lie along a platform's edge. */
   const edges = new Set<number>();
-  for (const { position: { x, y }, size: { width, depth } } of containers) {
+  for (const {
+    position: { x, y },
+    size: { width, depth },
+  } of containers) {
     for (let at = x; at < x + width; at++) {
       for (const side of [y, y + depth]) edges.add(segment(cellAt(at, side), cellAt(at + 1, side)));
     }
@@ -240,7 +249,9 @@ export const route = (
   const endsOf = (node: MapNode, side: NodeSide | undefined, inward: boolean, at?: number) => {
     if (!side) return ends(node, anchors(node), inward);
     const facing = anchors(node).filter((anchor) => anchor.side === FACING[side]);
-    let own: readonly Anchor[] = facing.length ? facing : middles(node.size).filter((anchor) => anchor.side === FACING[side]);
+    let own: readonly Anchor[] = facing.length
+      ? facing
+      : middles(node.size).filter((anchor) => anchor.side === FACING[side]);
     if (at !== undefined) {
       const length = side === "left" || side === "right" ? node.size.depth : node.size.width;
       own = [{ side: FACING[side], offset: Math.max(0, Math.min(length, at)) }];
@@ -250,7 +261,11 @@ export const route = (
   const rectOf = ({ position, size }: MapNode) => ({ ...position, width: size.width, depth: size.depth });
 
   /** Right angles through the corners as written, from the side of one node to the other end. */
-  const shaped = ({ fromSide, toSide, fromAt, toAt, toPoint, via = [] }: Routed, source: MapNode, target: MapNode | undefined) => {
+  const shaped = (
+    { fromSide, toSide, fromAt, toAt, toPoint, via = [] }: Routed,
+    source: MapNode,
+    target: MapNode | undefined,
+  ) => {
     const leaving = fromSide ?? sideOf(rectOf(source), via[0]!);
     const arriving = target && (toSide ?? sideOf(rectOf(target), via.at(-1)!));
     const start = endsOf(source, leaving, false, fromAt)[0] ?? sidePoint(rectOf(source), leaving);

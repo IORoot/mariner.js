@@ -22,9 +22,16 @@ export interface LiveReply {
 export const isLiveBatch = (input: unknown): input is LiveBatch => Schema.is(LiveBatchSchema)(input);
 
 /** A batch split into the part for `ids`, which can be applied, and the reply naming the rest. */
-export const splitBatch = (ids: ReadonlySet<string>, batch: LiveBatch): { readonly known: LiveBatch; readonly reply: LiveReply } => ({
+export const splitBatch = (
+  ids: ReadonlySet<string>,
+  batch: LiveBatch,
+): { readonly known: LiveBatch; readonly reply: LiveReply } => ({
   known: Object.fromEntries(Object.entries(batch).filter(([id]) => ids.has(id))),
-  reply: { rejected: Object.keys(batch).filter((id) => !ids.has(id)).map((id) => ({ id, reason: "unknown id" as const })) },
+  reply: {
+    rejected: Object.keys(batch)
+      .filter((id) => !ids.has(id))
+      .map((id) => ({ id, reason: "unknown id" as const })),
+  },
 });
 
 /** What an Object's body, accent and light turn to while its `up` value is false. */
@@ -47,6 +54,9 @@ export const DEFAULT_BANDS: readonly Band[] = [
 export const bandFor = (bands: readonly Band[], value: number): string | undefined =>
   bands.findLast((band) => value >= band.from)?.colour;
 
+/** An `up` value's dot while it is true. */
+export const UP_COLOUR = "#2f9e44";
+
 /** What a value's text, or a Link's line, turns to once it is too old to trust. */
 export const STALE_COLOUR = "#868e96";
 
@@ -66,7 +76,10 @@ export interface LiveOptions {
 /** A metric an Object or Link has had, as the list for it shows it. `up` is one, though it is always drawn. */
 export interface LiveMetric {
   readonly name: string;
+  readonly value: LiveValue["value"];
   readonly unit?: string;
+  /** The colour the diagram draws it in: `up`'s dot, a percentage's band, or grey once stale. Absent otherwise. */
+  readonly colour?: string;
   readonly shown: boolean;
   /** When it last arrived, in milliseconds since the epoch. */
   readonly at: number;
@@ -137,7 +150,11 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
     const higher = fresh.reduce((top, one) => (one.value > top.value ? one : top));
     const colour = drawn(id, higher.metric, higher.held).colour;
     const [up, down] = BANDWIDTH.map((metric) => fresh.find((one) => one.metric === metric)?.value);
-    return { ...(up !== undefined && { up }), ...(down !== undefined && { down }), ...(colour !== undefined && { colour }) };
+    return {
+      ...(up !== undefined && { up }),
+      ...(down !== undefined && { down }),
+      ...(colour !== undefined && { colour }),
+    };
   };
   /** The values to draw beside an id; undefined if none is shown. */
   const liveOf = (id: string): Record<string, LiveValue> | undefined => {
@@ -152,7 +169,8 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
     apply(batch) {
       for (const [id, metrics] of Object.entries(batch)) {
         const held = values.get(id) ?? new Map<string, Held>();
-        for (const [metric, input] of Object.entries(metrics)) held.set(metric, { live: typeof input === "object" ? input : { value: input }, at: now() });
+        for (const [metric, input] of Object.entries(metrics))
+          held.set(metric, { live: typeof input === "object" ? input : { value: input }, at: now() });
         values.set(id, held);
       }
     },
@@ -173,7 +191,9 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
           const stale = live[UP]?.stale === true;
           const down = live[UP]?.value === false && !stale;
           // Derived from the Source's own colours each time, so an Object that comes back up gets them again.
-          const colors = down ? { ...node.colors, body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR } : node.colors;
+          const colors = down
+            ? { ...node.colors, body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR }
+            : node.colors;
           return { ...node, live, ...(colors && { colors }), ...(stale && { stale: true }) };
         }),
       };
@@ -192,9 +212,14 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
       return [...(values.get(id) ?? [])].map(([metric, held]) => {
         const { live, at } = held;
         const bands = thresholds.get(id)?.get(metric);
+        // `up` is a dot rather than text, so its colour isn't on the drawn value.
+        const dot = metric === UP && typeof live.value === "boolean" && !isStale(held);
+        const colour = dot ? (live.value ? UP_COLOUR : DOWN_COLOUR) : drawn(id, metric, held).colour;
         return {
           name: metric,
+          value: live.value,
           ...(live.unit !== undefined && { unit: live.unit }),
+          ...(colour !== undefined && { colour }),
           shown: isShown(id, metric),
           at,
           stale: isStale(held),
@@ -205,7 +230,11 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
     setThresholds(id, metric, bands) {
       const byMetric = thresholds.get(id) ?? new Map<string, readonly Band[]>();
       if (bands === undefined) byMetric.delete(metric);
-      else byMetric.set(metric, [...bands].sort((a, b) => a.from - b.from));
+      else
+        byMetric.set(
+          metric,
+          [...bands].sort((a, b) => a.from - b.from),
+        );
       thresholds.set(id, byMetric);
     },
     setShown(id, metric, on) {

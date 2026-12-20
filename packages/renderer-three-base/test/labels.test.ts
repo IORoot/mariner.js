@@ -12,7 +12,12 @@ test("an Object's up value is a green or red dot", () => {
 });
 
 test("an Object's metrics go under its label in their own colours, as written rather than as Markdown", () => {
-  vi.stubGlobal("FontFace", class { load = () => Promise.resolve(); });
+  vi.stubGlobal(
+    "FontFace",
+    class {
+      load = () => Promise.resolve();
+    },
+  );
   Object.defineProperty(document, "fonts", { value: { add() {}, delete() {} }, configurable: true });
   const overlay = createLabelOverlay(document, () => {});
   const node = { id: "web01", type: "server", position: { x: 0, y: 0, z: 0 }, size: { width: 1, depth: 1, height: 1 } };
@@ -53,11 +58,20 @@ test("a label with other spots moves to a free one, and stays there", () => {
 
 test("a platform's label goes on the edge facing the viewer, whichever way it is spun", () => {
   // Top corners on screen, in order round the platform: back, right, front, left.
-  const diamond = [{ x: 100, y: 0 }, { x: 180, y: 40 }, { x: 60, y: 100 }, { x: -20, y: 60 }];
+  const diamond = [
+    { x: 100, y: 0 },
+    { x: 180, y: 40 },
+    { x: 60, y: 100 },
+    { x: -20, y: 60 },
+  ];
   const size = { width: 40, height: 16 };
   const centres = (corners: typeof diamond) =>
     platformSpots(corners, size).map(({ left, top }) => [left + 20, top + 8]);
   // The middle of the wider of the two near edges, then of the other, then under the front corner.
-  expect(centres(diamond)).toEqual([[120, 70], [20, 80], [60, 108]]);
+  expect(centres(diamond)).toEqual([
+    [120, 70],
+    [20, 80],
+    [60, 108],
+  ]);
   expect(centres([...diamond.slice(2), ...diamond.slice(0, 2)])).toEqual(centres(diamond));
 });

@@ -9,9 +9,23 @@ import { models } from "./models.ts";
 import { casing, code, CREAM, disc, front, INK, shadow, top } from "./parts.ts";
 
 const palette: Record<PaletteName, string> = {
-  black: "#33303a", "dark-blue": "#454c66", "dark-purple": "#6a587c", "dark-green": "#747a55", brown: "#a5805c",
-  "dark-grey": "#737d81", grey: "#a8b2b5", white: "#ece8da", red: "#d4553f", orange: "#ee7a2d", yellow: "#f6c84e",
-  green: "#abaf7d", blue: "#6f98ad", lavender: "#b3adc6", pink: "#e2a095", peach: "#e9c79c", teal: "#7fa399",
+  black: "#33303a",
+  "dark-blue": "#454c66",
+  "dark-purple": "#6a587c",
+  "dark-green": "#747a55",
+  brown: "#a5805c",
+  "dark-grey": "#737d81",
+  grey: "#a8b2b5",
+  white: "#ece8da",
+  red: "#d4553f",
+  orange: "#ee7a2d",
+  yellow: "#f6c84e",
+  green: "#abaf7d",
+  blue: "#6f98ad",
+  lavender: "#b3adc6",
+  pink: "#e2a095",
+  peach: "#e9c79c",
+  teal: "#7fa399",
 };
 
 /** Casing, trim and screen or lamp of each object, by palette name. */
@@ -96,7 +110,9 @@ export const anime: Style = {
     casing(kit, colour, [0, 0, 0], [width, height - 0.04, depth], 0.4);
     const y = height - 0.04;
     const rim = Math.min(1.1, width / 8, depth / 8);
-    kit.box(mix(colour, shown.background, 0.6), [rim, y - 0.1, rim], [width - rim, height - 0.01, depth - rim], { bevel: 0 });
+    kit.box(mix(colour, shown.background, 0.6), [rim, y - 0.1, rim], [width - rim, height - 0.01, depth - rim], {
+      bevel: 0,
+    });
     for (const x of [rim / 2, width - rim / 2]) {
       for (const z of [rim / 2, depth - rim / 2]) disc(kit, CREAM, top(y), x, z, rim * 0.22, 0.03);
     }

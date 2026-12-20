@@ -1,7 +1,7 @@
 /**
  * The keyboard controls of an editable view, whichever renderer draws it: Cmd or
  * Ctrl with A selects every node, Delete removes what is selected, and the arrows
- * move the selected nodes a unit, or four with Shift. It only reports the `Edit`; whoever owns the Source
+ * move the selected nodes, not links, a unit, or four with Shift. It only reports the `Edit`; whoever owns the Source
  * applies it, and offers adding and saving the view in its own interface.
  */
 import type { Edit, View } from "@mariner/core";
@@ -44,19 +44,23 @@ export const createEditUi = (element: HTMLElement, { view, emit, selectAll }: Ed
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const { selection, group, camera } = view.getViewState();
-      /** The nodes selected: the group, or the one. */
-      const [id, ...also] = group ?? (selection?.kind === "node" ? [selection.id] : []);
-      const others = also.length ? { also } : {};
+      const selected = view.selected();
+      const nodes = selected.flatMap((ref) => (ref.kind === "node" ? [ref.id] : []));
+      const [id, ...also] = nodes;
       const arrow = ARROWS[event.key];
       if (event.key === "Delete" || event.key === "Backspace") {
-        const doomed = id !== undefined ? { kind: "node" as const, id, ...others } : selection;
-        if (!doomed) return;
+        const [first, ...rest] = selected;
+        if (!first) return;
         event.preventDefault();
-        emit({ type: "delete", ...doomed });
+        emit({ type: "delete", ...first, ...(rest.length && { also: rest.map((ref) => ref.id) }) });
       } else if (arrow && id !== undefined) {
         event.preventDefault();
-        emit({ type: "move", id, ...others, ...stepFor(arrow, camera.yaw, event.shiftKey ? 4 : 1) });
+        emit({
+          type: "move",
+          id,
+          ...(also.length && { also }),
+          ...stepFor(arrow, view.getViewState().camera.yaw, event.shiftKey ? 4 : 1),
+        });
       }
     },
     { signal: listening.signal },

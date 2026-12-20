@@ -42,13 +42,15 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
   const outline = (width: number, height: number, depth: number) => {
     const key = [width, height, depth].join();
     let geometry = outlines.get(key);
-    if (!geometry) outlines.set(key, (geometry = new BoxGeometry(width, height, depth).translate(width / 2, height / 2, depth / 2)));
+    if (!geometry)
+      outlines.set(key, (geometry = new BoxGeometry(width, height, depth).translate(width / 2, height / 2, depth / 2)));
     return geometry;
   };
 
   const coloursOf = ({ type, colors }: MapNode, theme: Theme) => {
     const roles = getEntityType(type)?.colourRoles ?? ["body"];
-    const fallback = (role: string) => (theme.roles[`${type}.${role}`] ?? theme.roles[role] ? roleName(theme, type, role) : boxName(theme, type));
+    const fallback = (role: string) =>
+      (theme.roles[`${type}.${role}`] ?? theme.roles[role]) ? roleName(theme, type, role) : boxName(theme, type);
     return Object.fromEntries(roles.map((role) => [role, hexFor(theme, colors?.[role], fallback(role))]));
   };
 

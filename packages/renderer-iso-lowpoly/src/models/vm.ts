@@ -25,7 +25,8 @@ export const vm = model([8, 8, 8], (kit, { body, accent, light }) => {
       guest.box(accent, [2.4, 5.4, 2.4], [5.6, 5.9, 5.4], { bevel: 0.15 });
       guest.box(DARK, [2.4, 2.4, 5.6], [5.6, 5.2, 5.95]);
       guest.screen("main", light, [4, 4.15, 5.97], 2.8, 1.7);
-      for (let i = 0; i < 3; i++) guest.box(light, [2.7 + i * 0.6, 2.65, 5.9], [3.1 + i * 0.6, 3, 6], { glow: true, bevel: 0 });
+      for (let i = 0; i < 3; i++)
+        guest.box(light, [2.7 + i * 0.6, 2.65, 5.9], [3.1 + i * 0.6, 3, 6], { glow: true, bevel: 0 });
       for (let i = 0; i < 4; i++) guest.box(DARK, [5.9, 2.8 + i * 0.6, 2.6], [6.05, 3.1 + i * 0.6, 5.2], { bevel: 0 });
     },
     { amplitude: 0.45, carriesIcons: true },

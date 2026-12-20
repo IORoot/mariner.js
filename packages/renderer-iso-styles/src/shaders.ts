@@ -20,7 +20,15 @@ export interface Cel {
   readonly opacity?: number;
 }
 
-export const cel = ({ tones = [1, 0.86, 0.7], shadow = "#000000", warmShadow = shadow, hatch, grain = 0, streaks = 0, opacity = 1 }: Cel = {}): Material =>
+export const cel = ({
+  tones = [1, 0.86, 0.7],
+  shadow = "#000000",
+  warmShadow = shadow,
+  hatch,
+  grain = 0,
+  streaks = 0,
+  opacity = 1,
+}: Cel = {}): Material =>
   new ShaderMaterial({
     vertexColors: true,
     transparent: opacity < 1,

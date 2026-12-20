@@ -21,6 +21,9 @@ import { contrasting, darker, hexOf, pick } from "./themes.ts";
 import { type FaceColours, type Skin, voxelGeometry, type VoxelSkin } from "./voxels.ts";
 
 export { gameboy, pico8 } from "./themes.ts";
+/** The CSS hex a colour written in the Source is drawn in, else that of the palette's `fallback`. */
+export const paintOf = (theme: Theme, written: string | undefined, fallback: string): string =>
+  hexOf(theme, pick(theme, written, fallback));
 export { voxSkin } from "./vox.ts";
 export type { Skin, VoxelSkin } from "./voxels.ts";
 
@@ -88,11 +91,15 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
           const role = model.colours[key]!;
           // A platform's grid and border are shades of its body.
           const shaded = role === "grid" || role === "edge";
-          const own = box ? pick(theme, node.colors?.[role], box.fallback) : roleColour(theme, node, shaded ? "body" : role);
+          const own = box
+            ? pick(theme, node.colors?.[role], box.fallback)
+            : roleColour(theme, node, shaded ? "body" : role);
           const name = role === "grid" ? faint(theme, own) : role === "edge" ? contrasting(theme, own) : own;
           const colours = faceColours(theme, name);
           // A quarter turn swaps which faces look which way, and so their shading.
-          return flat && (node.rotate ?? 0) % 180 ? { top: colours.top, front: colours.side, side: colours.front } : colours;
+          return flat && (node.rotate ?? 0) % 180
+            ? { top: colours.top, front: colours.side, side: colours.front }
+            : colours;
         });
         const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true }));
         for (const icon of node.icons ?? []) {
@@ -112,7 +119,9 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
       for (const patch of patches) group.add(patch);
       for (const link of map.links) {
         const colour = hexOf(theme, pick(theme, link.color, theme.roles.link!));
-        group.add(cable(link, colour, hexOf(theme, pick(theme, undefined, colour === hexOf(theme, "blue") ? "white" : "blue"))));
+        group.add(
+          cable(link, colour, hexOf(theme, pick(theme, undefined, colour === hexOf(theme, "blue") ? "white" : "blue"))),
+        );
       }
       return group;
     },

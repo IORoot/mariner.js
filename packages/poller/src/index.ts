@@ -100,7 +100,8 @@ export const parseConfig = (text: string): PollerConfig => {
     if (ids.has(fields!.id!)) fail(`there is already a target "${fields!.id}"`);
     ids.add(fields!.id!);
     seconds(node, fields as Record<string, unknown>, "interval");
-    if (fields!.speed !== undefined && !(typeof fields!.speed === "number" && fields!.speed > 0)) fail("speed is a number of Mbit/s");
+    if (fields!.speed !== undefined && !(typeof fields!.speed === "number" && fields!.speed > 0))
+      fail("speed is a number of Mbit/s");
     if (fields!.metrics === undefined) return;
     const list = node.get("metrics", true);
     if (!isSeq(list)) fail("metrics is a list", list);
@@ -110,7 +111,8 @@ export const parseConfig = (text: string): PollerConfig => {
       const wrong = (why: string) => fail(why, item);
       const { calculate, metric, name, mount } = (mapping ?? {}) as MetricMapping;
       if ((calculate === undefined) === (metric === undefined)) wrong("a mapping needs one of calculate and metric");
-      if (calculate !== undefined && !CALCULATIONS.includes(calculate)) wrong(`calculate is one of ${CALCULATIONS.join(", ")}`);
+      if (calculate !== undefined && !CALCULATIONS.includes(calculate))
+        wrong(`calculate is one of ${CALCULATIONS.join(", ")}`);
       if (metric !== undefined && typeof name !== "string") wrong("a metric needs a name");
       if (name !== undefined && RESERVED.includes(name)) wrong(`"${name}" is sent by the poller itself`);
       if (mount !== undefined && calculate !== "disk") wrong("mount is only for disk");
@@ -141,7 +143,10 @@ const samplesOf = (exposition: string): Sample[] =>
     const match = SAMPLE.exec(line);
     if (!match) return [];
     const labels = Object.fromEntries(
-      [...(match[2] ?? "").matchAll(LABEL)].map(([, key, value]) => [key, value!.replace(/\\(.)/g, (_, c: string) => (c === "n" ? "\n" : c))]),
+      [...(match[2] ?? "").matchAll(LABEL)].map(([, key, value]) => [
+        key,
+        value!.replace(/\\(.)/g, (_, c: string) => (c === "n" ? "\n" : c)),
+      ]),
     );
     return [{ name: match[1]!, labels, value: Number(match[3]) }];
   });
@@ -150,9 +155,15 @@ const samplesOf = (exposition: string): Sample[] =>
 const percent = (part: number, whole: number): number => Math.round((1000 * part) / whole) / 10;
 
 /** The value of the first of `names` the scrape has, with these labels: the exporters rename metrics between versions. */
-const valueOf = (samples: readonly Sample[], names: readonly string[], labels: Readonly<Record<string, string>> = {}): number | undefined => {
+const valueOf = (
+  samples: readonly Sample[],
+  names: readonly string[],
+  labels: Readonly<Record<string, string>> = {},
+): number | undefined => {
   for (const name of names) {
-    const found = samples.find((s) => s.name === name && Object.entries(labels).every(([key, value]) => s.labels[key] === value));
+    const found = samples.find(
+      (s) => s.name === name && Object.entries(labels).every(([key, value]) => s.labels[key] === value),
+    );
     if (found) return found.value;
   }
   return undefined;
@@ -184,14 +195,25 @@ const busyPercent = (before: CpuCounters, after: CpuCounters): number | undefine
 
 /** The percentage of memory in use, from the total and available bytes. */
 const ramPercent = (samples: readonly Sample[]): number | undefined => {
-  const total = valueOf(samples, ["node_memory_MemTotal_bytes", "windows_memory_physical_total_bytes", "windows_cs_physical_memory_bytes", "windows_os_visible_memory_bytes"]);
-  const available = valueOf(samples, ["node_memory_MemAvailable_bytes", "windows_memory_available_bytes", "windows_memory_physical_free_bytes", "windows_os_physical_memory_free_bytes"]);
+  const total = valueOf(samples, [
+    "node_memory_MemTotal_bytes",
+    "windows_memory_physical_total_bytes",
+    "windows_cs_physical_memory_bytes",
+    "windows_os_visible_memory_bytes",
+  ]);
+  const available = valueOf(samples, [
+    "node_memory_MemAvailable_bytes",
+    "windows_memory_available_bytes",
+    "windows_memory_physical_free_bytes",
+    "windows_os_physical_memory_free_bytes",
+  ]);
   if (total && available !== undefined) return percent(total - available, total);
   // macOS has no "available": what is in use is what Activity Monitor counts, app memory, wired and compressed.
-  const [all, internal, purgeable, wired, compressed] = ["total", "internal", "purgeable", "wired", "compressed"].map((field) =>
-    valueOf(samples, [`node_memory_${field}_bytes`]),
+  const [all, internal, purgeable, wired, compressed] = ["total", "internal", "purgeable", "wired", "compressed"].map(
+    (field) => valueOf(samples, [`node_memory_${field}_bytes`]),
   );
-  if (!all || internal === undefined || purgeable === undefined || wired === undefined || compressed === undefined) return undefined;
+  if (!all || internal === undefined || purgeable === undefined || wired === undefined || compressed === undefined)
+    return undefined;
   return percent(internal - purgeable + wired + compressed, all);
 };
 
@@ -209,9 +231,13 @@ const diskPercents = (samples: readonly Sample[], mount?: string): Record<string
     if (!windows && name !== "node_filesystem_size_bytes") continue;
     const label = windows ? "volume" : "mountpoint";
     const at = labels[label];
-    const other = windows ? !/^[A-Z]:$/i.test(at ?? "") : NOT_A_DRIVE.has(labels.fstype ?? "") || at?.startsWith("/System/Volumes/");
+    const other = windows
+      ? !/^[A-Z]:$/i.test(at ?? "")
+      : NOT_A_DRIVE.has(labels.fstype ?? "") || at?.startsWith("/System/Volumes/");
     if (at === undefined || (mount !== undefined ? at !== mount : other)) continue;
-    const free = valueOf(samples, [windows ? "windows_logical_disk_free_bytes" : "node_filesystem_avail_bytes"], { [label]: at });
+    const free = valueOf(samples, [windows ? "windows_logical_disk_free_bytes" : "node_filesystem_avail_bytes"], {
+      [label]: at,
+    });
     if (free !== undefined && size > 0) disks[at] = percent(size - free, size);
   }
   return disks;
@@ -227,7 +253,8 @@ interface InterfaceReading {
 
 /** The counters for one network device; undefined if the scrape has none for it. */
 const interfaceOf = (samples: readonly Sample[], name: string, at: number): InterfaceReading | undefined => {
-  const on = (node: string, windows: string) => valueOf(samples, [node], { device: name }) ?? valueOf(samples, [windows], { nic: name });
+  const on = (node: string, windows: string) =>
+    valueOf(samples, [node], { device: name }) ?? valueOf(samples, [windows], { nic: name });
   const received = on("node_network_receive_bytes_total", "windows_net_bytes_received_total");
   const transmitted = on("node_network_transmit_bytes_total", "windows_net_bytes_sent_total");
   if (received === undefined || transmitted === undefined) return undefined;
@@ -235,7 +262,11 @@ const interfaceOf = (samples: readonly Sample[], name: string, at: number): Inte
 };
 
 /** The percentage of an interface's speed used each way between two readings; undefined if no time has passed or a counter went back. */
-const bandwidthPercents = (before: InterfaceReading, after: InterfaceReading, speed: number): Record<string, number> | undefined => {
+const bandwidthPercents = (
+  before: InterfaceReading,
+  after: InterfaceReading,
+  speed: number,
+): Record<string, number> | undefined => {
   const seconds = (after.at - before.at) / 1000;
   const received = after.received - before.received;
   const transmitted = after.transmitted - before.transmitted;
@@ -275,7 +306,8 @@ interface State {
   readonly interfaces: Map<string, InterfaceReading>;
 }
 
-const keyOf = ({ calculate, metric, name, mount, labels }: MetricMapping) => JSON.stringify([calculate, metric, name, mount, labels]);
+const keyOf = ({ calculate, metric, name, mount, labels }: MetricMapping) =>
+  JSON.stringify([calculate, metric, name, mount, labels]);
 
 export const createPoller = ({ config: initial, fetch, now = () => Date.now() }: PollerOptions): Poller => {
   let config = initial;
@@ -299,7 +331,12 @@ export const createPoller = ({ config: initial, fetch, now = () => Date.now() }:
   };
 
   /** What one mapping reads from a scrape, as metrics to send; a problem with it goes on `problems`. */
-  const read = (target: Target, mapping: MetricMapping, samples: readonly Sample[], problems: string[]): [string, LiveValue][] => {
+  const read = (
+    target: Target,
+    mapping: MetricMapping,
+    samples: readonly Sample[],
+    problems: string[],
+  ): [string, LiveValue][] => {
     const state = stateOf(target.id);
     const key = keyOf(mapping);
     const { calculate, name } = mapping;
@@ -307,7 +344,9 @@ export const createPoller = ({ config: initial, fetch, now = () => Date.now() }:
     // A default mapping is for whatever the exporter has; one written out is expected to be there.
     const missing = (what: string) => (target.metrics ? problem(`${what} is not in the scrape`) : []);
     const percents = (values: Readonly<Record<string, number | undefined>>): [string, LiveValue][] =>
-      Object.entries(values).flatMap(([metric, value]) => (value === undefined ? [] : [[metric, { value, unit: "%" }]]));
+      Object.entries(values).flatMap(([metric, value]) =>
+        value === undefined ? [] : [[metric, { value, unit: "%" }]],
+      );
     switch (calculate) {
       case "cpu": {
         const counters = cpuCounters(samples);
@@ -324,7 +363,14 @@ export const createPoller = ({ config: initial, fetch, now = () => Date.now() }:
         const disks = Object.entries(diskPercents(samples, mapping.mount));
         if (disks.length === 0) return missing(mapping.mount === undefined ? "disk" : `disk ${mapping.mount}`);
         // A name given for one drive is the whole name; otherwise the mount point follows it.
-        return percents(Object.fromEntries(disks.map(([mount, value]) => [mapping.mount !== undefined && name !== undefined ? name : `${name ?? "disk"}.${mount}`, value])));
+        return percents(
+          Object.fromEntries(
+            disks.map(([mount, value]) => [
+              mapping.mount !== undefined && name !== undefined ? name : `${name ?? "disk"}.${mount}`,
+              value,
+            ]),
+          ),
+        );
       }
       case "bandwidth": {
         const device = target.interface!;
@@ -340,7 +386,9 @@ export const createPoller = ({ config: initial, fetch, now = () => Date.now() }:
       default: {
         const metric = mapping.metric!;
         const labels = Object.entries(mapping.labels ?? {});
-        const matches = samples.filter((s) => s.name === metric && labels.every(([label, value]) => s.labels[label] === String(value)));
+        const matches = samples.filter(
+          (s) => s.name === metric && labels.every(([label, value]) => s.labels[label] === String(value)),
+        );
         if (matches.length === 0) return problem(`${metric} is not in the scrape`);
         if (matches.length > 1) return problem(`${metric} matches ${matches.length} samples: narrow it with labels`);
         return [[name!, { value: matches[0]!.value, ...(mapping.unit !== undefined && { unit: mapping.unit }) }]];
@@ -353,13 +401,17 @@ export const createPoller = ({ config: initial, fetch, now = () => Date.now() }:
     const { asked } = stateOf(target.id);
     const every = target.interval ?? config.interval ?? DEFAULT_POLL_INTERVAL / 1000;
     const isDue = (key: string, seconds: number) => at - (asked.get(key) ?? -Infinity) >= 1000 * seconds - EARLY_MS;
-    const mappings = (target.metrics ?? (target.interface === undefined ? HOST_METRICS : LINK_METRICS)).filter((mapping) =>
-      isDue(keyOf(mapping), mapping.interval ?? every),
+    const mappings = (target.metrics ?? (target.interface === undefined ? HOST_METRICS : LINK_METRICS)).filter(
+      (mapping) => isDue(keyOf(mapping), mapping.interval ?? every),
     );
     return mappings.length > 0 || isDue("", every) ? { target, mappings } : undefined;
   };
 
-  const poll = async ({ target, mappings }: NonNullable<ReturnType<typeof dueOf>>, at: number, problems: string[]): Promise<LiveBatch[string]> => {
+  const poll = async (
+    { target, mappings }: NonNullable<ReturnType<typeof dueOf>>,
+    at: number,
+    problems: string[],
+  ): Promise<LiveBatch[string]> => {
     const state = stateOf(target.id);
     for (const key of ["", ...mappings.map(keyOf)]) state.asked.set(key, at);
     const exposition = await scrape(target);
@@ -403,7 +455,9 @@ export const createPoller = ({ config: initial, fetch, now = () => Date.now() }:
       for (const { target } of due) busy.add(target.id);
       try {
         const problems: string[] = [];
-        const polled = await Promise.all(due.map(async (work) => [work.target.id, await poll(work, at, problems)] as const));
+        const polled = await Promise.all(
+          due.map(async (work) => [work.target.id, await poll(work, at, problems)] as const),
+        );
         await post(Object.fromEntries(polled), problems);
         return problems;
       } finally {

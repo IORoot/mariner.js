@@ -91,7 +91,13 @@ export const line = (link: MapLink, sourceColour: string, background: string): O
     if (link.arrows === "both") arrow(setback, false);
 
     const geometry = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(corners, 3));
-    const material = new MeshBasicMaterial({ color: paint, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order });
+    const material = new MeshBasicMaterial({
+      color: paint,
+      side: DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -order,
+      polygonOffsetUnits: -order,
+    });
     return new Mesh(geometry, material);
   };
 

@@ -7,7 +7,8 @@ let urlLoading = true;
 
 /** Adds named SVG icons, as their source text. A later one replaces an earlier one of the same name. */
 export const registerIcons = (added: Readonly<Record<string, string>>): void => {
-  for (const [name, svg] of Object.entries(added)) icons.set(name, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+  for (const [name, svg] of Object.entries(added))
+    icons.set(name, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
 };
 
 /** Every registered icon's name, in the order they arrived. */

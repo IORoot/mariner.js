@@ -25,7 +25,9 @@ test("every built-in model fills its entity's footprint and height, with named p
       const { min, max } = new Box3().setFromObject(drawn!);
       // A plain shape fills the box it is given.
       [min.x, min.y, min.z].forEach((at) => expect(at, name).toBeCloseTo(0, 1));
-      [max.x, max.y, max.z].forEach((at, i) => expect(at, name).toBeCloseTo([size.width, size.height, size.depth][i]!, 1));
+      [max.x, max.y, max.z].forEach((at, i) =>
+        expect(at, name).toBeCloseTo([size.width, size.height, size.depth][i]!, 1),
+      );
       continue;
     }
     // The floor of tiles, then a strip of border along each side.

@@ -23,7 +23,9 @@ const entity = (width: number, depth: number, height: number) => ({
 registerEntities({
   types: {
     server: entity(4, 4, 6),
-    ...Object.fromEntries(["cloud", "database", "cache", "region", "vpc", "subnet", "rack"].map((name) => [name, entity(4, 4, 3)])),
+    ...Object.fromEntries(
+      ["cloud", "database", "cache", "region", "vpc", "subnet", "rack"].map((name) => [name, entity(4, 4, 3)]),
+    ),
   },
 });
 
@@ -45,31 +47,43 @@ test("takes each node's size from its entity type and attaches links at the type
     { width: 2, depth: 6, height: 9 },
   ]);
   const path = links[0]!.path;
-  for (const [end, node] of [[path[0]!, nodes[0]!], [path.at(-1)!, nodes[1]!]] as const) {
+  for (const [end, node] of [
+    [path[0]!, nodes[0]!],
+    [path.at(-1)!, nodes[1]!],
+  ] as const) {
     expect(end).toEqual({ x: node.position.x, y: node.position.y + 6, z: 0 });
   }
 });
 
 test("puts icons on a node's slots and faces, from registered names or URLs", async () => {
   registerEntities({
-    types: { screen: { ...entity(4, 4, 3), iconSlots: [{ name: "display", face: "front", u: 1, v: 0, width: 2, height: 2 }] } },
+    types: {
+      screen: { ...entity(4, 4, 3), iconSlots: [{ name: "display", face: "front", u: 1, v: 0, width: 2, height: 2 }] },
+    },
   });
   const { nodes } = await parse(
     "screen a [icon: nginx on display, icon: ./my logos/x.svg on top]\n" +
       "screen b [icon: https://example.com/i.svg?on=1 on left, crisp]",
   );
   expect(nodes.map((node) => node.icons)).toEqual([
-    [{ source: "nginx", on: "display" }, { source: "./my logos/x.svg", on: "top" }],
+    [
+      { source: "nginx", on: "display" },
+      { source: "./my logos/x.svg", on: "top" },
+    ],
     [{ source: "https://example.com/i.svg?on=1", on: "left", crisp: true }],
   ]);
 
   // Only ever a URL for an image to load, never markup.
   registerIcons({ nginx: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
-  expect(resolveIcon("nginx")).toEqual({ url: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E" });
+  expect(resolveIcon("nginx")).toEqual({
+    url: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E",
+  });
   expect(resolveIcon("./x.svg")).toEqual({ url: "./x.svg" });
   expect(resolveIcon("ngnix")).toEqual({ problem: 'No icon is registered as "ngnix"' });
   setIconUrlLoading(false);
-  expect(resolveIcon("./x.svg")).toEqual({ problem: 'Loading icons from URLs is turned off, so "./x.svg" is not shown' });
+  expect(resolveIcon("./x.svg")).toEqual({
+    problem: 'Loading icons from URLs is turned off, so "./x.svg" is not shown',
+  });
   expect(resolveIcon("nginx")).toHaveProperty("url");
   setIconUrlLoading(true);
 });
@@ -168,7 +182,10 @@ test("routes cables at right angles, node to node, around entities and over plat
   expect(new Set(map.links.map((link) => link.id)).size).toBe(map.links.length);
   for (const link of map.links) {
     const points = walk(link);
-    for (const [end, id] of [[points[0]!, link.from], [points.at(-1)!, link.to]] as const) {
+    for (const [end, id] of [
+      [points[0]!, link.from],
+      [points.at(-1)!, link.to],
+    ] as const) {
       const node = byId.get(id!)!;
       expect(covers(node, end) && !covers(node, end, 1)).toBe(true);
       // The cable reaches a raised node by climbing to it.
@@ -223,7 +240,9 @@ test("places nodes by hand: at, beside another node, nudged and raised", async (
   // Nudge and z shift a node from wherever automatic layout had put it.
   const plain = "region r {\n  server a\n}\nserver b";
   const before = await nodesOf(plain);
-  const after = await nodesOf(plain.replace("server a", "server a [nudge: 3,-2]").replace("server b", "server b [z: 4]"));
+  const after = await nodesOf(
+    plain.replace("server a", "server a [nudge: 3,-2]").replace("server b", "server b [z: 4]"),
+  );
   const [from, to] = [before.get("a")!.position, after.get("a")!.position];
   expect(to).toEqual({ x: from.x + 3, y: from.y - 2, z: from.z });
   expect(after.get("b")!.position).toEqual({ ...before.get("b")!.position, z: 4 });
@@ -284,7 +303,9 @@ test("an edit leaves the nodes it doesn't touch where they were", async () => {
   }
 
   // Changing a nudge moves that node by the difference, and `at` goes where it now says.
-  const moved = positions(await parse(edit("nudge: 2,3", "nudge: 3,3").replace("at: 40,2", "at: 41,2"), { previous: before }));
+  const moved = positions(
+    await parse(edit("nudge: 2,3", "nudge: 3,3").replace("at: 40,2", "at: 41,2"), { previous: before }),
+  );
   const old = positions(before);
   expect(moved).toEqual({ ...old, b: { ...old.b!, x: old.b!.x + 1 }, pin: { ...old.pin!, x: 41 } });
 });

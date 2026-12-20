@@ -38,7 +38,9 @@ export const mcp = (): Plugin => ({
         },
         (error: unknown) => {
           decide(false);
-          config.logger.error(`\n  MCP is off, the playground still runs: ${error instanceof Error ? error.message : String(error)}\n`);
+          config.logger.error(
+            `\n  MCP is off, the playground still runs: ${error instanceof Error ? error.message : String(error)}\n`,
+          );
         },
       );
     });

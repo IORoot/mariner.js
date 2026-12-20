@@ -15,4 +15,18 @@ import type { Style } from "./style.ts";
 export { createStyleRenderer } from "./drawing.ts";
 export type { Style } from "./style.ts";
 
-export const styles: readonly Style[] = [sketch, pencil, minimal, tech, storybook, specimen, anime, clean, duotone, duotoneCobalt, scifi, biodome, standard];
+export const styles: readonly Style[] = [
+  sketch,
+  pencil,
+  minimal,
+  tech,
+  storybook,
+  specimen,
+  anime,
+  clean,
+  duotone,
+  duotoneCobalt,
+  scifi,
+  biodome,
+  standard,
+];

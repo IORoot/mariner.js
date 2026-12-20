@@ -15,25 +15,75 @@ export const studio = theme({
   text: "#2a2740",
   textBackground: "#ffffff",
   palette: {
-    black: "#1b1a2b", "dark-blue": "#2a2f9a", "dark-purple": "#5b21b6", "dark-green": "#2f7d6d", brown: "#8d7a70",
-    "dark-grey": "#4a4955", grey: "#d6d5de", white: "#eeecf3", red: "#e5507a", orange: "#f09a52", yellow: "#f2d16b",
-    green: "#3cc9a0", blue: "#3550f5", lavender: "#b9a8f5", pink: "#d65cf0", peach: "#f0d5c8", teal: "#3cc3dc",
+    black: "#1b1a2b",
+    "dark-blue": "#2a2f9a",
+    "dark-purple": "#5b21b6",
+    "dark-green": "#2f7d6d",
+    brown: "#8d7a70",
+    "dark-grey": "#4a4955",
+    grey: "#d6d5de",
+    white: "#eeecf3",
+    red: "#e5507a",
+    orange: "#f09a52",
+    yellow: "#f2d16b",
+    green: "#3cc9a0",
+    blue: "#3550f5",
+    lavender: "#b9a8f5",
+    pink: "#d65cf0",
+    peach: "#f0d5c8",
+    teal: "#3cc3dc",
   },
   roles: {
-    accent: "dark-grey", light: "blue", link: "blue", highlight: "pink",
+    accent: "dark-grey",
+    light: "blue",
+    link: "blue",
+    highlight: "pink",
     ...Object.fromEntries(
-      ["server", "database", "router", "firewall", "cloud", "cache", "vm", "container", "function", "bucket", "queue",
-        "load-balancer", "switch", "gateway", "dns", "cdn", "user", "client", "laptop", "phone"].flatMap((type) => [
-        [`${type}.body`, "white"], [`${type}.accent`, "dark-grey"], [`${type}.light`, "blue"],
+      [
+        "server",
+        "database",
+        "router",
+        "firewall",
+        "cloud",
+        "cache",
+        "vm",
+        "container",
+        "function",
+        "bucket",
+        "queue",
+        "load-balancer",
+        "switch",
+        "gateway",
+        "dns",
+        "cdn",
+        "user",
+        "client",
+        "laptop",
+        "phone",
+      ].flatMap((type) => [
+        [`${type}.body`, "white"],
+        [`${type}.accent`, "dark-grey"],
+        [`${type}.light`, "blue"],
       ]),
     ),
     body: "white",
-    "zone.body": "grey", "region.body": "lavender", "vpc.body": "white", "subnet.body": "grey", "cluster.body": "grey", "rack.body": "grey",
+    "zone.body": "grey",
+    "region.body": "lavender",
+    "vpc.body": "white",
+    "subnet.body": "grey",
+    "cluster.body": "grey",
+    "rack.body": "grey",
   },
 });
 
 export const tech: Style = {
-  traffic: (shown) => ({ kind: "gradient", colour: shown.palette.pink!, second: shown.palette.teal!, width: 2, lift: 0.7 }),
+  traffic: (shown) => ({
+    kind: "gradient",
+    colour: shown.palette.pink!,
+    second: shown.palette.teal!,
+    width: 2,
+    lift: 0.7,
+  }),
   name: "tech",
   theme: studio,
   models,
@@ -54,7 +104,15 @@ export const tech: Style = {
     const envMap = sky();
     const solid = new MeshStandardMaterial({ vertexColors: true, roughness: 0.22, envMap, envMapIntensity: 0.55 });
     const glow = new MeshBasicMaterial({ vertexColors: true });
-    const glass = new MeshStandardMaterial({ vertexColors: true, roughness: 0.05, envMap, envMapIntensity: 1.2, transparent: true, opacity: 0.3, depthWrite: false });
+    const glass = new MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.05,
+      envMap,
+      envMapIntensity: 1.2,
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+    });
     return { material: (surface) => ({ solid, glow, glass })[surface], bevel: 0.3 };
   },
   platform(kit, { width, depth, height }, colour) {

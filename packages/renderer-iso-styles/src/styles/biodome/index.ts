@@ -12,9 +12,23 @@ import { HULL, INK } from "./parts.ts";
 import { platform, scenery } from "./platform.ts";
 
 const palette: Record<PaletteName, string> = {
-  black: "#2c3a38", "dark-blue": "#47707f", "dark-purple": "#72657f", "dark-green": "#57795a", brown: "#a07d5e",
-  "dark-grey": "#728a86", grey: "#c3d1c8", white: "#f1f2e8", red: "#d9654c", orange: "#ee8a45", yellow: "#f0c862",
-  green: "#a9c487", blue: "#6dbccd", lavender: "#bdbbd4", pink: "#e8a99e", peach: "#f0d3b4", teal: "#55c3c2",
+  black: "#2c3a38",
+  "dark-blue": "#47707f",
+  "dark-purple": "#72657f",
+  "dark-green": "#57795a",
+  brown: "#a07d5e",
+  "dark-grey": "#728a86",
+  grey: "#c3d1c8",
+  white: "#f1f2e8",
+  red: "#d9654c",
+  orange: "#ee8a45",
+  yellow: "#f0c862",
+  green: "#a9c487",
+  blue: "#6dbccd",
+  lavender: "#bdbbd4",
+  pink: "#e8a99e",
+  peach: "#f0d3b4",
+  teal: "#55c3c2",
 };
 
 /** Casing, trim and water or lamp of each object, by palette name. */
@@ -54,7 +68,13 @@ export const canopy: Theme = theme({
     light: "teal",
     link: "dark-blue",
     highlight: "red",
-    ...Object.fromEntries(Object.entries(objects).flatMap(([type, [body, accent, light]]) => [[`${type}.body`, body], [`${type}.accent`, accent], [`${type}.light`, light]])),
+    ...Object.fromEntries(
+      Object.entries(objects).flatMap(([type, [body, accent, light]]) => [
+        [`${type}.body`, body],
+        [`${type}.accent`, accent],
+        [`${type}.light`, light],
+      ]),
+    ),
     "zone.body": "peach",
     "region.body": "blue",
     "vpc.body": "green",
@@ -102,10 +122,14 @@ export const biodome: Style = {
       if (!a) return;
       const [dx, dy] = [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
       if (link.style !== "dashed" && (dx || dy)) {
-        for (const s of [half, -half]) segments.push(a.x - dy * s, a.z + 0.03, a.y + dx * s, b.x - dy * s, b.z + 0.03, b.y + dx * s);
+        for (const s of [half, -half])
+          segments.push(a.x - dy * s, a.z + 0.03, a.y + dx * s, b.x - dy * s, b.z + 0.03, b.y + dx * s);
       }
       if (i === link.path.length - 1 || a.z !== b.z) return;
-      for (const [r, lift] of [[half + 0.24, 0.05], [half * 0.7, 0.07]] as const) {
+      for (const [r, lift] of [
+        [half + 0.24, 0.05],
+        [half * 0.7, 0.07],
+      ] as const) {
         collars.push(new CircleGeometry(r, 16).rotateX(-Math.PI / 2).translate(b.x, b.z + lift, b.y));
       }
     });
@@ -116,7 +140,8 @@ export const biodome: Style = {
       group.add(collar);
       if (i % 2) return;
       const ring = geometry.getAttribute("position");
-      for (let k = 1; k < ring.count - 1; k++) segments.push(ring.getX(k), ring.getY(k), ring.getZ(k), ring.getX(k + 1), ring.getY(k + 1), ring.getZ(k + 1));
+      for (let k = 1; k < ring.count - 1; k++)
+        segments.push(ring.getX(k), ring.getY(k), ring.getZ(k), ring.getX(k + 1), ring.getY(k + 1), ring.getZ(k + 1));
     });
     if (segments.length) {
       const edges = inkLines(segments, { colour: INK, width: 1 });

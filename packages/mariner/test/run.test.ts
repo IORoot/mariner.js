@@ -3,11 +3,21 @@ import { get, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, vi } from "vitest";
 import { DOWN_COLOUR, type MarinerMap, STALE_COLOUR, type Renderer, type RendererEvents } from "@mariner/core";
-import { connectUpdates, extendTheme, parse, pico8, registerRenderer, render, run, TOKEN_HEADER } from "../src/index.ts";
+import {
+  connectUpdates,
+  extendTheme,
+  parse,
+  pico8,
+  registerRenderer,
+  render,
+  run,
+  TOKEN_HEADER,
+} from "../src/index.ts";
 import { createUpdateServer, diagramTargets } from "../src/update-server.ts";
 
 /** Draws nothing and remembers what it was told; `run` can't tell, and Node has no WebGL. */
-const drawn: { theme?: string; editable?: boolean; map?: MarinerMap; move?: (move: RendererEvents["move"]) => void }[] = [];
+const drawn: { theme?: string; editable?: boolean; map?: MarinerMap; move?: (move: RendererEvents["move"]) => void }[] =
+  [];
 const fake = () => {
   const seen: (typeof drawn)[number] = {};
   drawn.push(seen);
@@ -108,11 +118,14 @@ test("the server, given the diagram, names unknown ids, reads no body without th
   const port = (server.address() as AddressInfo).port;
   const post = (token: string, body: string) =>
     new Promise<{ status: number; text: string }>((resolve, reject) => {
-      const req = request({ host: "127.0.0.1", port, path: "/update", method: "POST", headers: { [TOKEN_HEADER]: token } }, (res) => {
-        let text = "";
-        res.setEncoding("utf8").on("data", (chunk: string) => (text += chunk));
-        res.on("end", () => resolve({ status: res.statusCode!, text }));
-      });
+      const req = request(
+        { host: "127.0.0.1", port, path: "/update", method: "POST", headers: { [TOKEN_HEADER]: token } },
+        (res) => {
+          let text = "";
+          res.setEncoding("utf8").on("data", (chunk: string) => (text += chunk));
+          res.on("end", () => resolve({ status: res.statusCode!, text }));
+        },
+      );
       req.on("error", reject);
       req.end(body);
     });
@@ -121,7 +134,13 @@ test("the server, given the diagram, names unknown ids, reads no body without th
     expect((await post("guess", huge)).status).toBe(401);
     expect((await post("s3cret", huge)).status).toBe(413);
 
-    const half = request({ host: "127.0.0.1", port, path: "/update", method: "POST", headers: { [TOKEN_HEADER]: "s3cret", "content-length": "100" } });
+    const half = request({
+      host: "127.0.0.1",
+      port,
+      path: "/update",
+      method: "POST",
+      headers: { [TOKEN_HEADER]: "s3cret", "content-length": "100" },
+    });
     half.on("error", () => {});
     await new Promise<void>((done) => half.write('{"a":', () => done()));
     await new Promise((done) => setTimeout(done, 20));
@@ -162,7 +181,10 @@ test("an HTTP batch applies to the diagram, names unknown ids, and a missing or 
       req.end(body);
     });
   const post = (headers: Record<string, string>, body: string) => send("POST", "/update", headers, body);
-  const batch = JSON.stringify({ a: { up: { value: true }, cpu: { value: 42, unit: "%" } }, ghost: { up: { value: true } } });
+  const batch = JSON.stringify({
+    a: { up: { value: true }, cpu: { value: 42, unit: "%" } },
+    ghost: { up: { value: true } },
+  });
 
   try {
     const ok = await post({ [TOKEN_HEADER]: "s3cret" }, batch);
@@ -243,7 +265,9 @@ test("a connected page applies each update and delete the server accepts, a refu
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const send = (method: string, path: string, token: string, body?: string) =>
     new Promise<number>((resolve, reject) =>
-      request(`${url}${path}`, { method, headers: { [TOKEN_HEADER]: token } }, (res) => resolve(res.resume().statusCode!))
+      request(`${url}${path}`, { method, headers: { [TOKEN_HEADER]: token } }, (res) =>
+        resolve(res.resume().statusCode!),
+      )
         .on("error", reject)
         .end(body),
     );
@@ -397,4 +421,31 @@ server b</pre>`;
   id.dispatchEvent(new Event("change"));
   expect(document.querySelector('aside [role="alert"]')!.textContent).toContain("b");
   expect(changes).toHaveLength(2);
+});
+
+test("after a Delete, a Link that takes over a deleted one's id isn't selected", async () => {
+  document.body.innerHTML = `<pre class="mariner"></pre>`;
+  // As text: read as HTML, the arrows would be mangled.
+  document.querySelector("pre")!.textContent = `server a
+server b
+a --> b : "one"
+a --> b : "two"
+a --> b : "three"`;
+  drawn.length = 0;
+  const changes: string[] = [];
+  const [view] = await run({ renderer: "fake", editable: true, onChange: (source) => changes.push(source) });
+  const element = document.querySelector('[data-mariner="properties"]')!.parentElement!;
+  const press = () => element.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+  const links = () => drawn[0]!.map!.links.map((link) => link.label);
+
+  view!.select("a>b");
+  press();
+  await expect.poll(links).toEqual(["two", "three"]);
+  expect(view!.selected()).toEqual([]);
+
+  // Among several, the Nodes that stay are left selected.
+  view!.pick([{ kind: "link", id: "a>b" }]);
+  press();
+  await expect.poll(links).toEqual(["three"]);
+  expect(view!.selected()).toEqual([]);
 });

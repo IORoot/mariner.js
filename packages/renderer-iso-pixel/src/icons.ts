@@ -109,9 +109,16 @@ export const pixelate = (
 };
 
 /** `columns` and `rows` are the icon's size in units. */
-const texture = (image: HTMLImageElement, columns: number, rows: number, crisp: boolean, theme: Theme): CanvasTexture => {
+const texture = (
+  image: HTMLImageElement,
+  columns: number,
+  rows: number,
+  crisp: boolean,
+  theme: Theme,
+): CanvasTexture => {
   let result: CanvasTexture;
-  if (crisp) result = new CanvasTexture(fitted(image, columns * CRISP_PIXELS_PER_UNIT, rows * CRISP_PIXELS_PER_UNIT).canvas);
+  if (crisp)
+    result = new CanvasTexture(fitted(image, columns * CRISP_PIXELS_PER_UNIT, rows * CRISP_PIXELS_PER_UNIT).canvas);
   else {
     const [wide, high] = [columns * PIXELS_PER_UNIT, rows * PIXELS_PER_UNIT];
     const { context } = fitted(image, wide * SAMPLES, high * SAMPLES);

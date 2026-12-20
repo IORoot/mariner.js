@@ -6,7 +6,10 @@ const Position = Schema.Struct({ x: Schema.Int, y: Schema.Int, z: Schema.Int });
 
 const Size = Schema.Struct({ width: Schema.Int, depth: Schema.Int, height: Schema.Int });
 
-const TrafficStyle = Schema.Struct({ color: Schema.optionalKey(Schema.String), opacity: Schema.optionalKey(Schema.Number) });
+const TrafficStyle = Schema.Struct({
+  color: Schema.optionalKey(Schema.String),
+  opacity: Schema.optionalKey(Schema.Number),
+});
 
 const Look = Schema.Struct({
   size: Schema.optionalKey(Schema.Number),
@@ -28,7 +31,10 @@ const LiveValue = Schema.Struct({
   stale: Schema.optionalKey(Schema.Boolean),
 });
 
-export const LiveBatchSchema = Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Union([LiveValue, Scalar])));
+export const LiveBatchSchema = Schema.Record(
+  Schema.String,
+  Schema.Record(Schema.String, Schema.Union([LiveValue, Scalar])),
+);
 
 const MapNode = Schema.Struct({
   id: Schema.String,
@@ -42,7 +48,9 @@ const MapNode = Schema.Struct({
   opacity: Schema.optionalKey(Schema.Number),
   rotate: Schema.optionalKey(Schema.Literals([90, 180, 270])),
   icons: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ source: Schema.String, on: Schema.String, crisp: Schema.optionalKey(Schema.Boolean) })),
+    Schema.Array(
+      Schema.Struct({ source: Schema.String, on: Schema.String, crisp: Schema.optionalKey(Schema.Boolean) }),
+    ),
   ),
   collapsed: Schema.optionalKey(Schema.Boolean),
   alsoIn: Schema.optionalKey(Schema.Array(Schema.String)),

@@ -42,13 +42,17 @@ it.each(["standard", "tech", "duotone"])("%s draws a busy Link wider, in its ban
   const band = "#e03131";
   /** The widest the link's line is across, and every colour it is painted in. */
   const line = (bandwidth?: { up: number; colour: string }) => {
-    const built = drawing.build({ ...map, links: [{ ...map.links[0]!, ...(bandwidth && { bandwidth }) }] }, style.theme);
+    const built = drawing.build(
+      { ...map, links: [{ ...map.links[0]!, ...(bandwidth && { bandwidth }) }] },
+      style.theme,
+    );
     const link = built.children.find((child: Object3D) => child.userData.ref?.kind === "link")!;
     const colours = new Set<string>();
     link.traverse((part: any) => {
       if (part.material?.color) colours.add(part.material.color.getHexString());
       const { color } = part.geometry?.attributes ?? {};
-      for (let i = 0; i < (color?.count ?? 0); i++) colours.add(new Color(color.getX(i), color.getY(i), color.getZ(i)).getHexString());
+      for (let i = 0; i < (color?.count ?? 0); i++)
+        colours.add(new Color(color.getX(i), color.getY(i), color.getZ(i)).getHexString());
     });
     const size = new Box3().setFromObject(link).getSize(new Vector3());
     return { across: Math.min(size.x, size.z), colours };

@@ -16,8 +16,23 @@ export interface ThemeParts {
 }
 
 export type PaletteName =
-  | "black" | "dark-blue" | "dark-purple" | "dark-green" | "brown" | "dark-grey" | "grey" | "white" | "red"
-  | "orange" | "yellow" | "green" | "blue" | "lavender" | "pink" | "peach" | "teal";
+  | "black"
+  | "dark-blue"
+  | "dark-purple"
+  | "dark-green"
+  | "brown"
+  | "dark-grey"
+  | "grey"
+  | "white"
+  | "red"
+  | "orange"
+  | "yellow"
+  | "green"
+  | "blue"
+  | "lavender"
+  | "pink"
+  | "peach"
+  | "teal";
 
 export const theme = ({ roles, ...parts }: ThemeParts): Theme => ({
   ...parts,
@@ -26,14 +41,7 @@ export const theme = ({ roles, ...parts }: ThemeParts): Theme => ({
   roles: { ...navy.roles, ...roles },
 });
 
-const HEX = /^#([\da-f]{3}){1,2}$/i;
-
-/** The CSS hex for a colour written in the text (a palette name or a hex value), else the palette's `fallback`. */
-export const hexFor = ({ palette }: Theme, written: string | undefined, fallback: string): string => {
-  if (written !== undefined && Object.hasOwn(palette, written)) return palette[written]!;
-  if (written !== undefined && HEX.test(written)) return written;
-  return palette[fallback] ?? fallback;
-};
+export { hexFor } from "@mariner/renderer-iso-lowpoly";
 
 /** `colour` moved `by` (0 to 1) towards `towards`. */
 export { mix } from "./mix.ts";

@@ -83,7 +83,14 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     Math.max(
       0,
       ...map!.nodes
-        .filter((n) => isPlatform(map!, n) && x >= n.position.x && x <= n.position.x + n.size.width && y >= n.position.y && y <= n.position.y + n.size.depth)
+        .filter(
+          (n) =>
+            isPlatform(map!, n) &&
+            x >= n.position.x &&
+            x <= n.position.x + n.size.width &&
+            y >= n.position.y &&
+            y <= n.position.y + n.size.depth,
+        )
         .map((n) => n.position.z + n.size.height),
     );
 
@@ -227,7 +234,10 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
         ? { x: [end.x, end.x], y: [y, y + node.size.depth] }
         : { x: [x, x + node.size.width], y: [end.y, end.y] };
     };
-    return { from: along(nodeOf(link.from), fromSide, corners[0]!), to: along(nodeOf(link.to), toSide, corners.at(-1)!) };
+    return {
+      from: along(nodeOf(link.from), fromSide, corners[0]!),
+      to: along(nodeOf(link.to), toSide, corners.at(-1)!),
+    };
   };
 
   /** Writes a line that runs through `corners`, ends and all. */
@@ -241,7 +251,10 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     };
     const [from, to] = [nodeOf(link.from)!, nodeOf(link.to)];
     // A straight line still needs a corner written, or it would be routed afresh.
-    const via = whole.length > 2 ? whole.slice(1, -1) : [{ x: Math.round((first.x + last.x) / 2), y: Math.round((first.y + last.y) / 2) }];
+    const via =
+      whole.length > 2
+        ? whole.slice(1, -1)
+        : [{ x: Math.round((first.x + last.x) / 2), y: Math.round((first.y + last.y) / 2) }];
     reshape({
       id: link.id,
       // The sides are written too, or a new corner could make the line pick others.
@@ -332,7 +345,10 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
         const [start, goal] = which === "from" ? [target.at, corners.at(-1)!] : [corners[0]!, target.at];
         const first = which === "from" ? target.side : fromSide;
         const last = which === "to" ? target.side : toSide;
-        preview = { points: squared([start, ...(link.via ?? []), goal], first && axisOf(first), last && axisOf(last)), over };
+        preview = {
+          points: squared([start, ...(link.via ?? []), goal], first && axisOf(first), last && axisOf(last)),
+          over,
+        };
       },
       () => {
         if (!target) return;
@@ -353,31 +369,61 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       const points = line.corners.map((corner) => project(corner));
       for (let i = 0; i + 1 < points.length; i++) {
         const [a, b] = [points[i]!, points[i + 1]!];
-        const stretch = element("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: "transparent", "stroke-width": 12 });
+        const stretch = element("line", {
+          x1: a.x,
+          y1: a.y,
+          x2: b.x,
+          y2: b.y,
+          stroke: "transparent",
+          "stroke-width": 12,
+        });
         grip(stretch, "Drag to move this stretch", "move", (down) => dragStretch(line, i, moveStretch, down));
       }
       // Off centre, so that the middle of a stretch is free to drag it by.
       for (let i = 0; i + 1 < points.length; i++) {
         const [a, b] = [points[i]!, points[i + 1]!];
         if (distance(a, b) < 48) continue;
-        const adder = element("circle", { cx: a.x + (b.x - a.x) / 4, cy: a.y + (b.y - a.y) / 4, r: 4, ...dot, "stroke-width": 1.5 });
+        const adder = element("circle", {
+          cx: a.x + (b.x - a.x) / 4,
+          cy: a.y + (b.y - a.y) / 4,
+          r: 4,
+          ...dot,
+          "stroke-width": 1.5,
+        });
         grip(adder, "Drag to add corners", "copy", (down) => dragStretch(line, i, bump, down));
       }
       points.slice(1, -1).forEach((at, index) => {
         const k = index + 1;
         const chosen = picked?.index === k;
-        element("rect", { x: at.x - 5, y: at.y - 5, width: 10, height: 10, ...dot, ...(chosen && { fill: "#29adff" }) });
+        element("rect", {
+          x: at.x - 5,
+          y: at.y - 5,
+          width: 10,
+          height: 10,
+          ...dot,
+          ...(chosen && { fill: "#29adff" }),
+        });
         const hit = element("circle", { cx: at.x, cy: at.y, r: 10, fill: "transparent" });
         grip(hit, "Drag to move this corner; double-click to remove it", "move", (down) => dragCorner(line, k, down));
       });
-      for (const [which, at] of [["from", points[0]!], ["to", points.at(-1)!]] as const) {
+      for (const [which, at] of [
+        ["from", points[0]!],
+        ["to", points.at(-1)!],
+      ] as const) {
         const end = element("circle", { cx: at.x, cy: at.y, r: 7, ...dot, fill: "#fff", stroke: "#222" });
         grip(end, "Drag to move this end", "grab", (down) => dragEnd(line, which, down));
       }
       if (picked && picked.index < points.length - 1 && !preview) {
         const { x, y } = points[picked.index]!;
         const k = picked.index;
-        const button = element("circle", { cx: x + 18, cy: y - 18, r: 9, fill: "#ff004d", stroke: "#fff", "stroke-width": 1.5 });
+        const button = element("circle", {
+          cx: x + 18,
+          cy: y - 18,
+          r: 9,
+          fill: "#ff004d",
+          stroke: "#fff",
+          "stroke-width": 1.5,
+        });
         grip(button, "Remove this corner", "pointer", () => remove(line, k));
         element("path", { d: `M${x + 15} ${y - 21}l6 6m0 -6l-6 6`, stroke: "#fff", "stroke-width": 2 });
       }
@@ -392,7 +438,10 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       }
     }
     if (preview) {
-      polyline(preview.points.map((point) => project(point)), { stroke: "#fff", "stroke-width": 2, "stroke-dasharray": "6 4" });
+      polyline(
+        preview.points.map((point) => project(point)),
+        { stroke: "#fff", "stroke-width": 2, "stroke-dasharray": "6 4" },
+      );
     }
   };
 
@@ -430,7 +479,8 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       else {
         const node = nodeOf(dotted);
         const pointer = fromClient(clientX, clientY);
-        if (under || (node && !sideDots(node).some(({ screen }) => distance(screen, pointer) <= LEASH))) next = undefined;
+        if (under || (node && !sideDots(node).some(({ screen }) => distance(screen, pointer) <= LEASH)))
+          next = undefined;
       }
       if (next === dotted) return;
       dotted = next;
@@ -444,7 +494,9 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
           const from = link.path[i]!;
           const [a, b] = [project(from, from.z), project(to, to.z)];
           const length = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
-          const along = length ? Math.max(0, Math.min(1, ((pointer.x - a.x) * (b.x - a.x) + (pointer.y - a.y) * (b.y - a.y)) / length)) : 0;
+          const along = length
+            ? Math.max(0, Math.min(1, ((pointer.x - a.x) * (b.x - a.x) + (pointer.y - a.y) * (b.y - a.y)) / length))
+            : 0;
           return distance(pointer, { x: a.x + (b.x - a.x) * along, y: a.y + (b.y - a.y) * along }) <= 6;
         }),
       )?.id;

@@ -28,15 +28,40 @@ const light = theme({
   text: "#18202d",
   textBackground: "#ffffff",
   palette: {
-    black: "#1f2530", "dark-blue": "#1d4478", "dark-purple": "#6546a8", "dark-green": "#2f6b45", brown: "#85603f",
-    "dark-grey": "#4b5563", grey: "#d8dce2", white: "#f4f5f7", red: "#bd3b2c", orange: "#b76200", yellow: "#e2ac1c",
-    green: "#2fa25a", blue: "#1f6fbd", lavender: "#b9abe0", pink: "#d5688a", peach: "#efc09a", teal: "#0e7c70",
+    black: "#1f2530",
+    "dark-blue": "#1d4478",
+    "dark-purple": "#6546a8",
+    "dark-green": "#2f6b45",
+    brown: "#85603f",
+    "dark-grey": "#4b5563",
+    grey: "#d8dce2",
+    white: "#f4f5f7",
+    red: "#bd3b2c",
+    orange: "#b76200",
+    yellow: "#e2ac1c",
+    green: "#2fa25a",
+    blue: "#1f6fbd",
+    lavender: "#b9abe0",
+    pink: "#d5688a",
+    peach: "#efc09a",
+    teal: "#0e7c70",
   },
   roles: {
-    body: "grey", accent: "blue", light: "green", link: "black", highlight: "orange",
+    body: "grey",
+    accent: "blue",
+    light: "green",
+    link: "black",
+    highlight: "orange",
     // Over iso-lowpoly's colours, type by type.
-    ...Object.fromEntries(categories.flatMap(([accent, types]) =>
-      types.flatMap((type) => [[`${type}.body`, "grey"], [`${type}.accent`, accent], [`${type}.light`, "green"]]))),
+    ...Object.fromEntries(
+      categories.flatMap(([accent, types]) =>
+        types.flatMap((type) => [
+          [`${type}.body`, "grey"],
+          [`${type}.accent`, accent],
+          [`${type}.light`, "green"],
+        ]),
+      ),
+    ),
     // A wall is brick all through.
     "firewall.body": "red",
     "firewall.accent": "grey",

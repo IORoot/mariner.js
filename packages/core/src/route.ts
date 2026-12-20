@@ -218,6 +218,25 @@ const pointAlong = (path: readonly Position[], units: number): Position => {
   return path.at(-1)!;
 };
 
+/** Every grid point along a path, the start and the end included: the one at `n` is `n` steps along it. */
+export const unitPointsIn = (path: readonly Position[]): Position[] =>
+  Array.from({ length: unitsIn(path) + 1 }, (_, units) => pointAlong(path, units));
+
+/**
+ * The unit along `path` whose point is nearest `pointer`, as `to` puts each of
+ * its points on the screen. Ties go to the earlier unit.
+ */
+export const unitNearest = (path: readonly Position[], to: (at: Position) => Point, pointer: Point): number => {
+  let units = 0;
+  let nearest = Infinity;
+  unitPointsIn(path).forEach((at, index) => {
+    const { x, y } = to(at);
+    const reach = Math.hypot(x - pointer.x, y - pointer.y);
+    if (reach < nearest) [units, nearest] = [index, reach];
+  });
+  return units;
+};
+
 /** One path per link, in order. */
 export const route = (
   nodes: readonly MapNode[],

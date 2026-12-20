@@ -49,6 +49,12 @@ export interface View {
    * the flip is cleared when the camera leaves the top view.
    */
   setFlipped(flipped: boolean): void;
+  /**
+   * Branch mode, on or off, for an editable view: hovering a line shows its units,
+   * and a click on one starts a branch from the unit nearest the pointer. It stays
+   * on across Maps and renderers.
+   */
+  setBranching(branching: boolean): void;
   /** Selects as a click would; an element that isn't there selects nothing. Fires no click. */
   setSelection(selection: ElementRef | null): void;
   /**
@@ -151,6 +157,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   /** The Map as drawn: `map` with the collapsed containers closed. */
   let visible = collapse(map, viewState.collapsed);
   let renderer: Renderer;
+  let branching = false;
   /** Each puts a caller's listener on a renderer; its value takes it off again. */
   const listeners = new Map<(to: Renderer) => () => void, () => void>();
 
@@ -271,6 +278,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     renderer = next;
     renderer.mount(element);
     renderer.setEditable(options.editable ?? false);
+    renderer.setBranching?.(branching);
     renderer.update(visible, viewState, currentTheme);
     // Ahead of the callers' listeners, so that they see the new selection.
     renderer.on("click", (selection) => {
@@ -315,6 +323,10 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       if (!flipped || !looksDown(viewState.camera)) viewState = rest;
       else viewState = { ...rest, flipped: true };
       redraw();
+    },
+    setBranching(next) {
+      branching = next;
+      renderer.setBranching?.(next);
     },
     setBackdrop(backdrop) {
       const { backdrop: _, ...rest } = viewState;

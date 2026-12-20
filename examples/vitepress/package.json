@@ -8,7 +8,7 @@
     "preview": "vitepress preview"
   },
   "dependencies": {
-    "mariner": "workspace:*",
+    "mariner-js": "workspace:*",
     "vitepress": "^1.6.4"
   }
 }

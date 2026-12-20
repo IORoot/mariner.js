@@ -2,7 +2,7 @@
  * The tab's end of the bridge to the dev server: does what it is asked, and
  * shows that it can be asked. Only the dev server's page has it.
  */
-import type { Camera, View } from "mariner";
+import type { Camera, View } from "mariner-js";
 import { viewedAs } from "../viewpoint.ts";
 import { type SourceHolder, writeSource } from "./source.ts";
 import { type FromTab, TAB_PATH, type TabCommands, type ToTab } from "./tab-protocol.ts";

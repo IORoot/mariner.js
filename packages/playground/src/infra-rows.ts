@@ -3,7 +3,7 @@
  * order. A row says what its picture or line sample is of. Also what a click on a row selects, what
  * has to open for it to be seen, and whether a redraw has left its id meaning the same thing.
  */
-import { type ElementRef, getEntityType, type MapLink, type MapNode, type MarinerMap } from "mariner";
+import { type ElementRef, getEntityType, type MapLink, type MapNode, type MarinerMap } from "mariner-js";
 
 export interface InfraRow {
   readonly ref: ElementRef;

@@ -18,7 +18,7 @@ import {
   type MarinerMap,
   type RenderOptions,
   richText,
-} from "mariner";
+} from "mariner-js";
 import {
   clickedRows,
   type InfraRow,

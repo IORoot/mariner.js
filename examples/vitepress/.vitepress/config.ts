@@ -1,4 +1,4 @@
-import { marinerMarkdownIt } from "mariner/markdown-it";
+import { marinerMarkdownIt } from "mariner-js/markdown-it";
 import { defineConfig } from "vitepress";
 
 export default defineConfig({

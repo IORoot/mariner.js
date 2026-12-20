@@ -1,5 +1,5 @@
 /** A short piece of a Link's line, showing its colour, line style and arrows. Plain SVG: no WebGL. */
-import type { MapLink } from "mariner";
+import type { MapLink } from "mariner-js";
 
 const DASHES = { solid: "", dashed: "5 3", thick: "" };
 const WIDTHS = { solid: 2, dashed: 2, thick: 4 };

@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { entityTypeNames, registerIcons, rendererNames } from "mariner";
+import { entityTypeNames, registerIcons, rendererNames } from "mariner-js";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import WebSocket from "ws";
 import { HEADER_SETTINGS, LINK_ATTRIBUTES, NODE_ATTRIBUTES } from "../../core/src/attributes.ts";

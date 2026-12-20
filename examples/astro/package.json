@@ -10,6 +10,6 @@
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
     "astro": "^7.5.2",
-    "mariner": "workspace:*"
+    "mariner-js": "workspace:*"
   }
 }

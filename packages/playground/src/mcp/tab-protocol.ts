@@ -1,5 +1,5 @@
 /** What the dev server and a tab say to each other. Used by both, so nothing here may need Node or the DOM. */
-import type { Camera } from "mariner";
+import type { Camera } from "mariner-js";
 import type { Rewrite } from "./source.ts";
 
 export const TAB_PATH = "/__mariner/tab";

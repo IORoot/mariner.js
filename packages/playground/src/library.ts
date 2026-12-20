@@ -7,7 +7,7 @@ import {
   primitiveNames,
   type RenderOptions,
   type View,
-} from "mariner";
+} from "mariner-js";
 import type { Studio } from "./studio.ts";
 
 export interface LibraryOptions {

@@ -1,6 +1,6 @@
 /** What a connected AI can do. A tool that throws replies with the message, as an error. */
 import { McpServer } from "@modelcontextprotocol/server";
-import { rendererNames } from "mariner";
+import { rendererNames } from "mariner-js";
 import { z } from "zod";
 import type { TabBridge } from "./bridge.ts";
 import type { DiagramFolder } from "./files.ts";

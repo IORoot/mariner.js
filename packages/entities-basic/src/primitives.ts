@@ -13,7 +13,9 @@ const shape = (width: number, depth: number, height: number, filled: (x: number,
   const type: EntityType = { size: { width, depth, height }, colourRoles: ["body"] };
   const at = (n: number, of: number) => ((n + 0.5) / of) * 2 - 1;
   const skin = voxels(width, depth, height)
-    .paint("b", [0, width - 1], [0, depth - 1], [0, height - 1], (x, y, z) => filled(at(x, width), at(y, depth), at(z, height)))
+    .paint("b", [0, width - 1], [0, depth - 1], [0, height - 1], (x, y, z) =>
+      filled(at(x, width), at(y, depth), at(z, height)),
+    )
     .skin();
   // One role, where the brush names all three.
   return { type, skin: { ...skin, colours: { b: "body" } } };

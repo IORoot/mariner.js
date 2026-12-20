@@ -1,6 +1,27 @@
 /** Server, VM, container and function: a tower cabinet, a glazed incubator, a transport case and a reader. */
 import type { Model } from "../../style.ts";
-import { CASE, DARK, DEEP, dot, drum, FOOT, feet, front, handle, PALE, patch, right, screen, shadow, slots, soft, STONE, TAUPE, top, winking } from "./parts.ts";
+import {
+  CASE,
+  DARK,
+  DEEP,
+  dot,
+  drum,
+  FOOT,
+  feet,
+  front,
+  handle,
+  PALE,
+  patch,
+  right,
+  screen,
+  shadow,
+  slots,
+  soft,
+  STONE,
+  TAUPE,
+  top,
+  winking,
+} from "./parts.ts";
 
 export const server: Model = (kit, { body, accent, light }, _theme, { width, depth, height }) => {
   feet(kit, 0.2, 0.2, width - 0.2, depth - 0.2);
@@ -15,9 +36,13 @@ export const server: Model = (kit, { body, accent, light }, _theme, { width, dep
     patch(kit, DARK, face, 0.9, v, width - 0.9, v + each - 0.2, 0.2);
     patch(kit, STONE, face, 1.2, v + 0.3, width - 2, v + 0.55, 0.28);
   }
-  for (const [odd, period] of [[0, 1.8], [1, 2.6]] as const) {
+  for (const [odd, period] of [
+    [0, 1.8],
+    [1, 2.6],
+  ] as const) {
     winking(kit, period, (lamps) => {
-      for (let i = odd; i < 5; i += 2) dot(lamps, light!, face, width - 1.35, 2.3 + i * each + each / 2, 0.19, 0.3, "glow");
+      for (let i = odd; i < 5; i += 2)
+        dot(lamps, light!, face, width - 1.35, 2.3 + i * each + each / 2, 0.19, 0.3, "glow");
     });
   }
   slots(kit, face, 1, 1.45, width - 1, 2, 2);
@@ -41,11 +66,16 @@ export const vm: Model = (kit, { body, accent, light }, _theme, { width, depth, 
   patch(kit, DEEP, face, 1.45, 1.55, width - 1.45, height - 2.95, 0.24);
   const inner = z + 0.24;
   kit.box(TAUPE, [1.5, 2.3, inner - 0.05], [width - 1.5, 2.5, inner + 0.25], { bevel: 0.05 });
-  kit.animate("bob", [width / 2, 3.6, inner], (guest) => {
-    guest.box(CASE, [2.5, 2.8, inner - 0.05], [width - 2.5, 4.4, inner + 0.35], { bevel: 0.15 });
-    patch(guest, accent!, front(inner + 0.35), 2.75, 3.3, 4.2, 4.2, 0.06, "glow");
-    dot(guest, light!, front(inner + 0.35), 4.9, 3.7, 0.2, 0.1, "glow");
-  }, { period: 4 });
+  kit.animate(
+    "bob",
+    [width / 2, 3.6, inner],
+    (guest) => {
+      guest.box(CASE, [2.5, 2.8, inner - 0.05], [width - 2.5, 4.4, inner + 0.35], { bevel: 0.15 });
+      patch(guest, accent!, front(inner + 0.35), 2.75, 3.3, 4.2, 4.2, 0.06, "glow");
+      dot(guest, light!, front(inner + 0.35), 4.9, 3.7, 0.2, 0.1, "glow");
+    },
+    { period: 4 },
+  );
   handle(kit, face, width - 1.9, 2, width - 1.65, height - 3.4);
   const side = right(width - 0.4);
   slots(kit, side, 1.3, 1.2, z - 1.3, 3.2, 4);
@@ -67,9 +97,11 @@ export const container: Model = (kit, { body, accent, light }, _theme, { width, 
   patch(kit, DARK, front(depth - 0.05), 3.9, 2.3, 5.6, 2.6, 0.06);
   winking(kit, 2, (lamp) => dot(lamp, light!, front(depth - 0.05), 4.2, 1.9, 0.24, 0.14, "glow"));
   // The carrying handle.
-  for (const x of [3.4, width - 4]) kit.box(DARK, [x, lid, depth / 2 - 0.25], [x + 0.6, height, depth / 2 + 0.25], { bevel: 0.15 });
+  for (const x of [3.4, width - 4])
+    kit.box(DARK, [x, lid, depth / 2 - 0.25], [x + 0.6, height, depth / 2 + 0.25], { bevel: 0.15 });
   kit.box(DARK, [3.4, height - 0.45, depth / 2 - 0.3], [width - 3.4, height, depth / 2 + 0.3], { bevel: 0.2 });
-  for (const v of [1.3, lid - 1]) patch(kit, DARK, right(width - 0.2), depth / 2 - 0.9, v, depth / 2 + 0.9, v + 0.45, 0.12);
+  for (const v of [1.3, lid - 1])
+    patch(kit, DARK, right(width - 0.2), depth / 2 - 0.9, v, depth / 2 + 0.9, v + 0.45, 0.12);
 };
 
 /** A great lambda on the display of a slim reader. */
@@ -87,10 +119,39 @@ export const lambda: Model = (kit, { body, accent, light }, _theme, { width, dep
   const [cx, low, high] = [width / 2, 3.5, height - 1.5];
   const tall = high - low;
   // The long stroke from top left to bottom right, then the short leg.
-  kit.animate("throb", [cx, (low + high) / 2, z + 0.25], (glyph) => {
-    soft(glyph, CASE, [[cx - 2.2, high], [cx - 0.6, high], [cx + 2.4, low], [cx + 0.9, low]], z + 0.1, z + 0.45, 0.08);
-    soft(glyph, CASE, [[cx - 2.4, low], [cx - 0.9, low], [cx + 0.45, low + tall * 0.55], [cx - 0.3, low + tall * 0.72]], z + 0.12, z + 0.43, 0.08);
-  }, { period: 2.5 });
+  kit.animate(
+    "throb",
+    [cx, (low + high) / 2, z + 0.25],
+    (glyph) => {
+      soft(
+        glyph,
+        CASE,
+        [
+          [cx - 2.2, high],
+          [cx - 0.6, high],
+          [cx + 2.4, low],
+          [cx + 0.9, low],
+        ],
+        z + 0.1,
+        z + 0.45,
+        0.08,
+      );
+      soft(
+        glyph,
+        CASE,
+        [
+          [cx - 2.4, low],
+          [cx - 0.9, low],
+          [cx + 0.45, low + tall * 0.55],
+          [cx - 0.3, low + tall * 0.72],
+        ],
+        z + 0.12,
+        z + 0.43,
+        0.08,
+      );
+    },
+    { period: 2.5 },
+  );
   patch(kit, PALE, top(height), 1.2, z - 1, width - 1.2, z - 0.5, 0.08);
   drum(kit, accent!, width - 1.6, depth - 1, 0.45, 1.3, 1.55, 0.1);
 };

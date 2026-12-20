@@ -14,7 +14,7 @@ export const createSplitter = (splitter: HTMLElement) => {
   };
   const width = () => splitter.getBoundingClientRect().left - layout.getBoundingClientRect().left;
 
-  const saved = Number((localStorage.getItem(KEY) ?? localStorage.getItem("infrastructuremap.sidebar")));
+  const saved = Number(localStorage.getItem(KEY) ?? localStorage.getItem("infrastructuremap.sidebar"));
   if (saved > 0) set(saved);
 
   splitter.addEventListener("pointerdown", (down) => {

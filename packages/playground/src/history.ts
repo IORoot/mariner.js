@@ -11,7 +11,11 @@ const LABEL_LENGTH = 60;
 const shorten = (text: string) => (text.length > LABEL_LENGTH ? `${text.slice(0, LABEL_LENGTH - 1)}…` : text);
 
 /** A line's statement and each of its attributes. A value's own commas have no space after them. */
-const parts = (line: string) => line.split(/\s*[[\]{}]\s*|,\s+/).map((part) => part.trim()).filter(Boolean);
+const parts = (line: string) =>
+  line
+    .split(/\s*[[\]{}]\s*|,\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
 
 /** The parts of a line that went and came. */
 const within = (was: string, is: string) => {

@@ -80,7 +80,13 @@ export interface Kit {
   /** A low-poly ball, squashed by `scale`. */
   ball(colour: string, centre: Point, radius: number, style?: Style & { scale?: Point }): void;
   /** A hoop about `axis`, or `arc` radians of one. */
-  ring(colour: string, centre: Point, radius: number, tube: number, style?: Style & { axis?: Axis; arc?: number }): void;
+  ring(
+    colour: string,
+    centre: Point,
+    radius: number,
+    tube: number,
+    style?: Style & { axis?: Axis; arc?: number },
+  ): void;
   /** A scrolling readout, `width` by `height`, facing out of the front. `name` is its part name, `screen:<name>`. */
   screen(name: string, colour: string, centre: Point, width: number, height: number): void;
   /**
@@ -138,7 +144,10 @@ const turned = (geometry: BufferGeometry, axis: Axis) => {
 };
 
 const faceted = (profile: readonly (readonly [number, number])[], sides: number) => {
-  const lathe = new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)), sides);
+  const lathe = new LatheGeometry(
+    profile.map(([x, y]) => new Vector2(x, y)),
+    sides,
+  );
   const flat = lathe.toNonIndexed();
   flat.computeVertexNormals();
   lathe.dispose();
@@ -158,8 +167,12 @@ const assemble = (into: Group, pivot: Point, scale: Point, draw: (kit: Kit) => v
   const place = (object: Group | Mesh, at: Point) =>
     object.position.set((at[0] - pivot[0]) * scale[0], (at[1] - pivot[1]) * scale[1], (at[2] - pivot[2]) * scale[2]);
 
-  const lathe: Kit["lathe"] = (colour, centre, profile, { sides = 16, scale: squash = [1, 1, 1] as Point, ...style } = {}) =>
-    add(faceted(profile, sides).scale(...squash), colour, centre, style);
+  const lathe: Kit["lathe"] = (
+    colour,
+    centre,
+    profile,
+    { sides = 16, scale: squash = [1, 1, 1] as Point, ...style } = {},
+  ) => add(faceted(profile, sides).scale(...squash), colour, centre, style);
 
   draw({
     lathe,
@@ -167,14 +180,17 @@ const assemble = (into: Group, pivot: Point, scale: Point, draw: (kit: Kit) => v
       // About y the outline is drawn upside down, then tipped forwards onto the floor.
       const flip = axis === "y" ? -1 : 1;
       const rim = Math.min(bevel, (to - from) / 2.5);
-      const geometry = new ExtrudeGeometry(new Shape(points.map(([x, y]) => new Vector2(axis === "x" ? -x : x, y * flip))), {
-        depth: to - from - 2 * rim,
-        bevelEnabled: rim > 0,
-        bevelThickness: rim,
-        bevelSize: rim,
-        bevelOffset: -rim,
-        bevelSegments: 1,
-      }).translate(0, 0, from + rim);
+      const geometry = new ExtrudeGeometry(
+        new Shape(points.map(([x, y]) => new Vector2(axis === "x" ? -x : x, y * flip))),
+        {
+          depth: to - from - 2 * rim,
+          bevelEnabled: rim > 0,
+          bevelThickness: rim,
+          bevelSize: rim,
+          bevelOffset: -rim,
+          bevelSegments: 1,
+        },
+      ).translate(0, 0, from + rim);
       if (axis === "y") geometry.rotateX(-Math.PI / 2);
       if (axis === "x") geometry.rotateY(Math.PI / 2);
       add(geometry, colour, [0, 0, 0], style);
@@ -183,13 +199,28 @@ const assemble = (into: Group, pivot: Point, scale: Point, draw: (kit: Kit) => v
       const [w, h, d] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
       const radius = Math.min(bevel, w / 2.5, h / 2.5, d / 2.5);
       // Only the big shapes are worth a second step round their edges.
-      const geometry = bevel ? new RoundedBoxGeometry(w, h, d, radius > 0.25 ? 2 : 1, radius) : new BoxGeometry(w, h, d);
+      const geometry = bevel
+        ? new RoundedBoxGeometry(w, h, d, radius > 0.25 ? 2 : 1, radius)
+        : new BoxGeometry(w, h, d);
       add(geometry, colour, [min[0] + w / 2, min[1] + h / 2, min[2] + d / 2], style);
     },
-    cylinder(colour, centre, radius, length, { axis = "y", bevel = 0.15, sides = 16, scale: squash, tilt, ...style } = {}) {
+    cylinder(
+      colour,
+      centre,
+      radius,
+      length,
+      { axis = "y", bevel = 0.15, sides = 16, scale: squash, tilt, ...style } = {},
+    ) {
       const rim = Math.min(bevel, radius / 2, length / 2.5);
       const half = length / 2;
-      const profile = [[0, -half], [radius - rim, -half], [radius, rim - half], [radius, half - rim], [radius - rim, half], [0, half]];
+      const profile = [
+        [0, -half],
+        [radius - rim, -half],
+        [radius, rim - half],
+        [radius, half - rim],
+        [radius - rim, half],
+        [0, half],
+      ];
       const geometry = turned(faceted(profile as [number, number][], sides), axis);
       if (squash) geometry.scale(...squash);
       // Leans about x: a negative tilt turns what faces the front upwards.
@@ -229,7 +260,10 @@ const assemble = (into: Group, pivot: Point, scale: Point, draw: (kit: Kit) => v
     },
   });
 
-  for (const [geometries, material] of [[lit, LIT], [glow, GLOW]] as const) {
+  for (const [geometries, material] of [
+    [lit, LIT],
+    [glow, GLOW],
+  ] as const) {
     if (geometries.length === 0) continue;
     into.add(new Mesh(mergeGeometries(geometries), material));
     for (const geometry of geometries) geometry.dispose();

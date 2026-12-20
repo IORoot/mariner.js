@@ -3,7 +3,17 @@
  * colours, with its grid and edge. It also hides the two slabs fighting there.
  */
 import { getEntityType, type MarinerMap, type MapNode } from "@mariner/core";
-import { BoxGeometry, BufferGeometry, Color, LineBasicMaterial, LineSegments, type Material, Mesh, type Object3D, Vector3 } from "three";
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Color,
+  LineBasicMaterial,
+  LineSegments,
+  type Material,
+  Mesh,
+  type Object3D,
+  Vector3,
+} from "three";
 
 /** Units between grid lines. */
 const GRID = 3;
@@ -17,7 +27,8 @@ export const platformOverlaps = (
   paint: (colour: Color) => Material,
 ): Object3D[] => {
   const parents = new Map(map.nodes.map((node) => [node.id, node.parent]));
-  const inside = (id: string | undefined, of: string): boolean => id !== undefined && (id === of || inside(parents.get(id), of));
+  const inside = (id: string | undefined, of: string): boolean =>
+    id !== undefined && (id === of || inside(parents.get(id), of));
   const platforms = map.nodes.filter((node) => node.childCount === undefined && isPlatform(map, node));
 
   return platforms.flatMap((a, index) =>
@@ -35,7 +46,8 @@ export const platformOverlaps = (
       patch.receiveShadow = true;
 
       const points: Vector3[] = [];
-      const line = (x1: number, z1: number, x2: number, z2: number) => points.push(new Vector3(x1, 0.01, z1), new Vector3(x2, 0.01, z2));
+      const line = (x1: number, z1: number, x2: number, z2: number) =>
+        points.push(new Vector3(x1, 0.01, z1), new Vector3(x2, 0.01, z2));
       for (let at = 0; at <= width; at = at < width ? Math.min(width, at + GRID) : at + 1) line(at, 0, at, depth);
       for (let at = 0; at <= depth; at = at < depth ? Math.min(depth, at + GRID) : at + 1) line(0, at, width, at);
       const lines = new LineSegments(

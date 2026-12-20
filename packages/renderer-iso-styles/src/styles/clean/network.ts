@@ -1,6 +1,28 @@
 /** Load balancer, firewall, router, switch, gateway, DNS, CDN and cloud. */
 import type { Model } from "../../style.ts";
-import { CASE, DARK, DEEP, dot, drum, feet, FOOT, front, handle, PALE, patch, right, rounded, screen, shadow, slots, soft, STONE, TAUPE, top, winking } from "./parts.ts";
+import {
+  CASE,
+  DARK,
+  DEEP,
+  dot,
+  drum,
+  feet,
+  FOOT,
+  front,
+  handle,
+  PALE,
+  patch,
+  right,
+  rounded,
+  screen,
+  shadow,
+  slots,
+  soft,
+  STONE,
+  TAUPE,
+  top,
+  winking,
+} from "./parts.ts";
 
 /** A manifold: one inlet block at the back feeding three outlet modules at the front. */
 export const loadBalancer: Model = (kit, { body, accent, light }, _theme, { width, depth, height }) => {
@@ -11,17 +33,33 @@ export const loadBalancer: Model = (kit, { body, accent, light }, _theme, { widt
   kit.box(accent!, [4.5, height - 0.5, 1.2], [width - 4.5, height, 3.5], { bevel: 0.2 });
   screen(kit, front(4), 5, deck + 0.5, width - 5, height - 1, accent!, light!, false);
   for (const x of [2.4, width / 2, width - 2.4]) {
-    kit.tube(accent!, [[width / 2 + (x - width / 2) * 0.25, deck + 0.3, 4], [width / 2 + (x - width / 2) * 0.55, deck + 0.3, 5.4], [x, deck + 0.3, 6], [x, deck + 0.3, 7.4]], 0.45);
+    kit.tube(
+      accent!,
+      [
+        [width / 2 + (x - width / 2) * 0.25, deck + 0.3, 4],
+        [width / 2 + (x - width / 2) * 0.55, deck + 0.3, 5.4],
+        [x, deck + 0.3, 6],
+        [x, deck + 0.3, 7.4],
+      ],
+      0.45,
+    );
     kit.box(DARK, [x - 1.6, deck - 0.1, 7.2], [x + 1.6, deck + 1.7, depth - 0.8], { bevel: 0.35 });
     patch(kit, CASE, top(deck + 1.7), x - 1.2, 7.6, x + 1.2, depth - 1.2, 0.12);
   }
   winking(kit, 2, (lamps) => {
-    for (const x of [2.4, width / 2, width - 2.4]) dot(lamps, light!, front(depth - 0.8), x, deck + 0.8, 0.33, 0.16, "glow");
+    for (const x of [2.4, width / 2, width - 2.4])
+      dot(lamps, light!, front(depth - 0.8), x, deck + 0.8, 0.33, 0.16, "glow");
   });
   // Requests going out along the hoses.
-  kit.animate("slide", [0, 0, 0], (requests) => {
-    for (const x of [2.4, width / 2, width - 2.4]) requests.sphere(light!, [x, deck + 0.75, 5.8], 0.34, { surface: "glow" });
-  }, { period: 1.5, by: [0, 0, 1.2] });
+  kit.animate(
+    "slide",
+    [0, 0, 0],
+    (requests) => {
+      for (const x of [2.4, width / 2, width - 2.4])
+        requests.sphere(light!, [x, deck + 0.75, 5.8], 0.34, { surface: "glow" });
+    },
+    { period: 1.5, by: [0, 0, 1.2] },
+  );
   slots(kit, front(depth - 0.2), 1.2, 0.8, 5, 1.5, 2);
 };
 
@@ -43,7 +81,20 @@ export const firewall: Model = (kit, { body, accent, light }, _theme, { width, d
   const z = depth - 0.6;
   kit.box(CASE, [width / 2 - 1.7, 2.7, z - 0.1], [width / 2 + 1.7, 6.3, z + 0.35], { bevel: 0.15 });
   const c = width / 2;
-  soft(kit, accent!, [[c - 1, 5.8], [c + 1, 5.8], [c + 1, 4.4], [c, 3.2], [c - 1, 4.4]], z + 0.3, z + 0.55, 0.06);
+  soft(
+    kit,
+    accent!,
+    [
+      [c - 1, 5.8],
+      [c + 1, 5.8],
+      [c + 1, 4.4],
+      [c, 3.2],
+      [c - 1, 4.4],
+    ],
+    z + 0.3,
+    z + 0.55,
+    0.06,
+  );
   winking(kit, 1.8, (lamp) => dot(lamp, light!, front(z + 0.55), c, 4.8, 0.4, 0.1, "glow"));
 };
 
@@ -60,7 +111,10 @@ export const router: Model = (kit, { body, accent, light }, _theme, { width, dep
   const face = front(depth - 0.2);
   patch(kit, DEEP, face, 1.2, 1.1, width - 1.2, 2.3, 0.1);
   dot(kit, light!, face, 2, 1.7, 0.22, 0.2, "glow");
-  for (const [lamps, period] of [[[1, 3], 1.5], [[2, 4], 2.3]] as const) {
+  for (const [lamps, period] of [
+    [[1, 3], 1.5],
+    [[2, 4], 2.3],
+  ] as const) {
     winking(kit, period, (part) => {
       for (const i of lamps) dot(part, i === 4 ? accent! : light!, face, 2 + i * 0.9, 1.7, 0.24, 0.2, "glow");
     });
@@ -78,9 +132,13 @@ export const networkSwitch: Model = (kit, { body, accent, light }, _theme, { wid
   for (let x = 1.7; x < width - 4; x += 1.2) {
     for (const v of [1, 2.2]) patch(kit, DEEP, face, x, v, x + 0.85, v + 0.85, 0.16);
   }
-  for (const [odd, period] of [[0, 1.5], [1, 2.2]] as const) {
+  for (const [odd, period] of [
+    [0, 1.5],
+    [1, 2.2],
+  ] as const) {
     winking(kit, period, (lamps) => {
-      for (let x = 1.7 + odd * 1.2; x < width - 4; x += 2.4) dot(lamps, light!, face, x + 0.42, 3.3, 0.18, 0.18, "glow");
+      for (let x = 1.7 + odd * 1.2; x < width - 4; x += 2.4)
+        dot(lamps, light!, face, x + 0.42, 3.3, 0.18, 0.18, "glow");
     });
   }
   screen(kit, face, width - 3.6, 1.2, width - 1.7, height - 0.7, accent!, light!, false);
@@ -98,15 +156,36 @@ export const gateway: Model = (kit, { body, accent, light }, _theme, { width, de
     patch(kit, accent!, front(depth - 0.4), x + 0.75, 1.8, x + 1.45, height - 3.4, 0.14);
   }
   winking(kit, 2.5, (lamps) => {
-    for (const x of [0.2, width - 2.4]) dot(lamps, light!, front(depth - 0.4), x + 1.1, height - 2.9, 0.33, 0.14, "glow");
+    for (const x of [0.2, width - 2.4])
+      dot(lamps, light!, front(depth - 0.4), x + 1.1, height - 2.9, 0.33, 0.14, "glow");
   });
   kit.box(body!, [0.2, height - 2.4, 0.3], [width - 0.2, height, depth - 0.3], { bevel: 0.6 });
   screen(kit, front(depth - 0.3), 2.6, height - 1.9, width - 2.6, height - 0.55, accent!, light!, false);
   kit.box(STONE, [2.2, 0, 1], [width - 2.2, 0.25, depth - 1], { bevel: 0.08 });
   const [c, y, z] = [width / 2, 3.9, depth / 2];
-  kit.animate("slide", [0, 0, 0], (arrow) => {
-    soft(arrow, accent!, [[c - 2.4, y - 0.45], [c, y - 0.45], [c, y - 1.3], [c + 1.8, y], [c, y + 1.3], [c, y + 0.45], [c - 2.4, y + 0.45]], z - 0.3, z + 0.3, 0.1);
-  }, { period: 2, by: [0.9, 0, 0] });
+  kit.animate(
+    "slide",
+    [0, 0, 0],
+    (arrow) => {
+      soft(
+        arrow,
+        accent!,
+        [
+          [c - 2.4, y - 0.45],
+          [c, y - 0.45],
+          [c, y - 1.3],
+          [c + 1.8, y],
+          [c, y + 1.3],
+          [c, y + 0.45],
+          [c - 2.4, y + 0.45],
+        ],
+        z - 0.3,
+        z + 0.3,
+        0.1,
+      );
+    },
+    { period: 2, by: [0.9, 0, 0] },
+  );
 };
 
 /** A directory terminal: a screen of names beside a globe. */
@@ -121,12 +200,17 @@ export const dns: Model = (kit, { body, accent, light }, _theme, { width, depth,
   kit.box(body!, [0.6, deck - 0.1, 0.7], [4.6, height - 1.4, 1.9], { bevel: 0.3 });
   const face = front(1.9);
   patch(kit, DEEP, face, 1, deck + 0.4, 4.2, height - 1.9, 0.12);
-  kit.animate("slide", [0, 0, 0], (names) => {
-    for (let v = deck + 0.6; v < height - 3.3; v += 1) {
-      patch(names, light!, face, 1.4, v, 1.8, v + 0.4, 0.16, "glow");
-      patch(names, PALE, face, 2.1, v, 3.8, v + 0.4, 0.16, "glow");
-    }
-  }, { period: 2, by: [0, 1, 0] });
+  kit.animate(
+    "slide",
+    [0, 0, 0],
+    (names) => {
+      for (let v = deck + 0.6; v < height - 3.3; v += 1) {
+        patch(names, light!, face, 1.4, v, 1.8, v + 0.4, 0.16, "glow");
+        patch(names, PALE, face, 2.1, v, 3.8, v + 0.4, 0.16, "glow");
+      }
+    },
+    { period: 2, by: [0, 1, 0] },
+  );
   // The globe.
   const [x, y, z, r] = [width - 2.8, deck + 3.4, depth / 2, 2];
   drum(kit, DARK, x, z, 1.3, deck - 0.1, deck + 0.5, 0.15);
@@ -135,12 +219,28 @@ export const dns: Model = (kit, { body, accent, light }, _theme, { width, depth,
   const meridian = (turn: number) =>
     Array.from({ length: 33 }, (_, i) => {
       const a = (i / 32) * Math.PI * 2;
-      return [x + Math.cos(a) * r * Math.sin(turn), y + Math.sin(a) * r, z + Math.cos(a) * r * Math.cos(turn) * 0.75] as const;
+      return [
+        x + Math.cos(a) * r * Math.sin(turn),
+        y + Math.sin(a) * r,
+        z + Math.cos(a) * r * Math.cos(turn) * 0.75,
+      ] as const;
     });
   for (const turn of [0.2, 1.4]) kit.tube(CASE, meridian(turn), 0.09);
   for (const lift of [-1, 0, 1]) {
     const round = Math.sqrt(r * r - lift * lift);
-    kit.tube(CASE, Array.from({ length: 33 }, (_, i) => [x + Math.cos((i / 16) * Math.PI) * round, y + lift, z + Math.sin((i / 16) * Math.PI) * round * 0.75] as const), 0.09);
+    kit.tube(
+      CASE,
+      Array.from(
+        { length: 33 },
+        (_, i) =>
+          [
+            x + Math.cos((i / 16) * Math.PI) * round,
+            y + lift,
+            z + Math.sin((i / 16) * Math.PI) * round * 0.75,
+          ] as const,
+      ),
+      0.09,
+    );
   }
   drum(kit, TAUPE, x, z, 0.4, y + r - 0.1, y + r + 0.4, 0.15);
 };
@@ -159,16 +259,34 @@ export const cdn: Model = (kit, { body, accent, light }, _theme, { width, depth,
     dot(lamps, light!, top(height - 0.5), x, z, 0.4, 0.4, "glow");
     dot(lamps, light!, front(z + 2.75), x, 1.9, 0.38, 0.2, "glow");
   });
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+  for (const [sx, sz] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ] as const) {
     const [px, pz] = [x + sx * 4.5, z + sz * 4.5];
-    kit.tube(TAUPE, [[x + sx * 1.8, 0.9, z + sz * 1.8], [px, 0.9, pz]], 0.28);
+    kit.tube(
+      TAUPE,
+      [
+        [x + sx * 1.8, 0.9, z + sz * 1.8],
+        [px, 0.9, pz],
+      ],
+      0.28,
+    );
     shadow(kit, px - 1.5, pz - 1.5, px + 1.5, pz + 1.5, 0.6);
     kit.box(body!, [px - 1.5, 0.2, pz - 1.5], [px + 1.5, 2.6, pz + 1.5], { bevel: 0.45 });
     kit.box(accent!, [px - 1.1, 2.5, pz - 1.1], [px + 1.1, 2.9, pz + 1.1], { bevel: 0.15 });
     patch(kit, DEEP, front(pz + 1.5), px - 1, 0.9, px + 0.4, 1.8, 0.1);
   }
   winking(kit, 2.6, (lamps) => {
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) dot(lamps, light!, front(z + sz * 4.5 + 1.5), x + sx * 4.5 + 0.9, 1.35, 0.26, 0.14, "glow");
+    for (const [sx, sz] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ] as const)
+      dot(lamps, light!, front(z + sz * 4.5 + 1.5), x + sx * 4.5 + 0.9, 1.35, 0.26, 0.14, "glow");
   });
 };
 
@@ -177,25 +295,37 @@ export const cloud: Model = (kit, { body, accent, light }, _theme, { width, dept
   feet(kit, 2, 0.4, width - 2, depth - 0.4);
   kit.box(STONE, [2, FOOT, 0.4], [width - 2, 1.5, depth - 0.4], { bevel: 0.35 });
   patch(kit, accent!, front(depth - 0.4), 3, 0.75, width - 6, 1.2, 0.08);
-  for (let i = 0; i < 3; i++) dot(kit, i ? DARK : light!, front(depth - 0.4), width - 4.8 + i * 0.8, 1, 0.22, 0.16, i ? "solid" : "glow");
-  for (const x of [5, width - 6]) kit.box(TAUPE, [x, 1.4, depth / 2 - 0.4], [x + 1, 4, depth / 2 + 0.4], { bevel: 0.2 });
-  kit.animate("bob", [width / 2, 6, depth / 2], (puff) => {
-    /** Circles whose arcs make the outline: `[x, y, radius, from, to]` in degrees. */
-    const puffs = [[3.2, 6.1, 2.8, 270, 90], [6.6, 8.4, 3.2, 160, 50], [11, 7.6, 3, 110, 10], [13, 5.8, 2.5, 60, -90]] as const;
-    const outline = puffs.flatMap(([cx, cy, r, from, to]) => {
-      const start = from === 270 ? 270 : from;
-      const span = (((start - to) % 360) + 360) % 360;
-      return Array.from({ length: 13 }, (_, i): [number, number] => {
-        const a = ((start - (span * i) / 12) * Math.PI) / 180;
-        return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  for (let i = 0; i < 3; i++)
+    dot(kit, i ? DARK : light!, front(depth - 0.4), width - 4.8 + i * 0.8, 1, 0.22, 0.16, i ? "solid" : "glow");
+  for (const x of [5, width - 6])
+    kit.box(TAUPE, [x, 1.4, depth / 2 - 0.4], [x + 1, 4, depth / 2 + 0.4], { bevel: 0.2 });
+  kit.animate(
+    "bob",
+    [width / 2, 6, depth / 2],
+    (puff) => {
+      /** Circles whose arcs make the outline: `[x, y, radius, from, to]` in degrees. */
+      const puffs = [
+        [3.2, 6.1, 2.8, 270, 90],
+        [6.6, 8.4, 3.2, 160, 50],
+        [11, 7.6, 3, 110, 10],
+        [13, 5.8, 2.5, 60, -90],
+      ] as const;
+      const outline = puffs.flatMap(([cx, cy, r, from, to]) => {
+        const start = from === 270 ? 270 : from;
+        const span = (((start - to) % 360) + 360) % 360;
+        return Array.from({ length: 13 }, (_, i): [number, number] => {
+          const a = ((start - (span * i) / 12) * Math.PI) / 180;
+          return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+        });
       });
-    });
-    soft(puff, body!, outline, 0.5, depth - 0.5, 0.7);
-    const face = front(depth - 0.5);
-    soft(puff, accent!, rounded(5, 4.6, 11.4, 7.4, 0.6), depth - 0.65, depth - 0.3, 0.1);
-    for (const v of [5.3, 6.3]) {
-      patch(puff, CASE, face, 5.8, v, 9.2, v + 0.4, 0.3);
-      dot(puff, light!, face, 10.4, v + 0.2, 0.26, 0.34, "glow");
-    }
-  }, { period: 5 });
+      soft(puff, body!, outline, 0.5, depth - 0.5, 0.7);
+      const face = front(depth - 0.5);
+      soft(puff, accent!, rounded(5, 4.6, 11.4, 7.4, 0.6), depth - 0.65, depth - 0.3, 0.1);
+      for (const v of [5.3, 6.3]) {
+        patch(puff, CASE, face, 5.8, v, 9.2, v + 0.4, 0.3);
+        dot(puff, light!, face, 10.4, v + 0.2, 0.26, 0.34, "glow");
+      }
+    },
+    { period: 5 },
+  );
 };

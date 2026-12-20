@@ -60,7 +60,11 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
       check.type = "checkbox";
       check.addEventListener("change", () => changes.toggle(id, name, check!.checked));
       label.append(check, title);
-      row.append(label, arrived, button("×", `Remove ${name}`, () => changes.remove(id, name)));
+      row.append(
+        label,
+        arrived,
+        button("×", `Remove ${name}`, () => changes.remove(id, name)),
+      );
     }
     const inputs: HTMLInputElement[] = [];
     if (name !== UP && metric.bands) {
@@ -75,12 +79,17 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
         input.addEventListener("change", () => {
           const from = input.value.trim() === "" ? NaN : Number(input.value);
           if (!Number.isFinite(from)) return;
-          changes.setThresholds(id, name, current.bands!.map((one, at) => (at === index + 1 ? { ...one, from } : one)));
+          changes.setThresholds(
+            id,
+            name,
+            current.bands!.map((one, at) => (at === index + 1 ? { ...one, from } : one)),
+          );
         });
         inputs.push(input);
         limits.append(swatch, input);
       });
-      if (metric.ownBands) limits.append(button("reset", `Reset ${name} thresholds`, () => changes.setThresholds(id, name, undefined)));
+      if (metric.ownBands)
+        limits.append(button("reset", `Reset ${name} thresholds`, () => changes.setThresholds(id, name, undefined)));
       row.append(limits);
     }
     const fill = (next: LiveMetric) => {
@@ -101,7 +110,10 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
   return {
     show(id, metrics) {
       box.style.display = id === undefined || metrics.length === 0 ? "none" : "block";
-      const wanted = JSON.stringify([id, metrics.map(({ name, unit, bands, ownBands }) => [name, unit, bands?.length, ownBands])]);
+      const wanted = JSON.stringify([
+        id,
+        metrics.map(({ name, unit, bands, ownBands }) => [name, unit, bands?.length, ownBands]),
+      ]);
       if (wanted !== made) {
         made = wanted;
         rows = id === undefined ? [] : metrics.map((metric) => rowFor(id, metric));

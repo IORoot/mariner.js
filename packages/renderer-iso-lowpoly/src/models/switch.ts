@@ -20,10 +20,23 @@ export const networkSwitch = model([14, 4, 6], (kit, { body, accent, light }) =>
   }
   // Traffic arrows on the roof, and vents on the right end.
   kit.box(accent, [1.6, 3.5, 0.9], [12.4, 3.75, 4.8]);
-  for (const [z, from, to] of [[1.9, 3, 11], [3.7, 11, 3]] as const) {
+  for (const [z, from, to] of [
+    [1.9, 3, 11],
+    [3.7, 11, 3],
+  ] as const) {
     const way = Math.sign(to - from);
     kit.box(METAL, [Math.min(from, to - way), 3.7, z - 0.25], [Math.max(from, to - way), 3.9, z + 0.25], { bevel: 0 });
-    kit.prism(METAL, [[to - way * 1.2, z - 0.75], [to + way * 0.4, z], [to - way * 1.2, z + 0.75]], 3.7, 4, { axis: "y", bevel: 0 });
+    kit.prism(
+      METAL,
+      [
+        [to - way * 1.2, z - 0.75],
+        [to + way * 0.4, z],
+        [to - way * 1.2, z + 0.75],
+      ],
+      3.7,
+      4,
+      { axis: "y", bevel: 0 },
+    );
   }
   for (let i = 0; i < 4; i++) kit.box(DARK, [13.5, 1.1 + i * 0.55, 1], [13.66, 1.4 + i * 0.55, 4.4], { bevel: 0 });
   // Port lamps, blinking in two sets.

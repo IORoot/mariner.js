@@ -2,8 +2,17 @@
 import { DARK, METAL, model, shade } from "./kit.ts";
 
 const GLYPH = [
-  [1, 11], [4.9, 11], [8.1, 3.4], [9.9, 3.4], [9.9, 1.5], [6.6, 1.5], [4.9, 6],
-  [3.2, 1.5], [0.1, 1.5], [3.4, 9.1], [1, 9.1],
+  [1, 11],
+  [4.9, 11],
+  [8.1, 3.4],
+  [9.9, 3.4],
+  [9.9, 1.5],
+  [6.6, 1.5],
+  [4.9, 6],
+  [3.2, 1.5],
+  [0.1, 1.5],
+  [3.4, 9.1],
+  [1, 9.1],
 ] as const;
 
 export const lambda = model([10, 11, 3], (kit, { body, accent, light }) => {
@@ -19,7 +28,10 @@ export const lambda = model([10, 11, 3], (kit, { body, accent, light }) => {
     },
     { amplitude: 0.3, carriesIcons: true },
   );
-  [[0.6, 6.5], [8.4, 9]].forEach(([x, y], i) => {
+  [
+    [0.6, 6.5],
+    [8.4, 9],
+  ].forEach(([x, y], i) => {
     kit.part(
       `led:spark${i}`,
       [x!, y!, 1.5],

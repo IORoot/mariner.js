@@ -3,7 +3,15 @@
  * are shown and in what colours, the list that controls that, and the timer that
  * turns them grey. It asks for a redraw when any of it changes.
  */
-import { type Band, createLiveStore, type ElementRef, type LiveBatch, type LiveReply, type MarinerMap, splitBatch } from "@mariner/core";
+import {
+  type Band,
+  createLiveStore,
+  type ElementRef,
+  type LiveBatch,
+  type LiveReply,
+  type MarinerMap,
+  splitBatch,
+} from "@mariner/core";
 import { createMetricList } from "./metric-list.ts";
 
 export interface LiveViewOptions {

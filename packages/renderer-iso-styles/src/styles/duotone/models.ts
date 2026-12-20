@@ -7,8 +7,25 @@ import { cdn, cloud, dns, firewall, gateway, loadBalancer, networkSwitch, router
 import { client, laptop, phone, user } from "./people.ts";
 
 export const models: Readonly<Record<string, Model>> = {
-  server, vm, container, function: lambda, database, cache, bucket, queue,
-  "load-balancer": loadBalancer, firewall, router, switch: networkSwitch, gateway, dns, cdn, cloud,
-  user, client, laptop, phone,
+  server,
+  vm,
+  container,
+  function: lambda,
+  database,
+  cache,
+  bucket,
+  queue,
+  "load-balancer": loadBalancer,
+  firewall,
+  router,
+  switch: networkSwitch,
+  gateway,
+  dns,
+  cdn,
+  cloud,
+  user,
+  client,
+  laptop,
+  phone,
   ...gadgets,
 };

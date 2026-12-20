@@ -119,10 +119,15 @@ export const hexOf = ({ palette }: Theme, colour: string): string => palette[col
 
 /** A lighter colour than `colour`: a palette entry it shades, else for lack of one a much darker one. */
 export const contrasting = (theme: Theme, colour: string): string => {
-  if (!Object.hasOwn(theme.palette, colour)) return `#${new Color(colour).lerp(new Color("#ffffff"), 0.45).getHexString()}`;
-  return Object.keys(theme.shades).find((name) => theme.shades[name] === colour) ?? darker(theme, darker(theme, colour));
+  if (!Object.hasOwn(theme.palette, colour))
+    return `#${new Color(colour).lerp(new Color("#ffffff"), 0.45).getHexString()}`;
+  return (
+    Object.keys(theme.shades).find((name) => theme.shades[name] === colour) ?? darker(theme, darker(theme, colour))
+  );
 };
 
 /** The next darker colour, for flat shading. */
 export const darker = ({ palette, shades }: Theme, colour: string): string =>
-  Object.hasOwn(palette, colour) ? (shades[colour] ?? colour) : `#${new Color(colour).multiplyScalar(0.5).getHexString()}`;
+  Object.hasOwn(palette, colour)
+    ? (shades[colour] ?? colour)
+    : `#${new Color(colour).multiplyScalar(0.5).getHexString()}`;

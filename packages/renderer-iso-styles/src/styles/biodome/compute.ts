@@ -1,7 +1,28 @@
 /** Server, virtual machine, container and function. */
 import type { Model } from "../../style.ts";
 import { mix } from "../../themes.ts";
-import { bubbles, bush, DARK, front, HULL, knob, lamps, moss, plate, plinth, pod, porthole, rounded, SAGE, screen, side, SLATE, slots, soft, vine } from "./parts.ts";
+import {
+  bubbles,
+  bush,
+  DARK,
+  front,
+  HULL,
+  knob,
+  lamps,
+  moss,
+  plate,
+  plinth,
+  pod,
+  porthole,
+  rounded,
+  SAGE,
+  screen,
+  side,
+  SLATE,
+  slots,
+  soft,
+  vine,
+} from "./parts.ts";
 
 /** A tall pod of stacked drawers under a planted roof. */
 export const server: Model = (kit, { body, accent, light }, _theme, { width, depth, height }) => {
@@ -14,7 +35,17 @@ export const server: Model = (kit, { body, accent, light }, _theme, { width, dep
     plate(kit, SAGE, face, 1, y, x1 - 0.7, y + 1.05, 0.3, 0.14);
     plate(kit, DARK, face, 1.3, y + 0.42, 2.5, y + 0.66, 0.1, 0.2);
   }
-  lamps(kit, face, [[x1 - 1.25, 1.72], [x1 - 1.25, 4.42]], 0.28, accent!, 1.5);
+  lamps(
+    kit,
+    face,
+    [
+      [x1 - 1.25, 1.72],
+      [x1 - 1.25, 4.42],
+    ],
+    0.28,
+    accent!,
+    1.5,
+  );
   lamps(kit, face, [[x1 - 1.25, 3.07]], 0.28, light!, 2.4);
   screen(kit, face, 1, 5.3, x1 - 0.7, height - 1.8, light);
   bubbles(kit, [face.at(2.4, 5.8, 0.4), face.at(x1 - 2, 6.1, 0.4)], (height - 7.6) / 3, 1.5);
@@ -38,10 +69,15 @@ export const vm: Model = (kit, { body, accent, light }, _theme, { width, depth, 
   slots(kit, side(width - 0.2), 2, 0.6, depth - 2, 3, 0.4);
   moss(kit, cx - 1, 2, cz + 0.8, 1.9, 1.5, 7);
   // The guest.
-  kit.animate("bob", [0, 0, 0], (guest) => {
-    pod(guest, accent!, [cx - 1.6, 2.25, cz - 1.4], [cx + 1.6, 5.25, cz + 1.2], 0.7);
-    screen(guest, front(cz + 1.2), cx - 1.2, 3.05, cx + 1.2, 4.75, light);
-  }, { period: 3.5 });
+  kit.animate(
+    "bob",
+    [0, 0, 0],
+    (guest) => {
+      pod(guest, accent!, [cx - 1.6, 2.25, cz - 1.4], [cx + 1.6, 5.25, cz + 1.2], 0.7);
+      screen(guest, front(cz + 1.2), cx - 1.2, 3.05, cx + 1.2, 4.75, light);
+    },
+    { period: 3.5 },
+  );
   bush(kit, cx + 2, 2, cz - 1.2, 0.9, 8);
   bush(kit, cx - 2.3, 2, cz + 0.6, 0.65, 2);
   const r = Math.min(cx, cz) - 0.55;
@@ -78,7 +114,12 @@ export const container: Model = (kit, { body, accent, light }, _theme, { width, 
   bubbles(kit, [face.at(width - 3.2, height / 2 - 0.25, 0.5)], 0.4, 1.5, "#ffffff", 0.2);
   porthole(kit, side(x1), depth / 2, height / 2 + 0.35, 1.35, light);
   moss(kit, 3.6, height - 0.3, depth / 2, 2.2, 1.2, 5);
-  kit.animate("throb", [2.8, height - 0.45, depth / 2 - 0.3], (leaves) => bush(leaves, 2.8, height - 0.45, depth / 2 - 0.3, 0.7, 6), { period: 4 });
+  kit.animate(
+    "throb",
+    [2.8, height - 0.45, depth / 2 - 0.3],
+    (leaves) => bush(leaves, 2.8, height - 0.45, depth / 2 - 0.3, 0.7, 6),
+    { period: 4 },
+  );
   vine(kit, face, 2.1, height - 0.35, 2.4, 1, 0.3);
 };
 
@@ -87,13 +128,51 @@ export const lambda: Model = (kit, { body, accent, light }, _theme, { width, dep
   plinth(kit, width, depth, 1, SAGE, 0.05);
   const sx = (x: number) => (x * width) / 10;
   const sy = (y: number) => 1 + (y * (height - 1)) / 10;
-  const glyph: [number, number][] = [[0.5, 0], [3, 0], [5, 4.6], [6.8, 0], [9.5, 0], [9.5, 1.3], [8.6, 1.5], [5.6, 9.2], [4.8, 10], [1.6, 10], [1.3, 9.2], [1.6, 8], [3.4, 8], [3.9, 6.6]];
-  kit.slab(body!, glyph.map(([x, y]) => [sx(x), sy(y)]), 0.55, depth - 0.45, soft(body!, 0.35));
+  const glyph: [number, number][] = [
+    [0.5, 0],
+    [3, 0],
+    [5, 4.6],
+    [6.8, 0],
+    [9.5, 0],
+    [9.5, 1.3],
+    [8.6, 1.5],
+    [5.6, 9.2],
+    [4.8, 10],
+    [1.6, 10],
+    [1.3, 9.2],
+    [1.6, 8],
+    [3.4, 8],
+    [3.9, 6.6],
+  ];
+  kit.slab(
+    body!,
+    glyph.map(([x, y]) => [sx(x), sy(y)]),
+    0.55,
+    depth - 0.45,
+    soft(body!, 0.35),
+  );
   const face = front(depth - 0.45);
   porthole(kit, face, sx(3.4), sy(9), 0.75, light);
   porthole(kit, face, sx(4.95), sy(5.9), 0.6, light);
-  lamps(kit, face, [[sx(1.75), sy(0.75)], [sx(8.1), sy(0.75)]], 0.45, accent!, 1.8);
-  bubbles(kit, [face.at(sx(3.4), sy(9) - 0.4, 0.55), face.at(sx(4.95), sy(5.9) - 0.4, 0.55)], 0.3, 1.5, "#ffffff", 0.17);
+  lamps(
+    kit,
+    face,
+    [
+      [sx(1.75), sy(0.75)],
+      [sx(8.1), sy(0.75)],
+    ],
+    0.45,
+    accent!,
+    1.8,
+  );
+  bubbles(
+    kit,
+    [face.at(sx(3.4), sy(9) - 0.4, 0.55), face.at(sx(4.95), sy(5.9) - 0.4, 0.55)],
+    0.3,
+    1.5,
+    "#ffffff",
+    0.17,
+  );
   bush(kit, sx(5), 1, depth - 0.9, 0.75, 9);
   bush(kit, sx(5.6), sy(9), depth / 2, 0.6, 11);
   vine(kit, face, sx(5.6), sy(9), 2.6, 4, 0.15);

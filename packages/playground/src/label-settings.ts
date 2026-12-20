@@ -49,7 +49,11 @@ export const createLabelSettings = (element: HTMLElement, { set, clearOwn, drawn
 
       const number = (key: "size" | "padding") => {
         const made = document.createElement("input");
-        Object.assign(made, { name: `labels.${key}`, value: String(look[key] ?? ""), placeholder: key === "size" ? "px" : "4 or 4,8 or 8,3,6,1" });
+        Object.assign(made, {
+          name: `labels.${key}`,
+          value: String(look[key] ?? ""),
+          placeholder: key === "size" ? "px" : "4 or 4,8 or 8,3,6,1",
+        });
         if (key === "padding") made.title = "Top, right, bottom, left, as in CSS";
         made.className = "input input-sm w-40";
         made.addEventListener("change", () => set(key, made.value.trim()));
@@ -65,7 +69,11 @@ export const createLabelSettings = (element: HTMLElement, { set, clearOwn, drawn
 
       const shift = (axis: "x" | "y") => {
         const made = document.createElement("input");
-        Object.assign(made, { name: `labels.offset.${axis}`, value: String(look.offset?.[axis === "x" ? 0 : 1] || ""), placeholder: "px" });
+        Object.assign(made, {
+          name: `labels.offset.${axis}`,
+          value: String(look.offset?.[axis === "x" ? 0 : 1] || ""),
+          placeholder: "px",
+        });
         made.className = "input input-sm w-40";
         made.addEventListener("change", () => set("offset", moveOffset(look, axis, made.value)));
         return made;

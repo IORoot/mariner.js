@@ -3,7 +3,15 @@
  * quarter clockwise and, on a container, an arrow on each side that drags it in or out.
  * HTML over the canvas, so they stay the same size at any zoom.
  */
-import { type MarinerMap, type MapNode, type NodeResize, type NodeScale, type NodeSide, type NodeTurn, resizeLimit } from "@mariner/core";
+import {
+  type MarinerMap,
+  type MapNode,
+  type NodeResize,
+  type NodeScale,
+  type NodeSide,
+  type NodeTurn,
+  resizeLimit,
+} from "@mariner/core";
 import { BufferGeometry, type Camera, Line, LineBasicMaterial, type Object3D, Vector3 } from "three";
 import { isPlatform } from "./overlaps.ts";
 
@@ -137,7 +145,13 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
       (arrows[side].firstChild as SVGElement).style.transform = `rotate(${angle}rad)`;
     }
     if (preview) {
-      const corners = [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]] as const;
+      const corners = [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [0, 0],
+      ] as const;
       outline.geometry.dispose();
       outline.geometry = new BufferGeometry().setFromPoints(
         corners.map(([x, y]) => new Vector3(rect.x + rect.width * x, top, rect.y + rect.depth * y)),

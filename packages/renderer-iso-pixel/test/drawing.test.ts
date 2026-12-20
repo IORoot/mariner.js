@@ -74,7 +74,9 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
   expect(extent(createIsoPixelDrawing().build(nested, pico8).children[0] as Mesh)).toEqual([5, 1, 1]);
   // Collapsed, it is a solid block in the same pattern.
   const block = { ...platform, size: { width: 4, depth: 4, height: 3 }, childCount: 1 };
-  expect(extent(createIsoPixelDrawing().build({ ...nested, nodes: [block] }, pico8).children[0] as Mesh)).toEqual([3, 3, 1]);
+  expect(extent(createIsoPixelDrawing().build({ ...nested, nodes: [block] }, pico8).children[0] as Mesh)).toEqual([
+    3, 3, 1,
+  ]);
 
   // iso-lowpoly draws the same Maps: same places, same pickable refs, colours as written, cables flat.
   const lowpoly = (shown: MarinerMap) =>
@@ -85,7 +87,8 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
     const { min, max } = new Box3().setFromObject(object);
     return [...min.toArray(), ...max.toArray()].map((n) => Math.round(n * 1000) / 1000 + 0);
   };
-  const painted = (object: Object3D) => `#${(object as Mesh<never, MeshStandardMaterial>).material.color.getHexString()}`;
+  const painted = (object: Object3D) =>
+    `#${(object as Mesh<never, MeshStandardMaterial>).material.color.getHexString()}`;
   const written = { ...map, nodes: [{ ...node("a", "server"), colors: { body: "#123456" } }, node("b", "mystery")] };
   const [a, b, link] = lowpoly(written);
   expect([a, b, link].map((object) => object!.userData.ref.id)).toEqual(["a", "b", "a-b"]);
@@ -121,7 +124,17 @@ test("paints icons on each renderer's model surface at a slot or face, skipping 
       },
     },
     // The front row has a gap at x = 1, so the screen is set back there.
-    skins: { "iso-pixel": { kiosk: { colours: { b: "body" }, layers: [["bbbb", "b.bb"], ["bbbb", "bbbb"]] } } },
+    skins: {
+      "iso-pixel": {
+        kiosk: {
+          colours: { b: "body" },
+          layers: [
+            ["bbbb", "b.bb"],
+            ["bbbb", "bbbb"],
+          ],
+        },
+      },
+    },
   });
   const kiosk: MapNode = {
     ...node("k", "kiosk"),
@@ -154,7 +167,9 @@ test("paints icons on each renderer's model surface at a slot or face, skipping 
   box!.updateWorldMatrix(false, true);
   const decals = box!.children.map((decal) => {
     const { min, max } = new Box3().setFromObject(decal);
-    return [...min.sub(box!.position).toArray(), ...max.sub(box!.position).toArray()].map((n) => Math.round(n * 100) / 100 + 0);
+    return [...min.sub(box!.position).toArray(), ...max.sub(box!.position).toArray()].map(
+      (n) => Math.round(n * 100) / 100 + 0,
+    );
   });
   expect(decals).toEqual([
     [1, 0, 1.92, 3, 1, 1.92],
@@ -168,8 +183,14 @@ test("paints icons on each renderer's model surface at a slot or face, skipping 
 test("pixelates an icon to one palette colour per voxel, leaving mostly empty voxels clear", () => {
   // Two texels of 2x2 samples each: the first mostly near-red, the second mostly transparent.
   const samples = [
-    [250, 10, 70, 255], [250, 10, 70, 255], [0, 0, 0, 0], [0, 0, 0, 0],
-    [0, 0, 0, 255], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0],
+    [250, 10, 70, 255],
+    [250, 10, 70, 255],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 255],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
   ];
   const rgba = Uint8ClampedArray.from(samples.flat());
 
@@ -198,7 +219,20 @@ test("colours come from the theme's palette and role mappings, unless the node s
   const map = (color: string, colors?: MapNode["colors"]): MarinerMap => ({
     version: 1,
     nodes: [{ ...node("db", "database"), ...(colors && { colors }) }, node("v", "vpc"), node("r", "region")],
-    links: [{ id: "a", from: "db", to: "v", style: "solid", arrows: "none", color, path: [{ x: 0, y: 0, z: 0 }, { x: 4, y: 0, z: 0 }] }],
+    links: [
+      {
+        id: "a",
+        from: "db",
+        to: "v",
+        style: "solid",
+        arrows: "none",
+        color,
+        path: [
+          { x: 0, y: 0, z: 0 },
+          { x: 4, y: 0, z: 0 },
+        ],
+      },
+    ],
   });
   const { blue, red, green, white } = pico8.palette;
 
@@ -210,12 +244,19 @@ test("colours come from the theme's palette and role mappings, unless the node s
   // Per node: a palette name, or a hex value snapped to the nearest entry, as for links.
   expect(colours(map("#fe0150", { body: "green" }), pico8)).toEqual([green, vpc, region, red]);
   expect(colours(map("nonsense", { body: "#fe0150" }), pico8)).toEqual([red, vpc, region, white]);
-  expect(colours(map("#123456", { body: "#fe0150" }), extendTheme(pico8, { name: "free", anyColour: true }))).toEqual(
-    ["#fe0150", vpc, region, "#123456"],
-  );
+  expect(colours(map("#123456", { body: "#fe0150" }), extendTheme(pico8, { name: "free", anyColour: true }))).toEqual([
+    "#fe0150",
+    vpc,
+    region,
+    "#123456",
+  ]);
 
   // A theme of one's own overrides single palette entries and role mappings.
-  const mine = extendTheme(pico8, { name: "mine", palette: { blue: "#0000ff", teal: "#008080" }, roles: { "vpc.body": "teal" } });
+  const mine = extendTheme(pico8, {
+    name: "mine",
+    palette: { blue: "#0000ff", teal: "#008080" },
+    roles: { "vpc.body": "teal" },
+  });
   expect(colours(map("blue"), mine)).toEqual(["#0000ff", "#008080", region, "#0000ff"]);
 
   const four = new Set(Object.values(gameboy.palette));
@@ -225,18 +266,33 @@ test("colours come from the theme's palette and role mappings, unless the node s
 });
 
 /** A MagicaVoxel file holding one model. Its axes: x right, y away from the front, z up. */
-const vox = (size: readonly [number, number, number], voxels: readonly (readonly [number, number, number, number])[]) => {
+const vox = (
+  size: readonly [number, number, number],
+  voxels: readonly (readonly [number, number, number, number])[],
+) => {
   const int = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
   const text = (s: string) => [...s].map((c) => c.charCodeAt(0));
-  const chunk = (id: string, content: number[], children: number[] = []) =>
-    [...text(id), ...int(content.length), ...int(children.length), ...content, ...children];
+  const chunk = (id: string, content: number[], children: number[] = []) => [
+    ...text(id),
+    ...int(content.length),
+    ...int(children.length),
+    ...content,
+    ...children,
+  ];
   const body = [...chunk("SIZE", size.flatMap(int)), ...chunk("XYZI", [...int(voxels.length), ...voxels.flat()])];
   return new Uint8Array([...text("VOX "), ...int(150), ...chunk("MAIN", [], body)]);
 };
 
 test("reads a .vox file as a skin, its palette slots becoming colour roles", () => {
   // Front left in slot 1; back right in slot 7; on top of the front left, slot 7.
-  const file = vox([2, 3, 2], [[0, 0, 0, 1], [1, 2, 0, 7], [0, 0, 1, 7]]);
+  const file = vox(
+    [2, 3, 2],
+    [
+      [0, 0, 0, 1],
+      [1, 2, 0, 7],
+      [0, 0, 1, 7],
+    ],
+  );
 
   const { colours, layers } = voxSkin(file, { 1: "body", 7: "light" });
 
@@ -266,7 +322,10 @@ const glb = (parts: readonly { name: string; material: string }[]) => {
     scenes: [{ nodes: parts.map((_, i) => i) }],
     nodes: parts.map(({ name }, i) => ({ name, mesh: i })),
     meshes: parts.map((_, i) => ({ primitives: [{ attributes: { POSITION: 0 }, material: i }] })),
-    materials: parts.map(({ material }) => ({ name: material, pbrMetallicRoughness: { baseColorFactor: [0, 0, 0, 1] } })),
+    materials: parts.map(({ material }) => ({
+      name: material,
+      pbrMetallicRoughness: { baseColorFactor: [0, 0, 0, 1] },
+    })),
     accessors: [{ bufferView: 0, componentType: 5126, count: 8, type: "VEC3", min: [0, 0, 0], max: [2, 4, 2] }],
     bufferViews: [{ buffer: 0, byteLength: binary.length }],
     buffers: [{ byteLength: binary.length }],
@@ -303,7 +362,9 @@ test("draws a .glb skin fitted to the node, its role-named materials coloured by
 
   // Scaled evenly until the height is reached, standing in the middle of the footprint.
   const { min, max } = new Box3().setFromObject(themed!);
-  expect([...min.toArray(), ...max.toArray()].map((n) => Math.round(n * 1000) / 1000)).toEqual([11.5, 0, 21.5, 12.5, 2, 22.5]);
+  expect([...min.toArray(), ...max.toArray()].map((n) => Math.round(n * 1000) / 1000)).toEqual([
+    11.5, 0, 21.5, 12.5, 2, 22.5,
+  ]);
   const painted = (model: Object3D, part: string) =>
     `#${(model.getObjectByName(part) as Mesh<never, MeshStandardMaterial>).material.color.getHexString()}`;
   const parts = ["led:status", "case", "trim"];

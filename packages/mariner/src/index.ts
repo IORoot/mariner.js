@@ -217,10 +217,18 @@ export const render = async (
     const initial = rendererFor(map, settings);
     let { name } = initial;
     const labels = options.labels ?? true;
-    const make = (create: CreateRenderer) => create({ meter: settings.meter ?? false, animate: settings.animate ?? true, labels });
+    const make = (create: CreateRenderer) =>
+      create({ meter: settings.meter ?? false, animate: settings.animate ?? true, labels });
     renderer = make(initial.create);
     const editable = options.editable ?? false;
-    const view = createView({ element, renderer, theme: (next) => themeFor(next, settings), map, editable, ...(options.background && { backdrop: options.background }) });
+    const view = createView({
+      element,
+      renderer,
+      theme: (next) => themeFor(next, settings),
+      map,
+      editable,
+      ...(options.background && { backdrop: options.background }),
+    });
     let shown = map;
     const live = createLiveView({ element, map, staleAfter: options.staleAfter, redraw: () => setMap(live.source) });
     const edits = new Set<(edit: Edit) => void>();
@@ -282,7 +290,8 @@ export const render = async (
       const { selection } = view.getViewState();
       const index = selection?.kind === "link" ? shown.links.findIndex((link) => link.id === selection.id) : -1;
       // Compared by value: the playground passes a new object with each refresh.
-      if (JSON.stringify(nextSettings.background) !== JSON.stringify(previousBackdrop)) view.setBackdrop(nextSettings.background);
+      if (JSON.stringify(nextSettings.background) !== JSON.stringify(previousBackdrop))
+        view.setBackdrop(nextSettings.background);
       previousBackdrop = nextSettings.background;
       view.setMap(next);
       const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;

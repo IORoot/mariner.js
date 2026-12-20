@@ -1,26 +1,59 @@
 /** Server, virtual machine, container and function. */
 import type { Kit } from "../../kit.ts";
 import type { Model } from "../../style.ts";
-import { casing, code, dark, disc, front, gauge, lamp, NAVY, OLIVE, plate, screen, screws, shadow, side, SLATE, STEEL, stick, stroke, top, vents, wheel } from "./parts.ts";
+import {
+  casing,
+  code,
+  dark,
+  disc,
+  front,
+  gauge,
+  lamp,
+  NAVY,
+  OLIVE,
+  plate,
+  screen,
+  screws,
+  shadow,
+  side,
+  SLATE,
+  STEEL,
+  stick,
+  stroke,
+  top,
+  vents,
+  wheel,
+} from "./parts.ts";
 
 /** A stack of three modules on stubby feet, headlamps below and a screen above. */
 export const server: Model = (kit, { body, accent, light }, _theme, { width, depth, height }) => {
   const [x0, x1, z0, z1] = [0.3, width - 0.3, 0.4, depth - 0.4];
   shadow(kit, x0, z0, x1, z1);
-  for (const x of [x0 + 0.2, x1 - 1.1]) for (const z of [z0 + 0.2, z1 - 1.1]) casing(kit, NAVY, [x, 0, z], [x + 0.9, 0.8, z + 0.9], 0.3);
+  for (const x of [x0 + 0.2, x1 - 1.1])
+    for (const z of [z0 + 0.2, z1 - 1.1]) casing(kit, NAVY, [x, 0, z], [x + 0.9, 0.8, z + 0.9], 0.3);
   const [a, b] = [height * 0.4, height * 0.68];
   casing(kit, body!, [x0, 0.6, z0], [x1, a, z1]);
   casing(kit, accent!, [x0 + 0.1, a, z0 + 0.1], [x1 - 0.1, b, z1 - 0.1], 0.35);
   casing(kit, SLATE, [x0, b, z0], [x1, height - 0.4, z1]);
   const face = front(z1);
-  kit.animate("blink", face.at(width / 2, 2.1), (lamps) => {
-    lamp(lamps, face, x0 + 1.05, 2.1, 0.7);
-    lamp(lamps, face, x1 - 1.05, 2.1, 0.7);
-  }, { period: 3 });
+  kit.animate(
+    "blink",
+    face.at(width / 2, 2.1),
+    (lamps) => {
+      lamp(lamps, face, x0 + 1.05, 2.1, 0.7);
+      lamp(lamps, face, x1 - 1.05, 2.1, 0.7);
+    },
+    { period: 3 },
+  );
   vents(kit, face, width / 2 - 0.32, 1.3, 2.9, 2);
   screen(kit, front(z1 - 0.1), x0 + 0.5, a + 0.45, x1 - 1.4, b - 0.4);
   gauge(kit, front(z1 - 0.1), x0 + 0.9, a + 0.85, 1.4, 0.8);
-  kit.animate("blink", [x1 - 0.8, (a + b) / 2, z1], (status) => disc(status, light!, front(z1 - 0.1), x1 - 0.8, (a + b) / 2, 0.35, 0.22), { period: 2 });
+  kit.animate(
+    "blink",
+    [x1 - 0.8, (a + b) / 2, z1],
+    (status) => disc(status, light!, front(z1 - 0.1), x1 - 0.8, (a + b) / 2, 0.35, 0.22),
+    { period: 2 },
+  );
   code(kit, face, "73LK", x0 + 0.5, b + 0.8, 1);
   screws(kit, face, x0, b, x1, height - 0.4);
   const right = side(x1);
@@ -55,7 +88,8 @@ export const vm: Model = (kit, { body, accent, light }, _theme, { width, depth, 
     for (const z of [z0 + 0.4, z1 - 0.4]) kit.box(OLIVE, [x - 0.22, 1.5, z - 0.22], [x + 0.22, height - 0.5, z + 0.22]);
   }
   for (const z of [z0 + 0.4, z1 - 0.4]) casing(kit, OLIVE, [x0, height - 0.7, z - 0.35], [x1, height, z + 0.35], 0.2);
-  for (const x of [x0 + 0.4, x1 - 0.4]) casing(kit, OLIVE, [x - 0.35, height - 0.7, z0 + 0.75], [x + 0.35, height, z1 - 0.75], 0.2);
+  for (const x of [x0 + 0.4, x1 - 0.4])
+    casing(kit, OLIVE, [x - 0.35, height - 0.7, z0 + 0.75], [x + 0.35, height, z1 - 0.75], 0.2);
 };
 
 /** A ribbed cargo box on four stubby wheels, lamps at its nose. */
@@ -86,11 +120,41 @@ export const lambda: Model = (kit, { body, accent, light }, _theme, { width, dep
   for (const x of [1.95, width - 1.95]) wheel(kit, [x, 0.6, z1], 0.6, 0.35, true);
   const sx = (x: number) => (x * width) / 10;
   const sy = (y: number) => 1.5 + (y * (height - 1.5)) / 9.5;
-  const glyph: [number, number][] = [[0.3, 0], [3.3, 0], [5, 3.8], [6.6, 0], [9.7, 0], [5.6, 9], [5, 9.5], [1, 9.5], [1, 7.3], [3, 7.3], [3.6, 5.8]];
-  kit.slab(body!, glyph.map(([x, y]) => [sx(x), sy(y)]), z0 + 0.1, z1);
+  const glyph: [number, number][] = [
+    [0.3, 0],
+    [3.3, 0],
+    [5, 3.8],
+    [6.6, 0],
+    [9.7, 0],
+    [5.6, 9],
+    [5, 9.5],
+    [1, 9.5],
+    [1, 7.3],
+    [3, 7.3],
+    [3.6, 5.8],
+  ];
+  kit.slab(
+    body!,
+    glyph.map(([x, y]) => [sx(x), sy(y)]),
+    z0 + 0.1,
+    z1,
+  );
   const face = front(z1);
   kit.animate("throb", face.at(sx(3), sy(8.4), 0.2), (eye) => lamp(eye, face, sx(3), sy(8.4), 0.75), { period: 2 });
-  for (const [x, y] of [[1.7, 0.7], [8.2, 0.7], [5, 6.2]] as const) disc(kit, light!, face, sx(x), sy(y), 0.22);
-  stroke(kit, face, [[sx(5.1), sy(5.3)], [sx(7.4), sy(0.4)]], 0.06);
+  for (const [x, y] of [
+    [1.7, 0.7],
+    [8.2, 0.7],
+    [5, 6.2],
+  ] as const)
+    disc(kit, light!, face, sx(x), sy(y), 0.22);
+  stroke(
+    kit,
+    face,
+    [
+      [sx(5.1), sy(5.3)],
+      [sx(7.4), sy(0.4)],
+    ],
+    0.06,
+  );
   code(kit, face, "FN", sx(4.4), sy(7.6), 1);
 };

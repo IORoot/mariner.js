@@ -35,7 +35,8 @@ export interface ParseOptions {
 const memories = new WeakMap<MarinerMap, Memory>();
 
 /** A Map that `parse` didn't make is taken to have no nudges, shifts or anchors. */
-export const memoryOf = (map: MarinerMap): Memory => memories.get(map) ?? { nudges: new Map(), shifts: new Map(), anchors: new Map() };
+export const memoryOf = (map: MarinerMap): Memory =>
+  memories.get(map) ?? { nudges: new Map(), shifts: new Map(), anchors: new Map() };
 
 export const remember = (map: MarinerMap, memory: Memory): void => void memories.set(map, memory);
 

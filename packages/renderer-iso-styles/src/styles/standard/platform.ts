@@ -34,7 +34,8 @@ export const platform = (kit: Kit, width: number, depth: number, height: number,
   /** A border `inset` from the platform's edge, `wide` across. Stays under `height`. */
   const border = (inset: number, wide: number) => {
     const [x0, z0, x1, z1] = [inset, inset, width - inset, depth - inset];
-    const bar = (a: number, b: number, c: number, d: number) => kit.box(line, [a, height - 0.06, b], [c, height - 0.01, d], { ...FLAT, bevel: 0 });
+    const bar = (a: number, b: number, c: number, d: number) =>
+      kit.box(line, [a, height - 0.06, b], [c, height - 0.01, d], { ...FLAT, bevel: 0 });
     /** The stretches of a side `long` units long: whole dashes, one at each corner. */
     const stretches = (long: number): [number, number][] => {
       if (!dash) return [[0, long]];
@@ -57,8 +58,12 @@ export const platform = (kit: Kit, width: number, depth: number, height: number,
   // A rack's mounting rails, with their holes.
   if (type === "rack" && width > 6 && depth > 6) {
     for (const x of [0.8, width - 1.7]) {
-      kit.box(mix(colour, INK, 0.2), [x, height - 0.08, 0.8], [x + 0.9, height - 0.03, depth - 0.8], { ...FLAT, bevel: 0 });
-      for (let z = 1.4; z < depth - 1.4; z += 1.2) kit.box(line, [x + 0.27, height - 0.05, z], [x + 0.63, height - 0.02, z + 0.4], { ...FLAT, bevel: 0 });
+      kit.box(mix(colour, INK, 0.2), [x, height - 0.08, 0.8], [x + 0.9, height - 0.03, depth - 0.8], {
+        ...FLAT,
+        bevel: 0,
+      });
+      for (let z = 1.4; z < depth - 1.4; z += 1.2)
+        kit.box(line, [x + 0.27, height - 0.05, z], [x + 0.63, height - 0.02, z + 0.4], { ...FLAT, bevel: 0 });
     }
   }
 };

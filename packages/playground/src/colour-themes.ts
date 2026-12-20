@@ -21,13 +21,30 @@ const STARTERS: ColourTheme[] = [
 ];
 
 export const SWATCHES = [
-  "#0f172a", "#475569", "#94a3b8", "#f8fafc", "#dc2626", "#ea580c", "#f59e0b", "#fde047",
-  "#16a34a", "#14b8a6", "#0ea5e9", "#2563eb", "#7c3aed", "#c026d3", "#be185d", "#92400e",
+  "#0f172a",
+  "#475569",
+  "#94a3b8",
+  "#f8fafc",
+  "#dc2626",
+  "#ea580c",
+  "#f59e0b",
+  "#fde047",
+  "#16a34a",
+  "#14b8a6",
+  "#0ea5e9",
+  "#2563eb",
+  "#7c3aed",
+  "#c026d3",
+  "#be185d",
+  "#92400e",
 ].map((hex) => [hex, hex] as const);
 
 const load = (): ColourTheme[] => {
   try {
-    return JSON.parse((localStorage.getItem(KEY) ?? localStorage.getItem("inframap.colourThemes")) ?? "null") ?? structuredClone(STARTERS);
+    return (
+      JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem("inframap.colourThemes") ?? "null") ??
+      structuredClone(STARTERS)
+    );
   } catch {
     return structuredClone(STARTERS);
   }
@@ -35,7 +52,11 @@ const load = (): ColourTheme[] => {
 
 export type Scope = "selected" | "all";
 
-export const createColourThemes = (list: HTMLElement, add: HTMLElement, apply: (theme: ColourTheme, scope: Scope) => void) => {
+export const createColourThemes = (
+  list: HTMLElement,
+  add: HTMLElement,
+  apply: (theme: ColourTheme, scope: Scope) => void,
+) => {
   const themes = load();
   const keep = () => localStorage.setItem(KEY, JSON.stringify(themes));
   /** The pickers left open, so that picking a colour doesn't close one. */
@@ -96,7 +117,12 @@ export const createColourThemes = (list: HTMLElement, add: HTMLElement, apply: (
         const solidity = document.createElement("label");
         solidity.className = "flex items-center gap-2 text-xs";
         const slider = document.createElement("input");
-        Object.assign(slider, { type: "range", min: "0", max: "100", value: String(Math.round((theme.opacity ?? 1) * 100)) });
+        Object.assign(slider, {
+          type: "range",
+          min: "0",
+          max: "100",
+          value: String(Math.round((theme.opacity ?? 1) * 100)),
+        });
         slider.className = "range range-xs flex-1";
         slider.addEventListener("change", () => {
           theme.opacity = Number(slider.value) / 100;

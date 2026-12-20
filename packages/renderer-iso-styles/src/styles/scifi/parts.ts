@@ -32,21 +32,53 @@ export const side = (x: number): Face => ({ axis: "x", at: (u, v, out = 0) => [x
 export const top = (y: number): Face => ({ axis: "y", at: (u, v, out = 0) => [u, y + out, v] });
 
 /** A thin slab on a face, `out` proud of it. */
-export const plate = (kit: Kit, colour: string, face: Face, u0: number, v0: number, u1: number, v1: number, out = 0.1, glow = false, edges = false) => {
+export const plate = (
+  kit: Kit,
+  colour: string,
+  face: Face,
+  u0: number,
+  v0: number,
+  u1: number,
+  v1: number,
+  out = 0.1,
+  glow = false,
+  edges = false,
+) => {
   const [a, b] = [face.at(u0, v0, -0.04), face.at(u1, v1, out)];
   const min = a.map((value, i) => Math.min(value, b[i]!)) as unknown as Point;
   const max = a.map((value, i) => Math.max(value, b[i]!)) as unknown as Point;
   kit.box(colour, min, max, { bevel: 0, edges, surface: glow ? "glow" : "solid" });
 };
 
-export const disc = (kit: Kit, colour: string, face: Face, u: number, v: number, radius: number, out = 0.12, glow = false) =>
-  kit.cylinder(colour, face.at(u, v, out / 2), radius, out, { axis: face.axis, sides: 10, edges: false, surface: glow ? "glow" : "solid" });
+export const disc = (
+  kit: Kit,
+  colour: string,
+  face: Face,
+  u: number,
+  v: number,
+  radius: number,
+  out = 0.12,
+  glow = false,
+) =>
+  kit.cylinder(colour, face.at(u, v, out / 2), radius, out, {
+    axis: face.axis,
+    sides: 10,
+    edges: false,
+    surface: glow ? "glow" : "solid",
+  });
 
 export const stroke = (kit: Kit, face: Face, points: readonly (readonly [number, number])[], out = 0.03) =>
   kit.line(points.map(([u, v]) => face.at(u, v, out)));
 
 const corners = (u0: number, v0: number, u1: number, v1: number, r: number): [number, number][] =>
-  ([[u1 - r, v1 - r], [u0 + r, v1 - r], [u0 + r, v0 + r], [u1 - r, v0 + r]] as const).flatMap(([u, v], quarter) =>
+  (
+    [
+      [u1 - r, v1 - r],
+      [u0 + r, v1 - r],
+      [u0 + r, v0 + r],
+      [u1 - r, v0 + r],
+    ] as const
+  ).flatMap(([u, v], quarter) =>
     [0, 1, 2, 3, 4].map((step): [number, number] => {
       const a = ((quarter + step / 4) * Math.PI) / 2;
       return [u + Math.cos(a) * r, v + Math.sin(a) * r];
@@ -88,12 +120,32 @@ export const screen = (kit: Kit, face: Face, u0: number, v0: number, u1: number,
   for (let i = 0; i < rows; i++) {
     const v = v0 + rim + ((i + 0.35) * h) / rows;
     const length = w * [0.7, 0.45, 0.6, 0.35, 0.55][i % 5]!;
-    plate(kit, i % 4 === 1 ? RED : "#5f9c9c", face, u0 + rim + w * 0.08, v, u0 + rim + w * 0.08 + length * 0.62, v + 0.16, 0.23, true);
+    plate(
+      kit,
+      i % 4 === 1 ? RED : "#5f9c9c",
+      face,
+      u0 + rim + w * 0.08,
+      v,
+      u0 + rim + w * 0.08 + length * 0.62,
+      v + 0.16,
+      0.23,
+      true,
+    );
   }
   if (w < 1.8) return;
   for (let i = 0; i < 3; i++) {
     const u = u1 - rim - w * 0.08 - (3 - i) * w * 0.08;
-    plate(kit, i === 2 ? AMBER : "#4f8f8a", face, u, v0 + rim + h * 0.12, u + w * 0.055, v0 + rim + h * [0.4, 0.62, 0.8][i]!, 0.23, true);
+    plate(
+      kit,
+      i === 2 ? AMBER : "#4f8f8a",
+      face,
+      u,
+      v0 + rim + h * 0.12,
+      u + w * 0.055,
+      v0 + rim + h * [0.4, 0.62, 0.8][i]!,
+      0.23,
+      true,
+    );
   }
 };
 
@@ -110,11 +162,21 @@ export const keys = (kit: Kit, face: Face, u: number, v: number, columns: number
 };
 
 /** A row of little indicator lamps, green with the odd red one. With a `period`, every other one blinks. */
-export const leds = (kit: Kit, face: Face, u: number, v: number, count: number, step = 0.5, size = 0.26, period = 0) => {
+export const leds = (
+  kit: Kit,
+  face: Face,
+  u: number,
+  v: number,
+  count: number,
+  step = 0.5,
+  size = 0.26,
+  period = 0,
+) => {
   plate(kit, DARK, face, u - 0.15, v - 0.12, u + (count - 1) * step + size + 0.15, v + size + 0.12, 0.08);
   const lamps = (on: Kit, odd?: number) => {
     for (let i = 0; i < count; i++) {
-      if (odd === undefined || i % 2 === odd) plate(on, i % 3 === 1 ? RED : GREEN, face, u + i * step, v, u + i * step + size, v + size, 0.15, true);
+      if (odd === undefined || i % 2 === odd)
+        plate(on, i % 3 === 1 ? RED : GREEN, face, u + i * step, v, u + i * step + size, v + size, 0.15, true);
     }
   };
   if (!period) return lamps(kit);
@@ -124,7 +186,12 @@ export const leds = (kit: Kit, face: Face, u: number, v: number, count: number, 
 
 /** A bright bar running down a screen that faces front, over and over. */
 export const scan = (kit: Kit, face: Face, u0: number, v0: number, u1: number, v1: number, period = 3) =>
-  kit.animate("slide", [0, 0, 0], (bar) => plate(bar, "#ffffff", face, u0 + 0.3, v1 - 0.55, u1 - 0.3, v1 - 0.35, 0.27, true), { period, by: [0, v0 - v1 + 0.9, 0] });
+  kit.animate(
+    "slide",
+    [0, 0, 0],
+    (bar) => plate(bar, "#ffffff", face, u0 + 0.3, v1 - 0.55, u1 - 0.3, v1 - 0.35, 0.27, true),
+    { period, by: [0, v0 - v1 + 0.9, 0] },
+  );
 
 /** A dark louvred panel. */
 export const grille = (kit: Kit, face: Face, u0: number, v0: number, u1: number, v1: number) => {
@@ -135,17 +202,24 @@ export const grille = (kit: Kit, face: Face, u0: number, v0: number, u1: number,
 /** A label sticker with print on it. */
 export const sticker = (kit: Kit, face: Face, u0: number, v0: number, u1: number, v1: number) => {
   plate(kit, CREAM, face, u0, v0, u1, v1, 0.09);
-  for (let v = v0 + 0.22, i = 0; v < v1 - 0.2; v += 0.34, i++) plate(kit, i ? DARK : RED, face, u0 + 0.2, v, u0 + 0.2 + (u1 - u0 - 0.4) * (i % 2 ? 0.6 : 0.9), v + 0.1, 0.11);
+  for (let v = v0 + 0.22, i = 0; v < v1 - 0.2; v += 0.34, i++)
+    plate(kit, i ? DARK : RED, face, u0 + 0.2, v, u0 + 0.2 + (u1 - u0 - 0.4) * (i % 2 ? 0.6 : 0.9), v + 0.1, 0.11);
 };
 
 export const bolts = (kit: Kit, face: Face, u0: number, v0: number, u1: number, v1: number, inset = 0.4) => {
-  for (const u of [u0 + inset, u1 - inset]) for (const v of [v0 + inset, v1 - inset]) disc(kit, DARK, face, u, v, 0.14, 0.07);
+  for (const u of [u0 + inset, u1 - inset])
+    for (const v of [v0 + inset, v1 - inset]) disc(kit, DARK, face, u, v, 0.14, 0.07);
 };
 
 /** A panel seam with a notch in it. */
 export const seam = (kit: Kit, face: Face, u0: number, u1: number, v: number) => {
   const mid = (u0 + u1) / 2;
-  stroke(kit, face, [[u0, v], [mid, v], [mid + 0.35, v + 0.35], [u1, v + 0.35]]);
+  stroke(kit, face, [
+    [u0, v],
+    [mid, v],
+    [mid + 0.35, v + 0.35],
+    [u1, v + 0.35],
+  ]);
 };
 
 /** A hose, with a collar where it leaves and arrives. */
@@ -168,7 +242,8 @@ export const mech = (kit: Kit, min: Point, max: Point) => {
       kit.cylinder(i % 2 ? AMBER : STEEL, [x, y0 + height * 0.7, z1 - 0.25], 0.34, 0.25, { sides: 8, edges: false });
     }
   }
-  for (let z = z0 + 0.6; z < z1 - 0.8; z += 1.15) kit.cylinder(MECH, [x1 - 0.25, mid, z], 0.25, height, { sides: 8, edges: false });
+  for (let z = z0 + 0.6; z < z1 - 0.8; z += 1.15)
+    kit.cylinder(MECH, [x1 - 0.25, mid, z], 0.25, height, { sides: 8, edges: false });
   disc(kit, RED, side(x1 - 0.05), -z1 + 1, mid, 0.3, 0.2, true);
 };
 

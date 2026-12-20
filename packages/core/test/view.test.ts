@@ -1,5 +1,16 @@
 import { expect, test } from "vitest";
-import { createView, type Camera, type ElementRef, highlighted, type MarinerMap, parse, registerEntities, type Renderer, type Theme, type ViewState } from "../src/index.ts";
+import {
+  createView,
+  type Camera,
+  type ElementRef,
+  highlighted,
+  type MarinerMap,
+  parse,
+  registerEntities,
+  type Renderer,
+  type Theme,
+  type ViewState,
+} from "../src/index.ts";
 
 const entity = { size: { width: 4, depth: 4, height: 4 }, colourRoles: ["body"] };
 registerEntities({ types: { server: entity, region: entity, vpc: entity } });
@@ -99,7 +110,12 @@ test("clicking selects, empty space clears, and a selection dies with its elemen
 test("a saved camera is restored on load, and again only when the header changes it", async () => {
   const source = (zoom: number) => parse(`%%{ camera: 3,-2,${zoom},90 }%%\nserver a`);
   const renderer = fakeRenderer();
-  const view = createView({ element: {} as HTMLElement, renderer: renderer as Renderer, theme: {} as Theme, map: await source(2) });
+  const view = createView({
+    element: {} as HTMLElement,
+    renderer: renderer as Renderer,
+    theme: {} as Theme,
+    map: await source(2),
+  });
   expect(renderer.drawn!.camera).toEqual({ panX: 3, panY: -2, zoom: 2, yaw: 90 });
 
   // Moving about is temporary: typing doesn't snap the view back.
@@ -215,7 +231,8 @@ test("focusing on a node puts its middle in the middle of the view, keeping the 
   const element = { clientWidth: 800, clientHeight: 600 } as HTMLElement;
   const view = createView({ element, renderer: fakeRenderer() as Renderer, theme: {} as Theme, map });
   const [region, b] = [map.nodes[0]!, map.nodes[2]!];
-  const offset = (axis: "x" | "y", size: "width" | "depth") => b.position[axis] + b.size[size] / 2 - (region.position[axis] + region.size[size] / 2);
+  const offset = (axis: "x" | "y", size: "width" | "depth") =>
+    b.position[axis] + b.size[size] / 2 - (region.position[axis] + region.size[size] / 2);
 
   // From straight above, height makes no difference.
   view.setCamera({ panX: 0, panY: 0, zoom: 1, yaw: -45, pitch: 90 });

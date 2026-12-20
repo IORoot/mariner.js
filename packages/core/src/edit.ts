@@ -13,8 +13,36 @@ import type { Change, Edit } from "./edit-types.ts";
 import { propertyChanges } from "./properties.ts";
 
 export type { Change, Edit };
-import { spaceStart, CAMERA, cameraText, hundredths, isCollapsed, isPlacing, LABEL_SETTINGS, linkAttributeChanges, type LinkValues, paintChanges, replace, setFlag, settingText, unstyled, without, writeLinkAttributes } from "./attributes.ts";
-import { type Camera, type ElementRef, type LinkShape, type NewLink, NODE_SIDES, type NodeMove, type NodeResize, type NodeScale, type NodeSide, type NodeTurn } from "./renderer.ts";
+import {
+  spaceStart,
+  CAMERA,
+  cameraText,
+  hundredths,
+  isCollapsed,
+  isPlacing,
+  LABEL_SETTINGS,
+  linkAttributeChanges,
+  type LinkValues,
+  paintChanges,
+  replace,
+  setFlag,
+  settingText,
+  unstyled,
+  without,
+  writeLinkAttributes,
+} from "./attributes.ts";
+import {
+  type Camera,
+  type ElementRef,
+  type LinkShape,
+  type NewLink,
+  NODE_SIDES,
+  type NodeMove,
+  type NodeResize,
+  type NodeScale,
+  type NodeSide,
+  type NodeTurn,
+} from "./renderer.ts";
 import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
 import { getEntityType } from "./entities.ts";
@@ -64,7 +92,12 @@ const endOf = ({ id, label, brackets, braces }: NodeStatement) => braces?.close 
 const newlineOf = (source: string) => (source.includes("\r\n") ? "\r\n" : "\n");
 
 /** Adds a statement, with its block if it has one, as the last thing inside `parent`. */
-const insert = (source: string, { nodes }: Document, parent: string | undefined, lines: readonly string[]): Change[] => {
+const insert = (
+  source: string,
+  { nodes }: Document,
+  parent: string | undefined,
+  lines: readonly string[],
+): Change[] => {
   const newline = newlineOf(source);
   const written = (indent: string) => lines.map((line) => (line.trim() ? `${indent}${line}` : line)).join(newline);
   const container = nodes.find(({ id }) => id.text === parent);
@@ -95,7 +128,27 @@ interface Written extends LinkValues {
   readonly label?: string;
 }
 
-const writtenIn = (source: string, { id, from, operator, to, point, label, look, color, traffic, trafficColor, trafficOpacity, fromSide, toSide, fromAt, toAt, via }: LinkStatement): Written => ({
+const writtenIn = (
+  source: string,
+  {
+    id,
+    from,
+    operator,
+    to,
+    point,
+    label,
+    look,
+    color,
+    traffic,
+    trafficColor,
+    trafficOpacity,
+    fromSide,
+    toSide,
+    fromAt,
+    toAt,
+    via,
+  }: LinkStatement,
+): Written => ({
   from: from.text,
   operator: operator.text,
   to: to ? to.text : point!,
@@ -138,7 +191,10 @@ const linkChanges = (source: string, statement: LinkStatement, was: Written, nex
       changes.push({ start: spaceStart(source, colon), end: label.end, text: "" });
     }
   }
-  return [...changes, ...linkAttributeChanges(source, statement, was, typeof was.to !== "string", next, typeof next.to !== "string")];
+  return [
+    ...changes,
+    ...linkAttributeChanges(source, statement, was, typeof was.to !== "string", next, typeof next.to !== "string"),
+  ];
 };
 
 /** Changes the Map's link `id` to what `change` makes of it, leaving the rest of its line as typed. */
@@ -152,7 +208,11 @@ const rewriteLink = (source: string, map: MarinerMap, id: string, change: (was: 
 /** A line placed by hand is in the diagram's coordinates, so everything has to stay put around it. */
 const pinned = (source: string, map: MarinerMap) => write(source, itemsOf(map));
 
-const connect = (source: string, map: MarinerMap, { from, fromSide, to, toSide, operator }: Edit & { type: "link" }): string => {
+const connect = (
+  source: string,
+  map: MarinerMap,
+  { from, fromSide, to, toSide, operator }: Edit & { type: "link" },
+): string => {
   if (fromSide || toSide || typeof to !== "string") source = pinned(source, map);
   const { links } = documentOf(source);
   const statement = writeLink({ from, operator, to, fromSide, toSide });
@@ -162,7 +222,11 @@ const connect = (source: string, map: MarinerMap, { from, fromSide, to, toSide, 
   return apply(source, [lineAfter(source, last.from.start, `${indent}${statement}`)]);
 };
 
-const reshape = (source: string, map: MarinerMap, { id, from, fromSide, fromAt, to, toSide, toAt, via }: LinkShape): string =>
+const reshape = (
+  source: string,
+  map: MarinerMap,
+  { id, from, fromSide, fromAt, to, toSide, toAt, via }: LinkShape,
+): string =>
   rewriteLink(pinned(source, map), map, id, (was) => ({
     ...was,
     ...(from !== undefined && { from }),
@@ -174,7 +238,11 @@ const reshape = (source: string, map: MarinerMap, { id, from, fromSide, fromAt, 
     ...(via?.length === 0 && { fromAt: undefined, toAt: undefined }),
   }));
 
-const restyle = (source: string, map: MarinerMap, { id, operator, label, color, traffic, trafficColor, trafficOpacity }: Edit & { type: "restyle" }): string => {
+const restyle = (
+  source: string,
+  map: MarinerMap,
+  { id, operator, label, color, traffic, trafficColor, trafficOpacity }: Edit & { type: "restyle" },
+): string => {
   if (label?.includes('"')) throw new EditError("A label can't hold double quotes: use single ones");
   return rewriteLink(source, map, id, (was) => {
     const { label: written, color: coloured, ...rest } = was;
@@ -182,12 +250,14 @@ const restyle = (source: string, map: MarinerMap, { id, operator, label, color, 
     const nextColor = color === undefined ? coloured : color;
     return {
       ...rest,
-      ...(operator && { operator }), 
+      ...(operator && { operator }),
       ...(nextLabel && { label: nextLabel }),
       ...(nextColor && { color: nextColor }),
       ...(traffic !== undefined && { traffic: traffic || undefined }),
       ...(trafficColor !== undefined && { trafficColor: trafficColor || undefined }),
-      ...(trafficOpacity !== undefined && { trafficOpacity: trafficOpacity === "" ? undefined : hundredths(trafficOpacity) }),
+      ...(trafficOpacity !== undefined && {
+        trafficOpacity: trafficOpacity === "" ? undefined : hundredths(trafficOpacity),
+      }),
     };
   });
 };
@@ -217,7 +287,9 @@ const carry = (
 ): string => {
   const under = (p: Point) =>
     items
-      .filter((i) => i.platform && !i.closed && p.x >= i.x && p.x <= i.x + i.width && p.y >= i.y && p.y <= i.y + i.depth)
+      .filter(
+        (i) => i.platform && !i.closed && p.x >= i.x && p.x <= i.x + i.width && p.y >= i.y && p.y <= i.y + i.depth,
+      )
       .sort((a, b) => a.width * a.depth - b.width * b.depth)[0]?.id;
   const turned = (side: NodeSide | undefined, travels: boolean) =>
     side && travels ? NODE_SIDES[(NODE_SIDES.indexOf(side) + turns + 4) % 4] : side;
@@ -273,7 +345,11 @@ const rehome = (source: string, id: string, parent: string | undefined): string 
 };
 
 /** The node's attributes with its place, size, turn and other platforms written as `values` says. */
-const restate = (source: string, node: NodeStatement, values: Readonly<Record<string, string | undefined>>): Change[] => {
+const restate = (
+  source: string,
+  node: NodeStatement,
+  values: Readonly<Record<string, string | undefined>>,
+): Change[] => {
   const left = new Map(Object.entries(values).filter(([, value]) => value !== undefined));
   const take = (name: string) => {
     const value = left.get(name);
@@ -390,7 +466,13 @@ const scale = (source: string, map: MarinerMap, { id, by }: NodeScale): string =
     x: item.x - Math.round((next.width - item.width) / 2),
     y: item.y - Math.round((next.depth - item.depth) / 2),
   };
-  return write(source, drop(items.map((one) => (one.id === id ? resizedItem : one)), new Set([id])));
+  return write(
+    source,
+    drop(
+      items.map((one) => (one.id === id ? resizedItem : one)),
+      new Set([id]),
+    ),
+  );
 };
 
 const rotate = (source: string, map: MarinerMap, { id, by }: NodeTurn): string => {
@@ -438,7 +520,12 @@ const add = (source: string, map: MarinerMap, { entity, parent, at }: Edit & { t
     const [right, bottom] = [item.x + x + item.width + 1, item.y + y + item.depth + 1];
     all = all.map((one) =>
       one.id === parent
-        ? { ...one, platform: true, width: Math.max(one.width, right - one.x), depth: Math.max(one.depth, bottom - one.y) }
+        ? {
+            ...one,
+            platform: true,
+            width: Math.max(one.width, right - one.x),
+            depth: Math.max(one.depth, bottom - one.y),
+          }
         : one,
     );
   }
@@ -485,7 +572,9 @@ const deleteNodes = (source: string, map: MarinerMap, ids: readonly string[]): s
       if (!written) return [];
       const { parent: _, alsoIn: __, ...rest } = node;
       const also = written.alsoIn?.map((token) => token.text);
-      return [{ ...rest, ...(written.parent !== undefined && { parent: written.parent }), ...(also && { alsoIn: also }) }];
+      return [
+        { ...rest, ...(written.parent !== undefined && { parent: written.parent }), ...(also && { alsoIn: also }) },
+      ];
     });
     map = { ...map, nodes };
   }
@@ -512,12 +601,17 @@ const saveCamera = (source: string, { header }: Document, camera: Camera): Chang
 };
 
 /** Changes only what is asked, so that the rest of the header stays as typed. */
-const labelDefaults = (source: string, { header }: Document, { key, value }: Edit & { type: "label-defaults" }): Change[] => {
+const labelDefaults = (
+  source: string,
+  { header }: Document,
+  { key, value }: Edit & { type: "label-defaults" },
+): Change[] => {
   const problem = key && value && lookProblem(key, value);
   if (problem) throw new EditError(problem);
   const names: readonly string[] = key ? [LOOK_ATTRIBUTES[key]] : LABEL_SETTINGS;
   const added = key && value ? settingText(names[0]!, value) : "";
-  if (!header) return added ? [{ start: 0, end: 0, text: `%%{ ${added} }%%${source.includes("\r\n") ? "\r\n" : "\n"}` }] : [];
+  if (!header)
+    return added ? [{ start: 0, end: 0, text: `%%{ ${added} }%%${source.includes("\r\n") ? "\r\n" : "\n"}` }] : [];
   const { entries, end, span } = header;
   if (added) {
     const written = entries.find(({ name }) => name === names[0]);
@@ -534,7 +628,10 @@ const labelDefaults = (source: string, { header }: Document, { key, value }: Edi
 };
 
 const clearLabelStyles = (source: string, map: MarinerMap, { nodes }: Document): string => {
-  let next = apply(source, nodes.flatMap((node) => unstyled(source, node)));
+  let next = apply(
+    source,
+    nodes.flatMap((node) => unstyled(source, node)),
+  );
   for (const { id, look } of map.links) {
     if (!look || Object.keys(look).every((key) => key === "href")) continue;
     next = rewriteLink(next, map, id, ({ look: written = {}, ...rest }) => {
@@ -545,7 +642,11 @@ const clearLabelStyles = (source: string, map: MarinerMap, { nodes }: Document):
   return next;
 };
 
-const saveView = (source: string, document: Document, { camera, collapsed }: Edit & { type: "save-view" }): Change[] => {
+const saveView = (
+  source: string,
+  document: Document,
+  { camera, collapsed }: Edit & { type: "save-view" },
+): Change[] => {
   const changes = [saveCamera(source, document, camera)];
   for (const node of document.nodes) {
     if (collapsed.includes(node.id.text) === isCollapsed(node)) continue;
@@ -559,7 +660,11 @@ const saveView = (source: string, document: Document, { camera, collapsed }: Edi
  * those of the objects it shares with another platform, or a link's line. `map`
  * is the Map laid out from this `source`.
  */
-export const sourceSpans = (source: string, map: MarinerMap, { kind, id }: ElementRef): { start: number; end: number }[] => {
+export const sourceSpans = (
+  source: string,
+  map: MarinerMap,
+  { kind, id }: ElementRef,
+): { start: number; end: number }[] => {
   const { nodes, links } = documentOf(source);
   if (kind === "link") {
     const link = links[map.links.findIndex((one) => one.id === id)];
@@ -594,7 +699,9 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
       const painted = document.nodes.filter(({ id }) => edit.ids.includes(id.text));
       const { colors } = edit;
       const changes = painted.flatMap((node) =>
-        colors ? paintChanges(node, colors, edit.opacity) : propertyChanges(source, document, node, { type: "reset-style", id: node.id.text }),
+        colors
+          ? paintChanges(node, colors, edit.opacity)
+          : propertyChanges(source, document, node, { type: "reset-style", id: node.id.text }),
       );
       return apply(source, changes);
     }
@@ -644,10 +751,15 @@ export const previousFor = (map: MarinerMap, edit: Edit): MarinerMap => {
       ...(node.parent !== undefined && { parent: renamed(node.parent) }),
       ...(node.alsoIn && { alsoIn: node.alsoIn.map(renamed) }),
     })),
-    links: map.links.map((link) => ({ ...link, from: renamed(link.from), ...(link.to !== undefined && { to: renamed(link.to) }) })),
+    links: map.links.map((link) => ({
+      ...link,
+      from: renamed(link.from),
+      ...(link.to !== undefined && { to: renamed(link.to) }),
+    })),
   };
   const { nudges, shifts, anchors } = memoryOf(map);
-  const rekey = <T>(entries: ReadonlyMap<string, T>) => new Map([...entries].map(([id, value]) => [renamed(id), value]));
+  const rekey = <T>(entries: ReadonlyMap<string, T>) =>
+    new Map([...entries].map(([id, value]) => [renamed(id), value]));
   remember(next, { nudges: rekey(nudges), shifts: rekey(shifts), anchors: rekey(anchors) });
   return next;
 };

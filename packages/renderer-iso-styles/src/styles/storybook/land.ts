@@ -9,7 +9,14 @@ import { bush, chance, darker, paler, pine, rock, shadow } from "./parts.ts";
 
 type Terrain = "grass" | "sand" | "stone" | "snow" | "meadow" | "clay" | "water";
 
-const TERRAINS: Readonly<Record<string, Terrain>> = { zone: "sand", region: "grass", vpc: "stone", subnet: "snow", cluster: "meadow", rack: "clay" };
+const TERRAINS: Readonly<Record<string, Terrain>> = {
+  zone: "sand",
+  region: "grass",
+  vpc: "stone",
+  subnet: "snow",
+  cluster: "meadow",
+  rack: "clay",
+};
 const PATH = "#cbc8bd";
 /** Width of the path round a tile. */
 const RIM = 1;
@@ -38,11 +45,17 @@ export const platform = (kit: Kit, width: number, depth: number, height: number,
   // Strata and stones in the cut.
   for (let x = 0.4, i = 0; x < width - 1; x += 1.3, i++) {
     const y = lip * (0.3 + chance(i) * 0.4);
-    kit.line([[x, y, depth + 0.02], [x + 0.6 + chance(i + 4) * 0.5, y + 0.05, depth + 0.02]]);
+    kit.line([
+      [x, y, depth + 0.02],
+      [x + 0.6 + chance(i + 4) * 0.5, y + 0.05, depth + 0.02],
+    ]);
   }
   for (let z = 0.4, i = 30; z < depth - 1; z += 1.3, i++) {
     const y = lip * (0.3 + chance(i) * 0.4);
-    kit.line([[width + 0.02, y, z], [width + 0.02, y + 0.05, z + 0.6 + chance(i + 4) * 0.5]]);
+    kit.line([
+      [width + 0.02, y, z],
+      [width + 0.02, y + 0.05, z + 0.6 + chance(i + 4) * 0.5],
+    ]);
   }
   // The path: a slab of pale flags, with the land let into it.
   const flags = height - 0.05;
@@ -52,12 +65,24 @@ export const platform = (kit: Kit, width: number, depth: number, height: number,
   const y = height - 0.012;
   const line = (points: readonly (readonly [number, number])[]) => kit.line(points.map(([x, z]) => [x, y, z]));
   for (let x = 2.5; x < width - 1; x += 2.6) {
-    line([[x, 0], [x + 0.1, RIM]]);
-    line([[x + 1, depth - RIM], [x + 1.1, depth]]);
+    line([
+      [x, 0],
+      [x + 0.1, RIM],
+    ]);
+    line([
+      [x + 1, depth - RIM],
+      [x + 1.1, depth],
+    ]);
   }
   for (let z = 2.5; z < depth - 1; z += 2.6) {
-    line([[0, z], [RIM, z + 0.1]]);
-    line([[width - RIM, z + 1], [width, z + 1.1]]);
+    line([
+      [0, z],
+      [RIM, z + 0.1],
+    ]);
+    line([
+      [width - RIM, z + 1],
+      [width, z + 1.1],
+    ]);
   }
 
   // Blotches of lighter and darker ground, then its marks.
@@ -77,27 +102,66 @@ export const platform = (kit: Kit, width: number, depth: number, height: number,
     const [x, z] = spot(i * 7.3 + depth, 1.1);
     const roll = chance(i * 2.7 + width);
     if (terrain === "grass" || terrain === "meadow") {
-      line([[x - 0.35, z - 0.25], [x - 0.1, z + 0.15], [x, z - 0.4], [x + 0.15, z + 0.15], [x + 0.4, z - 0.2]]);
+      line([
+        [x - 0.35, z - 0.25],
+        [x - 0.1, z + 0.15],
+        [x, z - 0.4],
+        [x + 0.15, z + 0.15],
+        [x + 0.4, z - 0.2],
+      ]);
       if (terrain === "meadow" && roll > 0.55) {
         const petal = ["#f6efd8", "#e8a0a0", "#f0c648"][i % 3]!;
         kit.prism(petal, blob(x + 0.6, z + 0.4, 0.22, 0.22, i), 0.1, y, { edges: false });
       }
     } else if (terrain === "sand" || terrain === "clay") {
-      if (roll > 0.6) line([[x - 0.8, z], [x - 0.3, z - 0.2], [x + 0.2, z], [x + 0.8, z - 0.15]]);
-      else for (const k of [0, 1, 2]) line([[x + k * 0.35, z + (k % 2) * 0.3], [x + k * 0.35 + 0.1, z + (k % 2) * 0.3]]);
+      if (roll > 0.6)
+        line([
+          [x - 0.8, z],
+          [x - 0.3, z - 0.2],
+          [x + 0.2, z],
+          [x + 0.8, z - 0.15],
+        ]);
+      else
+        for (const k of [0, 1, 2])
+          line([
+            [x + k * 0.35, z + (k % 2) * 0.3],
+            [x + k * 0.35 + 0.1, z + (k % 2) * 0.3],
+          ]);
     } else if (terrain === "stone") {
       const stone = blob(x, z, 0.5 + roll, 0.4 + roll * 0.6, i);
       kit.prism(paler(colour, chance(i) * 0.3), stone, 0.1, y - 0.002, { edges: false });
       line([...stone, stone[0]!]);
     } else if (terrain === "snow") {
-      if (roll > 0.5) line([[x - 0.5, z], [x, z - 0.25], [x + 0.5, z]]);
-      else for (const k of [0, 1, 2]) line([[x + k * 0.5, z - k * 0.3], [x + k * 0.5 + 0.18, z - k * 0.3 - 0.1]]);
+      if (roll > 0.5)
+        line([
+          [x - 0.5, z],
+          [x, z - 0.25],
+          [x + 0.5, z],
+        ]);
+      else
+        for (const k of [0, 1, 2])
+          line([
+            [x + k * 0.5, z - k * 0.3],
+            [x + k * 0.5 + 0.18, z - k * 0.3 - 0.1],
+          ]);
     } else if (roll > 0.3) {
-      line([[x - 0.9, z], [x - 0.45, z - 0.3], [x, z], [x + 0.45, z - 0.3], [x + 0.9, z]]);
+      line([
+        [x - 0.9, z],
+        [x - 0.45, z - 0.3],
+        [x, z],
+        [x + 0.45, z - 0.3],
+        [x + 0.9, z],
+      ]);
     }
   }
   // The edge of the land, inked.
-  line([[RIM, RIM], [width - RIM, RIM], [width - RIM, depth - RIM], [RIM, depth - RIM], [RIM, RIM]]);
+  line([
+    [RIM, RIM],
+    [width - RIM, RIM],
+    [width - RIM, depth - RIM],
+    [RIM, depth - RIM],
+    [RIM, RIM],
+  ]);
 };
 
 interface Box {
@@ -110,21 +174,33 @@ interface Box {
 /** What is on or over the tile and must be left clear: objects, other platforms and lines. */
 const taken = (map: MarinerMap, node: MapNode): Box[] => {
   const parents = new Map(map.nodes.map((n) => [n.id, n.parent]));
-  const holds = (outer: string, id: string | undefined): boolean => id !== undefined && (id === outer || holds(outer, parents.get(id)));
+  const holds = (outer: string, id: string | undefined): boolean =>
+    id !== undefined && (id === outer || holds(outer, parents.get(id)));
   const boxes = map.nodes
     .filter((other) => !holds(other.id, node.id) && getEntityType(other.type))
     .map(({ position: p, size: s }) => ({ x0: p.x, z0: p.y, x1: p.x + s.width, z1: p.y + s.depth }));
   const lines = map.links.flatMap(({ path }) =>
     path.slice(1).map((b, i) => {
       const a = path[i]!;
-      return { x0: Math.min(a.x, b.x) - 0.6, z0: Math.min(a.y, b.y) - 0.6, x1: Math.max(a.x, b.x) + 0.6, z1: Math.max(a.y, b.y) + 0.6 };
+      return {
+        x0: Math.min(a.x, b.x) - 0.6,
+        z0: Math.min(a.y, b.y) - 0.6,
+        x1: Math.max(a.x, b.x) + 0.6,
+        z1: Math.max(a.y, b.y) + 0.6,
+      };
     }),
   );
   return [...boxes, ...lines];
 };
 
 /** Growth along the edges of a tile, where nothing else is: taller at the back, low in front. */
-export const scenery = (kit: Kit, { width, depth, height }: { width: number; depth: number; height: number }, node: MapNode, map: MarinerMap, colour: string) => {
+export const scenery = (
+  kit: Kit,
+  { width, depth, height }: { width: number; depth: number; height: number },
+  node: MapNode,
+  map: MarinerMap,
+  colour: string,
+) => {
   const terrain = terrainOf(node.type, colour);
   if (terrain === "water" || width < 7 || depth < 7) return;
   const busy = taken(map, node);
@@ -165,8 +241,24 @@ export const scenery = (kit: Kit, { width, depth, height }: { width: number; dep
       } else if (tall && roll > 0.65) {
         const green = "#6e8c4a";
         kit.cylinder(green, [x, y + 1.2, z], 0.35, 2.4, { sides: 8 });
-        kit.tube(green, [[x, y + 1, z], [x + 0.8, y + 1.1, z], [x + 0.8, y + 1.9, z]], 0.22);
-        kit.tube(green, [[x, y + 1.4, z], [x - 0.7, y + 1.5, z], [x - 0.7, y + 2.2, z]], 0.22);
+        kit.tube(
+          green,
+          [
+            [x, y + 1, z],
+            [x + 0.8, y + 1.1, z],
+            [x + 0.8, y + 1.9, z],
+          ],
+          0.22,
+        );
+        kit.tube(
+          green,
+          [
+            [x, y + 1.4, z],
+            [x - 0.7, y + 1.5, z],
+            [x - 0.7, y + 2.2, z],
+          ],
+          0.22,
+        );
         kit.sphere(green, [x, y + 2.4, z], 0.35, { edges: false });
       } else if (roll > 0.3) rock(kit, x, y, z, r, terrain === "clay" ? "#c07f52" : "#c49a5c");
       else bush(kit, x, y, z, r * 0.7, "#8f9a48");

@@ -11,7 +11,9 @@ import { authorised, createUpdateHandler, readBody, type UpdateHandlerOptions } 
 const UPDATE_PATH = "/update";
 const EVENTS_PATH = "/events";
 
-export interface UpdateServerOptions extends Pick<UpdateHandlerOptions, "token">, Partial<Pick<UpdateHandlerOptions, "update" | "remove">> {
+export interface UpdateServerOptions
+  extends Pick<UpdateHandlerOptions, "token">,
+    Partial<Pick<UpdateHandlerOptions, "update" | "remove">> {
   /** The page origins, such as `http://localhost:5173`, that may read the stream (default none). */
   readonly origins?: readonly string[];
 }
@@ -22,7 +24,9 @@ const acceptAll = (): LiveReply => ({ rejected: [] });
  * The `update` and `remove` of a server that knows its diagram but draws nothing:
  * they name the ids it doesn't have. `map` may be a function, for a diagram that changes.
  */
-export const diagramTargets = (map: MarinerMap | (() => MarinerMap)): Pick<UpdateHandlerOptions, "update" | "remove"> => {
+export const diagramTargets = (
+  map: MarinerMap | (() => MarinerMap),
+): Pick<UpdateHandlerOptions, "update" | "remove"> => {
   const ids = () => {
     const { nodes, links } = typeof map === "function" ? map() : map;
     return new Set([...nodes, ...links].map(({ id }) => id));
@@ -41,7 +45,12 @@ export const diagramTargets = (map: MarinerMap | (() => MarinerMap)): Pick<Updat
  * diagram's `update` and `removeMetric`, it passes on what they apply. Listen on
  * `127.0.0.1` unless other machines must reach it.
  */
-export const createUpdateServer = ({ token, origins = [], update = acceptAll, remove = acceptAll }: UpdateServerOptions): Server => {
+export const createUpdateServer = ({
+  token,
+  origins = [],
+  update = acceptAll,
+  remove = acceptAll,
+}: UpdateServerOptions): Server => {
   const pages = new Set<ServerResponse>();
   const publish = (event: "update" | "remove", data: unknown) => {
     for (const page of pages) page.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -80,7 +89,8 @@ export const createUpdateServer = ({ token, origins = [], update = acceptAll, re
     const isBatch = path === UPDATE_PATH && incoming.method === "POST";
     const isRemove = path.startsWith(`${UPDATE_PATH}/`) && incoming.method === "DELETE";
     if (!isBatch && !isRemove) {
-      if (path === UPDATE_PATH || path.startsWith(`${UPDATE_PATH}/`)) return void outgoing.writeHead(405, { allow: "POST, DELETE" }).end();
+      if (path === UPDATE_PATH || path.startsWith(`${UPDATE_PATH}/`))
+        return void outgoing.writeHead(405, { allow: "POST, DELETE" }).end();
       return void outgoing.writeHead(404).end();
     }
     /** Answers, and throws away what is left of the body: closing on a sender mid-write would lose it the answer. */

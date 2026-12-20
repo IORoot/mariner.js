@@ -46,8 +46,11 @@ export const createUpdateHandler =
     if (!authorised(request.headers.get(TOKEN_HEADER), token)) return new Response("unauthorised", { status: 401 });
     const { pathname } = new URL(request.url);
     if (request.method === "DELETE") {
-      const [id, metric, extra] = pathname.startsWith(REMOVE_PREFIX) ? pathname.slice(REMOVE_PREFIX.length).split("/") : [];
-      if (id === undefined || metric === undefined || extra !== undefined) return new Response("not a metric", { status: 400 });
+      const [id, metric, extra] = pathname.startsWith(REMOVE_PREFIX)
+        ? pathname.slice(REMOVE_PREFIX.length).split("/")
+        : [];
+      if (id === undefined || metric === undefined || extra !== undefined)
+        return new Response("not a metric", { status: 400 });
       try {
         return Response.json(remove(decodeURIComponent(id), decodeURIComponent(metric)));
       } catch {

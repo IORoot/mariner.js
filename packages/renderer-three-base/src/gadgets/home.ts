@@ -19,10 +19,15 @@ const nas: Gadget = {
     }
     // The fan in the lid, turning under its guard.
     b.cylinder(p.dark, [6.8, 4.95, 2.8], 1.7, 0.06);
-    b.move("spin", [6.8, 4.98, 2.8], (fan) => {
-      fan.box(p.metal, [5.4, 4.96, 2.6], [8.2, 5, 3], { bevel: 0 });
-      fan.box(p.metal, [6.6, 4.96, 1.4], [7, 5, 4.2], { bevel: 0 });
-    }, { period: 1.2 });
+    b.move(
+      "spin",
+      [6.8, 4.98, 2.8],
+      (fan) => {
+        fan.box(p.metal, [5.4, 4.96, 2.6], [8.2, 5, 3], { bevel: 0 });
+        fan.box(p.metal, [6.6, 4.96, 1.4], [7, 5, 4.2], { bevel: 0 });
+      },
+      { period: 1.2 },
+    );
     b.ring(p.metal, [6.8, 4.93, 2.8], 1.65, 0.07);
     b.cylinder(p.amber, [1.6, 4.95, 1.4], 0.35, 0.1);
     vents(b, p.dark, [9.8, 1.2, 1], [9.95, 3.6, 1.3], 6, 0.65, "z");
@@ -42,7 +47,9 @@ const wifiHotspot: Gadget = {
       b.cylinder(p.accent, [x, 9.6, 2.7], 0.6, 0.4);
       b.ball(p.dark, [x, 10.9, 2.7], 0.55);
       // Signal rings rising off each antenna.
-      b.move("throb", [x, 11.25, 2.7], (wave) => wave.ring(p.light, [x, 11.25, 2.7], 0.7, 0.12, { glow: true }), { period: 1.4 });
+      b.move("throb", [x, 11.25, 2.7], (wave) => wave.ring(p.light, [x, 11.25, 2.7], 0.7, 0.12, { glow: true }), {
+        period: 1.4,
+      });
     }
     // The Wi-Fi sign on the lid, arcs lighting from the dot outwards.
     b.cylinder(p.light, [5, 3.45, 6.9], 0.45, 0.2, { glow: true });
@@ -53,15 +60,25 @@ const wifiHotspot: Gadget = {
         return [5 + radius * Math.sin(angle), 3.5, 6.9 - radius * Math.cos(angle)] as const;
       };
       for (let i = 0; i < 6; i++) b.beam(p.dark, at(i), at(i + 1), 0.45);
-      b.move("blink", at(3), (arc) => {
-        for (let i = 1; i < 5; i++) arc.beam(p.light, at(i), at(i + 1), 0.25);
-      }, { period: 1.1 + n * 0.3 });
+      b.move(
+        "blink",
+        at(3),
+        (arc) => {
+          for (let i = 1; i < 5; i++) arc.beam(p.light, at(i), at(i + 1), 0.25);
+        },
+        { period: 1.1 + n * 0.3 },
+      );
     });
     for (let i = 0; i < 5; i++) {
       const x = 2.4 + i * 1.3;
       b.cylinder(p.dark, [x, 2.3, 8.7], 0.45, 0.2, { axis: "z" });
       const colour = i === 4 ? p.amber : p.green;
-      b.move("blink", [x, 2.3, 8.85], (led) => led.cylinder(colour, [x, 2.3, 8.85], 0.4, 0.2, { axis: "z", glow: true }), { period: 1.6 + i * 0.35 });
+      b.move(
+        "blink",
+        [x, 2.3, 8.85],
+        (led) => led.cylinder(colour, [x, 2.3, 8.85], 0.4, 0.2, { axis: "z", glow: true }),
+        { period: 1.6 + i * 0.35 },
+      );
     }
     vents(b, p.dark, [9.9, 1.9, 2.5], [10, 2.8, 2.9], 6, 0.9, "z");
   },
@@ -72,21 +89,38 @@ const camera: Gadget = {
   draw(b, p) {
     b.cylinder(p.metal, [3, 0.25, 3], 2.6, 0.5);
     b.cylinder(p.accent, [3, 0.65, 3], 1.6, 0.3);
-    for (const [x, z] of [[1.2, 3], [4.8, 3], [3, 1.2], [3, 4.8]] as const) b.cylinder(p.dark, [x, 0.55, z], 0.2, 0.15);
+    for (const [x, z] of [
+      [1.2, 3],
+      [4.8, 3],
+      [3, 1.2],
+      [3, 4.8],
+    ] as const)
+      b.cylinder(p.dark, [x, 0.55, z], 0.2, 0.15);
     b.cylinder(p.body, [3, 2.6, 2.6], 0.45, 3.6);
     b.ball(p.dark, [3, 4.5, 2.6], 0.75);
     b.beam(p.dark, [2.5, 0.7, 2.2], [2.7, 4.3, 2.1], 0.18);
     // The head looks from side to side.
-    b.move("sweep", [3, 6, 2.6], (head) => {
-      head.box(p.body, [1.3, 4.9, 1.2], [4.7, 7.2, 4.7], { bevel: 0.6 });
-      head.box(p.accent, [1.1, 7, 1], [4.9, 7.55, 5.2], { bevel: 0.2 });
-      head.cylinder(p.metal, [3, 6, 4.8], 1.05, 0.4, { axis: "z" });
-      head.cylinder(p.dark, [3, 6, 5.1], 0.8, 0.4, { axis: "z" });
-      head.cylinder(p.blue, [3, 6, 5.35], 0.45, 0.15, { axis: "z", glow: true });
-      head.ball(p.white, [2.8, 6.2, 5.5], 0.12, { glow: true });
-      for (const [x, y] of [[1.8, 5.4], [4.2, 5.4], [1.8, 6.6], [4.2, 6.6]] as const) head.cylinder(p.red, [x, y, 4.75], 0.15, 0.1, { axis: "z", glow: true });
-      lamp(head, p.red, [3.9, 7.55, 4], [4.4, 7.9, 4.5], 1.4);
-    }, { period: 5 });
+    b.move(
+      "sweep",
+      [3, 6, 2.6],
+      (head) => {
+        head.box(p.body, [1.3, 4.9, 1.2], [4.7, 7.2, 4.7], { bevel: 0.6 });
+        head.box(p.accent, [1.1, 7, 1], [4.9, 7.55, 5.2], { bevel: 0.2 });
+        head.cylinder(p.metal, [3, 6, 4.8], 1.05, 0.4, { axis: "z" });
+        head.cylinder(p.dark, [3, 6, 5.1], 0.8, 0.4, { axis: "z" });
+        head.cylinder(p.blue, [3, 6, 5.35], 0.45, 0.15, { axis: "z", glow: true });
+        head.ball(p.white, [2.8, 6.2, 5.5], 0.12, { glow: true });
+        for (const [x, y] of [
+          [1.8, 5.4],
+          [4.2, 5.4],
+          [1.8, 6.6],
+          [4.2, 6.6],
+        ] as const)
+          head.cylinder(p.red, [x, y, 4.75], 0.15, 0.1, { axis: "z", glow: true });
+        lamp(head, p.red, [3.9, 7.55, 4], [4.4, 7.9, 4.5], 1.4);
+      },
+      { period: 5 },
+    );
   },
 };
 
@@ -106,7 +140,18 @@ const tv: Gadget = {
     // A level meter over the picture.
     for (let i = 0; i < 5; i++) {
       const x = 8.2 + i * 0.6;
-      b.move("throb", [x + 0.2, 3.6, 1.85], (bar) => bar.box([p.green, p.green, p.amber, p.amber, p.red][i]!, [x, 3.1, 1.8], [x + 0.4, 3.6 + ((i * 3) % 5) * 0.4, 1.9], { glow: true, bevel: 0 }), { period: 0.5 + i * 0.13 });
+      b.move(
+        "throb",
+        [x + 0.2, 3.6, 1.85],
+        (bar) =>
+          bar.box(
+            [p.green, p.green, p.amber, p.amber, p.red][i]!,
+            [x, 3.1, 1.8],
+            [x + 0.4, 3.6 + ((i * 3) % 5) * 0.4, 1.9],
+            { glow: true, bevel: 0 },
+          ),
+        { period: 0.5 + i * 0.13 },
+      );
     }
     lamp(b, p.red, [10.9, 2.3, 1.6], [11.3, 2.5, 1.75], 3);
     b.cylinder(p.metal, [6, 2.4, 1.65], 0.18, 0.1, { axis: "z" });
@@ -129,8 +174,13 @@ const tablet: Gadget = {
       b.box(colour, [x, y, 1.6], [x + 1.4, y + 1.2, 1.72], { bevel: 0.2 });
     });
     b.box(p.metal, [1.1, 1.8, 1.6], [6.9, 2.7, 1.68], { bevel: 0.25 });
-    for (let i = 0; i < 4; i++) b.box([p.green, p.blue, p.accent, p.red][i]!, [1.4 + i * 1.4, 1.95, 1.66], [2.2 + i * 1.4, 2.55, 1.76], { bevel: 0.15 });
-    b.move("throb", [6.6, 8.5, 1.8], (badge) => badge.ball(p.red, [6.6, 8.35, 1.7], 0.28, { glow: true }), { period: 1 });
+    for (let i = 0; i < 4; i++)
+      b.box([p.green, p.blue, p.accent, p.red][i]!, [1.4 + i * 1.4, 1.95, 1.66], [2.2 + i * 1.4, 2.55, 1.76], {
+        bevel: 0.15,
+      });
+    b.move("throb", [6.6, 8.5, 1.8], (badge) => badge.ball(p.red, [6.6, 8.35, 1.7], 0.28, { glow: true }), {
+      period: 1,
+    });
     b.box(p.white, [2.8, 8.35, 1.6], [5.2, 8.5, 1.68], { bevel: 0, glow: true });
     b.cylinder(p.metal, [4, 9.15, 1.55], 0.16, 0.15, { axis: "z" });
     b.cylinder(p.metal, [4, 1.28, 1.55], 0.22, 0.12, { axis: "z" });
@@ -153,10 +203,28 @@ const lightbulb: Gadget = {
     b.move("throb", [2, 5, 2], (glass) => glass.ball("#ffd66b", [2, 5, 2], 1.65, { glow: true }), { period: 2.8 });
     b.beam(p.dark, [1.5, 3.2, 3.6], [1.3, 5, 3.75], 0.12);
     b.beam(p.dark, [2.5, 3.2, 3.6], [2.7, 5, 3.75], 0.12);
-    for (let i = 0; i < 4; i++) b.beam(p.red, [1.3 + i * 0.35, 5 + (i % 2) * 0.4, 3.8], [1.65 + i * 0.35, 5 + ((i + 1) % 2) * 0.4, 3.8], 0.14);
+    for (let i = 0; i < 4; i++)
+      b.beam(p.red, [1.3 + i * 0.35, 5 + (i % 2) * 0.4, 3.8], [1.65 + i * 0.35, 5 + ((i + 1) % 2) * 0.4, 3.8], 0.14);
     // Rays that flash around it.
-    const rays = [[[0.7, 6.6], [0.15, 7.2]], [[2, 7.1], [2, 7.85]], [[3.3, 6.6], [3.85, 7.2]]] as const;
-    rays.forEach(([[x0, y0], [x1, y1]], i) => b.move("blink", [x1, y1, 2], (ray) => ray.beam(p.amber, [x0, y0, 2], [x1, y1, 2], 0.22), { period: 1.2 + i * 0.2 }));
+    const rays = [
+      [
+        [0.7, 6.6],
+        [0.15, 7.2],
+      ],
+      [
+        [2, 7.1],
+        [2, 7.85],
+      ],
+      [
+        [3.3, 6.6],
+        [3.85, 7.2],
+      ],
+    ] as const;
+    rays.forEach(([[x0, y0], [x1, y1]], i) =>
+      b.move("blink", [x1, y1, 2], (ray) => ray.beam(p.amber, [x0, y0, 2], [x1, y1, 2], 0.22), {
+        period: 1.2 + i * 0.2,
+      }),
+    );
   },
 };
 
@@ -190,18 +258,29 @@ const speaker: Gadget = {
     b.box(p.body, [0, 0.35, 0], [5, 9, 4.2], { bevel: 0.45 });
     b.box(p.dark, [0.35, 0.7, 4.15], [4.65, 8.65, 4.35], { bevel: 0.1 });
     b.ring(p.metal, [2.5, 3, 4.35], 1.75, 0.18, { axis: "z" });
-    b.move("throb", [2.5, 3, 4.5], (cone) => {
-      cone.cylinder(p.accent, [2.5, 3, 4.45], 1.45, 0.2, { axis: "z" });
-      cone.cylinder(p.dark, [2.5, 3, 4.6], 0.65, 0.15, { axis: "z" });
-      cone.ball(p.metal, [2.5, 3, 4.55], 0.35);
-    }, { period: 0.6 });
+    b.move(
+      "throb",
+      [2.5, 3, 4.5],
+      (cone) => {
+        cone.cylinder(p.accent, [2.5, 3, 4.45], 1.45, 0.2, { axis: "z" });
+        cone.cylinder(p.dark, [2.5, 3, 4.6], 0.65, 0.15, { axis: "z" });
+        cone.ball(p.metal, [2.5, 3, 4.55], 0.35);
+      },
+      { period: 0.6 },
+    );
     b.ring(p.metal, [2.5, 6.3, 4.35], 0.85, 0.13, { axis: "z" });
     b.move("throb", [2.5, 6.3, 4.45], (dome) => dome.ball(p.amber, [2.5, 6.3, 4.4], 0.5), { period: 0.35 });
     for (let i = 0; i < 5; i++) {
       const x = 0.9 + i * 0.68;
       lamp(b, i < 3 ? p.green : i < 4 ? p.amber : p.red, [x, 7.8, 4.3], [x + 0.45, 8.3, 4.5], 0.4 + i * 0.17);
     }
-    for (const [x, y] of [[0.6, 1], [4.4, 1], [0.6, 7.3], [4.4, 7.3]] as const) b.cylinder(p.metal, [x, y, 4.35], 0.14, 0.15, { axis: "z" });
+    for (const [x, y] of [
+      [0.6, 1],
+      [4.4, 1],
+      [0.6, 7.3],
+      [4.4, 7.3],
+    ] as const)
+      b.cylinder(p.metal, [x, y, 4.35], 0.14, 0.15, { axis: "z" });
     b.box(p.accent, [1, 8.8, 1], [4, 9, 3.2], { bevel: 0.08 });
   },
 };
@@ -216,13 +295,24 @@ const modem: Gadget = {
     for (let i = 0; i < 5; i++) {
       const x = 1 + i * 1.05;
       b.box(p.metal, [x, 0.75, 4.8], [x + 0.5, 0.95, 4.9], { bevel: 0 });
-      lamp(b, i === 0 ? p.blue : i === 4 ? p.amber : p.green, [x + 0.05, 1.2, 4.85], [x + 0.45, 1.6, 5], 0.45 + i * 0.29);
+      lamp(
+        b,
+        i === 0 ? p.blue : i === 4 ? p.amber : p.green,
+        [x + 0.05, 1.2, 4.85],
+        [x + 0.45, 1.6, 5],
+        0.45 + i * 0.29,
+      );
     }
     vents(b, p.dark, [1, 2.38, 2], [1.3, 2.46, 4], 9, 0.6);
     // The line coming in at the back corner.
     b.cylinder(p.metal, [5.8, 2.75, 0.8], 0.4, 0.4);
     b.cylinder(p.amber, [5.8, 2.95, 0.8], 0.2, 0.1);
-    b.move("blink", [3, 2.6, 0.8], (badge) => badge.box(p.light, [1.6, 2.5, 0.6], [4.4, 2.62, 1], { glow: true, bevel: 0 }), { period: 2.6 });
+    b.move(
+      "blink",
+      [3, 2.6, 0.8],
+      (badge) => badge.box(p.light, [1.6, 2.5, 0.6], [4.4, 2.62, 1], { glow: true, bevel: 0 }),
+      { period: 2.6 },
+    );
   },
 };
 

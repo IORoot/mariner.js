@@ -1,6 +1,16 @@
 /** The shapes of an Edit and of a Change to the Source: types only, so that definitions and the engine can both name them. */
 import type { LookKey, SharedLookKey } from "./look.ts";
-import type { Camera, ElementRef, LinkShape, NewLink, NodeMove, NodeResize, NodeScale, NodeTurn, Traffic } from "./renderer.ts";
+import type {
+  Camera,
+  ElementRef,
+  LinkShape,
+  NewLink,
+  NodeMove,
+  NodeResize,
+  NodeScale,
+  NodeTurn,
+  Traffic,
+} from "./renderer.ts";
 import type { LinkOperator, Offset } from "./syntax.ts";
 
 /** Replaces `start` to `end` of the Source with `text`. */
@@ -18,7 +28,13 @@ export type PropertyEdit =
   /** An empty `color` goes back to the renderer's; without a `role`, every role does. */
   | { readonly type: "color"; readonly id: string; readonly role: string; readonly color: string }
   /** One part of how a node's label is set; an empty `value` takes it away, and without a `key`, all of them. */
-  | { readonly type: "look"; readonly kind: "node" | "link"; readonly id: string; readonly key?: LookKey; readonly value: string }
+  | {
+      readonly type: "look";
+      readonly kind: "node" | "link";
+      readonly id: string;
+      readonly key?: LookKey;
+      readonly value: string;
+    }
   /** Replaces the icon at `index` (counting the node's icons), or takes it away; without `index`, adds one. */
   | {
       readonly type: "icon";
@@ -41,9 +57,23 @@ export type Edit =
   | ({ readonly type: "link"; readonly operator: LinkOperator } & NewLink)
   | ({ readonly type: "reshape" } & LinkShape)
   /** A line's type, label and colour; an empty label or colour takes it away. */
-  | { readonly type: "restyle"; readonly id: string; readonly operator?: LinkOperator; readonly label?: string; readonly color?: string; readonly traffic?: Traffic | ""; readonly trafficColor?: string; readonly trafficOpacity?: number | "" }
+  | {
+      readonly type: "restyle";
+      readonly id: string;
+      readonly operator?: LinkOperator;
+      readonly label?: string;
+      readonly color?: string;
+      readonly traffic?: Traffic | "";
+      readonly trafficColor?: string;
+      readonly trafficOpacity?: number | "";
+    }
   /** The colours of several nodes at once: each takes those its type has a role for. Without `colors`, all of theirs go. */
-  | { readonly type: "paint"; readonly ids: readonly string[]; readonly colors?: Readonly<Record<string, string>>; readonly opacity?: number }
+  | {
+      readonly type: "paint";
+      readonly ids: readonly string[];
+      readonly colors?: Readonly<Record<string, string>>;
+      readonly opacity?: number;
+    }
   /** A node goes with its contents and every link to any of them. */
   | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
   /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */

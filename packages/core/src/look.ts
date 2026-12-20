@@ -47,7 +47,11 @@ export const isSafeAddress = (address: string): boolean =>
 export const COLOUR = /^([\w-]+|#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8}))$/i;
 
 /** Numbers parted by commas or spaces, each with or without `px`. */
-const lengths = (value: string): number[] => value.trim().split(/\s*,\s*|\s+/).map((part) => Number(part.replace(/px$/i, "") || NaN));
+const lengths = (value: string): number[] =>
+  value
+    .trim()
+    .split(/\s*,\s*|\s+/)
+    .map((part) => Number(part.replace(/px$/i, "") || NaN));
 
 const isPadding = (value: string) => {
   const sides = lengths(value);
@@ -61,9 +65,15 @@ const RULES: Readonly<Record<LookKey, readonly [valid: (value: string) => boolea
   font: [(value) => /^[A-Za-z][\w -]*$/.test(value), `${FONTS.join(", ")} or a font's name`],
   padding: [isPadding, "one to four whole numbers from 0 to 40, such as 4 or 4,8 or 8,3,6,1"],
   position: [(value) => (POSITIONS as readonly string[]).includes(value), POSITIONS.join(", ")],
-  offset: [(value) => lengths(value).length === 2 && lengths(value).every(Number.isFinite), "two numbers, x,y, such as 0,-12"],
+  offset: [
+    (value) => lengths(value).length === 2 && lengths(value).every(Number.isFinite),
+    "two numbers, x,y, such as 0,-12",
+  ],
   // Nothing that would end the value early or swallow what follows it.
-  href: [(value) => isSafeAddress(value) && !/[\]"\s]|%%|,[A-Za-z_]/.test(value), "an http, https, mailto or relative address"],
+  href: [
+    (value) => isSafeAddress(value) && !/[\]"\s]|%%|,[A-Za-z_]/.test(value),
+    "an http, https, mailto or relative address",
+  ],
 };
 
 /** What is wrong with `value` as this attribute, or nothing. */
@@ -79,7 +89,10 @@ export const lookKey = (attribute: string): LookKey | undefined =>
 export const lookOf = (written: Readonly<Record<string, string>>): LabelLook | undefined => {
   const entries = Object.entries(written).map(([attribute, value]) => {
     const key = lookKey(attribute)!;
-    return [key, key === "size" ? Number(value) : key === "padding" || key === "offset" ? lengths(value) : value] as const;
+    return [
+      key,
+      key === "size" ? Number(value) : key === "padding" || key === "offset" ? lengths(value) : value,
+    ] as const;
   });
   return entries.length ? (Object.fromEntries(entries) as LabelLook) : undefined;
 };

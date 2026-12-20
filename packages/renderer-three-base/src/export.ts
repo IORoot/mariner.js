@@ -24,6 +24,9 @@ export const exportPng = (
   context.scale(ratio, ratio);
   labels?.paint(context);
   return new Promise((resolve, reject) => {
-    image.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("exportPng: could not encode the image"))), "image/png");
+    image.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("exportPng: could not encode the image"))),
+      "image/png",
+    );
   });
 };

@@ -3,12 +3,25 @@ import { type Brush, equipment, type Gadget, home, type Motion } from "@mariner/
 import type { LowpolySkin } from "../glb.ts";
 import { DARK, type Kit, METAL, model } from "./kit.ts";
 
-const HUES = { dark: DARK, metal: METAL, red: "#ef5b6e", amber: "#ffb13d", blue: "#4aa3ff", green: "#3ddc84", white: "#ffffff" };
+const HUES = {
+  dark: DARK,
+  metal: METAL,
+  red: "#ef5b6e",
+  amber: "#ffb13d",
+  blue: "#4aa3ff",
+  green: "#3ddc84",
+  white: "#ffffff",
+};
 
 /** Each motion as a part's kind (see `animate.ts`), and what it is told. */
 const KINDS: Readonly<Record<Motion, readonly [string, object?]>> = {
-  blink: ["led"], spin: ["fan"], roll: ["fan", { axis: "z" }], bob: ["bob"],
-  slide: ["slide"], throb: ["throb"], sweep: ["sweep"],
+  blink: ["led"],
+  spin: ["fan"],
+  roll: ["fan", { axis: "z" }],
+  bob: ["bob"],
+  slide: ["slide"],
+  throb: ["throb"],
+  sweep: ["sweep"],
 };
 
 /** `names` numbers the parts of one model apart. */

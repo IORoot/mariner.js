@@ -73,7 +73,12 @@ export const clearShift = (items: readonly Item[], moving: ReadonlySet<string>):
     );
   if (free(0, 0)) return { x: 0, y: 0 };
   const candidates = (axis: "x" | "y", extent: "width" | "depth") => [
-    ...new Set([0, ...group.flatMap((a) => others.flatMap((b) => [b[axis] - a[axis] - a[extent] - APART, b[axis] + b[extent] + APART - a[axis]]))]),
+    ...new Set([
+      0,
+      ...group.flatMap((a) =>
+        others.flatMap((b) => [b[axis] - a[axis] - a[extent] - APART, b[axis] + b[extent] + APART - a[axis]]),
+      ),
+    ]),
   ];
   const ys = candidates("y", "depth");
   const spots = candidates("x", "width")

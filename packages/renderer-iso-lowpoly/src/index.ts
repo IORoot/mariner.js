@@ -78,7 +78,14 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
   };
 
   /** A rounded box from the origin to (`width`, `height`, `depth`), inset from its sides. */
-  const rounded = (width: number, height: number, depth: number, inset: number, radius: number, segments = CURVE_SEGMENTS) =>
+  const rounded = (
+    width: number,
+    height: number,
+    depth: number,
+    inset: number,
+    radius: number,
+    segments = CURVE_SEGMENTS,
+  ) =>
     cached([width, height, depth, inset, radius, segments].join(), () => {
       const [w, d] = [width - 2 * inset, depth - 2 * inset];
       const corner = Math.min(radius, w / 4, height / 4, d / 4);
@@ -108,8 +115,10 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     return mesh;
   };
 
-  const bodyOf = ({ type, colors }: MapNode, theme: Theme) => hexFor(theme, colors?.body, roleName(theme, type, "body"));
-  const shade = (colour: string, towards: string, by: number) => `#${new Color(colour).lerp(new Color(towards), by).getHexString()}`;
+  const bodyOf = ({ type, colors }: MapNode, theme: Theme) =>
+    hexFor(theme, colors?.body, roleName(theme, type, "body"));
+  const shade = (colour: string, towards: string, by: number) =>
+    `#${new Color(colour).lerp(new Color(towards), by).getHexString()}`;
 
   /** A slab with a floor of rounded tiles on top, and one thin border; all shades of its colour. */
   const platform = (node: MapNode, theme: Theme) => {
@@ -132,7 +141,10 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     );
     const at = new Matrix4();
     for (let i = 0; i < columns * rows; i++) {
-      tiles.setMatrixAt(i, at.makeTranslation((i % columns) * across, height - thickness, Math.floor(i / columns) * deep));
+      tiles.setMatrixAt(
+        i,
+        at.makeTranslation((i % columns) * across, height - thickness, Math.floor(i / columns) * deep),
+      );
     }
     // The slab casts the platform's shadow; the tiles only need to catch them.
     tiles.receiveShadow = true;
@@ -193,7 +205,11 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
         object.userData.ref = { kind: "node", id: node.id };
         group.add(object);
       }
-      for (const patch of platformOverlaps(map, (node) => bodyOf(node, theme), (colour) => material(`#${colour.getHexString()}`))) {
+      for (const patch of platformOverlaps(
+        map,
+        (node) => bodyOf(node, theme),
+        (colour) => material(`#${colour.getHexString()}`),
+      )) {
         group.add(patch);
       }
       for (const link of map.links) {

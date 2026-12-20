@@ -10,7 +10,10 @@ const AROUND = "server b [at: 0,0]\nvpc q [at: 20,0, size: 12x12]\n";
 
 /** Takes the example away, or says why nothing does: a new attribute must do one of the two. */
 const removal = <R>(name: string, example: { remove?: R; noRemoval?: string }): R | undefined => {
-  expect(Boolean(example.remove) !== Boolean(example.noRemoval), `${name} needs either "remove" or "noRemoval", not both`).toBe(true);
+  expect(
+    Boolean(example.remove) !== Boolean(example.noRemoval),
+    `${name} needs either "remove" or "noRemoval", not both`,
+  ).toBe(true);
   return example.remove;
 };
 
@@ -22,7 +25,10 @@ describe("every node attribute", () => {
       const bare = `${AROUND}${type} a${example.left ? ` [${example.left}]` : ""}\n`;
       const source = `${AROUND}${type} a [${example.text}]\n`;
       const map = await parse(source);
-      expect(map.nodes.find((node) => node.id === "a"), name).toMatchObject(example.expect);
+      expect(
+        map.nodes.find((node) => node.id === "a"),
+        name,
+      ).toMatchObject(example.expect);
 
       const edited = editSource(source, map, { type: "label", id: "b", label: "B" });
       expect(edited, name).toContain(`${type} a [${example.text}]`);

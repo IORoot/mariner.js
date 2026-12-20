@@ -66,7 +66,12 @@ const restingPlaces = ({ map, nudges, shifts, anchors }: Previous): Map<string, 
       const container = parent === undefined ? undefined : byId.get(parent)!;
       const local = container
         ? turnRect(
-            { x: position.x - container.position.x, y: position.y - container.position.y, width: size.width, depth: size.depth },
+            {
+              x: position.x - container.position.x,
+              y: position.y - container.position.y,
+              width: size.width,
+              depth: size.depth,
+            },
             container.size,
             4 - turnsOf(container),
           )
@@ -81,7 +86,12 @@ const restingPlaces = ({ map, nudges, shifts, anchors }: Previous): Map<string, 
 const textsOf = (tokens: Readonly<Record<string, Token>>) =>
   Object.fromEntries(Object.entries(tokens).map(([key, token]) => [key, token.text]));
 
-const settingsOf = ({ renderer, camera, look, [STALE_AFTER]: staleAfter }: NonNullable<Document["header"]>): MapHeader => ({
+const settingsOf = ({
+  renderer,
+  camera,
+  look,
+  [STALE_AFTER]: staleAfter,
+}: NonNullable<Document["header"]>): MapHeader => ({
   ...(look && looked(Object.entries(look).map(([key, token]) => [key, token.text] as const))),
   ...(renderer && { renderer: renderer.text }),
   ...(camera && { camera: camera.value }),
@@ -101,7 +111,10 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
       const written = { ...own, ...placement.size };
       // A resized object keeps its proportions upwards; a platform is just a slab.
       if (placement.size && !platform && !nodes.some((node) => node.parent === id.text)) {
-        written.height = Math.max(1, Math.round(own.height * Math.min(written.width / own.width, written.depth / own.depth)));
+        written.height = Math.max(
+          1,
+          Math.round(own.height * Math.min(written.width / own.width, written.depth / own.depth)),
+        );
       }
       return [id.text, turnSize(written, placement.turns ?? 0)];
     }),
@@ -121,7 +134,9 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     // elk can't also honour model order then.
     layoutOptions: childrenOf.size > 1 ? { ...OPTIONS, "elk.hierarchyHandling": "INCLUDE_CHILDREN" } : FLAT_OPTIONS,
     children: (childrenOf.get(undefined) ?? []).map(elkNode),
-    edges: links.flatMap(({ from, to }, index) => (to ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }] : [])),
+    edges: links.flatMap(({ from, to }, index) =>
+      to ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }] : [],
+    ),
   });
 
   // elk's positions are relative to the parent; its y is our ground-plane y.
@@ -138,7 +153,8 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
   const { boxes, shifts, anchors } = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
 
   // Keys go in this order, so the Map's raw JSON reads the same as it always has.
-  const only = (fields: Partial<MapNode>, keys: (keyof MapNode)[]) => Object.fromEntries(keys.filter((key) => key in fields).map((key) => [key, fields[key]]));
+  const only = (fields: Partial<MapNode>, keys: (keyof MapNode)[]) =>
+    Object.fromEntries(keys.filter((key) => key in fields).map((key) => [key, fields[key]]));
   const placed: MapNode[] = nodes.map((node) => {
     const fields = nodeFields(node);
     return {
@@ -181,31 +197,56 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     (type) => registry.type(type)?.anchors,
   );
   const seen = new Map<string, number>();
-  const links = document.links.map(({ id, from, operator, to, point, fromSide, toSide, fromAt, toAt, via, label, look, color, traffic, trafficColor, trafficOpacity }, index): MapLink => {
-    const pair = `${from.text}>${to?.text ?? ""}`;
-    const count = (seen.get(pair) ?? 0) + 1;
-    seen.set(pair, count);
-    return {
-      id: id ?? (count === 1 ? pair : `${pair}#${count}`),
-      from: from.text,
-      ...(to && { to: to.text }),
-      ...(point && { toPoint: point }),
-      ...(fromSide && { fromSide }),
-      ...(toSide && { toSide }),
-      ...(fromAt !== undefined && { fromAt }),
-      ...(toAt !== undefined && { toAt }),
-      ...(via && { via }),
-      ...LINK_KINDS[operator.text],
-      ...(label && { label: readLabel(label.text) }),
-      ...looked(Object.entries(look ?? {}).map(([key, token]) => [key, token.text] as const)),
-      ...(color && { color: color.text }),
-      ...(traffic && { traffic }),
-      ...((trafficColor || trafficOpacity) && {
-        trafficStyle: { ...(trafficColor && { color: trafficColor.text }), ...(trafficOpacity && { opacity: Number(trafficOpacity.text) }) },
-      }),
-      path: paths[index]!,
-    };
-  });
+  const links = document.links.map(
+    (
+      {
+        id,
+        from,
+        operator,
+        to,
+        point,
+        fromSide,
+        toSide,
+        fromAt,
+        toAt,
+        via,
+        label,
+        look,
+        color,
+        traffic,
+        trafficColor,
+        trafficOpacity,
+      },
+      index,
+    ): MapLink => {
+      const pair = `${from.text}>${to?.text ?? ""}`;
+      const count = (seen.get(pair) ?? 0) + 1;
+      seen.set(pair, count);
+      return {
+        id: id ?? (count === 1 ? pair : `${pair}#${count}`),
+        from: from.text,
+        ...(to && { to: to.text }),
+        ...(point && { toPoint: point }),
+        ...(fromSide && { fromSide }),
+        ...(toSide && { toSide }),
+        ...(fromAt !== undefined && { fromAt }),
+        ...(toAt !== undefined && { toAt }),
+        ...(via && { via }),
+        ...LINK_KINDS[operator.text],
+        ...(label && { label: readLabel(label.text) }),
+        ...looked(Object.entries(look ?? {}).map(([key, token]) => [key, token.text] as const)),
+        ...(color && { color: color.text }),
+        ...(traffic && { traffic }),
+        ...((trafficColor || trafficOpacity) && {
+          trafficStyle: {
+            ...(trafficColor && { color: trafficColor.text }),
+            ...(trafficOpacity && { opacity: Number(trafficOpacity.text) }),
+          },
+        }),
+        path: paths[index]!,
+      };
+    },
+  );
 
   const { header } = document;
   const map: MarinerMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };

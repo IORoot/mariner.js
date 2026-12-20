@@ -17,7 +17,8 @@ export const container = model([10, 5, 5], (kit, { body, accent, light }) => {
     for (const x of [0.15, 9.3]) kit.box(accent, [x, y, 0.3], [x + 0.55, y + 0.5, 4.5]);
   }
   for (const x of [0, 9]) {
-    for (const y of [0, 4.2]) for (const z of [0, 4]) kit.box(METAL, [x, y, z], [x + 1, y + 0.8, z + 0.95], { bevel: 0.15 });
+    for (const y of [0, 4.2])
+      for (const z of [0, 4]) kit.box(METAL, [x, y, z], [x + 1, y + 0.8, z + 0.95], { bevel: 0.15 });
     kit.box(accent, [x === 0 ? 0.1 : 9.35, 0.6, 0.2], [x === 0 ? 0.65 : 9.9, 4.4, 0.75]);
     kit.box(accent, [x === 0 ? 0.1 : 9.35, 0.6, 4.05], [x === 0 ? 0.65 : 9.9, 4.4, 4.7]);
   }

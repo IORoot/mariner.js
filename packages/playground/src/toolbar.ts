@@ -60,7 +60,8 @@ const backgroundControls = (onPick: () => void) => {
     custom.checked = saved["custom"] === true;
     if (typeof saved["colour"] === "string") colour.value = saved["colour"];
     // Only the grids still offered: a setting saved for a removed one falls back to none.
-    if (typeof saved["grid"] === "string" && ["none", "line", "dot"].includes(saved["grid"])) grid.value = saved["grid"];
+    if (typeof saved["grid"] === "string" && ["none", "line", "dot"].includes(saved["grid"]))
+      grid.value = saved["grid"];
     if (typeof saved["size"] === "number") size.value = String(saved["size"]);
     if (typeof saved["unit"] === "string") unit.value = saved["unit"];
     if (typeof saved["gridColour"] === "string") gridColour.value = saved["gridColour"];
@@ -68,21 +69,32 @@ const backgroundControls = (onPick: () => void) => {
 
   for (const input of all) {
     input.addEventListener("change", () => {
-      localStorage.setItem(BACKGROUND_KEY, JSON.stringify({
-        custom: custom.checked,
-        colour: colour.value,
-        grid: grid.value,
-        size: Number(size.value),
-        unit: unit.value,
-        gridColour: gridColour.value,
-      }));
+      localStorage.setItem(
+        BACKGROUND_KEY,
+        JSON.stringify({
+          custom: custom.checked,
+          colour: colour.value,
+          grid: grid.value,
+          size: Number(size.value),
+          unit: unit.value,
+          gridColour: gridColour.value,
+        }),
+      );
       onPick();
     });
   }
 
   return (): Backdrop | undefined => {
     const spacing = Number(size.value);
-    const grids = grid.value === "none" || !(spacing > 0) ? undefined : { kind: grid.value as "line" | "dot", size: spacing, unit: unit.value as "units" | "px", colour: gridColour.value };
+    const grids =
+      grid.value === "none" || !(spacing > 0)
+        ? undefined
+        : {
+            kind: grid.value as "line" | "dot",
+            size: spacing,
+            unit: unit.value as "units" | "px",
+            colour: gridColour.value,
+          };
     if (!custom.checked && !grids) return undefined;
     return { ...(custom.checked && { colour: colour.value }), ...(grids && { grid: grids }) };
   };
@@ -124,10 +136,10 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
     settings: (): RenderOptions => {
       const chosen = background();
       return {
-      ...(renderer.value && { renderer: renderer.value }),
-      animate: animate.checked,
-      meter: meter.checked,
-      ...(chosen && { background: chosen }),
+        ...(renderer.value && { renderer: renderer.value }),
+        animate: animate.checked,
+        meter: meter.checked,
+        ...(chosen && { background: chosen }),
       };
     },
   };

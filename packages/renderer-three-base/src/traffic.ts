@@ -33,7 +33,12 @@ const ORDER = Object.keys(KINDS);
 /** A comet's tail, in units. */
 const TAIL = 9;
 
-const material = (kind: keyof typeof KINDS, { colour, second = "#ffffff" }: TrafficLook, half: number, repeat: number) =>
+const material = (
+  kind: keyof typeof KINDS,
+  { colour, second = "#ffffff" }: TrafficLook,
+  half: number,
+  repeat: number,
+) =>
   new ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -125,11 +130,23 @@ export const traffic = (link: MapLink, look: TrafficLook): Mesh | undefined => {
         const s = end * length;
         const out = shift + side * half;
         // Map x, y, z are three x, z, y.
-        corners.push(from.x + dir.x * s + across.x * out, from.z + dir.z * s + lift, from.y + dir.y * s + across.y * out);
+        corners.push(
+          from.x + dir.x * s + across.x * out,
+          from.z + dir.z * s + lift,
+          from.y + dir.y * s + across.y * out,
+        );
         flows.push(way === 1 ? gone + s : total - gone - s);
         sides.push(side);
       };
-      for (const [end, side] of [[0, 1], [1, 1], [1, -1], [0, 1], [1, -1], [0, -1]] as const) vertex(end, side);
+      for (const [end, side] of [
+        [0, 1],
+        [1, 1],
+        [1, -1],
+        [0, 1],
+        [1, -1],
+        [0, -1],
+      ] as const)
+        vertex(end, side);
       gone += length;
     }
   }

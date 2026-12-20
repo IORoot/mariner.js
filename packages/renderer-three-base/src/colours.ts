@@ -3,11 +3,29 @@ import type { Theme } from "@mariner/core";
 
 /** The older type each later one takes its colours from, where a theme names none for it. */
 const KIN: Readonly<Record<string, string>> = {
-  nas: "database", "wifi-hotspot": "router", camera: "gateway", tv: "cdn", tablet: "vm", lightbulb: "queue",
-  "power-strip": "function", speaker: "bucket", modem: "switch", "access-point": "load-balancer",
-  "patch-panel": "switch", ups: "server", printer: "container", "cell-tower": "firewall", "satellite-dish": "cdn",
-  "desk-phone": "user", "iot-hub": "dns", "games-console": "cache", "printer-3d": "function",
-  "laser-cutter": "server", vpn: "queue", proxy: "gateway", tunnel: "container",
+  nas: "database",
+  "wifi-hotspot": "router",
+  camera: "gateway",
+  tv: "cdn",
+  tablet: "vm",
+  lightbulb: "queue",
+  "power-strip": "function",
+  speaker: "bucket",
+  modem: "switch",
+  "access-point": "load-balancer",
+  "patch-panel": "switch",
+  ups: "server",
+  printer: "container",
+  "cell-tower": "firewall",
+  "satellite-dish": "cdn",
+  "desk-phone": "user",
+  "iot-hub": "dns",
+  "games-console": "cache",
+  "printer-3d": "function",
+  "laser-cutter": "server",
+  vpn: "queue",
+  proxy: "gateway",
+  tunnel: "container",
 };
 
 /** What a theme says of a type's role: its own word first, else its kin's. */

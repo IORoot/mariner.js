@@ -15,7 +15,8 @@ export interface Finish {
 /** The Map as a drawing is to see it, with solid colours, and apart from it the finish of whatever needs one, by `kind:id`. */
 export const separateFinishes = (map: MarinerMap) => {
   const finishes = new Map<string, Finish>();
-  for (const { id, opacity } of map.nodes) if (opacity !== undefined && opacity < 1) finishes.set(`node:${id}`, { opacity });
+  for (const { id, opacity } of map.nodes)
+    if (opacity !== undefined && opacity < 1) finishes.set(`node:${id}`, { opacity });
   const links = map.links.map((link) => {
     const [color, opacity] = link.color ? splitAlpha(link.color) : [undefined, 1];
     const { trafficStyle } = link;
@@ -51,7 +52,9 @@ const TINT = 0.6;
 const finishOf = ({ userData }: Object3D, finishes: ReadonlyMap<string, Finish>): Finish | undefined => {
   const ref = userData.ref as { kind: string; id: string } | undefined;
   if (ref) return finishes.get(`${ref.kind}:${ref.id}`);
-  const between = (userData.between as readonly string[] | undefined)?.map((id) => finishes.get(`node:${id}`)?.opacity ?? 1);
+  const between = (userData.between as readonly string[] | undefined)?.map(
+    (id) => finishes.get(`node:${id}`)?.opacity ?? 1,
+  );
   const opacity = between && Math.min(...between);
   return opacity !== undefined && opacity < 1 ? { opacity } : undefined;
 };

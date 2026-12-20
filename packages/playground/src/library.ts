@@ -1,5 +1,14 @@
 /** Every entity type, pictured, to drag onto the diagram as a new node. */
-import { type Edit, entityTypeNames, getEntityType, parse, primitiveNames, render, type RenderOptions, type View } from "mariner";
+import {
+  type Edit,
+  entityTypeNames,
+  getEntityType,
+  parse,
+  primitiveNames,
+  render,
+  type RenderOptions,
+  type View,
+} from "mariner";
 
 export interface LibraryOptions {
   /** Where the types are listed. */
@@ -118,10 +127,12 @@ export const createLibrary = ({ list, diagram, view, add, look }: LibraryOptions
       const wanted = JSON.stringify(options);
       if (wanted === taken) return;
       taken = wanted;
-      queue = queue.then(() => photograph(options)).catch((error: unknown) => {
-        taken = undefined;
-        console.warn("Couldn't picture the library", error);
-      });
+      queue = queue
+        .then(() => photograph(options))
+        .catch((error: unknown) => {
+          taken = undefined;
+          console.warn("Couldn't picture the library", error);
+        });
     },
   };
 };

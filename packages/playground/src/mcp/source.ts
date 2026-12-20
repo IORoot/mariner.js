@@ -17,7 +17,8 @@ export type Rewrite = { readonly source: string } | { readonly passage: string; 
 export const revisionOf = (source: string): string => {
   // 64-bit FNV-1a: a browser's own hashes are asynchronous, or missing from a page not served securely.
   let hash = 0xcbf29ce484222325n;
-  for (let at = 0; at < source.length; at++) hash = BigInt.asUintN(64, (hash ^ BigInt(source.charCodeAt(at))) * 0x100000001b3n);
+  for (let at = 0; at < source.length; at++)
+    hash = BigInt.asUintN(64, (hash ^ BigInt(source.charCodeAt(at))) * 0x100000001b3n);
   return hash.toString(16).padStart(16, "0");
 };
 
@@ -34,7 +35,9 @@ export const checkSource = async (source: string): Promise<void> => {
 
 const checkRevision = (current: string, revision: string): void => {
   if (revisionOf(current) !== revision) {
-    throw new Error("Not written. The Source has changed since that revision. Read it again, and make the change to what is there now.");
+    throw new Error(
+      "Not written. The Source has changed since that revision. Read it again, and make the change to what is there now.",
+    );
   }
 };
 

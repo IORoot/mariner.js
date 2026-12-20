@@ -84,4 +84,3 @@ export const reachOf = (halfWidth: number, halfHeight: number, camera: Camera): 
   // A screen unit covers 1 / sin(tilt) units of ground in depth, so a flat view reaches further.
   return (Math.hypot(halfWidth, halfHeight) / Math.max(0.25, Math.abs(back.y))) * 1.2;
 };
-

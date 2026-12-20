@@ -16,8 +16,28 @@ export const queue = model([14, 5, 5], (kit, { body, accent, light }) => {
       [x + 1.75, 3.2, 2.5],
       (message) => {
         message.box(body, [x, 2, 1.2], [x + 3.5, 4.7, 3.8], { bevel: 0.3 });
-        message.prism(shade(body, 0.45), [[x + 0.2, 4.5], [x + 3.3, 4.5], [x + 1.75, 3]], 3.75, 3.95, { bevel: 0.05 });
-        message.prism(shade(body, 0.45), [[x + 0.2, 1.4], [x + 3.3, 1.4], [x + 1.75, 2.6]], 4.7, 5, { axis: "y", bevel: 0.05 });
+        message.prism(
+          shade(body, 0.45),
+          [
+            [x + 0.2, 4.5],
+            [x + 3.3, 4.5],
+            [x + 1.75, 3],
+          ],
+          3.75,
+          3.95,
+          { bevel: 0.05 },
+        );
+        message.prism(
+          shade(body, 0.45),
+          [
+            [x + 0.2, 1.4],
+            [x + 3.3, 1.4],
+            [x + 1.75, 2.6],
+          ],
+          4.7,
+          5,
+          { axis: "y", bevel: 0.05 },
+        );
         message.box(accent, [x + 1.4, 2.7, 3.75], [x + 2.1, 3.3, 4.05]);
       },
       { amplitude: 0.25, carriesIcons: i === 1 },

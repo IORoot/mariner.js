@@ -16,8 +16,23 @@ export interface ThemeParts {
 }
 
 export type PaletteName =
-  | "black" | "dark-blue" | "dark-purple" | "dark-green" | "brown" | "dark-grey" | "grey" | "white" | "red"
-  | "orange" | "yellow" | "green" | "blue" | "lavender" | "pink" | "peach" | "teal";
+  | "black"
+  | "dark-blue"
+  | "dark-purple"
+  | "dark-green"
+  | "brown"
+  | "dark-grey"
+  | "grey"
+  | "white"
+  | "red"
+  | "orange"
+  | "yellow"
+  | "green"
+  | "blue"
+  | "lavender"
+  | "pink"
+  | "peach"
+  | "teal";
 
 export const theme = ({ roles, ...parts }: ThemeParts): Theme => ({
   ...parts,

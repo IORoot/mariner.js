@@ -9,7 +9,12 @@ export const platform = (kit: Kit, width: number, depth: number, height: number,
   shadow(kit, 0.1, 0.1, width - 0.1, depth - 0.1, 1.2, 0.02);
   // Everything stays at or under `height`, where lines and objects sit.
   kit.prism(mix(colour, RIM, 0.22), rounded(0, 0, width, depth, 1.4), 0, height - 0.22);
-  kit.prism(mix(colour, "#ffffff", 0.55), rounded(0.05, 0.05, width - 0.05, depth - 0.05, 1.35), height - 0.24, height - 0.08);
+  kit.prism(
+    mix(colour, "#ffffff", 0.55),
+    rounded(0.05, 0.05, width - 0.05, depth - 0.05, 1.35),
+    height - 0.24,
+    height - 0.08,
+  );
   kit.prism(colour, rounded(0.22, 0.22, width - 0.22, depth - 0.22, 1.2), height - 0.1, height - 0.04);
   if (width < 6 || depth < 6) return;
   kit.prism(mix(colour, RIM, 0.2), rounded(0.8, 0.8, width - 0.8, depth - 0.8, 0.9), height - 0.08, height - 0.025);

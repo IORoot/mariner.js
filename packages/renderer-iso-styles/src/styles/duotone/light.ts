@@ -4,7 +4,15 @@
  */
 import type { MarinerMap } from "@mariner/core";
 import { lighting } from "@mariner/renderer-iso-lowpoly";
-import { AmbientLight, Color, type DirectionalLight, type Mesh, type Object3D, type ShadowMaterial, Vector3 } from "three";
+import {
+  AmbientLight,
+  Color,
+  type DirectionalLight,
+  type Mesh,
+  type Object3D,
+  type ShadowMaterial,
+  Vector3,
+} from "three";
 
 /** High up to the left, a little to the front: shadows fall back and to the right. */
 const SUN = new Vector3(-0.55, 0.9, 0.3).normalize();

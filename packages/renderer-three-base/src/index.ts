@@ -66,7 +66,15 @@ export { boxName, roleName } from "./colours.ts";
 export { equipment } from "./gadgets/equipment.ts";
 export { home } from "./gadgets/home.ts";
 export type { Brush, Gadget, Motion, Paint, Point } from "./gadgets/brush.ts";
-export { createIconPainter, faceGeometry, facePoint, type FaceSquare, fitted, type IconRect, type IconStyle } from "./icons.ts";
+export {
+  createIconPainter,
+  faceGeometry,
+  facePoint,
+  type FaceSquare,
+  fitted,
+  type IconRect,
+  type IconStyle,
+} from "./icons.ts";
 
 export interface ThreeDrawing {
   /**
@@ -267,10 +275,18 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       return geometry;
     };
     if (spec.kind === "dot") {
-      gridGroup.add(new Points(onGround(gridDots(spec, frame)), new PointsMaterial({ color: spec.colour, size: 2.5 * ratio, sizeAttenuation: false })));
+      gridGroup.add(
+        new Points(
+          onGround(gridDots(spec, frame)),
+          new PointsMaterial({ color: spec.colour, size: 2.5 * ratio, sizeAttenuation: false }),
+        ),
+      );
     } else {
       gridGroup.add(
-        new LineSegments(onGround(gridLines(spec, frame)), new LineBasicMaterial({ color: spec.colour, transparent: true, opacity: 0.35, depthWrite: false })),
+        new LineSegments(
+          onGround(gridLines(spec, frame)),
+          new LineBasicMaterial({ color: spec.colour, transparent: true, opacity: 0.35, depthWrite: false }),
+        ),
       );
     }
   };
@@ -367,8 +383,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let handles: ReturnType<typeof createHandles> | undefined;
   let lineHandles: ReturnType<typeof createLineHandles> | undefined;
   let editable = false;
-  const showHandles = () =>
-    handles?.show(shown, editable && selection?.kind === "node" ? selection.id : undefined);
+  const showHandles = () => handles?.show(shown, editable && selection?.kind === "node" ? selection.id : undefined);
   const showLines = () => lineHandles?.show(editable ? shown : undefined, selection);
   /** By node id, the scene vectors that go where it goes: its objects and label. */
   let followers = new Map<string, Vector3[]>();
@@ -415,7 +430,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       cancel() {
         if (resting) place(0, 0);
         showHandles();
-      showLines();
+        showLines();
         draw();
       },
     };
@@ -424,7 +439,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   const highlight = () => {
     clearHighlight();
     const colour = theme?.palette[theme.roles.highlight ?? ""];
-    clearHighlight = shown ? showHighlight(content, highlighted(shown, selection, group), colour, drawing.highlightWidth) : () => {};
+    clearHighlight = shown
+      ? showHighlight(content, highlighted(shown, selection, group), colour, drawing.highlightWidth)
+      : () => {};
   };
 
   return {
@@ -467,7 +484,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
             const c = project(p.x + size.width / 2, p.y + size.depth / 2, p.z + size.height / 2);
             return c.x >= left && c.x <= right && c.y >= bottom && c.y <= top;
           });
-          emit("lasso", inside.map((n) => n.id));
+          emit(
+            "lasso",
+            inside.map((n) => n.id),
+          );
         },
         onChange(next) {
           view = next;
@@ -477,7 +497,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         },
       });
       canvas.addEventListener("click", (event) => {
-        if (!controls.wasDrag()) emit(event.metaKey || event.ctrlKey ? "toggle" : "click", pick(event.clientX, event.clientY));
+        if (!controls.wasDrag())
+          emit(event.metaKey || event.ctrlKey ? "toggle" : "click", pick(event.clientX, event.clientY));
       });
       canvas.addEventListener("dblclick", (event) => {
         if (!controls.wasDrag()) emit("doubleClick", pick(event.clientX, event.clientY));
@@ -579,7 +600,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         const was = from?.get(id);
         return was ? [{ x: position.x - was.x, y: position.y - was.y }] : [];
       });
-      const stayed = moved.some(({ x, y }) => x === 0 && y === 0) || (moved.length > 1 && moved.every(({ x, y }) => x === moved[0]!.x && y === moved[0]!.y));
+      const stayed =
+        moved.some(({ x, y }) => x === 0 && y === 0) ||
+        (moved.length > 1 && moved.every(({ x, y }) => x === moved[0]!.x && y === moved[0]!.y));
       if (!chosen && stayed && !centre.equals(before)) {
         view = { ...view, panX: view.panX + before.x - centre.x, panY: view.panY + before.z - centre.z };
         emit("camera", view);

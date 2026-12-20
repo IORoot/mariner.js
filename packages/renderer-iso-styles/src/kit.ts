@@ -69,15 +69,38 @@ export interface Kit {
   /** Any other shape, with normals, placed already. It is the kit's to dispose of. */
   mesh(colour: string, geometry: BufferGeometry, options?: Options): void;
   /** About `axis`, centred on `centre`; `top` is the far end's radius (0 makes a cone). */
-  cylinder(colour: string, centre: Point, radius: number, length: number, options?: Options & { axis?: Axis; sides?: number; top?: number }): void;
+  cylinder(
+    colour: string,
+    centre: Point,
+    radius: number,
+    length: number,
+    options?: Options & { axis?: Axis; sides?: number; top?: number },
+  ): void;
   sphere(colour: string, centre: Point, radius: number, options?: Options & { scale?: Point; detail?: number }): void;
   /** A solid of revolution about the upright axis: `profile` is `[radius, height]` pairs from `centre`. */
-  lathe(colour: string, centre: Point, profile: readonly (readonly [number, number])[], options?: Options & { sides?: number }): void;
+  lathe(
+    colour: string,
+    centre: Point,
+    profile: readonly (readonly [number, number])[],
+    options?: Options & { sides?: number },
+  ): void;
   /** An upright prism: `outline` is `[x, z]` corners in order, from `bottom` to `top`. */
-  prism(colour: string, outline: readonly (readonly [number, number])[], bottom: number, top: number, options?: Options): void;
+  prism(
+    colour: string,
+    outline: readonly (readonly [number, number])[],
+    bottom: number,
+    top: number,
+    options?: Options,
+  ): void;
   torus(colour: string, centre: Point, radius: number, thickness: number, options?: Options & { axis?: Axis }): void;
   /** An outline extruded across: `[x, y]` corners along z, or `[z, y]` corners along x. */
-  slab(colour: string, outline: readonly (readonly [number, number])[], from: number, to: number, options?: Options & { axis?: "x" | "z" }): void;
+  slab(
+    colour: string,
+    outline: readonly (readonly [number, number])[],
+    from: number,
+    to: number,
+    options?: Options & { axis?: "x" | "z" },
+  ): void;
   /** The convex solid with `points` as its corners. */
   hull(colour: string, points: readonly Point[], options?: Options): void;
   /** A round pipe or wire through `points`. */
@@ -132,7 +155,11 @@ const strokes = (segments: readonly number[], { wobble = 0, passes = 1 }: Ink): 
 };
 
 /** Ink over flat `x,y,z` pairs of segments, drawn by hand if the ink says. Never picked. */
-export const inkLines = (segments: readonly number[], ink: Ink, { colour, width } = ink as { colour: string; width: number }) => {
+export const inkLines = (
+  segments: readonly number[],
+  ink: Ink,
+  { colour, width } = ink as { colour: string; width: number },
+) => {
   const geometry = new LineSegmentsGeometry().setPositions(strokes(segments, ink));
   const lines = new LineSegments2(geometry, new LineMaterial({ color: colour, linewidth: width }));
   // Picking is by the surfaces; a line would take what is behind it.
@@ -167,11 +194,19 @@ export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
 
   const shade = (geometry: BufferGeometry, colours: Float32Array, to: Color, way: Vector3) => {
     const position = geometry.getAttribute("position");
-    const reach = Array.from({ length: position.count }, (_, i) => way.x * position.getX(i) + way.y * position.getY(i) + way.z * position.getZ(i));
+    const reach = Array.from(
+      { length: position.count },
+      (_, i) => way.x * position.getX(i) + way.y * position.getY(i) + way.z * position.getZ(i),
+    );
     const [low, high] = [Math.min(...reach), Math.max(...reach)];
     const from = new Color().fromArray(colours);
     const paint = new Color();
-    reach.forEach((at, i) => paint.copy(from).lerp(to, (at - low) / (high - low || 1)).toArray(colours, i * 3));
+    reach.forEach((at, i) =>
+      paint
+        .copy(from)
+        .lerp(to, (at - low) / (high - low || 1))
+        .toArray(colours, i * 3),
+    );
   };
 
   const along = (geometry: BufferGeometry, axis: Axis) => {
@@ -197,7 +232,10 @@ export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
       add(colour, geometry.scale(...(options.scale ?? [1, 1, 1])).translate(...centre), options);
     },
     lathe(colour, centre, profile, options = {}) {
-      const geometry = new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), options.sides ?? 24);
+      const geometry = new LatheGeometry(
+        profile.map(([r, y]) => new Vector2(r, y)),
+        options.sides ?? 24,
+      );
       add(colour, geometry.translate(...centre), options);
     },
     prism(colour, outline, bottom, top, options) {
@@ -221,7 +259,12 @@ export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
       add(colour, along(geometry, options.axis ?? "y").translate(...centre), { edges: false, ...options });
     },
     tube(colour, points, radius, options) {
-      const curve = new CatmullRomCurve3(points.map((point) => new Vector3(...point)), false, "catmullrom", 0.1);
+      const curve = new CatmullRomCurve3(
+        points.map((point) => new Vector3(...point)),
+        false,
+        "catmullrom",
+        0.1,
+      );
       add(colour, new TubeGeometry(curve, points.length * 8, radius, 8), { edges: false, ...options });
     },
     line(points) {
@@ -238,7 +281,8 @@ export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
         if (motion === "spin") holder.rotation.y = turn * Math.PI * 2;
         else if (motion === "roll") holder.rotation.z = -turn * Math.PI * 2;
         else if (motion === "bob") holder.position.y = pivot[1] + Math.sin(turn * Math.PI * 2) * 0.25;
-        else if (motion === "slide") holder.position.set(pivot[0] + by[0] * turn, pivot[1] + by[1] * turn, pivot[2] + by[2] * turn);
+        else if (motion === "slide")
+          holder.position.set(pivot[0] + by[0] * turn, pivot[1] + by[1] * turn, pivot[2] + by[2] * turn);
         else if (motion === "throb") holder.scale.setScalar(1 + Math.sin(turn * Math.PI * 2) * 0.1);
         else if (motion === "sweep") holder.rotation.y = Math.sin(turn * Math.PI * 2) * 0.5;
         else holder.visible = turn < 0.6;
@@ -274,18 +318,44 @@ export const placed = (kit: Kit, scale: number, [ox, oy, oz]: Point): Kit => {
   return {
     box: (colour, min, max, options = {}) =>
       kit.box(colour, p(min), p(max), options.bevel === undefined ? options : { ...options, bevel: n(options.bevel) }),
-    mesh: (colour, geometry, options) => kit.mesh(colour, geometry.scale(scale, scale, scale).translate(ox, oy, oz), options),
+    mesh: (colour, geometry, options) =>
+      kit.mesh(colour, geometry.scale(scale, scale, scale).translate(ox, oy, oz), options),
     cylinder: (colour, centre, radius, length, options = {}) =>
-      kit.cylinder(colour, p(centre), n(radius), n(length), options.top === undefined ? options : { ...options, top: n(options.top) }),
+      kit.cylinder(
+        colour,
+        p(centre),
+        n(radius),
+        n(length),
+        options.top === undefined ? options : { ...options, top: n(options.top) },
+      ),
     sphere: (colour, centre, radius, options) => kit.sphere(colour, p(centre), n(radius), options),
-    lathe: (colour, centre, profile, options) => kit.lathe(colour, p(centre), profile.map(([r, y]) => [n(r), n(y)]), options),
+    lathe: (colour, centre, profile, options) =>
+      kit.lathe(
+        colour,
+        p(centre),
+        profile.map(([r, y]) => [n(r), n(y)]),
+        options,
+      ),
     prism: (colour, outline, bottom, top, options) =>
-      kit.prism(colour, outline.map(([x, z]) => [n(x) + ox, n(z) + oz]), n(bottom) + oy, n(top) + oy, options),
-    torus: (colour, centre, radius, thickness, options) => kit.torus(colour, p(centre), n(radius), n(thickness), options),
+      kit.prism(
+        colour,
+        outline.map(([x, z]) => [n(x) + ox, n(z) + oz]),
+        n(bottom) + oy,
+        n(top) + oy,
+        options,
+      ),
+    torus: (colour, centre, radius, thickness, options) =>
+      kit.torus(colour, p(centre), n(radius), n(thickness), options),
     slab: (colour, outline, from, to, options = {}) => {
       // `u` is x and the extrusion z, unless it runs along x, when `u` is z.
       const [u, w] = options.axis === "x" ? [oz, ox] : [ox, oz];
-      kit.slab(colour, outline.map(([a, v]) => [n(a) + u, n(v) + oy]), n(from) + w, n(to) + w, options);
+      kit.slab(
+        colour,
+        outline.map(([a, v]) => [n(a) + u, n(v) + oy]),
+        n(from) + w,
+        n(to) + w,
+        options,
+      );
     },
     hull: (colour, points, options) => kit.hull(colour, points.map(p), options),
     tube: (colour, points, radius, options) => kit.tube(colour, points.map(p), n(radius), options),
@@ -299,7 +369,11 @@ export const placed = (kit: Kit, scale: number, [ox, oy, oz]: Point): Kit => {
 };
 
 /** A kit for a drawing `width` by `height` by `depth`, fitted to a footprint: as large as it goes, centred. */
-export const fitted = (kit: Kit, size: { width: number; height: number; depth: number }, [width, height, depth]: Point): Kit => {
+export const fitted = (
+  kit: Kit,
+  size: { width: number; height: number; depth: number },
+  [width, height, depth]: Point,
+): Kit => {
   const scale = Math.min(size.width / width, size.depth / depth, size.height / height);
   return placed(kit, scale, [(size.width - width * scale) / 2, 0, (size.depth - depth * scale) / 2]);
 };

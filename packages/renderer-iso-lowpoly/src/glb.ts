@@ -44,7 +44,8 @@ export const glbSkin = async (data: ArrayBuffer | Uint8Array): Promise<LowpolySk
       if (!material) {
         material = mesh.material.clone();
         painted.set(mesh.material, material);
-        if (Object.hasOwn(colours, material.name)) (material as MeshStandardMaterial).color.set(colours[material.name]!);
+        if (Object.hasOwn(colours, material.name))
+          (material as MeshStandardMaterial).color.set(colours[material.name]!);
       }
       mesh.material = material;
     });

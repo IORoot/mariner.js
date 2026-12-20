@@ -71,7 +71,12 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180;
  * The camera on `node`, in a view of this many px. Pan is a spot on the ground,
  * so what is aimed at is where the line of sight through the Node's middle meets it.
  */
-const focusedOn = (map: MarinerMap, node: MapNode, camera: Camera, { clientWidth, clientHeight }: HTMLElement): Camera => {
+const focusedOn = (
+  map: MarinerMap,
+  node: MapNode,
+  camera: Camera,
+  { clientWidth, clientHeight }: HTMLElement,
+): Camera => {
   const middle = diagramMiddle(map.nodes);
   const { position, size } = node;
   // Absent pitch is the isometric view's.
@@ -171,7 +176,8 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     if (drawn) return drawn;
     // The outermost one that is closed is the block on screen.
     let around = nodeCalled(id).parent;
-    while (around !== undefined && !visible.nodes.some((node) => node.id === around)) around = nodeCalled(around).parent;
+    while (around !== undefined && !visible.nodes.some((node) => node.id === around))
+      around = nodeCalled(around).parent;
     throw new Error(`"${id}" is hidden inside Collapsed "${around}": open it first`);
   };
 
@@ -233,10 +239,15 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     setCollapsed,
     select(id) {
       if (id === undefined) return select(null);
-      const kind = map.nodes.some((node) => node.id === id) ? "node" : map.links.some((link) => link.id === id) ? "link" : undefined;
+      const kind = map.nodes.some((node) => node.id === id)
+        ? "node"
+        : map.links.some((link) => link.id === id)
+          ? "link"
+          : undefined;
       if (!kind) throw new Error(`There is no Node or Link "${id}"`);
       if (kind === "node") onShow(id);
-      else if (!exists(visible, { kind, id })) throw new Error(`"${id}" is hidden inside a Collapsed Platform: open it first`);
+      else if (!exists(visible, { kind, id }))
+        throw new Error(`"${id}" is hidden inside a Collapsed Platform: open it first`);
       select({ kind, id });
     },
     focus(id) {

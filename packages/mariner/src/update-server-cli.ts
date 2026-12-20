@@ -25,7 +25,10 @@ if (diagramPath) {
   watchFile(diagramPath, { interval: 1000 }, () =>
     read().then(
       (map) => (diagram = map),
-      (error: unknown) => console.error(`${diagramPath}: ${error instanceof Error ? error.message : error}; keeping the previous diagram`),
+      (error: unknown) =>
+        console.error(
+          `${diagramPath}: ${error instanceof Error ? error.message : error}; keeping the previous diagram`,
+        ),
     ),
   );
   targets = diagramTargets(() => diagram);

@@ -25,7 +25,10 @@ type Point = { readonly x: number; readonly y: number };
 const crosses = (a: Point, b: Point) => {
   let enter = 0;
   let leave = 1;
-  for (const [from, delta] of [[a.x, b.x - a.x], [a.y, b.y - a.y]] as const) {
+  for (const [from, delta] of [
+    [a.x, b.x - a.x],
+    [a.y, b.y - a.y],
+  ] as const) {
     if (delta === 0) {
       if (Math.abs(from) > 1) return false;
       continue;
@@ -146,21 +149,21 @@ export const createMeter = ({ document, gl, camera, countLabels, redraw, visible
     const labels = countLabels();
     const timings = map && parseTimings(map);
     const heap = (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
-    readings.replaceChildren(...[
-      ["FPS", frame === undefined ? "-" : String(Math.round(1000 / frame))],
-      ["frame", ms(frame)],
-      ["CPU", ms(cpuMs)],
-      ["GPU", timer ? ms(gpuMs) : "n/a"],
-      ["nodes", `${seen?.nodes ?? 0} / ${map?.nodes.length ?? 0}`],
-      ["links", `${seen?.links ?? 0} / ${map?.links.length ?? 0}`],
-      ["labels", `${labels.shown} / ${labels.total}`],
-      ["draw calls", String(calls)],
-      ["triangles", String(triangles)],
-      ["memory", heap === undefined ? "n/a" : `${(heap / 2 ** 20).toFixed(0)} MB`],
-      ["parse", timings ? ms(timings.parseMs) : "n/a"],
-      ["layout", timings ? ms(timings.layoutMs) : "n/a"],
-    ]
-      .map(([name, value]) => {
+    readings.replaceChildren(
+      ...[
+        ["FPS", frame === undefined ? "-" : String(Math.round(1000 / frame))],
+        ["frame", ms(frame)],
+        ["CPU", ms(cpuMs)],
+        ["GPU", timer ? ms(gpuMs) : "n/a"],
+        ["nodes", `${seen?.nodes ?? 0} / ${map?.nodes.length ?? 0}`],
+        ["links", `${seen?.links ?? 0} / ${map?.links.length ?? 0}`],
+        ["labels", `${labels.shown} / ${labels.total}`],
+        ["draw calls", String(calls)],
+        ["triangles", String(triangles)],
+        ["memory", heap === undefined ? "n/a" : `${(heap / 2 ** 20).toFixed(0)} MB`],
+        ["parse", timings ? ms(timings.parseMs) : "n/a"],
+        ["layout", timings ? ms(timings.layoutMs) : "n/a"],
+      ].map(([name, value]) => {
         const reading = document.createElement("div");
         const title = document.createElement("span");
         title.textContent = `${name} `;
@@ -169,7 +172,8 @@ export const createMeter = ({ document, gl, camera, countLabels, redraw, visible
         figure.textContent = value!;
         reading.append(title, figure);
         return reading;
-      }));
+      }),
+    );
 
     const pen = graph.getContext("2d")!;
     pen.clearRect(0, 0, GRAPH.width, GRAPH.height);

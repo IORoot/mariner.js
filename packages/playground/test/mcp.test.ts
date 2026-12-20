@@ -41,13 +41,16 @@ const start = async (env: Record<string, string> = {}, tabs: TabBridge = bridge(
 
 const connect = async (url: string, token: string) => {
   const client = new Client({ name: "test", version: "1" });
-  await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: { authorization: `Bearer ${token}` } } }),
+  );
   clients.push(client);
   return client;
 };
 
 const status = async (url: string, headers: Record<string, string>) =>
-  (await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: "{}" })).status;
+  (await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: "{}" }))
+    .status;
 
 test("only the token gets in: generated once into an owner-only file and reused, or set by the environment", async () => {
   const first = await start();
@@ -74,7 +77,12 @@ const files = async (env: Record<string, string> = {}, tabs?: TabBridge) => {
   return async (name: string, args: Record<string, unknown> = {}) => {
     const reply = await client.callTool({ name, arguments: args });
     const texts = reply.content.map((content) => (content.type === "text" ? content.text : ""));
-    return { refused: reply.isError === true, content: reply.content, text: texts[0]!, revision: /Revision: (\w+)/.exec(texts.at(-1)!)?.[1] ?? "" };
+    return {
+      refused: reply.isError === true,
+      content: reply.content,
+      text: texts[0]!,
+      revision: /Revision: (\w+)/.exec(texts.at(-1)!)?.[1] ?? "",
+    };
   };
 };
 
@@ -114,8 +122,14 @@ test("a passage or all of a file is replaced, by a write based on its current re
     call("replace_in_file", { path: "a.mariner", passage, replacement, revision });
 
   expect(await replace("server", "vm")).toMatchObject({ refused: true, text: expect.stringContaining("2 times") });
-  expect(await replace("server x", "vm x")).toMatchObject({ refused: true, text: expect.stringContaining("not in the Source") });
-  expect(await replace("server db", "nonsense db")).toMatchObject({ refused: true, text: expect.stringContaining("Line 2, column 1") });
+  expect(await replace("server x", "vm x")).toMatchObject({
+    refused: true,
+    text: expect.stringContaining("not in the Source"),
+  });
+  expect(await replace("server db", "nonsense db")).toMatchObject({
+    refused: true,
+    text: expect.stringContaining("Line 2, column 1"),
+  });
   expect(await onDisk()).toBe("server web\nserver db");
 
   // A replacement is written as given: "$&" means nothing special.
@@ -123,7 +137,10 @@ test("a passage or all of a file is replaced, by a write based on its current re
   expect(written.refused).toBe(false);
   expect(await onDisk()).toBe('server web\ndatabase db "$&"');
 
-  expect(await replace("server web", "vm web")).toMatchObject({ refused: true, text: expect.stringContaining("Read it again") });
+  expect(await replace("server web", "vm web")).toMatchObject({
+    refused: true,
+    text: expect.stringContaining("Read it again"),
+  });
   const all = (source: string, revision: string) => call("replace_file", { path: "a.mariner", source, revision });
   expect((await all("server new", read.revision)).refused).toBe(true);
   expect((await all("nonsense x", written.revision)).refused).toBe(true);
@@ -135,8 +152,12 @@ test("a passage or all of a file is replaced, by a write based on its current re
   const both = await Promise.all([all("server one", revision), all("server two", revision)]);
   expect(both.map((reply) => reply.refused).sort()).toEqual([false, true]);
 
-  expect((await call("replace_file", { path: "none.mariner", source: "server a", revision })).text).toContain("There is no file");
-  expect((await call("replace_file", { path: "../a.mariner", source: "server a", revision })).text).toContain("not allowed");
+  expect((await call("replace_file", { path: "none.mariner", source: "server a", revision })).text).toContain(
+    "There is no file",
+  );
+  expect((await call("replace_file", { path: "../a.mariner", source: "server a", revision })).text).toContain(
+    "not allowed",
+  );
 });
 
 test("the reference gives the syntax, with an example that parses, and what is registered", async () => {
@@ -172,19 +193,41 @@ test("only .mariner paths inside the folder are accepted", async () => {
   expect((await call("list_files")).text).toBe("alias.mariner\nsub/ok.mariner");
   expect((await call("read_file", { path: "alias.mariner" })).text).toBe("server ok");
 
-  const outside = [join(root, "outside/secret.mariner"), "../outside/secret.mariner", "sub/../../outside/secret.mariner", "out/secret.mariner", "link.mariner", "notes.txt", "text.mariner"];
+  const outside = [
+    join(root, "outside/secret.mariner"),
+    "../outside/secret.mariner",
+    "sub/../../outside/secret.mariner",
+    "out/secret.mariner",
+    "link.mariner",
+    "notes.txt",
+    "text.mariner",
+  ];
   for (const path of outside) {
     const read = await call("read_file", { path });
     expect(read.refused, path).toBe(true);
     expect(read.text, path).not.toContain("server secret");
   }
-  for (const path of ["../escaped.mariner", "out/escaped.mariner", "out/deeper/escaped.mariner", "dangling.mariner", "escaped.txt"]) {
+  for (const path of [
+    "../escaped.mariner",
+    "out/escaped.mariner",
+    "out/deeper/escaped.mariner",
+    "dangling.mariner",
+    "escaped.txt",
+  ]) {
     expect((await call("create_file", { path, source: "server a" })).refused, path).toBe(true);
   }
   const notes = revisionOf("not a diagram");
-  expect((await call("replace_file", { path: "text.mariner", source: "server a", revision: notes })).text).toContain("not allowed");
+  expect((await call("replace_file", { path: "text.mariner", source: "server a", revision: notes })).text).toContain(
+    "not allowed",
+  );
   expect(await readFile(join(folder, "notes.txt"), "utf8")).toBe("not a diagram");
-  for (const path of ["escaped.mariner", "outside/escaped.mariner", "outside/not-yet.mariner", "outside/deeper", "diagrams/escaped.txt"]) {
+  for (const path of [
+    "escaped.mariner",
+    "outside/escaped.mariner",
+    "outside/not-yet.mariner",
+    "outside/deeper",
+    "diagrams/escaped.txt",
+  ]) {
     await expect(stat(join(root, path)), path).rejects.toThrow("ENOENT");
   }
 });
@@ -212,7 +255,11 @@ const devServer = async (tabs: TabBridge, from?: string) => {
 type Answer = { result: unknown } | { error: string };
 
 /** A fake tab: notes what it is asked to do and answers as told, or not at all. */
-const tab = async ({ url, origin }: { url: string; origin: string }, focused: number, answer?: (asked: ToTab) => Answer) => {
+const tab = async (
+  { url, origin }: { url: string; origin: string },
+  focused: number,
+  answer?: (asked: ToTab) => Answer,
+) => {
   const socket = new WebSocket(url, { origin });
   const asked: Omit<ToTab, "id">[] = [];
   socket.on("message", (data) => {
@@ -248,7 +295,9 @@ test("the tab focused most recently is read and written", async () => {
   expect(read.text).toBe("server second");
   expect(read.revision).toMatch(/^[0-9a-f]{16}$/);
 
-  expect((await call("replace_in_tab", { passage: "second", replacement: "2nd", revision: "r1" })).revision).toBe("abc123");
+  expect((await call("replace_in_tab", { passage: "second", replacement: "2nd", revision: "r1" })).revision).toBe(
+    "abc123",
+  );
   await call("replace_tab", { source: "server new", revision: "r2" });
   expect(second.asked.slice(1)).toEqual([
     { command: "write", args: { revision: "r1", rewrite: { passage: "second", replacement: "2nd" } } },
@@ -288,7 +337,10 @@ test("the tab is saved to a file: a new one freely, an existing one only by its 
 
   held = "server two";
   expect(await save()).toMatchObject({ refused: true, text: expect.stringContaining("revision") });
-  expect(await save("0000000000000000")).toMatchObject({ refused: true, text: expect.stringContaining("Read it again") });
+  expect(await save("0000000000000000")).toMatchObject({
+    refused: true,
+    text: expect.stringContaining("Read it again"),
+  });
   expect(await onDisk()).toBe("server one");
   const over = await save(saved.revision);
   expect(over.refused).toBe(false);
@@ -327,12 +379,17 @@ test("the tab's camera, renderer and layout are set; an unknown renderer or an i
   const { asked } = await tab(dev, 1, ({ command }) => ({ result: command === "camera" ? { camera } : {} }));
   const name = rendererNames()[0]!;
 
-  expect((await call("set_camera", { angle: "top", zoom: 2, yaw: 90, panX: 2 })).text).toContain(JSON.stringify(camera));
+  expect((await call("set_camera", { angle: "top", zoom: 2, yaw: 90, panX: 2 })).text).toContain(
+    JSON.stringify(camera),
+  );
   expect((await call("set_renderer", { renderer: name })).refused).toBe(false);
   expect((await call("set_renderer", { renderer: "" })).refused).toBe(false);
   expect((await call("relayout")).refused).toBe(false);
 
-  expect(await call("set_renderer", { renderer: "crayon" })).toMatchObject({ refused: true, text: expect.stringContaining(name) });
+  expect(await call("set_renderer", { renderer: "crayon" })).toMatchObject({
+    refused: true,
+    text: expect.stringContaining(name),
+  });
   expect((await call("set_camera", { zoom: 0 })).refused).toBe(true);
   expect((await call("set_camera", { angle: "side" })).refused).toBe(true);
   expect(asked).toEqual([
@@ -376,7 +433,10 @@ test("a tab's refusal is passed on; with no tab, or no answer, the reply gives t
   expect(none.text).toContain(PLAYGROUND);
 
   await tab(dev, 1, () => ({ error: "Not written. Line 1, column 1: no" }));
-  expect(await call("replace_tab", { source: "x", revision: "r" })).toMatchObject({ refused: true, text: "Not written. Line 1, column 1: no" });
+  expect(await call("replace_tab", { source: "x", revision: "r" })).toMatchObject({
+    refused: true,
+    text: "Not written. Line 1, column 1: no",
+  });
 
   await tab(dev, 2);
   const silent = await call("replace_tab", { source: "x", revision: "r" });

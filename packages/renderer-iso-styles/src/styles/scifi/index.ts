@@ -13,9 +13,23 @@ import { AMBER, CREAM, DARK, HULL, INK, RED, SCREEN, SEAFOAM } from "./parts.ts"
 import { platform } from "./platform.ts";
 
 const palette: Record<PaletteName, string> = {
-  black: "#252e3a", "dark-blue": "#56718c", "dark-purple": "#716b8c", "dark-green": "#547f6c", brown: "#a58b73",
-  "dark-grey": DARK, grey: "#93a9b0", white: CREAM, red: RED, orange: "#ee9460", yellow: AMBER,
-  green: SEAFOAM, blue: "#82b4cc", lavender: "#b5b4d6", pink: "#eca0a8", peach: "#eecaa4", teal: HULL,
+  black: "#252e3a",
+  "dark-blue": "#56718c",
+  "dark-purple": "#716b8c",
+  "dark-green": "#547f6c",
+  brown: "#a58b73",
+  "dark-grey": DARK,
+  grey: "#93a9b0",
+  white: CREAM,
+  red: RED,
+  orange: "#ee9460",
+  yellow: AMBER,
+  green: SEAFOAM,
+  blue: "#82b4cc",
+  lavender: "#b5b4d6",
+  pink: "#eca0a8",
+  peach: "#eecaa4",
+  teal: HULL,
 };
 
 /** Hull, casing and glow of each object, by palette name. */

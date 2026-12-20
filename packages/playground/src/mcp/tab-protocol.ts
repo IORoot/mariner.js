@@ -35,7 +35,11 @@ export interface TabCommands {
 }
 
 export type ToTab = {
-  readonly [Name in keyof TabCommands]: { readonly id: number; readonly command: Name; readonly args: Parameters<TabCommands[Name]>[0] };
+  readonly [Name in keyof TabCommands]: {
+    readonly id: number;
+    readonly command: Name;
+    readonly args: Parameters<TabCommands[Name]>[0];
+  };
 }[keyof TabCommands];
 
 /** When the tab was last focused (0 if never), or the answer to a command. */

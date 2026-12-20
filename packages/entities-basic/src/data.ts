@@ -20,7 +20,15 @@ export const cache = () => {
   const v = voxels(12, 6, 18).paint("b", [0, 11], [0, 5], [0, 2], disc).paint("a", [0, 11], [0, 5], 1, disc);
   // The bolt's outline as it should look on screen, where the front face it
   // stands in slopes down to the right; so it is sheared the other way here.
-  const outline = [[4.5, 12], [8.6, 12], [5.4, 7.5], [8.6, 7.5], [1.5, 0], [3.6, 5.2], [0, 5.2]] as const;
+  const outline = [
+    [4.5, 12],
+    [8.6, 12],
+    [5.4, 7.5],
+    [8.6, 7.5],
+    [1.5, 0],
+    [3.6, 5.2],
+    [0, 5.2],
+  ] as const;
   const inside = (sx: number, sy: number) =>
     outline.reduce((odd, [ax, ay], i) => {
       const [bx, by] = outline[(i + 1) % outline.length]!;

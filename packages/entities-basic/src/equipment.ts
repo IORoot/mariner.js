@@ -21,7 +21,9 @@ export const patchPanel = () => {
     .paint("a", [1, 10], 2, 1, (x) => x % 2 === 1)
     .paint("l", [1, 10], 2, 3, (x) => x % 2 === 1);
   // Rack ears, a label strip and a dark foot.
-  v.paint("a", [0, 11], 2, [0, 3], (x) => x === 0 || x === 11).paint("a", [1, 10], 1, 3).paint("a", [1, 10], 2, 0);
+  v.paint("a", [0, 11], 2, [0, 3], (x) => x === 0 || x === 11)
+    .paint("a", [1, 10], 1, 3)
+    .paint("a", [1, 10], 2, 0);
   return entity(v.skin(), [{ name: "top", face: "top", u: 0, v: 0, width: 12, height: 3 }]);
 };
 
@@ -35,7 +37,10 @@ export const ups = () => {
     .paint("a", [1, 4], 7, 3);
   // A round socket and vents on the side, over a dark plinth.
   v.paint("a", 5, [2, 4], [4, 6], (_, y, z) => !((y === 2 || y === 4) && (z === 4 || z === 6))).paint("l", 5, 3, 5);
-  v.paint("a", 5, [1, 6], [1, 2], (_, y) => y % 2 === 1).paint("a", [0, 5], 7, 0).paint("a", 5, [0, 7], 0).paint("a", [1, 4], [1, 3], 7, (_, y) => y !== 2);
+  v.paint("a", 5, [1, 6], [1, 2], (_, y) => y % 2 === 1)
+    .paint("a", [0, 5], 7, 0)
+    .paint("a", 5, [0, 7], 0)
+    .paint("a", [1, 4], [1, 3], 7, (_, y) => y !== 2);
   return entity(v.skin(), [{ name: "top", face: "top", u: 0, v: 0, width: 6, height: 8 }]);
 };
 
@@ -49,7 +54,11 @@ export const printer = () => {
     .paint("l", [3, 6], 7, 2)
     .paint("l", 8, 6, 2);
   // Lines on the sheet, keys on the lid and a stripe round the body.
-  v.paint("a", [3, 6], 0, 5).paint("a", [1, 3], 6, 3).paint("l", 7, 6, 3).paint("a", 9, [0, 6], 1).paint("a", [0, 9], 6, 0);
+  v.paint("a", [3, 6], 0, 5)
+    .paint("a", [1, 3], 6, 3)
+    .paint("l", 7, 6, 3)
+    .paint("a", 9, [0, 6], 1)
+    .paint("a", [0, 9], 6, 0);
   return entity(v.skin(), [{ name: "top", face: "top", u: 1, v: 2, width: 8, height: 5, inset: 2 }]);
 };
 
@@ -158,7 +167,11 @@ export const printer3d = () => {
     .paint("l", [4, 5], [4, 5], 4);
   // The print banded by filament, a screen on the base and a lamp at the head.
   v.paint("a", [3, 6], [3, 6], 4, (x, y) => x === 3 || x === 6 || y === 3 || y === 6);
-  v.paint("a", [2, 5], 9, [0, 1]).paint("l", [3, 4], 9, 1).paint("l", 7, 9, 0).paint("a", 9, [0, 9], 0).paint("l", 4, 5, 6);
+  v.paint("a", [2, 5], 9, [0, 1])
+    .paint("l", [3, 4], 9, 1)
+    .paint("l", 7, 9, 0)
+    .paint("a", 9, [0, 9], 0)
+    .paint("l", 4, 5, 6);
   return entity(v.skin(), [{ name: "front", face: "front", u: 1, v: 0, width: 8, height: 2 }]);
 };
 
@@ -174,7 +187,10 @@ export const laserCutter = () => {
     .paint("l", [9, 10], 8, 2);
   // A cut glowing on the bed, a window in the lid and vents in front.
   v.paint("l", [3, 8], [4, 6], 3, (x, y) => x === 3 || x === 8 || y === 6).paint("a", [2, 9], 0, 5);
-  v.paint("a", [1, 6], 8, [1, 2], (x) => x % 2 === 1).paint("a", [0, 11], 8, 0).paint("a", 11, [0, 8], 0).paint("a", 11, [2, 6], 2, (_, y) => y % 2 === 0);
+  v.paint("a", [1, 6], 8, [1, 2], (x) => x % 2 === 1)
+    .paint("a", [0, 11], 8, 0)
+    .paint("a", 11, [0, 8], 0)
+    .paint("a", 11, [2, 6], 2, (_, y) => y % 2 === 0);
   return entity(v.skin(), [{ name: "front", face: "front", u: 1, v: 0, width: 8, height: 3 }]);
 };
 
@@ -205,14 +221,18 @@ export const proxy = () => {
     .paint("l", 0, 5, 6)
     .paint("l", [3, 6], 6, 1, (x) => x % 2 === 1);
   // Vents down the side, a lid plate and a dark plinth.
-  v.paint("a", 7, [2, 5], [1, 4], (_, y) => y % 2 === 0).paint("a", [3, 6], [3, 4], 5).paint("a", [2, 7], 6, 0).paint("a", 7, [1, 6], 0);
+  v.paint("a", 7, [2, 5], [1, 4], (_, y) => y % 2 === 0)
+    .paint("a", [3, 6], [3, 4], 5)
+    .paint("a", [2, 7], 6, 0)
+    .paint("a", 7, [1, 6], 0);
   return entity(v.skin(), [{ name: "front", face: "front", u: 3, v: 2, width: 4, height: 3, inset: 1 }]);
 };
 
 /** A tunnel: an arched passage with a lit line running through it. */
 export const tunnel = () => {
   const v = voxels(12, 8, 7).paint("a", [0, 11], [2, 5], 0);
-  const arch = (y: number, z: number) => ((y - 3.5) / 4) ** 2 + (z / 6.5) ** 2 <= 1 && ((y - 3.5) / 2.8) ** 2 + (z / 5) ** 2 > 1;
+  const arch = (y: number, z: number) =>
+    ((y - 3.5) / 4) ** 2 + (z / 6.5) ** 2 <= 1 && ((y - 3.5) / 2.8) ** 2 + (z / 5) ** 2 > 1;
   v.paint("b", [2, 9], [0, 7], [0, 6], (_, y, z) => arch(y, z));
   for (const x of [1, 10]) v.paint("a", x, [0, 7], [0, 6], (_, y, z) => arch(y, z));
   v.paint("l", [0, 11], [3, 4], 1);

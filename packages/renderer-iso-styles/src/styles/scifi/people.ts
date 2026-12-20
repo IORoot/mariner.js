@@ -1,6 +1,31 @@
 /** User, client, laptop and phone. */
 import type { Model } from "../../style.ts";
-import { aerial, AMBER, bolts, casing, CREAM, DARK, disc, front, grille, hose, keys, leds, MECH, mech, plate, RED, scan, screen, seam, side, skid, STEEL, sticker, top } from "./parts.ts";
+import {
+  aerial,
+  AMBER,
+  bolts,
+  casing,
+  CREAM,
+  DARK,
+  disc,
+  front,
+  grille,
+  hose,
+  keys,
+  leds,
+  MECH,
+  mech,
+  plate,
+  RED,
+  scan,
+  screen,
+  seam,
+  side,
+  skid,
+  STEEL,
+  sticker,
+  top,
+} from "./parts.ts";
 
 /** A crew member in a pressure suit: visored helmet, chest unit and pack. */
 export const user: Model = (kit, { body, accent, light }, _theme, { width, depth, height }) => {
@@ -24,7 +49,15 @@ export const user: Model = (kit, { body, accent, light }, _theme, { width, depth
     casing(kit, accent!, [x - 0.7, 2.6, 2.1], [x + 0.7, 4.4, depth - 1.5], 0.5);
     disc(kit, DARK, front(depth - 1.5), x, 2.9, 0.45, 0.4);
   }
-  hose(kit, [[cx - 1.2, 3.9, depth - 0.9], [cx - 2.6, 3.4, depth - 0.3], [cx - 2.3, 5, 0.8]], 0.22);
+  hose(
+    kit,
+    [
+      [cx - 1.2, 3.9, depth - 0.9],
+      [cx - 2.6, 3.4, depth - 0.3],
+      [cx - 2.3, 5, 0.8],
+    ],
+    0.22,
+  );
   disc(kit, RED, chest, cx + 2.2, 4.1, 0.3, 0.25, true);
   kit.cylinder(DARK, [cx, 7.4, depth / 2], 1.7, 0.6, { sides: 16 });
   casing(kit, body!, [cx - 2.7, 7.6, 0.7], [cx + 2.7, height, depth - 0.7], 1.7, "z");
@@ -59,7 +92,15 @@ export const client: Model = (kit, { body, accent, light }, _theme, { width, dep
   scan(kit, front(2.8), 7.1, 4.8, width - 0.5, height - 2, 2.2);
   disc(kit, light!, top(height - 1.4), 8.3, 1.9, 0.5, 0.4, true);
   grille(kit, front(depth - 0.6), 0.9, 3.15, 3, 3.8);
-  hose(kit, [[width - 0.5, height - 3, 1.6], [width + 0.2, 4, 2.6], [width - 0.6, 3.5, 4]], 0.25);
+  hose(
+    kit,
+    [
+      [width - 0.5, height - 3, 1.6],
+      [width + 0.2, 4, 2.6],
+      [width - 0.6, 3.5, 4],
+    ],
+    0.25,
+  );
   casing(kit, DARK, [3, 1.4, depth - 2], [7, 3.1, depth - 1], 0.4);
   leds(kit, front(depth - 1), 3.6, 2.2, 6);
 };
@@ -81,7 +122,8 @@ export const laptop: Model = (kit, { body, accent, light }, _theme, { width, dep
   const face = front(1.2);
   screen(kit, face, 0.8, 2.3, width - 0.8, height - 0.8);
   scan(kit, face, 0.8, 2.3, width - 0.8, height - 0.8);
-  for (const x of [0, width - 1.4]) casing(kit, accent!, [x, height - 1.2, -0.05], [x + 1.4, height + 0.15, 1.4], 0.4, "z");
+  for (const x of [0, width - 1.4])
+    casing(kit, accent!, [x, height - 1.2, -0.05], [x + 1.4, height + 0.15, 1.4], 0.4, "z");
   bolts(kit, face, 0, 1.6, width, 3, 0.4);
   aerial(kit, width - 0.5, height - 2.5, 0.3, 2.6);
 };

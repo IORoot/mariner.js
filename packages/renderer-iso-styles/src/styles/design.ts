@@ -14,7 +14,11 @@ export interface Paint {
 }
 
 /** How far back each thin thing starts, and how deep it is. */
-const SHALLOW: Readonly<Record<string, readonly [number, number]>> = { tv: [2.3, 3.5], tablet: [2.9, 3.7], "power-strip": [2.2, 4.2] };
+const SHALLOW: Readonly<Record<string, readonly [number, number]>> = {
+  tv: [2.3, 3.5],
+  tablet: [2.9, 3.7],
+  "power-strip": [2.2, 4.2],
+};
 
 export const designed = <Drawing>(
   drawings: Readonly<Record<string, Drawing>>,
@@ -26,7 +30,12 @@ export const designed = <Drawing>(
       return [
         type,
         (kit, { body, accent, light }, theme, size) =>
-          draw(drawing, placed(fitted(kit, size, [10, 10, deep]), 1, [0, 0, -back]), { body: body!, accent: accent!, light: light! }, theme),
+          draw(
+            drawing,
+            placed(fitted(kit, size, [10, 10, deep]), 1, [0, 0, -back]),
+            { body: body!, accent: accent!, light: light! },
+            theme,
+          ),
       ];
     }),
   );
@@ -34,7 +43,8 @@ export const designed = <Drawing>(
 /** Footprints with room for such a drawing, each within half as much again of the type's own. */
 export const roomy = Object.fromEntries(
   Object.entries(NEWER).map(([type, [width, depth]]) => {
-    const near = (value: number, wanted: number) => Math.min(Math.max(wanted, Math.ceil(value / 2)), Math.floor(value * 1.5));
+    const near = (value: number, wanted: number) =>
+      Math.min(Math.max(wanted, Math.ceil(value / 2)), Math.floor(value * 1.5));
     const [w, d] = [near(width, 11), near(depth, 9)];
     return [type, { width: w, depth: d, height: Math.ceil(10 * Math.min(w / 10, d / (SHALLOW[type]?.[1] ?? 8), 1.1)) }];
   }),

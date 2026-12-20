@@ -26,7 +26,11 @@ export const cloud = model([16, 12, 4], (kit, { body, accent, light }) => {
       { period: 0.8 + i * 0.3 },
     );
   });
-  [[7.4, 1.7], [8.3, 2.5], [8.7, 1.8]].forEach(([x, y], i) => {
+  [
+    [7.4, 1.7],
+    [8.3, 2.5],
+    [8.7, 1.8],
+  ].forEach(([x, y], i) => {
     kit.part(
       `bob:data${i}`,
       [x!, y!, 2],

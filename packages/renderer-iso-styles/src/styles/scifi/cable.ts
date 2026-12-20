@@ -15,7 +15,8 @@ export const hoses = (link: MapLink, colour: string, finish: Finish): Object3D =
       const [dx, dy] = [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
       if (!dx && !dy) continue;
       // The outer line reaches round a corner and the inner one stops short.
-      for (const s of [half, -half]) segments.push(a.x - dy * s, a.z + 0.03, a.y + dx * s, b.x - dy * s, b.z + 0.03, b.y + dx * s);
+      for (const s of [half, -half])
+        segments.push(a.x - dy * s, a.z + 0.03, a.y + dx * s, b.x - dy * s, b.z + 0.03, b.y + dx * s);
     }
   }
   const clamps = build(finish, (kit) => {
@@ -26,7 +27,12 @@ export const hoses = (link: MapLink, colour: string, finish: Finish): Object3D =
       if (!end && ((before.x === x && after.x === x) || (before.y === y && after.y === y))) return;
       const size = end ? half + 0.45 : half + 0.14;
       kit.box(end ? CREAM : STEEL, [x - size, z, y - size], [x + size, z + (end ? 0.6 : 0.3), y + size], { bevel: 0 });
-      if (end) kit.box(RED, [x - 0.18, z + 0.6, y - 0.18], [x + 0.18, z + 0.75, y + 0.18], { bevel: 0, edges: false, surface: "glow" });
+      if (end)
+        kit.box(RED, [x - 0.18, z + 0.6, y - 0.18], [x + 0.18, z + 0.75, y + 0.18], {
+          bevel: 0,
+          edges: false,
+          surface: "glow",
+        });
     });
   });
   const extras: Object3D[] = [clamps];

@@ -27,13 +27,18 @@ export const router = model([10, 10, 6], (kit, { body, accent, light }) => {
   kit.box(light, [9.6, 1.6, 1.6], [9.74, 1.9, 4.3], { glow: true, bevel: 0 });
 
   // Antennae at the back corners.
-  for (const [x, name] of [[1.5, "left"], [8.5, "right"]] as const) {
+  for (const [x, name] of [
+    [1.5, "left"],
+    [8.5, "right"],
+  ] as const) {
     kit.cylinder(METAL, [x, 3.8, 1.4], 0.65, 0.7, { sides: 8 });
     kit.cylinder(DARK, [x, 6.4, 1.4], 0.3, 4.8, { sides: 8 });
     for (const y of [5.4, 7]) kit.cylinder(accent, [x, y, 1.4], 0.48, 0.35, { sides: 8 });
     kit.cylinder(METAL, [x, 8.9, 1.4], 0.42, 0.4, { sides: 8 });
     kit.ball(shade(light, -0.6), [x, 9.45, 1.4], 0.45);
-    kit.part(`led:${name}`, [x, 9.45, 1.4], (led) => led.ball(light, [x, 9.45, 1.4], 0.52, { glow: true }), { period: 1.8 });
+    kit.part(`led:${name}`, [x, 9.45, 1.4], (led) => led.ball(light, [x, 9.45, 1.4], 0.52, { glow: true }), {
+      period: 1.8,
+    });
   }
 
   // The dish turning at the back, clear of the roof, where an icon goes.

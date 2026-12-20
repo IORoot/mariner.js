@@ -20,7 +20,9 @@ export type TabHandlers = {
 };
 
 /** Reading and writing the Source in `editor`. Its `read` must not be a promise: see `writeSource`. */
-export const sourceCommands = (editor: Pick<SourceHolder, "write"> & { read(): string }): Pick<TabHandlers, "read" | "write"> => ({
+export const sourceCommands = (
+  editor: Pick<SourceHolder, "write"> & { read(): string },
+): Pick<TabHandlers, "read" | "write"> => ({
   read: () => ({ source: editor.read() }),
   async write({ revision, rewrite }, changed) {
     // The editor keeps `\n` only, and the revision given back must be of what it holds.

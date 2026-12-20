@@ -36,7 +36,10 @@ export const server = model([5, 9, 6], (kit, { body, accent, light }) => {
   // The roof fan.
   kit.cylinder(DARK, [2.5, 8.5, 2.85], 1.7, 0.2, { bevel: 0.05 });
   kit.part("fan:roof", [2.5, 8.68, 2.85], (fan) => {
-    for (const [x, z] of [[1.4, 0.3], [0.3, 1.4]] as const) {
+    for (const [x, z] of [
+      [1.4, 0.3],
+      [0.3, 1.4],
+    ] as const) {
       fan.box(METAL, [2.5 - x, 8.6, 2.85 - z], [2.5 + x, 8.72, 2.85 + z], { bevel: 0.05 });
     }
     fan.cylinder(light, [2.5, 8.72, 2.85], 0.45, 0.25);

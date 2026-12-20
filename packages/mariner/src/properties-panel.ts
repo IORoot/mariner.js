@@ -3,7 +3,25 @@
  * state, or the selected line's type, label and colour. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
-import { type Edit, type ElementRef, fontChoices, getEntityType, moveOffset, POSITIONS, resolveIcon, splitAlpha, type LabelLook, type LookKey, type MarinerMap, type LinkOperator, type MapLink, type MapNode, type Theme, TRAFFIC, type Traffic } from "@mariner/core";
+import {
+  type Edit,
+  type ElementRef,
+  fontChoices,
+  getEntityType,
+  moveOffset,
+  POSITIONS,
+  resolveIcon,
+  splitAlpha,
+  type LabelLook,
+  type LookKey,
+  type MarinerMap,
+  type LinkOperator,
+  type MapLink,
+  type MapNode,
+  type Theme,
+  TRAFFIC,
+  type Traffic,
+} from "@mariner/core";
 import { createColourPicker } from "./colour-picker.ts";
 import { openIconPicker, readSimpleIcon, simpleIconUrl } from "./icon-picker.ts";
 
@@ -19,7 +37,15 @@ const LINK_TYPES: readonly (readonly [LinkOperator, string])[] = [
 ];
 
 const operatorOf = ({ style, arrows }: MapLink): LinkOperator =>
-  style === "dashed" ? "-.->" : style === "thick" ? "==>" : arrows === "both" ? "<-->" : arrows === "none" ? "---" : "-->";
+  style === "dashed"
+    ? "-.->"
+    : style === "thick"
+      ? "==>"
+      : arrows === "both"
+        ? "<-->"
+        : arrows === "none"
+          ? "---"
+          : "-->";
 
 export interface PropertiesPanel {
   /** Shows what is selected, or nothing. */
@@ -30,7 +56,11 @@ export interface PropertiesPanel {
 /** `request` throws to turn an edit down, and the panel says why. */
 export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit) => void): PropertiesPanel => {
   const document = element.ownerDocument;
-  const create = <K extends keyof HTMLElementTagNameMap>(tag: K, style = "", props: Partial<HTMLElementTagNameMap[K]> = {}) => {
+  const create = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    style = "",
+    props: Partial<HTMLElementTagNameMap[K]> = {},
+  ) => {
     const made = document.createElement(tag);
     Object.assign(made, props);
     made.style.cssText = style;
@@ -52,7 +82,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
   const fill = (node: MapNode | undefined, link: MapLink | undefined, container: boolean, theme: Theme) => {
     const { text, textBackground } = theme;
     Object.assign(panel.style, { color: text, background: textBackground, border: `2px solid ${text}` });
-    const open = [...panel.querySelectorAll<HTMLDetailsElement>("details[open]")].map((picker) => picker.querySelector<HTMLInputElement>("[name]")!.name);
+    const open = [...panel.querySelectorAll<HTMLDetailsElement>("details[open]")].map(
+      (picker) => picker.querySelector<HTMLInputElement>("[name]")!.name,
+    );
     const reopen = () => {
       for (const name of open) panel.querySelector(`[name="${name}"]`)?.closest("details")?.setAttribute("open", "");
     };
@@ -73,7 +105,12 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
 
     const control = `font:inherit;color:${text};background:${textBackground};border:1px solid ${text};box-sizing:border-box`;
     const input = (name: string, value: string, onChange: (value: string) => void, placeholder = "") => {
-      const made = create("input", `${control};width:100%;min-width:0`, { name, value, placeholder, spellcheck: false });
+      const made = create("input", `${control};width:100%;min-width:0`, {
+        name,
+        value,
+        placeholder,
+        spellcheck: false,
+      });
       made.addEventListener("change", () => onChange(made.value));
       return made;
     };
@@ -84,7 +121,11 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     };
     /** A full-width button for something done to the whole selection; a host page restyles it by its hook. */
     const action = (label: string, onClick: () => void, enabled = true) => {
-      const made = button(label, `display:block;width:100%;margin-top:8px;padding:4px 8px;opacity:${enabled ? 1 : 0.5}`, onClick);
+      const made = button(
+        label,
+        `display:block;width:100%;margin-top:8px;padding:4px 8px;opacity:${enabled ? 1 : 0.5}`,
+        onClick,
+      );
       made.disabled = !enabled;
       made.dataset["mariner"] = "action";
       return made;
@@ -109,17 +150,27 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
 
     /** A label may run to several lines, in Markdown or HTML. */
     const lines = (name: string, value: string, onChange: (value: string) => void) => {
-      const made = create("textarea", `${control};width:100%;min-width:0;resize:vertical`, { name, value, rows: 2, spellcheck: false });
+      const made = create("textarea", `${control};width:100%;min-width:0;resize:vertical`, {
+        name,
+        value,
+        rows: 2,
+        spellcheck: false,
+      });
       made.placeholder = "Markdown or HTML";
       made.addEventListener("change", () => onChange(made.value));
       return made;
     };
     const lookFields = (kind: "node" | "link", id: string, look: LabelLook = {}) => {
-      const set = (key: LookKey | undefined, value: string) => void attempt({ type: "look", kind, id, ...(key && { key }), value });
+      const set = (key: LookKey | undefined, value: string) =>
+        void attempt({ type: "look", kind, id, ...(key && { key }), value });
       const written = (key: LookKey) => String(look[key] ?? "");
-      const text = (key: LookKey, placeholder: string) => input(`look.${key}`, written(key), (value) => set(key, value.trim()), placeholder);
+      const text = (key: LookKey, placeholder: string) =>
+        input(`look.${key}`, written(key), (value) => set(key, value.trim()), placeholder);
       const family = create("select", `${control};width:100%`, { name: "look.font" });
-      family.append(create("option", "", { value: "", textContent: "the style's own" }), ...fontChoices(look).map((value) => create("option", "", { value, textContent: value })));
+      family.append(
+        create("option", "", { value: "", textContent: "the style's own" }),
+        ...fontChoices(look).map((value) => create("option", "", { value, textContent: value })),
+      );
       family.value = written("font");
       family.addEventListener("change", () => set("font", family.value));
       const colour = (key: "color" | "background", label: string) =>
@@ -134,11 +185,19 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           onPick: (value) => set(key, value),
         });
       const position = create("select", `${control};width:100%`, { name: "look.position" });
-      position.append(create("option", "", { value: "", textContent: "automatic" }), ...POSITIONS.map((value) => create("option", "", { value, textContent: value })));
+      position.append(
+        create("option", "", { value: "", textContent: "automatic" }),
+        ...POSITIONS.map((value) => create("option", "", { value, textContent: value })),
+      );
       position.value = written("position");
       position.addEventListener("change", () => set("position", position.value));
       const shift = (axis: "x" | "y") =>
-        input(`look.offset.${axis}`, String(look.offset?.[axis === "x" ? 0 : 1] || ""), (typed) => set("offset", moveOffset(look, axis, typed)), "px");
+        input(
+          `look.offset.${axis}`,
+          String(look.offset?.[axis === "x" ? 0 : 1] || ""),
+          (typed) => set("offset", moveOffset(look, axis, typed)),
+          "px",
+        );
 
       const group = create("details", "display:block;margin-top:8px");
       group.dataset["mariner"] = "group";
@@ -161,9 +220,14 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     if (link) {
       const { id } = link;
       const type = create("select", `${control};width:100%`, { name: "operator" });
-      type.append(...LINK_TYPES.map(([value, name]) => create("option", "", { value, textContent: `${value}  ${name}` })));
+      type.append(
+        ...LINK_TYPES.map(([value, name]) => create("option", "", { value, textContent: `${value}  ${name}` })),
+      );
       type.value = operatorOf(link);
-      type.addEventListener("change", () => void attempt({ type: "restyle", id, operator: type.value as LinkOperator }));
+      type.addEventListener(
+        "change",
+        () => void attempt({ type: "restyle", id, operator: type.value as LinkOperator }),
+      );
       const colour = createColourPicker(document, {
         label: "Colour",
         name: "color",
@@ -175,9 +239,15 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         onPick: (color) => void attempt({ type: "restyle", id, color }),
       });
       const moving = create("select", `${control};width:100%`, { name: "traffic" });
-      moving.append(create("option", "", { value: "", textContent: "the style's own" }), ...TRAFFIC.map((value) => create("option", "", { value, textContent: value })));
+      moving.append(
+        create("option", "", { value: "", textContent: "the style's own" }),
+        ...TRAFFIC.map((value) => create("option", "", { value, textContent: value })),
+      );
       moving.value = link.traffic ?? "";
-      moving.addEventListener("change", () => void attempt({ type: "restyle", id, traffic: moving.value as Traffic | "" }));
+      moving.addEventListener(
+        "change",
+        () => void attempt({ type: "restyle", id, traffic: moving.value as Traffic | "" }),
+      );
       const movingColour = createColourPicker(document, {
         label: "Traffic colour",
         name: "trafficColor",
@@ -186,16 +256,29 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         clearable: true,
         onPick: (trafficColor) => void attempt({ type: "restyle", id, trafficColor }),
       });
-      const movingOpacity = create("input", "width:100%", { type: "range", name: "trafficOpacity", min: "0", max: "100" });
-      movingOpacity.value = String(Math.round((link.trafficStyle?.opacity ?? splitAlpha(link.trafficStyle?.color ?? link.color ?? "")[1]) * 100));
-      movingOpacity.addEventListener("change", () => void attempt({ type: "restyle", id, trafficOpacity: Number(movingOpacity.value) / 100 }));
+      const movingOpacity = create("input", "width:100%", {
+        type: "range",
+        name: "trafficOpacity",
+        min: "0",
+        max: "100",
+      });
+      movingOpacity.value = String(
+        Math.round((link.trafficStyle?.opacity ?? splitAlpha(link.trafficStyle?.color ?? link.color ?? "")[1]) * 100),
+      );
+      movingOpacity.addEventListener(
+        "change",
+        () => void attempt({ type: "restyle", id, trafficOpacity: Number(movingOpacity.value) / 100 }),
+      );
       const rows: HTMLElement[] = [
         create("strong", "", { textContent: "line" }),
         field("Type", type),
         field("Traffic", moving),
         movingColour,
         field("Traffic opacity", movingOpacity),
-        field("Label", lines("label", link.label ?? "", (label) => void attempt({ type: "restyle", id, label }))),
+        field(
+          "Label",
+          lines("label", link.label ?? "", (label) => void attempt({ type: "restyle", id, label })),
+        ),
         lookFields("link", id, link.look),
         colour,
         resetStyle(Boolean(link.color || link.traffic || link.trafficStyle), {
@@ -218,8 +301,14 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     const type = getEntityType(node!.type);
     const rows: HTMLElement[] = [
       create("strong", "", { textContent: node!.type }),
-      field("ID", input("id", id, (to) => void attempt({ type: "rename", id, to: to.trim() }))),
-      field("Label", lines("label", node!.label ?? "", (label) => void attempt({ type: "label", id, label }))),
+      field(
+        "ID",
+        input("id", id, (to) => void attempt({ type: "rename", id, to: to.trim() })),
+      ),
+      field(
+        "Label",
+        lines("label", node!.label ?? "", (label) => void attempt({ type: "label", id, label })),
+      ),
       lookFields("node", id, node!.look),
     ];
 
@@ -237,9 +326,17 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     }
     const opacity = create("input", "width:100%", { type: "range", name: "opacity", min: "0", max: "100" });
     opacity.value = String(Math.round((node!.opacity ?? 1) * 100));
-    opacity.addEventListener("change", () => void attempt({ type: "opacity", id, opacity: Number(opacity.value) / 100 }));
+    opacity.addEventListener(
+      "change",
+      () => void attempt({ type: "opacity", id, opacity: Number(opacity.value) / 100 }),
+    );
     rows.push(field("Opacity", opacity));
-    rows.push(resetStyle(Object.keys(node!.colors ?? {}).length > 0 || node!.opacity !== undefined, { type: "reset-style", id }));
+    rows.push(
+      resetStyle(Object.keys(node!.colors ?? {}).length > 0 || node!.opacity !== undefined, {
+        type: "reset-style",
+        id,
+      }),
+    );
 
     const places = [...new Set([...(type?.iconSlots ?? []).map((slot) => slot.name), ...FACES])];
     const icons = create("div", "margin-top:8px");
@@ -253,7 +350,12 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         const value = from.value.trim();
         // A new row has nothing to add until it names an icon.
         if (index === undefined && !value) return;
-        attempt({ type: "icon", id, ...(index !== undefined && { index }), ...(value && { icon: { source: value, on: select.value } }) });
+        attempt({
+          type: "icon",
+          id,
+          ...(index !== undefined && { index }),
+          ...(value && { icon: { source: value, on: select.value } }),
+        });
       };
       select.addEventListener("change", write);
       const use = (url: string) => {
@@ -265,7 +367,12 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       // Not offered where a page has turned off loading icons from URLs.
       if ("url" in resolveIcon(simpleIconUrl("simpleicons"))) {
         const browse = button("Pick…", "padding:0 6px", () => {
-          picking = openIconPicker(element, { text, background: textBackground }, use, readSimpleIcon(from.value.trim())?.colour);
+          picking = openIconPicker(
+            element,
+            { text, background: textBackground },
+            use,
+            readSimpleIcon(from.value.trim())?.colour,
+          );
         });
         browse.setAttribute("aria-label", source ? `Pick a replacement for icon ${source}` : "Pick an icon");
         naming.append(browse);
@@ -287,7 +394,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
             label: "Icon colour",
             name: `${name}.colour`,
             value: simple.colour,
-            swatches: [...new Set(["#ffffff", "#000000", ...Object.values(theme.palette)])].map((hex) => [hex, hex] as const),
+            swatches: [...new Set(["#ffffff", "#000000", ...Object.values(theme.palette)])].map(
+              (hex) => [hex, hex] as const,
+            ),
             clearable: true,
             onPick: (colour) => use(simpleIconUrl(simple.slug, colour)),
           }),
@@ -298,7 +407,14 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     node!.icons?.forEach(({ source, on }, index) => iconRow(`icon.${index}`, source, on, index));
     iconRow("icon.new", "", places[0]!);
     rows.push(icons);
-    if (node!.icons?.length) rows.push(checkbox("Crisp icons", "crisp", node!.icons.some((icon) => icon.crisp)));
+    if (node!.icons?.length)
+      rows.push(
+        checkbox(
+          "Crisp icons",
+          "crisp",
+          node!.icons.some((icon) => icon.crisp),
+        ),
+      );
     if (container) rows.push(checkbox("Collapsed", "collapsed", Boolean(node!.collapsed)));
 
     panel.replaceChildren(...rows, problem);

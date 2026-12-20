@@ -27,11 +27,56 @@ type Point = readonly [number, number, number];
 
 /** Per face: the neighbour it looks at, its corners (anticlockwise from outside) and which colour it takes. */
 const FACES: readonly { normal: Point; corners: readonly Point[]; colour: keyof FaceColours }[] = [
-  { normal: [1, 0, 0], colour: "side", corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
-  { normal: [-1, 0, 0], colour: "side", corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
-  { normal: [0, 0, 1], colour: "front", corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
-  { normal: [0, 0, -1], colour: "front", corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]] },
-  { normal: [0, 1, 0], colour: "top", corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]] },
+  {
+    normal: [1, 0, 0],
+    colour: "side",
+    corners: [
+      [1, 0, 1],
+      [1, 0, 0],
+      [1, 1, 0],
+      [1, 1, 1],
+    ],
+  },
+  {
+    normal: [-1, 0, 0],
+    colour: "side",
+    corners: [
+      [0, 0, 0],
+      [0, 0, 1],
+      [0, 1, 1],
+      [0, 1, 0],
+    ],
+  },
+  {
+    normal: [0, 0, 1],
+    colour: "front",
+    corners: [
+      [0, 0, 1],
+      [1, 0, 1],
+      [1, 1, 1],
+      [0, 1, 1],
+    ],
+  },
+  {
+    normal: [0, 0, -1],
+    colour: "front",
+    corners: [
+      [1, 0, 0],
+      [0, 0, 0],
+      [0, 1, 0],
+      [1, 1, 0],
+    ],
+  },
+  {
+    normal: [0, 1, 0],
+    colour: "top",
+    corners: [
+      [0, 1, 1],
+      [1, 1, 1],
+      [1, 1, 0],
+      [0, 1, 0],
+    ],
+  },
 ];
 
 /**

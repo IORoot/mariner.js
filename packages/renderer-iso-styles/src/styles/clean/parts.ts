@@ -15,12 +15,28 @@ export const GLASS = "#7fa3a0";
 
 /** A face to decorate: `u` runs along it, `v` up it (back to front on a top), `out` off it. */
 export type Face = (u: number, v: number, out: number) => Point;
-export const front = (z: number): Face => (u, v, out) => [u, v, z + out];
-export const right = (x: number): Face => (u, v, out) => [x + out, v, u];
-export const top = (y: number): Face => (u, v, out) => [u, y + out, v];
+export const front =
+  (z: number): Face =>
+  (u, v, out) => [u, v, z + out];
+export const right =
+  (x: number): Face =>
+  (u, v, out) => [x + out, v, u];
+export const top =
+  (y: number): Face =>
+  (u, v, out) => [u, y + out, v];
 
 /** A thin plate standing off a face. */
-export const patch = (kit: Kit, colour: string, face: Face, u0: number, v0: number, u1: number, v1: number, out = 0.1, surface: "solid" | "glow" = "solid") => {
+export const patch = (
+  kit: Kit,
+  colour: string,
+  face: Face,
+  u0: number,
+  v0: number,
+  u1: number,
+  v1: number,
+  out = 0.1,
+  surface: "solid" | "glow" = "solid",
+) => {
   const [a, b] = [face(u0, v0, -0.05), face(u1, v1, out)];
   const min = a.map((value, i) => Math.min(value, b[i]!)) as unknown as Point;
   const max = a.map((value, i) => Math.max(value, b[i]!)) as unknown as Point;
@@ -28,23 +44,52 @@ export const patch = (kit: Kit, colour: string, face: Face, u0: number, v0: numb
 };
 
 /** A round button or lamp on a face. */
-export const dot = (kit: Kit, colour: string, face: Face, u: number, v: number, radius: number, out = 0.14, surface: "solid" | "glow" = "solid") => {
+export const dot = (
+  kit: Kit,
+  colour: string,
+  face: Face,
+  u: number,
+  v: number,
+  radius: number,
+  out = 0.14,
+  surface: "solid" | "glow" = "solid",
+) => {
   const [a, b] = [face(u, v, 0), face(u, v, 1)];
   const axis = a[0] !== b[0] ? "x" : a[1] !== b[1] ? "y" : "z";
   kit.cylinder(colour, face(u, v, out / 2), radius, out + 0.02, { axis, sides: 16, surface });
 };
 
 /** A row of dark slots. */
-export const slots = (kit: Kit, face: Face, u0: number, v0: number, u1: number, v1: number, count: number, colour = TAUPE) => {
+export const slots = (
+  kit: Kit,
+  face: Face,
+  u0: number,
+  v0: number,
+  u1: number,
+  v1: number,
+  count: number,
+  colour = TAUPE,
+) => {
   const step = (v1 - v0) / count;
   for (let i = 0; i < count; i++) patch(kit, colour, face, u0, v0 + i * step, u1, v0 + i * step + step * 0.45, 0.04);
 };
 
 /** Lamps that come and go together. */
-export const winking = (kit: Kit, period: number, draw: (lamps: Kit) => void) => kit.animate("blink", [0, 0, 0], draw, { period });
+export const winking = (kit: Kit, period: number, draw: (lamps: Kit) => void) =>
+  kit.animate("blink", [0, 0, 0], draw, { period });
 
 /** A display in a dark bezel, with a title, a few bars and lines on it. */
-export const screen = (kit: Kit, face: Face, u0: number, v0: number, u1: number, v1: number, accent: string, light: string, chart = true) => {
+export const screen = (
+  kit: Kit,
+  face: Face,
+  u0: number,
+  v0: number,
+  u1: number,
+  v1: number,
+  accent: string,
+  light: string,
+  chart = true,
+) => {
   patch(kit, DEEP, face, u0, v0, u1, v1, 0.18);
   const [w, h] = [u1 - u0, v1 - v0];
   const rect = (colour: string, a: number, b: number, c: number, d: number, out = 0.22) =>
@@ -54,7 +99,9 @@ export const screen = (kit: Kit, face: Face, u0: number, v0: number, u1: number,
   rect(PALE, 0.15, 0.73, 0.55, 0.8);
   [0.22, 0.38, 0.3].forEach((tall, i) => rect(CASE, 0.16 + i * 0.11, 0.2, 0.23 + i * 0.11, 0.2 + tall));
   // The newest reading.
-  winking(kit, 2, (live) => patch(live, light, face, u0 + 0.49 * w, v0 + 0.2 * h, u0 + 0.56 * w, v0 + 0.66 * h, 0.22, "glow"));
+  winking(kit, 2, (live) =>
+    patch(live, light, face, u0 + 0.49 * w, v0 + 0.2 * h, u0 + 0.56 * w, v0 + 0.66 * h, 0.22, "glow"),
+  );
   for (let i = 0; i < 3; i++) rect(PALE, 0.64, 0.24 + i * 0.14, 0.85 - (i % 2) * 0.07, 0.3 + i * 0.14);
 };
 
@@ -71,7 +118,12 @@ export const handle = (kit: Kit, face: Face, u0: number, v0: number, u1: number,
 /** A rounded rectangle as `[x, z]` points. */
 export const rounded = (x0: number, z0: number, x1: number, z1: number, radius: number): [number, number][] => {
   const r = Math.max(0.01, Math.min(radius, (x1 - x0) / 2, (z1 - z0) / 2));
-  const corners = [[x1 - r, z1 - r, 0], [x0 + r, z1 - r, 1], [x0 + r, z0 + r, 2], [x1 - r, z0 + r, 3]] as const;
+  const corners = [
+    [x1 - r, z1 - r, 0],
+    [x0 + r, z1 - r, 1],
+    [x0 + r, z0 + r, 2],
+    [x1 - r, z0 + r, 3],
+  ] as const;
   return corners.flatMap(([x, z, quarter]) =>
     Array.from({ length: 7 }, (_, i): [number, number] => {
       const a = ((quarter + i / 6) * Math.PI) / 2;
@@ -98,7 +150,15 @@ export const feet = (kit: Kit, x0: number, z0: number, x1: number, z1: number) =
 };
 
 /** An outline of `[u, v]` points extruded from `from` to `to` along z, with its edges gently bevelled. */
-export const soft = (kit: Kit, colour: string, outline: readonly (readonly [number, number])[], from: number, to: number, bevel = 0.3, surface: "solid" | "glow" = "solid") => {
+export const soft = (
+  kit: Kit,
+  colour: string,
+  outline: readonly (readonly [number, number])[],
+  from: number,
+  to: number,
+  bevel = 0.3,
+  surface: "solid" | "glow" = "solid",
+) => {
   const shape = new Shape(outline.map(([u, v]) => new Vector2(u, v)));
   const geometry = new ExtrudeGeometry(shape, {
     depth: to - from - 2 * bevel,
@@ -114,7 +174,30 @@ export const soft = (kit: Kit, colour: string, outline: readonly (readonly [numb
 };
 
 /** A turned part with softened rims: a disc or drum standing from `y0` to `y1`. */
-export const drum = (kit: Kit, colour: string, x: number, z: number, radius: number, y0: number, y1: number, bevel = 0.25) => {
+export const drum = (
+  kit: Kit,
+  colour: string,
+  x: number,
+  z: number,
+  radius: number,
+  y0: number,
+  y1: number,
+  bevel = 0.25,
+) => {
   const b = Math.min(bevel, (y1 - y0) / 2);
-  kit.lathe(colour, [x, 0, z], [[0, y0], [radius - b, y0], [radius - b * 0.3, y0 + b * 0.3], [radius, y0 + b], [radius, y1 - b], [radius - b * 0.3, y1 - b * 0.3], [radius - b, y1], [0, y1]], { sides: 40 });
+  kit.lathe(
+    colour,
+    [x, 0, z],
+    [
+      [0, y0],
+      [radius - b, y0],
+      [radius - b * 0.3, y0 + b * 0.3],
+      [radius, y0 + b],
+      [radius, y1 - b],
+      [radius - b * 0.3, y1 - b * 0.3],
+      [radius - b, y1],
+      [0, y1],
+    ],
+    { sides: 40 },
+  );
 };

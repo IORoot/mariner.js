@@ -10,19 +10,55 @@ export const plinth = (kit: Kit, dark: string, x0: number, z0: number, x1: numbe
 };
 
 /** Diagonal stripes on a face that looks to the front, standing at `z`. */
-export const stripes = (kit: Kit, dark: string, x0: number, y0: number, x1: number, y1: number, z: number, wide = 0.7) => {
+export const stripes = (
+  kit: Kit,
+  dark: string,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  z: number,
+  wide = 0.7,
+) => {
   const lean = y1 - y0;
   for (let x = x0; x + wide + lean <= x1 + 0.01; x += wide * 2) {
-    kit.slab(dark, [[x, y0], [x + wide, y0], [x + wide + lean, y1], [x + lean, y1]], z - 0.02, z + 0.08);
+    kit.slab(
+      dark,
+      [
+        [x, y0],
+        [x + wide, y0],
+        [x + wide + lean, y1],
+        [x + lean, y1],
+      ],
+      z - 0.02,
+      z + 0.08,
+    );
   }
 };
 
 /** A rod or pipe from one point to another. */
-export const rod = (kit: Kit, colour: string, from: Point, to: Point, radius = 0.18) => kit.tube(colour, [from, to], radius);
+export const rod = (kit: Kit, colour: string, from: Point, to: Point, radius = 0.18) =>
+  kit.tube(colour, [from, to], radius);
 
 /** A braced steel stand: four legs with crosses between them. */
-export const truss = (kit: Kit, colour: string, x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, bays = 1, radius = 0.22) => {
-  const corners: Spot[] = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+export const truss = (
+  kit: Kit,
+  colour: string,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  y0: number,
+  y1: number,
+  bays = 1,
+  radius = 0.22,
+) => {
+  const corners: Spot[] = [
+    [x0, z0],
+    [x1, z0],
+    [x1, z1],
+    [x0, z1],
+  ];
   const tall = (y1 - y0) / bays;
   corners.forEach(([x, z], i) => {
     rod(kit, colour, [x, y0, z], [x, y1, z], radius);
@@ -60,11 +96,21 @@ export const crate = (kit: Kit, dark: string, mark: string, [x, y, z]: Point, w:
 };
 
 /** A roller conveyor running along x, its top at `y`. */
-export const belt = (kit: Kit, dark: string, body: string, x0: number, x1: number, z0: number, z1: number, y: number) => {
+export const belt = (
+  kit: Kit,
+  dark: string,
+  body: string,
+  x0: number,
+  x1: number,
+  z0: number,
+  z1: number,
+  y: number,
+) => {
   kit.box(dark, [x0, y - 0.55, z0], [x1, y - 0.1, z1]);
   for (const z of [z0, z1 - 0.25]) kit.box(dark, [x0, y - 0.3, z], [x1, y + 0.18, z + 0.25]);
   const roller = mix(dark, body, 0.3);
-  for (let x = x0 + 0.45; x < x1 - 0.2; x += 0.75) kit.cylinder(roller, [x, y - 0.15, (z0 + z1) / 2], 0.2, z1 - z0 - 0.5, { axis: "z", sides: 8 });
+  for (let x = x0 + 0.45; x < x1 - 0.2; x += 0.75)
+    kit.cylinder(roller, [x, y - 0.15, (z0 + z1) / 2], 0.2, z1 - z0 - 0.5, { axis: "z", sides: 8 });
   if (y < 1) return;
   for (const x of [x0 + 0.4, (x0 + x1) / 2, x1 - 0.4]) {
     for (const z of [z0 + 0.25, z1 - 0.25]) kit.box(body, [x - 0.2, 0, z - 0.2], [x + 0.2, y - 0.5, z + 0.2]);

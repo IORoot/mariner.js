@@ -43,11 +43,21 @@ export const chance = (seed: number) => {
 /** A flat surface: `u` runs along it, `v` up it (or towards the front, on a top), `out` off it. */
 export type Face = (u: number, v: number, out?: number) => Point;
 
-export const front = (z: number): Face => (u, v, out = PROUD) => [u, v, z + out];
-export const back = (z: number): Face => (u, v, out = PROUD) => [u, v, z - out];
-export const right = (x: number): Face => (u, v, out = PROUD) => [x + out, v, u];
-export const left = (x: number): Face => (u, v, out = PROUD) => [x - out, v, u];
-export const top = (y: number): Face => (u, v, out = PROUD) => [u, y + out, v];
+export const front =
+  (z: number): Face =>
+  (u, v, out = PROUD) => [u, v, z + out];
+export const back =
+  (z: number): Face =>
+  (u, v, out = PROUD) => [u, v, z - out];
+export const right =
+  (x: number): Face =>
+  (u, v, out = PROUD) => [x + out, v, u];
+export const left =
+  (x: number): Face =>
+  (u, v, out = PROUD) => [x - out, v, u];
+export const top =
+  (y: number): Face =>
+  (u, v, out = PROUD) => [u, y + out, v];
 
 /** The four upright faces of a box, each with the run of `u` along it. */
 export const walls = (min: Point, max: Point) =>
@@ -62,10 +72,30 @@ export const stroke = (kit: Kit, face: Face, points: readonly (readonly [number,
   kit.line(points.map(([u, v]) => face(u, v, out)));
 
 export const frame = (kit: Kit, face: Face, u0: number, v0: number, u1: number, v1: number, out?: number) =>
-  stroke(kit, face, [[u0, v0], [u1, v0], [u1, v1], [u0, v1], [u0, v0]], out);
+  stroke(
+    kit,
+    face,
+    [
+      [u0, v0],
+      [u1, v0],
+      [u1, v1],
+      [u0, v1],
+      [u0, v0],
+    ],
+    out,
+  );
 
 /** A small panel standing `out` off a face. */
-export const panel = (kit: Kit, colour: string, face: Face, u0: number, v0: number, u1: number, v1: number, out = 0.12) => {
+export const panel = (
+  kit: Kit,
+  colour: string,
+  face: Face,
+  u0: number,
+  v0: number,
+  u1: number,
+  v1: number,
+  out = 0.12,
+) => {
   const a = face(u0, v0, 0);
   const b = face(u1, v1, out);
   const min = a.map((value, i) => Math.min(value, b[i]!)) as unknown as Point;
@@ -79,7 +109,10 @@ export const stipple = (kit: Kit, face: Face, u0: number, v0: number, u1: number
     const seed = i * 3 + u0 * 17 + v0 * 31 + u1;
     const u = u0 + 0.15 + chance(seed) * Math.max(0, u1 - u0 - 0.45);
     const v = v0 + 0.1 + chance(seed + 1) * Math.max(0, v1 - v0 - 0.2);
-    stroke(kit, face, [[u, v], [u + 0.08 + chance(seed + 2) * 0.15, v + 0.03]]);
+    stroke(kit, face, [
+      [u, v],
+      [u + 0.08 + chance(seed + 2) * 0.15, v + 0.03],
+    ]);
   }
 };
 
@@ -104,11 +137,22 @@ export const planks = (kit: Kit, face: Face, u0: number, v0: number, u1: number,
   const count = Math.max(1, Math.round((u1 - u0) / width));
   for (let i = 0; i <= count; i++) {
     const u = u0 + ((u1 - u0) * i) / count;
-    stroke(kit, face, [[u, v0], [u, v1]]);
+    stroke(kit, face, [
+      [u, v0],
+      [u, v1],
+    ]);
     if (i === count) break;
     const mid = u + (u1 - u0) / count / 2;
-    for (const v of [v0 + 0.25, v1 - 0.3]) stroke(kit, face, [[mid - 0.05, v], [mid + 0.05, v + 0.05]]);
-    if (chance(i + u0 + v1) > 0.5) stroke(kit, face, [[mid, v0 + (v1 - v0) * 0.35], [mid + 0.05, v0 + (v1 - v0) * 0.65]]);
+    for (const v of [v0 + 0.25, v1 - 0.3])
+      stroke(kit, face, [
+        [mid - 0.05, v],
+        [mid + 0.05, v + 0.05],
+      ]);
+    if (chance(i + u0 + v1) > 0.5)
+      stroke(kit, face, [
+        [mid, v0 + (v1 - v0) * 0.35],
+        [mid + 0.05, v0 + (v1 - v0) * 0.65],
+      ]);
   }
 };
 
@@ -117,7 +161,10 @@ export const window = (kit: Kit, face: Face, u: number, v: number, width: number
   const half = width / 2;
   const head = arched ? height - half : height;
   panel(kit, DARK, face, u - half, v, u + half, v + head, 0.1);
-  const arch: [number, number][] = [[u - half - 0.15, v], [u - half - 0.15, v + head]];
+  const arch: [number, number][] = [
+    [u - half - 0.15, v],
+    [u - half - 0.15, v + head],
+  ];
   if (arched) {
     for (let i = 1; i < 8; i++) {
       const angle = Math.PI - (i * Math.PI) / 8;
@@ -142,7 +189,15 @@ export const door = (kit: Kit, paint: Paints, face: Face, u: number, v: number, 
   panel(kit, paint.wood, face, u - half, v, u + half, v + height, 0.1);
   planks(kit, (a, b, out = PROUD) => face(a, b, out + 0.1), u - half, v + 0.1, u + half, v + height - 0.1, width / 3);
   frame(kit, face, u - half - 0.18, v, u + half + 0.18, v + height + 0.18);
-  stroke(kit, face, [[u + half - 0.35, v + height * 0.45], [u + half - 0.15, v + height * 0.45]], 0.18);
+  stroke(
+    kit,
+    face,
+    [
+      [u + half - 0.35, v + height * 0.45],
+      [u + half - 0.15, v + height * 0.45],
+    ],
+    0.18,
+  );
 };
 
 /**
@@ -182,14 +237,49 @@ export const roof = (
   };
   const [w, d] = [(x1 - x0) / 2, (z1 - z0) / 2];
   if (shape === "gable") {
-    kit.slab(colour, [[x0, y], [x1, y], [cx, y + rise]], z0, z1);
-    const [peakBack, peakFront]: [Point, Point] = [[cx, y + rise, z0], [cx, y + rise, z1]];
+    kit.slab(
+      colour,
+      [
+        [x0, y],
+        [x1, y],
+        [cx, y + rise],
+      ],
+      z0,
+      z1,
+    );
+    const [peakBack, peakFront]: [Point, Point] = [
+      [cx, y + rise, z0],
+      [cx, y + rise, z1],
+    ];
     slope([x0, y, z0], [x0, y, z1], peakBack, peakFront, unit(-rise, w, 0));
     slope([x1, y, z1], [x1, y, z0], peakFront, peakBack, unit(rise, w, 0));
     // The barge boards and the ridge.
-    for (const z of [z0 - 0.05, z1 + 0.05]) kit.tube(DARK, [[x0, y, z], [cx, y + rise, z]], 0.13);
-    for (const z of [z0 - 0.05, z1 + 0.05]) kit.tube(DARK, [[cx, y + rise, z], [x1, y, z]], 0.13);
-    kit.tube(DARK, [[cx, y + rise, z0], [cx, y + rise, z1]], 0.14);
+    for (const z of [z0 - 0.05, z1 + 0.05])
+      kit.tube(
+        DARK,
+        [
+          [x0, y, z],
+          [cx, y + rise, z],
+        ],
+        0.13,
+      );
+    for (const z of [z0 - 0.05, z1 + 0.05])
+      kit.tube(
+        DARK,
+        [
+          [cx, y + rise, z],
+          [x1, y, z],
+        ],
+        0.13,
+      );
+    kit.tube(
+      DARK,
+      [
+        [cx, y + rise, z0],
+        [cx, y + rise, z1],
+      ],
+      0.14,
+    );
     return;
   }
   const peak: Point = [cx, y + rise, cz];

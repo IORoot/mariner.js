@@ -38,8 +38,14 @@ export const voxSkin = (data: ArrayBuffer | Uint8Array, roles: Readonly<Record<n
   if (sizes.length > 1) throw new Error("The .vox file holds several models: merge them into one");
   if (!sizes[0] || !voxels) throw new Error("The .vox file holds no model");
 
-  const [width, depth, height] = [0, 4, 8].map((at) => sizes[0]!.content.getUint32(at, true)) as [number, number, number];
-  const layers = Array.from({ length: height }, () => Array.from({ length: depth }, () => Array<string>(width).fill(".")));
+  const [width, depth, height] = [0, 4, 8].map((at) => sizes[0]!.content.getUint32(at, true)) as [
+    number,
+    number,
+    number,
+  ];
+  const layers = Array.from({ length: height }, () =>
+    Array.from({ length: depth }, () => Array<string>(width).fill(".")),
+  );
   const colours: Record<string, string> = {};
   for (let at = 4; at < 4 + 4 * voxels.getUint32(0, true); at += 4) {
     const [x, y, z, slot] = [0, 1, 2, 3].map((byte) => voxels.getUint8(at + byte)) as [number, number, number, number];

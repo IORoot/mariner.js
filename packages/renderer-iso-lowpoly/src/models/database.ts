@@ -24,9 +24,14 @@ export const database = model([7, 9, 7], (kit, { body, accent, light }) => {
     }
     const [x, z] = round(32, 3.2);
     kit.cylinder(METAL, [x, y + 0.85, z], 0.4, 0.3, { axis: "z", sides: 8 });
-    kit.part(`led:drum${drum}`, [x, y + 0.85, z + 0.2], (led) => led.ball(light, [x, y + 0.85, z + 0.15], 0.24, { glow: true }), {
-      period: 0.9 + drum * 0.35,
-    });
+    kit.part(
+      `led:drum${drum}`,
+      [x, y + 0.85, z + 0.2],
+      (led) => led.ball(light, [x, y + 0.85, z + 0.15], 0.24, { glow: true }),
+      {
+        period: 0.9 + drum * 0.35,
+      },
+    );
   });
 
   // A readout bolted across the front of the top two drums.
@@ -41,7 +46,9 @@ export const database = model([7, 9, 7], (kit, { body, accent, light }) => {
   kit.part("dish:crown", [C, 7.9, C], (crown) => {
     for (let i = 0; i < 4; i++) {
       const [x, z] = round(i * 90, 1.7);
-      crown.box(i % 2 ? body : METAL, [x - 0.4, 7.45, z - 0.4], [x + 0.4, 8.7 - (i % 2) * 0.45, z + 0.4], { bevel: 0.15 });
+      crown.box(i % 2 ? body : METAL, [x - 0.4, 7.45, z - 0.4], [x + 0.4, 8.7 - (i % 2) * 0.45, z + 0.4], {
+        bevel: 0.15,
+      });
     }
   });
 });

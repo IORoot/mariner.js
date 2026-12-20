@@ -2,7 +2,23 @@ import { isolateHistory, redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
 import { type Annotation } from "@codemirror/state";
-import { type Camera, connectUpdates, DEFAULT_CAMERA, type Edit, type ElementRef, editSource, type MarinerMap, parse, ParseError, getEntityType, previousFor, render, sourceSpans, splitAlpha, type View } from "mariner";
+import {
+  type Camera,
+  connectUpdates,
+  DEFAULT_CAMERA,
+  type Edit,
+  type ElementRef,
+  editSource,
+  type MarinerMap,
+  parse,
+  ParseError,
+  getEntityType,
+  previousFor,
+  render,
+  sourceSpans,
+  splitAlpha,
+  type View,
+} from "mariner";
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
@@ -129,7 +145,17 @@ const showSelected = () => {
 
 /** Those the properties panel asks for, which shows why one can't be made. */
 const BEHIND = "The diagram is behind the text: fix or finish the text first";
-const PROPERTY_EDITS: readonly Edit["type"][] = ["rename", "label", "color", "icon", "flag", "restyle", "look", "opacity", "reset-style"];
+const PROPERTY_EDITS: readonly Edit["type"][] = [
+  "rename",
+  "label",
+  "color",
+  "icon",
+  "flag",
+  "restyle",
+  "look",
+  "opacity",
+  "reset-style",
+];
 
 /** Writes an edit made in the view into the text, as one step of the editor's history. */
 const apply = (edit: Edit) => {
@@ -363,7 +389,9 @@ createColourThemes(element("colour-themes"), element("add-theme"), ({ colors, op
   const ids =
     scope === "all"
       ? shown.nodes
-          .filter((node) => !getEntityType(node.type)?.platform && !holding.has(node.id) && node.childCount === undefined)
+          .filter(
+            (node) => !getEntityType(node.type)?.platform && !holding.has(node.id) && node.childCount === undefined,
+          )
           .map((node) => node.id)
       : (group ?? (selection?.kind === "node" ? [selection.id] : []));
   if (!ids.length) report(new Error("Select an object on the diagram first"));

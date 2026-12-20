@@ -70,7 +70,10 @@ const locate = (path: Leg[], distance: number) => {
  * How a link's live bandwidth says to draw its line: in the colour of its band, or grey once stale,
  * and wider the busier way is, up to twice as wide at 100 %. `colour` is the line's own.
  */
-export const drawnAs = ({ bandwidth }: MapLink, colour: string): { readonly colour: string; readonly scale: number } => ({
+export const drawnAs = (
+  { bandwidth }: MapLink,
+  colour: string,
+): { readonly colour: string; readonly scale: number } => ({
   colour: bandwidth?.colour ?? colour,
   scale: 1 + Math.min(Math.max(bandwidth?.up ?? 0, bandwidth?.down ?? 0, 0), 100) / 100,
 });
@@ -109,7 +112,12 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
   };
   const strip = ({ from, dir }: Leg, across: Position, start: number, end: number, overlap: number) => {
     const [s0, s1] = [start - overlap, end + overlap];
-    quad(plot(from, dir, s0, across, half), plot(from, dir, s1, across, half), plot(from, dir, s1, across, -half), plot(from, dir, s0, across, -half));
+    quad(
+      plot(from, dir, s0, across, half),
+      plot(from, dir, s1, across, half),
+      plot(from, dir, s1, across, -half),
+      plot(from, dir, s0, across, -half),
+    );
   };
 
   let travelled = 0;
@@ -133,7 +141,12 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
     const centre = plot(leg.from, leg.dir, along, leg.across, 0);
     const u = forward ? leg.dir : { x: -leg.dir.x, y: -leg.dir.y, z: -leg.dir.z };
     const tip = plot(centre, u, size / 2, leg.across, 0);
-    for (const p of [tip, plot(centre, u, -size / 2, leg.across, size / 2), plot(centre, u, -size / 2, leg.across, -size / 2)]) vertex(p);
+    for (const p of [
+      tip,
+      plot(centre, u, -size / 2, leg.across, size / 2),
+      plot(centre, u, -size / 2, leg.across, -size / 2),
+    ])
+      vertex(p);
   };
   // Nothing stands at a loose end to hide its arrowhead.
   const setback = Math.min(ARROW_SETBACK, total / 3);

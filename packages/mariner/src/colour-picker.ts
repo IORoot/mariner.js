@@ -35,10 +35,12 @@ export const createColourPicker = (
   /** A swatch's value or hex colour, without any opacity, and that opacity in percent. */
   const [chosen, solidity] = splitAlpha(value);
   const percent = Math.round(solidity * 100);
-  const hexOf = (colour: string) => swatches.find(([swatch]) => swatch === colour)?.[1] ?? (colour.startsWith("#") ? colour : "");
+  const hexOf = (colour: string) =>
+    swatches.find(([swatch]) => swatch === colour)?.[1] ?? (colour.startsWith("#") ? colour : "");
   const hex = hexOf(chosen);
   /** A colour at an opacity. A solid one is picked as it is, so that a name stays a name. */
-  const at = (colour: string, opacity: number) => (opacity >= 100 ? colour : joinAlpha(hexOf(colour) || fallback || colour, opacity / 100));
+  const at = (colour: string, opacity: number) =>
+    opacity >= 100 ? colour : joinAlpha(hexOf(colour) || fallback || colour, opacity / 100);
 
   const picker = create("details", "picker", "display:block;margin-top:8px");
   const summary = create("summary", "picker-button", "cursor:pointer;display:flex;align-items:center;gap:6px");

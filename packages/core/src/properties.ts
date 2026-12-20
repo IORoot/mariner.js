@@ -31,7 +31,12 @@ const label = (source: string, { id, label }: NodeStatement, text: string): Chan
   return [{ start: spaceStart(source, label.start), end: label.end, text: "" }];
 };
 
-export const propertyChanges = (source: string, document: Document, node: NodeStatement, edit: PropertyEdit): Change[] => {
+export const propertyChanges = (
+  source: string,
+  document: Document,
+  node: NodeStatement,
+  edit: PropertyEdit,
+): Change[] => {
   switch (edit.type) {
     case "rename":
       return rename(document, node, edit.to);

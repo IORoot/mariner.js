@@ -11,6 +11,10 @@ export const DEFAULT_YAW = Math.PI / 4;
 /** The middle of the diagram on the ground, which pan counts from. */
 export const diagramMiddle = (nodes: readonly MapNode[]): { x: number; y: number } => {
   const middle = (from: "x" | "y", size: "width" | "depth") =>
-    nodes.length ? (Math.min(...nodes.map((n) => n.position[from])) + Math.max(...nodes.map((n) => n.position[from] + n.size[size]))) / 2 : 0;
+    nodes.length
+      ? (Math.min(...nodes.map((n) => n.position[from])) +
+          Math.max(...nodes.map((n) => n.position[from] + n.size[size]))) /
+        2
+      : 0;
   return { x: middle("x", "width"), y: middle("y", "depth") };
 };

@@ -38,7 +38,12 @@ export const slabGeometry = (width: number, height: number, depth: number, { r =
   /** Each corner's points, as its centre and the way out from it. */
   const outline: { cx: number; cz: number; x: number; z: number }[] = [];
   const steps = Math.max(3, Math.min(8, Math.ceil(radius * 3)));
-  for (const [sx, sz, quarter] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]] as const) {
+  for (const [sx, sz, quarter] of [
+    [1, 1, 0],
+    [-1, 1, 1],
+    [-1, -1, 2],
+    [1, -1, 3],
+  ] as const) {
     for (let i = 0; i <= steps; i++) {
       const a = ((quarter + i / steps) * Math.PI) / 2;
       outline.push({ cx: sx * (width / 2 - radius), cz: sz * (depth / 2 - radius), x: Math.cos(a), z: Math.sin(a) });
@@ -71,7 +76,10 @@ export const slabGeometry = (width: number, height: number, depth: number, { r =
       index.push(a, a + count, b2, b2, a + count, b2 + count);
     }
   }
-  for (const [ring, y, up] of [[0, 0, -1], [rings.length - 1, height, 1]] as const) {
+  for (const [ring, y, up] of [
+    [0, 0, -1],
+    [rings.length - 1, height, 1],
+  ] as const) {
     const centre = positions.length / 3;
     positions.push(0, y, 0);
     normals.push(0, up, 0);
@@ -105,10 +113,21 @@ export const upright = (kit: Kit, colour: string, min: Point, max: Point, option
 };
 
 /** A round puck with a soft top edge, standing on `at`. */
-export const puck = (kit: Kit, colour: string, at: Point, radius: number, height: number, options: Options & { b?: number; top?: number; sides?: number } = {}) => {
+export const puck = (
+  kit: Kit,
+  colour: string,
+  at: Point,
+  radius: number,
+  height: number,
+  options: Options & { b?: number; top?: number; sides?: number } = {},
+) => {
   const far = options.top ?? radius;
   const b = Math.min(options.b ?? 0.3, height / 2, far / 2);
-  const profile: [number, number][] = [[0, 0], [radius - 0.1, 0], [radius, 0.1]];
+  const profile: [number, number][] = [
+    [0, 0],
+    [radius - 0.1, 0],
+    [radius, 0.1],
+  ];
   for (let i = 0; i <= 5; i++) {
     const a = (i / 5) * (Math.PI / 2);
     profile.push([far - b * (1 - Math.cos(a)), height - b * (1 - Math.sin(a))]);
@@ -125,21 +144,65 @@ export const glass = (kit: Kit, colour: string, min: Point, max: Point, { r = 0.
   if (w < 1 || d < 1) return;
   // The gloss: a soft stripe and a thin one beside it.
   onTop(kit, [0, max[1], 0], (draw) => {
-    for (const [a, c] of [[0.1, 0.34], [0.4, 0.45]] as const) {
-      draw.poly(WHITE, [[x0 + w * a, -z0 - d], [x0 + w * c, -z0 - d], [x0 + w * (c + 0.3), -z0], [x0 + w * (a + 0.3), -z0]], 1, "glass");
+    for (const [a, c] of [
+      [0.1, 0.34],
+      [0.4, 0.45],
+    ] as const) {
+      draw.poly(
+        WHITE,
+        [
+          [x0 + w * a, -z0 - d],
+          [x0 + w * c, -z0 - d],
+          [x0 + w * (c + 0.3), -z0],
+          [x0 + w * (a + 0.3), -z0],
+        ],
+        1,
+        "glass",
+      );
     }
   });
 };
 
 /** A flat drawing on a surface, in its own `u` (right) and `v` (up) from where it is placed. */
 export interface Flat {
-  rect(colour: string, u0: number, v0: number, u1: number, v1: number, layer?: number, surface?: Options["surface"]): void;
-  poly(colour: string, points: readonly (readonly [number, number])[], layer?: number, surface?: Options["surface"]): void;
+  rect(
+    colour: string,
+    u0: number,
+    v0: number,
+    u1: number,
+    v1: number,
+    layer?: number,
+    surface?: Options["surface"],
+  ): void;
+  poly(
+    colour: string,
+    points: readonly (readonly [number, number])[],
+    layer?: number,
+    surface?: Options["surface"],
+  ): void;
   /** Turns are fractions of a circle, anticlockwise from the right. */
-  ring(colour: string, u: number, v: number, inner: number, outer: number, layer?: number, from?: number, to?: number): void;
+  ring(
+    colour: string,
+    u: number,
+    v: number,
+    inner: number,
+    outer: number,
+    layer?: number,
+    from?: number,
+    to?: number,
+  ): void;
   dot(colour: string, u: number, v: number, radius: number, layer?: number): void;
   /** A round-cornered rectangle. */
-  tile(colour: string, u0: number, v0: number, u1: number, v1: number, radius: number, layer?: number, surface?: Options["surface"]): void;
+  tile(
+    colour: string,
+    u0: number,
+    v0: number,
+    u1: number,
+    v1: number,
+    radius: number,
+    layer?: number,
+    surface?: Options["surface"],
+  ): void;
   /** A line of even width through `points`. */
   path(colour: string, points: readonly (readonly [number, number])[], width: number, layer?: number): void;
 }
@@ -149,10 +212,21 @@ export const flat = (kit: Kit, matrix: Matrix4, draw: (flat: Flat) => void, lit:
     geometry.translate(0, 0, 0.03 + layer * 0.025).applyMatrix4(matrix);
     kit.mesh(colour, geometry, { surface, edges: false });
   };
-  const shaped = (points: readonly (readonly [number, number])[]) => new ShapeGeometry(new Shape(points.map(([u, v]) => new Vector2(u, v))), 8);
+  const shaped = (points: readonly (readonly [number, number])[]) =>
+    new ShapeGeometry(new Shape(points.map(([u, v]) => new Vector2(u, v))), 8);
   const sheet: Flat = {
     rect(colour, u0, v0, u1, v1, layer, surface) {
-      put(colour, shaped([[u0, v0], [u1, v0], [u1, v1], [u0, v1]]), layer, surface);
+      put(
+        colour,
+        shaped([
+          [u0, v0],
+          [u1, v0],
+          [u1, v1],
+          [u0, v1],
+        ]),
+        layer,
+        surface,
+      );
     },
     poly(colour, points, layer, surface) {
       put(colour, shaped(points), layer, surface);
@@ -162,15 +236,30 @@ export const flat = (kit: Kit, matrix: Matrix4, draw: (flat: Flat) => void, lit:
       const angles = Array.from({ length: steps + 1 }, (_, i) => (from + ((to - from) * i) / steps) * Math.PI * 2);
       const at = (r: number, a: number): [number, number] => [u + Math.cos(a) * r, v + Math.sin(a) * r];
       for (let i = 0; i < steps; i++) {
-        put(colour, shaped([at(inner, angles[i]!), at(outer, angles[i]!), at(outer, angles[i + 1]!), at(inner, angles[i + 1]!)]), layer);
+        put(
+          colour,
+          shaped([at(inner, angles[i]!), at(outer, angles[i]!), at(outer, angles[i + 1]!), at(inner, angles[i + 1]!)]),
+          layer,
+        );
       }
     },
     dot(colour, u, v, radius, layer) {
-      put(colour, shaped(Array.from({ length: 14 }, (_, i) => [u + Math.cos(i * 0.449) * radius, v + Math.sin(i * 0.449) * radius])), layer);
+      put(
+        colour,
+        shaped(
+          Array.from({ length: 14 }, (_, i) => [u + Math.cos(i * 0.449) * radius, v + Math.sin(i * 0.449) * radius]),
+        ),
+        layer,
+      );
     },
     tile(colour, u0, v0, u1, v1, radius, layer, surface) {
       const r = Math.min(radius, (u1 - u0) / 2, (v1 - v0) / 2);
-      const corners = [[u1 - r, v1 - r, 0], [u0 + r, v1 - r, 1], [u0 + r, v0 + r, 2], [u1 - r, v0 + r, 3]] as const;
+      const corners = [
+        [u1 - r, v1 - r, 0],
+        [u0 + r, v1 - r, 1],
+        [u0 + r, v0 + r, 2],
+        [u1 - r, v0 + r, 3],
+      ] as const;
       const points = corners.flatMap(([u, v, quarter]) =>
         Array.from({ length: 5 }, (_, i): [number, number] => {
           const a = ((quarter + i / 4) * Math.PI) / 2;
@@ -184,7 +273,16 @@ export const flat = (kit: Kit, matrix: Matrix4, draw: (flat: Flat) => void, lit:
         const [[au, av], [bu, bv]] = [points[i - 1]!, points[i]!];
         const length = Math.hypot(bu - au, bv - av) || 1;
         const [du, dv] = [((bu - au) / length) * (width / 2), ((bv - av) / length) * (width / 2)];
-        put(colour, shaped([[au - du + dv, av - dv - du], [bu + du + dv, bv + dv - du], [bu + du - dv, bv + dv + du], [au - du - dv, av - dv + du]]), layer);
+        put(
+          colour,
+          shaped([
+            [au - du + dv, av - dv - du],
+            [bu + du + dv, bv + dv - du],
+            [bu + du - dv, bv + dv + du],
+            [au - du - dv, av - dv + du],
+          ]),
+          layer,
+        );
       }
     },
   };
@@ -192,7 +290,8 @@ export const flat = (kit: Kit, matrix: Matrix4, draw: (flat: Flat) => void, lit:
 };
 
 /** On a face towards the front; `u` is x, `v` is y. */
-export const onFront = (kit: Kit, at: Point, draw: (flat: Flat) => void) => flat(kit, new Matrix4().makeTranslation(...at), draw);
+export const onFront = (kit: Kit, at: Point, draw: (flat: Flat) => void) =>
+  flat(kit, new Matrix4().makeTranslation(...at), draw);
 /** On a face towards the right; `u` runs towards the back. */
 export const onRight = (kit: Kit, at: Point, draw: (flat: Flat) => void) =>
   flat(kit, new Matrix4().makeRotationY(Math.PI / 2).setPosition(...at), draw);
@@ -213,8 +312,19 @@ export const readout = (draw: Flat, w: number, h: number, colour: string, from =
     const u = x + w * (0.48 + i * 0.095);
     draw.rect(i % 2 ? MAGENTA : colour, u, y + h * 0.14, u + w * 0.055, y + h * (0.14 + tall * 0.55), from);
   });
-  const trace: [number, number][] = [[0.48, 0.72], [0.58, 0.85], [0.68, 0.7], [0.8, 0.88], [0.92, 0.78]];
-  draw.path(CYAN, trace.map(([u, v]) => [x + w * u, y + h * v]), Math.max(0.08, h * 0.04), from);
+  const trace: [number, number][] = [
+    [0.48, 0.72],
+    [0.58, 0.85],
+    [0.68, 0.7],
+    [0.8, 0.88],
+    [0.92, 0.78],
+  ];
+  draw.path(
+    CYAN,
+    trace.map(([u, v]) => [x + w * u, y + h * v]),
+    Math.max(0.08, h * 0.04),
+    from,
+  );
   for (let i = 0; i < 3; i++) draw.dot(i ? colour : CYAN, x + w * (0.08 + i * 0.07), y + h * 0.89, h * 0.035, from);
 };
 
@@ -226,12 +336,21 @@ export const lamps = (kit: Kit, colour: string, [x, y, z]: Point, count: number,
 };
 
 /** Silver connector pins with a soldered foot, out of one side of a module, from `from` to `to`. */
-export const pins = (kit: Kit, side: "front" | "back" | "left" | "right", edge: number, from: number, to: number, count: number, y = 0.45) => {
+export const pins = (
+  kit: Kit,
+  side: "front" | "back" | "left" | "right",
+  edge: number,
+  from: number,
+  to: number,
+  count: number,
+  y = 0.45,
+) => {
   const out = side === "front" || side === "right" ? 1 : -1;
   const across = side === "front" || side === "back";
   for (let i = 0; i < count; i++) {
     const at = count === 1 ? (from + to) / 2 : from + ((to - from) * i) / (count - 1);
-    const point = (away: number, up: number): Point => (across ? [at, up, edge + out * away] : [edge + out * away, up, at]);
+    const point = (away: number, up: number): Point =>
+      across ? [at, up, edge + out * away] : [edge + out * away, up, at];
     kit.cylinder(SILVER, point(0.25, y), 0.17, 0.6, { axis: across ? "z" : "x", sides: 8 });
     puck(kit, SILVER, point(0.55, 0), 0.24, 0.2, { sides: 10, b: 0.08 });
     kit.cylinder(SILVER, point(0.55, y / 2), 0.11, y, { sides: 8 });

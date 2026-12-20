@@ -32,6 +32,9 @@ export const marked = [field, EditorView.baseTheme({ ".cm-line.cm-selected-eleme
 /** Marks the lines of `spans`, and only those, and brings the first into view. */
 export const mark = (editor: EditorView, spans: readonly Span[]) => {
   editor.dispatch({
-    effects: [set.of(spans), ...(spans[0] ? [EditorView.scrollIntoView(spans[0].start, { y: "nearest", yMargin: 60 })] : [])],
+    effects: [
+      set.of(spans),
+      ...(spans[0] ? [EditorView.scrollIntoView(spans[0].start, { y: "nearest", yMargin: 60 })] : []),
+    ],
   });
 };

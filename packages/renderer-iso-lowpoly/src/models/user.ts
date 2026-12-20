@@ -5,13 +5,27 @@ export const user = model([10, 13, 6], (kit, { body, accent, light }) => {
   kit.box(DARK, [0.4, 0, 0.6], [9.6, 0.6, 5.4], { bevel: 0.25 });
   // Shoulders and chest.
   // Sloping shoulders, then a collar.
-  kit.lathe(accent, [5, 0, 3], [[0, 0.5], [5, 0.5], [4.9, 2.6], [4.2, 4.1], [2.6, 5.2], [0, 5.5]], {
-    sides: 20,
-    scale: [1, 1, 0.5],
-  });
+  kit.lathe(
+    accent,
+    [5, 0, 3],
+    [
+      [0, 0.5],
+      [5, 0.5],
+      [4.9, 2.6],
+      [4.2, 4.1],
+      [2.6, 5.2],
+      [0, 5.5],
+    ],
+    {
+      sides: 20,
+      scale: [1, 1, 0.5],
+    },
+  );
   kit.cylinder(shade(accent, 0.4), [5, 5.35, 3], 1.6, 0.6, { sides: 12 });
   kit.box(body, [4, 5.2, 2], [6, 6.5, 4], { bevel: 0.3 });
-  kit.part("led:badge", [7, 3.1, 5.4], (led) => led.box(light, [6.4, 2.7, 5], [7.6, 3.5, 5.7], { glow: true }), { period: 2 });
+  kit.part("led:badge", [7, 3.1, 5.4], (led) => led.box(light, [6.4, 2.7, 5], [7.6, 3.5, 5.7], { glow: true }), {
+    period: 2,
+  });
 
   kit.part(
     "bob:head",

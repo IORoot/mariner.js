@@ -18,7 +18,12 @@ export const front = (kit: Kit, colour: string, z: number, outline: Outline, out
 export const top = (kit: Kit, colour: string, y: number, outline: Outline, out = 0.08) =>
   kit.prism(colour, outline, y - 0.05, y + out, FLAT);
 
-export const rect = (u0: number, v0: number, u1: number, v1: number): Outline => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+export const rect = (u0: number, v0: number, u1: number, v1: number): Outline => [
+  [u0, v0],
+  [u1, v0],
+  [u1, v1],
+  [u0, v1],
+];
 
 export const circle = (u: number, v: number, radius: number, sides = 24): Outline =>
   Array.from({ length: sides }, (_, i) => {
@@ -27,7 +32,14 @@ export const circle = (u: number, v: number, radius: number, sides = 24): Outlin
   });
 
 export const rounded = (u0: number, v0: number, u1: number, v1: number, r: number): Outline =>
-  ([[u1 - r, v1 - r, 0], [u0 + r, v1 - r, 1], [u0 + r, v0 + r, 2], [u1 - r, v0 + r, 3]] as const).flatMap(([u, v, quarter]) =>
+  (
+    [
+      [u1 - r, v1 - r, 0],
+      [u0 + r, v1 - r, 1],
+      [u0 + r, v0 + r, 2],
+      [u1 - r, v0 + r, 3],
+    ] as const
+  ).flatMap(([u, v, quarter]) =>
     Array.from({ length: 7 }, (_, i) => {
       const a = ((quarter + i / 6) * Math.PI) / 2;
       return [u + Math.cos(a) * r, v + Math.sin(a) * r] as const;
@@ -35,28 +47,94 @@ export const rounded = (u0: number, v0: number, u1: number, v1: number, r: numbe
   );
 
 /** A straight stroke, its ends squared off half a width past the points. */
-export const stroke = ([au, av]: readonly [number, number], [bu, bv]: readonly [number, number], width: number): Outline => {
+export const stroke = (
+  [au, av]: readonly [number, number],
+  [bu, bv]: readonly [number, number],
+  width: number,
+): Outline => {
   const long = Math.hypot(bu - au, bv - av);
   const [du, dv] = [((bu - au) / long) * (width / 2), ((bv - av) / long) * (width / 2)];
-  return [[au - du + dv, av - dv - du], [bu + du + dv, bv + dv - du], [bu + du - dv, bv + dv + du], [au - du - dv, av - dv + du]];
+  return [
+    [au - du + dv, av - dv - du],
+    [bu + du + dv, bv + dv - du],
+    [bu + du - dv, bv + dv + du],
+    [au - du - dv, av - dv + du],
+  ];
 };
 
 /** An arrow from `a` to its tip at `b`. */
-export const arrow = ([au, av]: readonly [number, number], [bu, bv]: readonly [number, number], width: number, head = width * 2.6): Outline => {
+export const arrow = (
+  [au, av]: readonly [number, number],
+  [bu, bv]: readonly [number, number],
+  width: number,
+  head = width * 2.6,
+): Outline => {
   const long = Math.hypot(bu - au, bv - av);
   const [du, dv] = [(bu - au) / long, (bv - av) / long];
   const at = (along: number, across: number) => [au + du * along - dv * across, av + dv * along + du * across] as const;
   const neck = long - head * 0.85;
-  return [at(0, -width / 2), at(neck, -width / 2), at(neck, -head / 2), at(long, 0), at(neck, head / 2), at(neck, width / 2), at(0, width / 2)];
+  return [
+    at(0, -width / 2),
+    at(neck, -width / 2),
+    at(neck, -head / 2),
+    at(long, 0),
+    at(neck, head / 2),
+    at(neck, width / 2),
+    at(0, width / 2),
+  ];
 };
 
 /** The letters the symbols need, as strokes in a 1 x 1 box, y up. */
 const LETTERS: Readonly<Record<string, readonly (readonly (readonly [number, number])[])[]>> = {
-  D: [[[0, 0], [0, 1], [0.6, 1], [1, 0.7], [1, 0.3], [0.6, 0], [0, 0]]],
-  N: [[[0, 0], [0, 1], [1, 0], [1, 1]]],
-  S: [[[1, 0.85], [0.75, 1], [0.25, 1], [0, 0.8], [0.2, 0.55], [0.8, 0.45], [1, 0.2], [0.75, 0], [0.25, 0], [0, 0.15]]],
-  V: [[[0, 1], [0.5, 0], [1, 1]]],
-  M: [[[0, 0], [0, 1], [0.5, 0.4], [1, 1], [1, 0]]],
+  D: [
+    [
+      [0, 0],
+      [0, 1],
+      [0.6, 1],
+      [1, 0.7],
+      [1, 0.3],
+      [0.6, 0],
+      [0, 0],
+    ],
+  ],
+  N: [
+    [
+      [0, 0],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ],
+  ],
+  S: [
+    [
+      [1, 0.85],
+      [0.75, 1],
+      [0.25, 1],
+      [0, 0.8],
+      [0.2, 0.55],
+      [0.8, 0.45],
+      [1, 0.2],
+      [0.75, 0],
+      [0.25, 0],
+      [0, 0.15],
+    ],
+  ],
+  V: [
+    [
+      [0, 1],
+      [0.5, 0],
+      [1, 1],
+    ],
+  ],
+  M: [
+    [
+      [0, 0],
+      [0, 1],
+      [0.5, 0.4],
+      [1, 1],
+      [1, 0],
+    ],
+  ],
 };
 
 /** Capitals centred on `u`, standing on `v`, `tall` high, on an upright face at `z`. */
@@ -81,7 +159,17 @@ export const shadow = (kit: Kit, x0: number, z0: number, x1: number, z1: number,
 };
 
 /** A shadowed case. */
-export const body = (kit: Kit, colour: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, bevel = 0.2) => {
+export const body = (
+  kit: Kit,
+  colour: string,
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+  bevel = 0.2,
+) => {
   if (y0 < 0.5) shadow(kit, x0, z0, x1, z1);
   kit.box(colour, [x0, y0, z0], [x1, y1, z1], { bevel });
 };

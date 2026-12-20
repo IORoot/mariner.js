@@ -1,8 +1,24 @@
 /** What an AI is told so that what it writes is valid. The lists are what the library has registered when asked. */
-import { entityTypeNames, FONTS, getEntityType, iconNames, type LinkOperator, NODE_SIDES, POSITIONS, rendererNames, TRAFFIC } from "mariner";
+import {
+  entityTypeNames,
+  FONTS,
+  getEntityType,
+  iconNames,
+  type LinkOperator,
+  NODE_SIDES,
+  POSITIONS,
+  rendererNames,
+  TRAFFIC,
+} from "mariner";
 
 /** By operator, so that the type checker asks for a new one. */
-const OPERATORS: Record<LinkOperator, string> = { "-->": "", "<-->": "", "---": "no direction", "-.->": "dotted", "==>": "thick" };
+const OPERATORS: Record<LinkOperator, string> = {
+  "-->": "",
+  "<-->": "",
+  "---": "no direction",
+  "-.->": "dotted",
+  "==>": "thick",
+};
 const operators = Object.entries(OPERATORS)
   .map(([operator, means]) => `\`${operator}\`${means && ` (${means})`}`)
   .join(", ");

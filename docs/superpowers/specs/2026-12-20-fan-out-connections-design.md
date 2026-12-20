@@ -57,14 +57,16 @@ In the editor, a Branch mode lets the user hover a line to see its unit scale, c
 - **Position syntax.** The `@` separator is used so the `:` stays reserved for labels. The same form is used for a branch start and a merge end.
 - **Default start.** A branch with no position starts at the end of its parent.
 - **Declaration order.** A branch or merge may only refer to a connection declared earlier in the text. This makes cycles impossible and makes the text order the build order.
-- **IDs.** IDs are hierarchical. A root is numbered from `1`, and a branch takes its parent's ID plus the next index, so `1.1`, `1.2`, and `1.1.1`. IDs are assigned once when a segment is created and are never renumbered on edits. An explicit `id:` overrides the generated ID. Existing connections keep the default `from>to` IDs, with `#n` for repeats.
+- **IDs.** IDs are hierarchical. A root is numbered from `1`, and a branch takes its parent's ID plus the next index, so `1.1`, `1.2`, and `1.1.1`. IDs are assigned once when a segment is created and are never renumbered on edits. An explicit `id:` overrides the generated ID. Roots are numbered in declaration order, so existing connections get numeric IDs in place of their former default `from>to` IDs; any live data keyed by the old IDs must be re-keyed. A connection typed by hand with no `id:` gets its ID written into the text (`[id: N]`) the first time the editor sees it, so later inserts cannot renumber it.
 - **Live data.** Each connection has its own live data keyed by its ID. Nothing is inherited from the parent. The live store does not change shape.
 - **Style and label.** A new leg copies its parent's style (solid, dashed, thick, arrows, colour, look) at creation and is then independent. Each segment has its own label.
 - **Moving a parent.** A branch or merge point is defined along its parent's route, so moving or re-routing a parent moves its legs' start points and its merge points with it. A move that leaves a position past the parent's new end is flagged as an error.
 - **Deletion.** Deleting a connection keeps its branches and merges as loose ends at the point where they attached to the deleted line. Other connections are never removed by deleting a line.
 - **Routing.** Positions are resolved on the routed path, which already exists as a sequence of unit steps. A leg is routed from its start point on the parent's path to its end.
 - **Rendering.** Legs leave the parent's path directly. No junction marker is drawn. The shared cable and routing helpers draw the legs, so each renderer gets fan-out without its own branch logic. Every renderer is checked with the headless smoke run.
-- **Editor.** A Branch mode is entered from the toolbar and left with Escape. While it is active, hovering a line shows its unit scale and clicking places a point snapped to whole units. Starting a connection from a node or a line point and ending it at a node or a line point uses the same flow for branches and merges. Moving and editing lines are unaffected. The editor writes the text, and the text stays the single source of truth.
+- **Editor.** A Branch mode is entered from the toolbar and left with Escape. While it is active, hovering a line shows its unit scale. The flow is two clicks: the first click starts a connection at the unit under the pointer, snapped to a whole unit on a line, or at a node; the second click ends it at a node or a unit on another line. The text is written when the second click lands. Branches and merges use this same flow. Moving and editing lines outside Branch mode are unaffected. The editor writes the text, and the text stays the single source of truth.
+- **Editing branch legs.** Once a branch exists, its legs behave like any other connection: ends can be dragged, and corners added and moved with the same handles. A dragged start re-picks its point the same way Branch mode does: a node side, or a whole unit on a line declared earlier in the text. The leg keeps its own ID.
+- **Branch button.** The Branch control is shown only while a connection is selected, directly under the floating properties panel. Clearing the selection turns Branch mode off.
 - **Text edits.** Creating, restyling and removing a branch are all text edits, so the existing text-in, edit, text-out pattern covers them.
 
 ## Testing Decisions
@@ -79,7 +81,7 @@ In the editor, a Branch mode lets the user hover a line to see its unit scale, c
 
 ## Out of Scope
 
-- Branch and merge points in the editor beyond the Branch mode described here, such as dragging a branch point after it is placed.
+- Dragging a branch point along its parent after it is placed. Its start is re-picked by dragging its end, not by sliding along the parent.
 - Junction markers or hub shapes where legs meet.
 - Inheriting live data or style from a parent after a leg is created.
 - Renumbering IDs when the diagram changes.

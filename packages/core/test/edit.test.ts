@@ -319,6 +319,10 @@ describe("lines", () => {
     const restyled = await edited(branched, { type: "restyle", id: "1.1", label: "leg", color: "blue" });
     expect(restyled).toBe(`${forked}1@3 -.-> c : "leg" [color: blue]\n`);
     expect((await parse(restyled)).links[0]).toEqual(links[0]);
+    // The other way round: a connection from a node that ends on a unit of a line is a merge.
+    const merged = await edited(forked, { type: "link", from: "c", to: "1@3", operator: "-->" });
+    expect(merged).toBe(`${forked}c --> 1@3\n`);
+    expect((await parse(merged)).links[1]).toMatchObject({ from: "c", to: "1", toUnits: 3 });
   });
 
   const source = `vpc v [at: 0,0, size: 40x30] {

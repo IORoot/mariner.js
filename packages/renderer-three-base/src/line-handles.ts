@@ -82,8 +82,8 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
   let branching = false;
   /** Branch mode: the line under the pointer, and the unit of it nearest the pointer. */
   let snap: { readonly id: string; readonly units: number; readonly at: Position } | undefined;
-  /** A branch started, as the ref it leaves from; the next press ends it. */
-  let started: { readonly from: string; readonly at: Position } | undefined;
+  /** A connection started in Branch mode: the ref it leaves from (a node or a `line@units`), and where. The next press ends it. */
+  let started: { readonly from: string; readonly fromSide?: NodeSide; readonly at: Position } | undefined;
 
   const nodeOf = (id: string | undefined) => map?.nodes.find((node) => node.id === id);
 
@@ -121,11 +121,19 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     NODE_SIDES.map((side) => {
       const at = sidePoint(rectOf(node), side);
       // At an object's foot, where its lines run; on a platform's surface.
-      return { side, at, screen: project(at, node.position.z + (isPlatform(map!, node) ? node.size.height : 0)) };
+      const z = node.position.z + (isPlatform(map!, node) ? node.size.height : 0);
+      return { side, at, z, screen: project(at, z) };
     });
 
-  /** What an end dropped here would attach to. */
-  const endAt = (clientX: number, clientY: number): End | undefined => {
+  /**
+   * What an end dropped here would attach to. In Branch mode (`branch`) a line under the pointer is a
+   * unit of it, which a merge ends on; `except` is the line a branch starts from, which it may not end on.
+   */
+  const endAt = (
+    clientX: number,
+    clientY: number,
+    branch?: { readonly except?: string | undefined },
+  ): End | undefined => {
     const pointer = fromClient(clientX, clientY);
     const spot = locate(clientX, clientY);
     const node = nodeOf(spot?.node);
@@ -137,6 +145,11 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     for (const platform of map!.nodes.filter((n) => isPlatform(map!, n))) {
       const dot = sideDots(platform).find(({ screen }) => distance(screen, pointer) <= SNAP);
       if (dot) return { to: platform.id, side: dot.side, at: dot.at };
+    }
+    const line = branch && lineAt(clientX, clientY);
+    if (line && line !== branch?.except) {
+      const { units, at } = snapTo(line, pointer)!;
+      return { to: `${line}@${units}`, at: { x: at.x, y: at.y } };
     }
     if (!spot) return;
     const at = { x: Math.round(spot.x), y: Math.round(spot.y) };
@@ -391,12 +404,16 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     return { id, units, at: unitPointsIn(link.path)[units]! };
   };
 
-  /** Branch mode's hover: the snapped unit of the line under the pointer, or, with a branch started, where it would end. */
-  const hoverBranch = (clientX: number, clientY: number) => {
+  /** Branch mode's hover: the snapped unit of the line under the pointer, or a node's side dots, or, with a branch started, where it would end. */
+  const hoverBranch = (clientX: number, clientY: number, under: ElementRef | null) => {
     if (started) {
-      const target = endAt(clientX, clientY);
+      const target = endAt(clientX, clientY, { except: /^(.+)@\d+$/.exec(started.from)?.[1] });
       preview = target && {
-        points: squared([started.at, target.at], undefined, target.side && axisOf(target.side)),
+        points: squared(
+          [started.at, target.at],
+          started.fromSide && axisOf(started.fromSide),
+          target.side && axisOf(target.side),
+        ),
         over: typeof target.to === "string" ? target.to : undefined,
       };
       place();
@@ -404,8 +421,10 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     }
     const id = lineAt(clientX, clientY);
     const next = id ? snapTo(id, fromClient(clientX, clientY)) : undefined;
-    if (next?.id === snap?.id && next?.units === snap?.units) return;
+    const node = !next && under?.kind === "node" ? under.id : undefined;
+    if (next?.id === snap?.id && next?.units === snap?.units && node === dotted) return;
     snap = next;
+    dotted = node;
     place();
   };
 
@@ -445,8 +464,17 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
         element("circle", { cx: screen.x, cy: screen.y, r: 6, ...dot, fill: "#29adff" }),
         "Click to start a branch here",
         "crosshair",
-        () => startBranch(hovered),
+        () => startBranch(`${hovered.id}@${hovered.units}`, hovered.at),
       );
+    }
+    const node = nodeOf(dotted);
+    if (node && !started) {
+      for (const { side, z, at, screen } of sideDots(node)) {
+        const made = element("circle", { cx: screen.x, cy: screen.y, r: 5, ...dot, fill: "#29adff" });
+        grip(made, "Click to start a branch from this side", "crosshair", () =>
+          startBranch(node.id, { ...at, z }, side),
+        );
+      }
     }
     if (started) {
       const screen = project(started.at, started.at.z);
@@ -460,8 +488,9 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     }
   };
 
-  const startBranch = (line: NonNullable<typeof snap>) => {
-    started = { from: `${line.id}@${line.units}`, at: line.at };
+  /** Branch mode: a connection under way, from a node's side or a line's unit; the next press ends it. */
+  const startBranch = (from: string, at: Position, fromSide?: NodeSide) => {
+    started = { from, at, ...(fromSide && { fromSide }) };
     preview = undefined;
     place();
   };
@@ -569,16 +598,23 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     { capture: true, signal: life.signal },
   );
 
-  // Branch mode: a press after a start ends the branch on what it lands on, a node, a line's unit or a loose end.
+  // Branch mode: a press after a start ends the connection on what it lands on, a node, a line's unit or a loose end.
   window.addEventListener(
     "pointerdown",
     (event) => {
       if (!branching || !started || svg.contains(event.target as Node)) return;
-      const { from } = started;
-      const target = endAt(event.clientX, event.clientY);
+      const { from, fromSide } = started;
+      const target = endAt(event.clientX, event.clientY, { except: /^(.+)@\d+$/.exec(from)?.[1] });
       started = undefined;
       preview = undefined;
-      if (target) connect({ from, to: target.to, ...(target.side && { toSide: target.side }) });
+      // A connection back on the node it leaves from is no line at all.
+      if (target && target.to !== from)
+        connect({
+          from,
+          ...(fromSide && { fromSide }),
+          to: target.to,
+          ...(target.side && { toSide: target.side }),
+        });
       place();
     },
     { capture: true, signal: life.signal },
@@ -608,7 +644,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     /** The pointer is on the diagram at these client px, over `under`. */
     hover(clientX: number, clientY: number, under: ElementRef | null) {
       if (ending || !map) return;
-      if (branching) return hoverBranch(clientX, clientY);
+      if (branching) return hoverBranch(clientX, clientY, under);
       let next = dotted;
       if (under?.kind === "node") next = under.id;
       else {
@@ -621,10 +657,11 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       dotted = next;
       place();
     },
-    /** Branch mode on or off: a line's units show while it is hovered, and a press on one starts a branch. */
+    /** Branch mode on or off: a line's units or a node's sides show while hovered, and a press on one starts a connection. */
     setBranching(on: boolean) {
       branching = on;
       snap = undefined;
+      dotted = undefined;
       started = undefined;
       preview = undefined;
       place();

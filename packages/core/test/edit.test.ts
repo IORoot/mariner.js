@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type Edit,
   editSource,
+  ParseError,
   parse,
   previousFor,
   sourceSpans,
@@ -340,6 +341,18 @@ describe("lines", () => {
     ]);
     // No corners hands it back to automatic.
     expect(await edited(shaped, { type: "reshape", id, via: [] })).toBe(drawn);
+
+    // A leg from a unit along the line leaves the line where it now runs, and a line re-routed
+    // shorter than that unit is an error.
+    const trunk = `${source}a --> b [from: bottom, to: bottom, via: 6,16 26,16]\n1@30 --> b\n`;
+    const after = await parse(trunk.replace("6,16 26,16", "6,20 26,20"));
+    // Thirty steps along the new route: up 12, then 18 across.
+    expect(after.links[1]!.path[0]).toEqual({ x: 24, y: 20, z: 1 });
+    const short = await edited(trunk, { type: "reshape", id, via: [] })
+      .then((text) => parse(text))
+      .catch((thrown: unknown) => thrown);
+    expect(short).toBeInstanceOf(ParseError);
+    expect(short).toMatchObject({ message: expect.stringContaining("past the end") });
 
     // A new attribute goes after the ones there.
     expect(await edited(shaped, { type: "restyle", id, operator: "==>", label: "up", color: "red" })).toBe(

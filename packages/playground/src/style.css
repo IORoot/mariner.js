@@ -43,6 +43,10 @@ main { display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(
 .infra-type, .infra-ends { font-size: 0.75rem; opacity: 0.6; }
 .infra-id { font-family: var(--font-mono); font-weight: 600; }
 .infra-metrics { display: flex; flex-wrap: wrap; column-gap: 0.75rem; font-family: var(--font-mono); font-size: 0.75rem; }
+/* A blank Label is still somewhere to click. */
+.infra-label { min-height: 1.25rem; cursor: text; }
+.infra-label[hidden] { display: none; }
+.infra-box { field-sizing: content; min-height: 0; }
 /* A Label's formatting, which the page's reset takes off. */
 .infra-label :is(h1, h2, h3, h4) { font-size: 1.15em; font-weight: 700; }
 .infra-label pre { white-space: pre-wrap; }

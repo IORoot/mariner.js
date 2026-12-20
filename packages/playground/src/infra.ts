@@ -2,13 +2,14 @@
  * The Infra tab: a row for every Node and Link of the Map on screen, with a search box over them.
  * Each row's element lasts as long as the thing it lists, and only the parts that changed are
  * redrawn, so what is going on inside a row survives the next Map. Clicking a row selects and
- * double-clicking goes to it; a row's Label is left to itself. Which rows are marked as selected is
- * told to the tab, not kept by it.
+ * double-clicking goes to it; a plain click on its Label edits it in a box instead. Which rows are
+ * marked as selected is told to the tab, not kept by it.
  *
  * Each row starts with a picture: a Node's is taken off screen while the tab is
  * on show, and alike Nodes share one; a Link's is a sample of its line.
  */
 import {
+  type Edit,
   type ElementRef,
   linkColours,
   type LiveMetric,
@@ -41,6 +42,8 @@ export interface InfraOptions {
   pick(refs: readonly ElementRef[]): void;
   /** A double-click asks to see this one. */
   focus(ref: ElementRef): void;
+  /** Makes an edit, and says whether it could. */
+  readonly save: (edit: Edit) => boolean;
 }
 
 interface Row {
@@ -55,6 +58,8 @@ interface Row {
   readonly metrics: HTMLElement;
   /** The text `label` was last formatted from. */
   written?: string | undefined;
+  /** Where the Label is being typed, in place of `label`. */
+  box?: HTMLTextAreaElement | undefined;
 }
 
 const part = (name: string, tag = "div") => {
@@ -111,11 +116,14 @@ const arrange = (list: HTMLElement, elements: readonly Element[]) => {
   }
 };
 
-/** What in a row has clicks of its own. */
-const OWN_CLICKS = ".infra-label, a, input, textarea";
+/** What in a row always has clicks of its own. A plain click on its Label does too. */
+const OWN_CLICKS = "a, input, textarea";
+
+/** Whether a click is for selecting, wherever in the row it lands. */
+const selecting = ({ metaKey, ctrlKey, shiftKey }: MouseEvent) => metaKey || ctrlKey || shiftKey;
 
 export const createInfra = (options: InfraOptions) => {
-  const { search, nodes, links, heading, studio, look, visible, metrics, selected, pick, focus } = options;
+  const { search, nodes, links, heading, studio, look, visible, metrics, selected, pick, focus, save } = options;
   /** By kind and id. */
   let rows = new Map<string, Row>();
   let shown: MarinerMap | undefined;
@@ -125,6 +133,8 @@ export const createInfra = (options: InfraOptions) => {
   let anchor: ElementRef | undefined;
   /** The keys of the rows marked as selected. */
   let marked = new Set<string>();
+  /** Rows are being moved or removed, which takes the keyboard from a box without the user leaving it. */
+  let arranging = false;
 
   /** Each picture's address by what it is of and how it is drawn, kept while a row wants it. */
   const pictures = new Map<string, Promise<string | undefined>>();
@@ -170,7 +180,8 @@ export const createInfra = (options: InfraOptions) => {
   const showMark = ({ element }: Row, key: string) => element.setAttribute("aria-current", `${marked.has(key)}`);
 
   const listen = (element: HTMLElement, ref: ElementRef) => {
-    const own = (event: Event) => (event.target as Element).closest(OWN_CLICKS) !== null;
+    const own = (event: MouseEvent) =>
+      (event.target as Element).closest(selecting(event) ? OWN_CLICKS : `.infra-label, ${OWN_CLICKS}`) !== null;
     // Shift-click would otherwise select the text in between.
     element.addEventListener("mousedown", (event) => {
       if (event.shiftKey && !own(event)) event.preventDefault();
@@ -187,21 +198,72 @@ export const createInfra = (options: InfraOptions) => {
     });
   };
 
+  const edit = (row: Row, { kind, id }: ElementRef) => {
+    if (row.box) return row.box.focus();
+    const opened = row.written ?? "";
+    const box = document.createElement("textarea");
+    box.className = "infra-box textarea textarea-sm w-full";
+    box.setAttribute("aria-label", `Label of ${id}`);
+    box.value = opened;
+
+    const close = () => {
+      // First, as removing the box blurs it.
+      row.box = undefined;
+      box.remove();
+      row.label.hidden = false;
+      draw();
+    };
+    const commit = () => {
+      const label = box.value.trim() ? box.value : "";
+      // An untouched box writes nothing, so it can't undo a change made to the Source meanwhile.
+      if (box.value === opened || save({ type: kind === "node" ? "label" : "restyle", id, label })) close();
+    };
+    box.addEventListener("keydown", (event) => {
+      // Keys typed here are not for the rows or the diagram.
+      event.stopPropagation();
+      if (event.isComposing) return;
+      if (event.key === "Escape") close();
+      else if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        commit();
+      }
+    });
+    box.addEventListener("blur", () => {
+      if (!arranging && row.box === box) commit();
+    });
+
+    row.box = box;
+    row.label.hidden = true;
+    row.label.after(box);
+    box.focus();
+  };
+
   const draw = () => {
     if (!shown) return;
     const listed = infraRows(shown, search.value);
     listedRefs = [...listed.nodes, ...listed.links].filter((row) => row.shown).map((row) => row.ref);
     const kept = new Map<string, Row>();
+    const focused = document.activeElement;
     const update = (row: InfraRow) => {
       const key = rowKey(row.ref);
       let drawn = rows.get(key);
       if (!drawn) {
-        drawn = createRow(row.ref.kind);
-        listen(drawn.element, row.ref);
+        const made = (drawn = createRow(row.ref.kind));
+        listen(made.element, row.ref);
+        // Leaving another box now would close it and move this Label from under the pointer: the
+        // click moves the keyboard instead.
+        made.label.addEventListener("mousedown", (event) => {
+          if (!selecting(event) && document.activeElement?.classList.contains("infra-box")) event.preventDefault();
+        });
+        made.label.addEventListener("click", (event) => {
+          // A link in a Label is followed, not edited.
+          if (!selecting(event) && !(event.target as Element).closest("a[href]")) edit(made, row.ref);
+        });
       }
       kept.set(key, drawn);
       showMark(drawn, key);
-      drawn.element.hidden = !row.shown;
+      // A box being typed in stays in sight.
+      drawn.element.hidden = !row.shown && !drawn.box;
       drawn.element.style.setProperty("--depth", `${row.depth}`);
       write(drawn.id, row.id);
       if (drawn.written !== row.label) {
@@ -230,8 +292,16 @@ export const createInfra = (options: InfraOptions) => {
       }
       return drawn.element;
     };
-    arrange(nodes, listed.nodes.map(node));
-    arrange(links, listed.links.map(link));
+    const nodeRows = listed.nodes.map(node);
+    const linkRows = listed.links.map(link);
+    arranging = true;
+    arrange(nodes, nodeRows);
+    arrange(links, linkRows);
+    arranging = false;
+    // A box whose row moved gets the keyboard back.
+    if (focused instanceof HTMLTextAreaElement && focused.isConnected && focused !== document.activeElement) {
+      if ([...kept.values()].some((row) => row.box === focused)) focused.focus();
+    }
     heading.hidden = !listed.links.some((row) => row.shown);
     rows = kept;
     if (visible()) photograph(pictured);

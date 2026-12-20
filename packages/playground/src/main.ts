@@ -81,6 +81,15 @@ const infra = createInfra({
     view.focus(id);
     showCamera(view.getViewState().camera);
   },
+  save(edit) {
+    try {
+      apply(edit);
+      return true;
+    } catch (error) {
+      report(error);
+      return false;
+    }
+  },
 });
 element("tab-infra").addEventListener("click", () => infra.refresh());
 // The editor can't scroll while it is hidden, so it does on coming back.

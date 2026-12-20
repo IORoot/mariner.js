@@ -17,6 +17,8 @@ import expected from "./examples/small.map.json";
 import source from "./examples/small.mariner?raw";
 import fanOut from "./examples/fan-out.map.json";
 import fanOutSource from "./examples/fan-out.mariner?raw";
+import merge from "./examples/merge.map.json";
+import mergeSource from "./examples/merge.mariner?raw";
 
 const entity = (width: number, depth: number, height: number) => ({
   size: { width, depth, height },
@@ -95,6 +97,7 @@ test("parses a small diagram into a laid-out Map", async () => {
   const map = await parse(source);
   expect(map).toEqual(expected);
   expect(await parse(fanOutSource)).toEqual(fanOut);
+  expect(await parse(mergeSource)).toEqual(merge);
   // Kept beside the Map, not in it, for the performance meter.
   expect(parseTimings(map)!.layoutMs).toBeGreaterThan(0);
   expect(parseTimings(structuredClone(map))).toBeUndefined();
@@ -320,6 +323,7 @@ test.each([
   ["server a\nserver b\na --> b [id: w]\nb --> a [id: w]", 4, 14, 'Duplicate id "w"'],
   ["server a [id: wan1]", 1, 11, 'Unknown node attribute "id"'],
   ["server a\na --> nope", 2, 7, 'Unknown link target "nope"'],
+  ["server a\nserver b\na --> b\nb --> 9@1", 4, 7, 'Unknown connection "9"'],
   ["server a\na-->a [width: 2]", 2, 8, 'Unknown link attribute "width"'],
   ["vpc a {\n  vpc b {\n  }", 1, 7, 'Missing "}"'],
   ["server a\n}", 2, 1, 'Unexpected "}"'],
@@ -359,4 +363,11 @@ test("a connection can branch from a unit along an earlier connection, or from i
   const raised = await parse("hub r [at: 0,0, z: 2]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nr --> a\n1@1 --> b");
   expect(raised.links[1]!.path[0]).toEqual({ x: 4, y: 2, z: 1 });
   expect(end.path[0]).toEqual(trunk.path.at(-1));
+  // Two connections can end on one node, and one can end five steps along the trunk.
+  const merging = await parse("hub r [at: 0,0]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nr --> a\nb --> a\nb --> 1@5");
+  const [, into, onto] = merging.links as [MapLink, MapLink, MapLink];
+  expect(onto).toMatchObject({ from: "b", to: trunk.id, toUnits: 5 });
+  expect(onto.path.at(-1)).toEqual({ x: 9, y: 2, z: 0 });
+  expect(into).toMatchObject({ from: "b", to: "a" });
+  expect(into.id).not.toBe(onto.id);
 });

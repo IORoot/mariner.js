@@ -133,20 +133,28 @@ const checkPlatforms = (nodes: readonly NodeStatement[], registry: Registry, fai
 
 const POINT = /^(-?\d+)\s*,\s*(-?\d+)$/;
 
+/** A ref is a connection by its place in the text, with an optional `@units` after it. */
+const splitRef = (lexeme: Lexeme): { name: Token; units?: number } => {
+  const [named, units] = lexeme.text.split("@");
+  return {
+    name: { text: named!, start: lexeme.start, end: lexeme.start + named!.length },
+    ...(units !== undefined && { units: Number(units) }),
+  };
+};
+
 /** `<from> <operator> <to or x,y> [: label] [[color: value, from: side, to: side, via: x,y x,y]]` */
 const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): LinkStatement => {
   const [start, operator, ...rest] = lexemes as [Lexeme, Lexeme, ...Lexeme[]];
   if (start.kind !== "word" && start.kind !== "ref") fail(`Expected an id before "${operator.text}"`, start.start);
-  const [named, units] = start.kind === "ref" ? start.text.split("@") : [start.text];
-  const from =
-    start.kind === "ref" ? { text: named!, start: start.start, end: start.start + named!.length } : token(start);
-  const fromUnits = units === undefined ? undefined : Number(units);
+  const { name: from, units: fromUnits } = start.kind === "ref" ? splitRef(start) : { name: token(start) };
 
   let next = 1;
-  let to: Lexeme | undefined;
+  let to: Token | undefined;
+  let toUnits: number | undefined;
   let point: { x: number; y: number } | undefined;
   let pointAt: Token | undefined;
-  if (rest[0]?.kind === "word") to = rest[0];
+  if (rest[0]?.kind === "word") to = token(rest[0]);
+  else if (rest[0]?.kind === "ref" && rest[0].text.includes("@")) ({ name: to, units: toUnits } = splitRef(rest[0]));
   else {
     while (rest[next] && rest[next]!.text !== "[" && rest[next]!.text !== ":") next++;
     const written = rest[0] && source.slice(rest[0].start, rest[next - 1]!.end);
@@ -191,7 +199,8 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
     from,
     operator: token(operator) as LinkStatement["operator"] & { text: LinkOperator },
     ...(fromUnits !== undefined && { fromUnits }),
-    ...(to && { to: token(to) }),
+    ...(to && { to }),
+    ...(toUnits !== undefined && { toUnits }),
     ...(point && pointAt && { point, pointAt }),
     ...(label && { label }),
     attributes: written,
@@ -277,11 +286,13 @@ const parseStatements = (source: string, registry: Registry): Document => {
       nodes[closed!.index] = { ...nodes[closed!.index]!, braces: { open: closed!.brace, close: type.start } };
     } else if (id?.kind === "operator") {
       const link = parseLink(source, lexemes, fail);
-      if (isConnectionRef(link.from.text)) {
-        // A connection is only ever named by one declared above it.
-        if (Number(link.from.text) < 1 || Number(link.from.text) > links.length)
-          fail(`Unknown connection "${link.from.text}"`, link.from.start);
-      } else targets.push({ id: link.from, fail });
+      // A connection is only ever named by one declared above it.
+      const checkRef = (end: Token) => {
+        if (Number(end.text) < 1 || Number(end.text) > links.length)
+          fail(`Unknown connection "${end.text}"`, end.start);
+      };
+      if (isConnectionRef(link.from.text)) checkRef(link.from);
+      else targets.push({ id: link.from, fail });
       if (link.id !== undefined) {
         if (ids.has(link.id) || linkIds.has(link.id))
           fail(
@@ -291,7 +302,8 @@ const parseStatements = (source: string, registry: Registry): Document => {
         linkIds.add(link.id);
       }
       links.push(link);
-      if (link.to) targets.push({ id: link.to, fail });
+      if (link.to && isConnectionRef(link.to.text)) checkRef(link.to);
+      else if (link.to) targets.push({ id: link.to, fail });
     } else if (type) {
       if (type.kind !== "word") fail("Expected an entity type", type.start);
       if (!id || id.kind !== "word") fail(`Expected an id after "${type.text}"`, id?.start ?? type.end);

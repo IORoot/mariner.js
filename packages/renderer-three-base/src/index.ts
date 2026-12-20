@@ -31,8 +31,11 @@ import {
   Group,
   LineBasicMaterial,
   LineSegments,
+  Mesh,
+  MeshBasicMaterial,
   type Object3D,
   OrthographicCamera,
+  PlaneGeometry,
   Points,
   PointsMaterial,
   Scene,
@@ -78,6 +81,7 @@ export {
   type IconStyle,
 } from "./icons.ts";
 import { faceUpObjects } from "./flip.ts";
+import { groundTexture, type GroundTexture, TILE_UNITS } from "./texture.ts";
 
 export interface ThreeDrawing {
   /**
@@ -174,6 +178,22 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   const gridGroup = new Group();
   gridGroup.position.y = -0.01;
   scene.add(gridGroup);
+  // Under the grid: a large ground plane that carries the backdrop's texture, when it has one.
+  const GROUND_UNITS = 2000;
+  const ground = new Mesh(new PlaneGeometry(GROUND_UNITS, GROUND_UNITS), new MeshBasicMaterial());
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.03;
+  ground.visible = false;
+  scene.add(ground);
+  const showGround = (kind: GroundTexture | undefined) => {
+    ground.visible = kind !== undefined;
+    if (!kind) return;
+    const texture = groundTexture(kind);
+    if (ground.material.map === texture) return;
+    texture.repeat.set(GROUND_UNITS / TILE_UNITS, GROUND_UNITS / TILE_UNITS);
+    ground.material.map = texture;
+    ground.material.needsUpdate = true;
+  };
   let backdrop: Backdrop | undefined;
   let gridKey = "";
 
@@ -594,6 +614,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       finish(content.children[0]!, drawn.finishes, theme);
       backdrop = viewState.backdrop;
       scene.background = new Color(backdrop?.colour ?? theme.background);
+      showGround(backdrop?.texture);
 
       // Positions can be negative once nodes have been kept in place across edits.
       const before = centre.clone();

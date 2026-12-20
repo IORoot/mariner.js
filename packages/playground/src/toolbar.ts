@@ -1,5 +1,5 @@
 /** The renderer picker, the animation and performance panel switches, and PNG export. */
-import { type Backdrop, rendererNames, type RenderOptions } from "mariner-js";
+import { type Backdrop, type BackdropGrid, rendererNames, type RenderOptions } from "mariner-js";
 
 const element = (id: string) => document.getElementById(id)!;
 
@@ -47,7 +47,8 @@ const backgroundControls = (onPick: () => void) => {
   const size = element("bg-size") as HTMLInputElement;
   const unit = element("bg-unit") as HTMLSelectElement;
   const gridColour = element("bg-grid-colour") as HTMLInputElement;
-  const all = [colour, custom, grid, size, unit, gridColour];
+  const texture = element("bg-texture") as HTMLSelectElement;
+  const all = [colour, custom, texture, grid, size, unit, gridColour];
 
   const saved = (() => {
     try {
@@ -60,11 +61,16 @@ const backgroundControls = (onPick: () => void) => {
     custom.checked = saved["custom"] === true;
     if (typeof saved["colour"] === "string") colour.value = saved["colour"];
     // Only the grids still offered: a setting saved for a removed one falls back to none.
-    if (typeof saved["grid"] === "string" && ["none", "line", "dot"].includes(saved["grid"]))
+    if (typeof saved["grid"] === "string" && ["none", "line", "dot", "cross", "triangle"].includes(saved["grid"]))
       grid.value = saved["grid"];
     if (typeof saved["size"] === "number") size.value = String(saved["size"]);
     if (typeof saved["unit"] === "string") unit.value = saved["unit"];
     if (typeof saved["gridColour"] === "string") gridColour.value = saved["gridColour"];
+    if (
+      typeof saved["texture"] === "string" &&
+      ["none", "grass", "fields", "sea", "sand", "forest", "snow", "tarmac"].includes(saved["texture"])
+    )
+      texture.value = saved["texture"];
   }
 
   for (const input of all) {
@@ -78,6 +84,7 @@ const backgroundControls = (onPick: () => void) => {
           size: Number(size.value),
           unit: unit.value,
           gridColour: gridColour.value,
+          texture: texture.value,
         }),
       );
       onPick();
@@ -90,13 +97,18 @@ const backgroundControls = (onPick: () => void) => {
       grid.value === "none" || !(spacing > 0)
         ? undefined
         : {
-            kind: grid.value as "line" | "dot",
+            kind: grid.value as BackdropGrid["kind"],
             size: spacing,
             unit: unit.value as "units" | "px",
             colour: gridColour.value,
           };
-    if (!custom.checked && !grids) return undefined;
-    return { ...(custom.checked && { colour: colour.value }), ...(grids && { grid: grids }) };
+    const ground = texture.value === "none" ? undefined : (texture.value as NonNullable<Backdrop["texture"]>);
+    if (!custom.checked && !grids && !ground) return undefined;
+    return {
+      ...(custom.checked && { colour: colour.value }),
+      ...(grids && { grid: grids }),
+      ...(ground && { texture: ground }),
+    };
   };
 };
 

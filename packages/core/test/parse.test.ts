@@ -354,15 +354,17 @@ test.each([
 test("a connection can branch from a unit along an earlier connection, or from its end", async () => {
   registerEntities({ types: { hub: entity(4, 4, 3), leaf: entity(4, 4, 3) } });
   const { links } = await parse(
-    "hub r [at: 0,0]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nleaf c [at: 30,0]\nr --> a\n1@3 --> b\n1 --> a [id: spur]\n1.1@1 --> c",
+    "hub r [at: 0,0]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nleaf c [at: 30,0]\nr --> a\n1@3 --> b\n1 --> a [id: spur]\nspur@1 --> c",
   );
   const [trunk, branch, end, nested] = links as [MapLink, MapLink, MapLink, MapLink];
   expect(links).toHaveLength(4);
-  expect([trunk.id, branch.id, nested.id]).toEqual(["1", "1.1", "1.1.1"]);
+  // Ids are never renumbered: the trunk keeps its from>to id once it has branches.
+  expect([trunk.id, branch.id, nested.id]).toEqual(["r>a", "r>a.1", "spur.1"]);
   expect(branch).toMatchObject({ from: trunk.id, fromUnits: 3, to: "b" });
   // An explicit id is used as written, and still counts as the next branch.
   expect(end).toMatchObject({ id: "spur", from: trunk.id, to: "a" });
-  expect(nested).toMatchObject({ from: branch.id, fromUnits: 1, to: "c" });
+  // A connection can be branched from by its explicit id, as well as by its ordinal.
+  expect(nested).toMatchObject({ from: end.id, fromUnits: 1, to: "c" });
   // Three steps along the trunk from its start at (4, 2).
   expect(branch.path[0]).toEqual({ x: 7, y: 2, z: 0 });
   // A raised trunk drops a step first, so one step along it is still in the air.

@@ -348,8 +348,7 @@ describe("lines", () => {
     const after = await parse(trunk.replace("6,16 26,16", "6,20 26,20"));
     // Thirty steps along the new route: up 12, then 18 across.
     expect(after.links[1]!.path[0]).toEqual({ x: 24, y: 20, z: 1 });
-    // With a branch in the text the trunk is numbered, so it is `1` here.
-    const short = await edited(trunk, { type: "reshape", id: "1", via: [] })
+    const short = await edited(trunk, { type: "reshape", id, via: [] })
       .then((text) => parse(text))
       .catch((thrown: unknown) => thrown);
     expect(short).toBeInstanceOf(ParseError);

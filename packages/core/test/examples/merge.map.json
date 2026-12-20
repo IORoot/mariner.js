@@ -60,7 +60,7 @@
   ],
   "links": [
     {
-      "id": "1",
+      "id": "a>c",
       "from": "a",
       "to": "c",
       "style": "solid",
@@ -89,7 +89,7 @@
       ]
     },
     {
-      "id": "2",
+      "id": "b>c",
       "from": "b",
       "to": "c",
       "style": "solid",
@@ -113,9 +113,9 @@
       ]
     },
     {
-      "id": "3",
+      "id": "d>1@5",
       "from": "d",
-      "to": "1",
+      "to": "a>c",
       "toUnits": 5,
       "style": "solid",
       "arrows": "forward",

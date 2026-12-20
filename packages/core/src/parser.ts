@@ -7,19 +7,19 @@ import {
   type Attribute,
   type Document,
   type Header,
-  isConnectionRef,
+  connectionsOf,
+  isRefEnd,
   type LinkOperator,
   type LinkStatement,
   type NodeStatement,
   type Token,
-  connectionIds,
 } from "./syntax.ts";
 
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
 // A word stops before `--` and `-.`, so that `a-->b` needs no spaces.
-// A ref is a connection named by its id, such as `1.2`, with an optional `@units`.
+// A ref names a connection by ordinal (`1.2`) or id (`billing`), with `@units` for a position along it.
 const TOKEN =
-  /(?<space>\s+)|(?<comment>%%.*)|(?<string>"[^"]*"?)|(?<operator><-->|-->|---|-\.->|==>)|(?<ref>\d+(?:\.\d+)*(?:@\d+)?)|(?<word>[A-Za-z_](?:\w|-(?![-.]))*)|(?<other>.)/y;
+  /(?<space>\s+)|(?<comment>%%.*)|(?<string>"[^"]*"?)|(?<operator><-->|-->|---|-\.->|==>)|(?<ref>(?:\d+(?:\.\d+)*|[A-Za-z_](?:\w|-(?![-.]))*)@\d+|\d+(?:\.\d+)*)|(?<word>[A-Za-z_](?:\w|-(?![-.]))*)|(?<other>.)/y;
 
 type Kind = "string" | "operator" | "word" | "ref" | "other";
 
@@ -259,7 +259,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
   // Links may name nodes declared further down, so targets are checked at the end.
   const targets: { id: Token; fail: Fail }[] = [];
   // A connection may only name one declared above it, so refs are checked at the end too.
-  const refs: { end: Token; index: number; fail: Fail }[] = [];
+  const refs: { end: Token; side: "from" | "to"; index: number; fail: Fail }[] = [];
   // The containers whose braces are still open, innermost last.
   const open: { id: string; index: number; brace: number; unclosed: () => never }[] = [];
   // Where to report each node's mistakes once every node is known.
@@ -290,9 +290,11 @@ const parseStatements = (source: string, registry: Registry): Document => {
     } else if (id?.kind === "operator") {
       const link = parseLink(source, lexemes, fail);
       // A connection end names a connection by its id, declared above this one: checked at the end.
-      if (isConnectionRef(link.from.text)) refs.push({ end: link.from, index: links.length, fail });
+      if (isRefEnd(link.from.text, link.fromUnits))
+        refs.push({ end: link.from, side: "from", index: links.length, fail });
       else targets.push({ id: link.from, fail });
-      if (link.to && isConnectionRef(link.to.text)) refs.push({ end: link.to, index: links.length, fail });
+      if (link.to && isRefEnd(link.to.text, link.toUnits))
+        refs.push({ end: link.to, side: "to", index: links.length, fail });
       else if (link.to) targets.push({ id: link.to, fail });
       if (link.id !== undefined) {
         if (ids.has(link.id) || linkIds.has(link.id))
@@ -355,10 +357,9 @@ const parseStatements = (source: string, registry: Registry): Document => {
   for (const { id, fail } of targets) {
     if (!ids.has(id.text)) fail(`Unknown link target "${id.text}"`, id.start);
   }
-  const named = connectionIds(links);
-  for (const { end, index, fail } of refs) {
-    const parent = named.indexOf(end.text);
-    if (parent < 0 || parent >= index) fail(`Unknown connection "${end.text}"`, end.start);
+  const resolved = connectionsOf(links);
+  for (const { end, side, index, fail } of refs) {
+    if (resolved[side][index] === -1) fail(`Unknown connection "${end.text}"`, end.start);
   }
 
   checkPlacements(nodes, fails);

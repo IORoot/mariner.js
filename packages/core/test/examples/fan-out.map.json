@@ -60,7 +60,7 @@
   ],
   "links": [
     {
-      "id": "1",
+      "id": "router>web",
       "from": "router",
       "to": "web",
       "style": "solid",
@@ -79,8 +79,8 @@
       ]
     },
     {
-      "id": "1.1",
-      "from": "1",
+      "id": "router>web.1",
+      "from": "router>web",
       "to": "api",
       "fromUnits": 3,
       "style": "solid",
@@ -104,8 +104,8 @@
       ]
     },
     {
-      "id": "1.2",
-      "from": "1",
+      "id": "router>web.2",
+      "from": "router>web",
       "to": "db",
       "style": "solid",
       "arrows": "forward",

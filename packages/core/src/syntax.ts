@@ -119,33 +119,69 @@ export interface LinkStatement {
   readonly end: number;
 }
 
-/** A link end written as digits names a connection by its id, such as `1` or `1.2`. */
+/** A digits-only end names a connection by its ordinal, such as `1` or `1.2`. */
 export const isConnectionRef = (text: string) => /^\d+(\.\d+)*$/.test(text);
 
+/** A link end names a connection when it has units, or when it is a bare ordinal. */
+export const isRefEnd = (name: string, units: number | undefined) => units !== undefined || isConnectionRef(name);
+
+export interface Connections {
+  /** The id of each link: written, or made from the link it branches from. */
+  readonly ids: readonly string[];
+  /**
+   * For each link, the index of the earlier connection its start names, when
+   * it names one. -1 if it names none declared above it.
+   */
+  readonly from: readonly (number | undefined | -1)[];
+  /** As for `from`, for the end of a merge. */
+  readonly to: readonly (number | undefined | -1)[];
+}
+
 /**
- * The id of each link, in text order. A diagram that branches numbers its
- * roots 1, 2, ... and each branch takes its parent's id plus its own index
- * among that parent's branches (1.1, 1.2, 1.1.1). Otherwise a root keeps its
- * from>to id, with #n for repeats. An explicit `id` always wins.
+ * Connections are named in text by id, or by ordinal: roots are numbered 1, 2, ...
+ * in text order and a branch's ordinal is its parent's plus its index (1.1, 1.2).
+ * Ids never change once written: a root keeps its from>to id, with #n for repeats,
+ * and a branch takes its parent's id plus its index (`a>b.1`).
  */
-export const connectionIds = (links: readonly LinkStatement[]): string[] => {
-  const branches = links.some(({ from, to }) => isConnectionRef(from.text) || (to && isConnectionRef(to.text)));
-  const children = new Map<string, number>();
+export const connectionsOf = (links: readonly LinkStatement[]): Connections => {
+  const ids: string[] = [];
+  const ordinals: string[] = [];
+  const children: number[] = [];
   const pairs = new Map<string, number>();
   let roots = 0;
-  return links.map(({ id, from, to }) => {
-    if (isConnectionRef(from.text)) {
-      const index = (children.get(from.text) ?? 0) + 1;
-      children.set(from.text, index);
-      return id ?? `${from.text}.${index}`;
+  const named = (name: string, before: number) => {
+    for (let index = 0; index < before; index++) {
+      if (links[index]!.id === name || ordinals[index] === name) return index;
+    }
+    return -1;
+  };
+  const from: (number | undefined | -1)[] = [];
+  const to: (number | undefined | -1)[] = [];
+  links.forEach(({ id, from: start, fromUnits, to: end, toUnits }, index) => {
+    const parent = isRefEnd(start.text, fromUnits) ? named(start.text, index) : undefined;
+    const target = end && isRefEnd(end.text, toUnits) ? named(end.text, index) : undefined;
+    from.push(parent);
+    to.push(target);
+    if (parent !== undefined && parent >= 0) {
+      const branch = (children[parent] ?? 0) + 1;
+      children[parent] = branch;
+      ordinals.push(`${ordinals[parent]}.${branch}`);
+      ids.push(id ?? `${ids[parent]}.${branch}`);
+      return;
     }
     roots++;
-    if (branches) return id ?? `${roots}`;
-    const pair = `${from.text}>${to?.text ?? ""}`;
+    ordinals.push(`${roots}`);
+    if (id !== undefined) {
+      ids.push(id);
+      return;
+    }
+    const at = (units: number | undefined) => (units === undefined ? "" : `@${units}`);
+    const pair = `${start.text}${at(fromUnits)}>${end?.text ?? ""}${at(toUnits)}`;
     const count = (pairs.get(pair) ?? 0) + 1;
     pairs.set(pair, count);
-    return id ?? (count === 1 ? pair : `${pair}#${count}`);
+    ids.push(count === 1 ? pair : `${pair}#${count}`);
   });
+  return { ids, from, to };
 };
 
 export type LinkOperator = "-->" | "<-->" | "---" | "-.->" | "==>";

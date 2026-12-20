@@ -55,6 +55,15 @@ const infra = createInfra({
   nodes: element("infra-nodes"),
   links: element("infra-links"),
   heading: element("infra-connections"),
+  save(edit) {
+    try {
+      apply(edit);
+      return true;
+    } catch (error) {
+      report(error);
+      return false;
+    }
+  },
 });
 // The editor can't scroll while it is hidden, so it does on coming back.
 element("tab-editor").addEventListener("click", () => showSelected());

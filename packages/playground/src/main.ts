@@ -63,6 +63,7 @@ const infra = createInfra({
   look: pictureLook,
   visible: () => !element("infra").hidden,
   search: element("infra-search") as HTMLInputElement,
+  fold: element("infra-fold") as HTMLButtonElement,
   nodes: element("infra-nodes"),
   links: element("infra-links"),
   heading: element("infra-connections"),

@@ -18,6 +18,8 @@ export interface InfraRow {
 
 export interface NodeRow extends InfraRow {
   readonly type: string;
+  /** How many Nodes sit under it, at any depth. */
+  readonly holds: number;
   /** What its picture is of: the Node alone, stripped of all that doesn't show. Alike Nodes give equal ones. */
   readonly picture: MapNode;
 }
@@ -43,23 +45,31 @@ const likeness = ({ type, size, colors, opacity, rotate, icons }: MapNode, holds
   ...(holds && !getEntityType(type)?.platform && { childCount: 0 }),
 });
 
-/** `query` filters by id, Entity type or Label, ignoring case. A Node it finds keeps its Platforms listed. */
-export const infraRows = (map: MarinerMap, query = ""): { nodes: NodeRow[]; links: LinkRow[] } => {
+/**
+ * `query` filters by id, Entity type or Label, ignoring case. A Node it finds keeps its Platforms listed.
+ * `collapsed` are the Platforms whose rows hide what is under them, unless a query is typed: then every match shows.
+ */
+export const infraRows = (
+  map: MarinerMap,
+  query = "",
+  collapsed: ReadonlySet<string> = new Set(),
+): { nodes: NodeRow[]; links: LinkRow[] } => {
   const wanted = query.toLowerCase();
   const found = (...written: (string | undefined)[]) => written.some((text) => text?.toLowerCase().includes(wanted));
   const under = new Map<string | undefined, MarinerMap["nodes"][number][]>();
   for (const node of map.nodes) under.set(node.parent, [...(under.get(node.parent) ?? []), node]);
 
-  const tree = (parent: string | undefined, depth: number): NodeRow[] =>
+  const tree = (parent: string | undefined, depth: number, hidden: boolean): NodeRow[] =>
     (under.get(parent) ?? []).flatMap((node) => {
       const { id, type, label } = node;
-      const inside = tree(id, depth + 1);
-      const shown = found(id, type, label) || inside.some((row) => row.shown);
+      const inside = tree(id, depth + 1, hidden || (!wanted && collapsed.has(id)));
+      const shown = !hidden && (found(id, type, label) || inside.some((row) => row.shown));
       const row: NodeRow = {
         ref: { kind: "node", id },
         id,
         depth,
         type,
+        holds: inside.length,
         picture: likeness(node, under.has(id)),
         ...(label !== undefined && { label }),
         shown,
@@ -79,7 +89,7 @@ export const infraRows = (map: MarinerMap, query = ""): { nodes: NodeRow[]; link
       shown: found(id, label),
     }),
   );
-  return { nodes: tree(undefined, 0), links };
+  return { nodes: tree(undefined, 0, false), links };
 };
 
 export const rowKey = ({ kind, id }: ElementRef) => `${kind}:${id}`;

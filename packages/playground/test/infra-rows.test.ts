@@ -20,7 +20,8 @@ const listed = (rows: readonly InfraRow[]) =>
   rows.filter((row) => row.shown).map((row) => `${"  ".repeat(row.depth)}${row.id}`);
 
 test("nodes are a tree under their homes in source order, then links in source order", async () => {
-  const { nodes, links } = infraRows(await map());
+  const drawn = await map();
+  const { nodes, links } = infraRows(drawn);
 
   expect(listed(nodes)).toEqual(["lone", "eu", "  web", "    a", "  db", "other"]);
   expect(nodes[0]).toMatchObject({ ref: { kind: "node", id: "lone" }, type: "server", label: "Front **door**" });
@@ -32,6 +33,13 @@ test("nodes are a tree under their homes in source order, then links in source o
   ]);
   expect(links[0]!.sample).toMatchObject({ style: "solid", arrows: "forward" });
   expect(links[1]!.sample).toMatchObject({ style: "solid", arrows: "none" });
+
+  // Folding a Platform hides every row under it, at any depth, but a search shows its matches anyway.
+  const folded = (query: string, collapsed: string[]) => listed(infraRows(drawn, query, new Set(collapsed)).nodes);
+  expect(folded("", ["web"])).toEqual(["lone", "eu", "  web", "  db", "other"]);
+  expect(folded("", ["eu"])).toEqual(["lone", "eu", "other"]);
+  expect(folded("A", ["eu"])).toEqual(["eu", "  web", "    a", "  db"]);
+  expect(infraRows(drawn, "", new Set(["eu"])).nodes.find((row) => row.id === "eu")).toMatchObject({ holds: 3 });
 });
 
 test("search ignores case, and keeps the platforms of a node it finds", async () => {

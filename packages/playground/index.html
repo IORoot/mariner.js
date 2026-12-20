@@ -55,12 +55,13 @@
           <p class="col-span-full text-xs opacity-60">Drag one onto the diagram.</p>
         </div>
         <div id="infra" role="tabpanel" class="panel" hidden>
-          <div class="infra-search">
-            <input id="infra-search" type="search" class="input input-sm w-full" placeholder="Search id, type or label" aria-label="Search the diagram" />
+          <div class="infra-search flex items-center gap-2">
+            <input id="infra-search" type="search" class="input input-sm min-w-0 flex-1" placeholder="Search id, type or label" aria-label="Search the diagram" />
+            <button id="infra-fold" type="button" class="btn btn-sm btn-ghost shrink-0">Collapse all</button>
           </div>
-          <ul id="infra-nodes"></ul>
-          <h2 id="infra-connections" class="infra-section" hidden>Connections</h2>
-          <ul id="infra-links"></ul>
+          <ul id="infra-nodes" class="list"></ul>
+          <div id="infra-connections" class="divider divider-start my-1 text-xs font-semibold uppercase opacity-60" hidden>Connections</div>
+          <ul id="infra-links" class="list"></ul>
         </div>
         <ol id="history" role="tabpanel" class="panel menu menu-sm w-auto flex-nowrap" hidden></ol>
         <div id="settings" role="tabpanel" class="panel p-3" hidden>

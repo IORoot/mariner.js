@@ -19,12 +19,23 @@ import {
   type RenderOptions,
   richText,
 } from "mariner";
-import { clickedRows, infraRows, type InfraRow, type LinkRow, type NodeRow, rowKey, sameThing } from "./infra-rows.ts";
+import {
+  clickedRows,
+  type InfraRow,
+  infraRows,
+  type LinkRow,
+  type NodeRow,
+  platformsHiding,
+  rowKey,
+  sameThing,
+} from "./infra-rows.ts";
 import { lineSample } from "./line-sample.ts";
 import type { Studio } from "./studio.ts";
 
 export interface InfraOptions {
   readonly search: HTMLInputElement;
+  /** Folds every Platform's rows, or opens them all when they are folded. */
+  readonly fold: HTMLButtonElement;
   readonly nodes: HTMLElement;
   readonly links: HTMLElement;
   /** What heads the Links, hidden when none is listed. */
@@ -52,15 +63,21 @@ interface Row {
   readonly picture: HTMLElement;
   /** What `picture` is to show: the key of a Node's picture, or of the sample drawn for a Link. */
   wanted?: string;
-  readonly type: HTMLElement;
+  /** The ID and Label fields side by side, and each field's box. */
+  readonly fields: HTMLElement;
+  readonly idField: HTMLElement;
+  readonly labelField: HTMLElement;
+  /** A Node's: folds the rows under it, and says how many there are. Absent on a Link. */
+  readonly toggle?: HTMLButtonElement | undefined;
+  readonly holds?: HTMLElement | undefined;
   readonly id: HTMLElement;
   readonly ends: HTMLElement;
   readonly label: HTMLElement;
   readonly metrics: HTMLElement;
   /** The text `label` was last formatted from. */
   written?: string | undefined;
-  /** Where the Label is being typed, in place of `label`. */
-  box?: HTMLTextAreaElement | undefined;
+  /** Where the Label or the ID is being typed, in place of its field. */
+  box?: HTMLInputElement | HTMLTextAreaElement | undefined;
   /** What the box was opened on: the Map then, and what in it. */
   boxFor?: { readonly map: MarinerMap; readonly ref: ElementRef } | undefined;
   /** Set once a redraw has taken away what the box was for: why it can no longer save, under it. */
@@ -73,27 +90,61 @@ const part = (name: string, tag = "div") => {
   return element;
 };
 
+const badge = (element: HTMLElement, ...classes: string[]) => {
+  element.classList.add("badge", "badge-sm", ...classes);
+  return element;
+};
+
+/** A field: its name as a prefix segment, and the value beside it, in one box. */
+const field = (name: string, value: HTMLElement, editable: boolean) => {
+  const box = part("field");
+  if (editable) box.classList.add("infra-editable");
+  const prefix = part("prefix", "span");
+  prefix.textContent = name;
+  box.append(prefix, value);
+  return box;
+};
+
 const createRow = (kind: "node" | "link"): Row => {
   const element = document.createElement("li");
-  element.className = "infra-row";
+  element.className = "list-row infra-row";
   element.dataset["kind"] = kind;
-  const [body, head] = [part("body"), part("head")];
-  const [type, id] = [part("type", "span"), part("id", "span")];
-  const [ends, label] = [part("ends"), part("label")];
+  const node = kind === "node";
+  const body = part("body");
+  body.classList.add("list-col-grow");
+  // A Link's ID is derived from its ends, so it is shown but not editable.
+  const id = part("id", "span");
+  const idField = field("ID", id, node);
+  const label = part("label");
+  const labelField = field("Label", label, true);
+  const fields = part("fields");
+  fields.append(idField, labelField);
+  const ends = badge(part("ends", "span"), "badge-ghost");
   const metrics = part("metrics");
-  // A row only has the parts its kind shows.
-  head.append(...(kind === "node" ? [type, id] : [id]));
-  body.append(head, ...(kind === "link" ? [ends] : []), label);
+  // A row only has the parts its kind shows. A Node's side is its fold toggle and count.
+  const toggle = node ? createToggle() : undefined;
+  const holds = node ? badge(part("holds", "span"), "badge-outline") : undefined;
+  const side = part("side");
+  // The count sits to the left of the chevron.
+  side.append(...(holds ? [holds] : []), ...(toggle ? [toggle] : []));
+  body.append(fields, ...(kind === "link" ? [ends] : []), metrics);
   const picture = part("picture");
-  if (kind === "node") {
+  if (node) {
     const image = document.createElement("img");
     image.alt = "";
     picture.append(image);
   }
-  // Empty, it takes no room.
-  body.append(metrics);
-  element.append(picture, body);
-  return { element, picture, type, id, ends, label, metrics };
+  element.append(picture, body, ...(node ? [side] : []));
+  return { element, picture, toggle, holds, fields, idField, labelField, id, ends, label, metrics };
+};
+
+/** Folds the rows under a Node. Its chevron turns when the rows are open. */
+const createToggle = () => {
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "btn btn-ghost btn-xs btn-square infra-toggle";
+  toggle.innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true" width="10" height="10"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return toggle;
 };
 
 /** Leaves alone what already says so. */
@@ -105,7 +156,7 @@ const write = (element: HTMLElement, text: string) => {
 const writeMetrics = (element: HTMLElement, metrics: readonly LiveMetric[]) =>
   element.replaceChildren(
     ...metrics.map(({ name, value, unit, colour }) => {
-      const metric = part("metric", "span");
+      const metric = badge(part("metric", "span"), "badge-ghost", "font-mono");
       metric.textContent = `${name} ${value}${unit === undefined ? "" : ` ${unit}`}`;
       metric.style.color = colour ?? "";
       return metric;
@@ -122,13 +173,19 @@ const arrange = (list: HTMLElement, elements: readonly Element[]) => {
 };
 
 /** What in a row always has clicks of its own. A plain click on its Label does too. */
-const OWN_CLICKS = "a, input, textarea";
+const OWN_CLICKS = "a, button, input, textarea";
 
 /** Whether a click is for selecting, wherever in the row it lands. */
 const selecting = ({ metaKey, ctrlKey, shiftKey }: MouseEvent) => metaKey || ctrlKey || shiftKey;
 
+/** The Platforms with Nodes under them, which are the ones a fold can close. */
+const foldable = (map: MarinerMap | undefined) => {
+  const holding = new Set(map?.nodes.map((node) => node.parent).filter((id) => id !== undefined));
+  return [...holding];
+};
+
 export const createInfra = (options: InfraOptions) => {
-  const { search, nodes, links, heading, studio, look, visible, metrics, selected, pick, focus, save } = options;
+  const { search, fold, nodes, links, heading, studio, look, visible, metrics, selected, pick, focus, save } = options;
   /** By kind and id. */
   let rows = new Map<string, Row>();
   let shown: MarinerMap | undefined;
@@ -142,6 +199,8 @@ export const createInfra = (options: InfraOptions) => {
   let marked = new Set<string>();
   /** Rows are being moved or removed, which takes the keyboard from a box without the user leaving it. */
   let arranging = false;
+  /** The Platforms whose rows are folded. Only the tab keeps this: the diagram's Collapsed Platforms are not touched. */
+  let collapsed = new Set<string>();
 
   /** Each picture's address by what it is of and how it is drawn, kept while a row wants it. */
   const pictures = new Map<string, Promise<string | undefined>>();
@@ -188,7 +247,7 @@ export const createInfra = (options: InfraOptions) => {
 
   const listen = (element: HTMLElement, ref: ElementRef) => {
     const own = (event: MouseEvent) =>
-      (event.target as Element).closest(selecting(event) ? OWN_CLICKS : `.infra-label, ${OWN_CLICKS}`) !== null;
+      (event.target as Element).closest(selecting(event) ? OWN_CLICKS : `.infra-editable, ${OWN_CLICKS}`) !== null;
     // Shift-click would otherwise select the text in between.
     element.addEventListener("mousedown", (event) => {
       if (event.shiftKey && !own(event)) event.preventDefault();
@@ -205,23 +264,38 @@ export const createInfra = (options: InfraOptions) => {
     });
   };
 
-  const edit = (row: Row, { kind, id }: ElementRef) => {
+  /** Opens a box on a Node's ID or on the Label, in place of its field. `typed` is what to show, if not what it was. */
+  const edit = (row: Row, { kind, id }: ElementRef, field: "id" | "label" = "label", typed?: string) => {
     if (row.box) return row.box.focus();
-    const opened = row.written ?? "";
-    const box = document.createElement("textarea");
-    box.className = "infra-box textarea textarea-sm w-full";
-    box.setAttribute("aria-label", `Label of ${id}`);
-    box.value = opened;
+    const onId = field === "id";
+    const shownField = onId ? row.id : row.label;
+    const opened = onId ? id : (row.written ?? "");
+    const box = onId ? document.createElement("input") : document.createElement("textarea");
+    box.className = onId ? "infra-box font-mono" : "infra-box";
+    box.setAttribute("aria-label", `${onId ? "ID" : "Label"} of ${id}`);
+    box.value = typed ?? opened;
 
     const close = () => {
       // First, as removing the box blurs it.
       row.box = undefined;
       row.refusal?.remove();
       box.remove();
-      row.label.hidden = false;
+      shownField.hidden = false;
       draw();
     };
     const commit = () => {
+      if (onId) {
+        const to = box.value.trim();
+        if (to === opened) return close();
+        const typing = box.value;
+        // The rename takes this row's ID away, so the box closes first; a refused rename brings it back with the text.
+        close();
+        if (!save({ type: "rename", id, to })) {
+          const again = rows.get(rowKey({ kind, id }));
+          if (again) edit(again, { kind, id }, "id", typing);
+        }
+        return;
+      }
       const label = box.value.trim() ? box.value : "";
       // An untouched box writes nothing, so it can't undo a change made to the Source meanwhile.
       // One that has lost what it was for keeps the typing, and only Esc closes it.
@@ -229,24 +303,25 @@ export const createInfra = (options: InfraOptions) => {
         if (box.value === opened) close();
       } else if (box.value === opened || save({ type: kind === "node" ? "label" : "restyle", id, label })) close();
     };
-    box.addEventListener("keydown", (event) => {
+    const onKey = (event: KeyboardEvent) => {
       // Keys typed here are not for the rows or the diagram.
       event.stopPropagation();
       if (event.isComposing) return;
       if (event.key === "Escape") close();
-      else if (event.key === "Enter" && !event.shiftKey) {
+      else if (event.key === "Enter" && (onId || !event.shiftKey)) {
         event.preventDefault();
         commit();
       }
-    });
+    };
+    box.addEventListener("keydown", onKey as EventListener);
     box.addEventListener("blur", () => {
       if (!arranging && row.box === box) commit();
     });
 
     row.box = box;
     row.boxFor = { map: shown!, ref: { kind, id } };
-    row.label.hidden = true;
-    row.label.after(box);
+    shownField.hidden = true;
+    shownField.after(box);
     box.focus();
   };
 
@@ -256,7 +331,7 @@ export const createInfra = (options: InfraOptions) => {
     row.refusal = part("refusal");
     row.refusal.setAttribute("role", "alert");
     row.refusal.textContent = `Not saved: ${kind === "node" ? "Node" : "Link"} "${id}" was removed, renamed or changed. Copy your text, then press Esc.`;
-    row.box!.after(row.refusal);
+    row.fields.after(row.refusal);
     row.element.hidden = false;
     // Its clicks would pick whatever has the id now.
     row.element.dataset["lost"] = "true";
@@ -265,7 +340,9 @@ export const createInfra = (options: InfraOptions) => {
 
   const draw = () => {
     if (!shown) return;
-    const listed = infraRows(shown, search.value);
+    // A Platform that has been removed or renamed starts open.
+    collapsed = new Set([...collapsed].filter((id) => shown!.nodes.some((node) => node.id === id)));
+    const listed = infraRows(shown, search.value, collapsed);
     listedRefs = [...listed.nodes, ...listed.links].filter((row) => row.shown).map((row) => row.ref);
     const kept = new Map<string, Row>();
     const focused = document.activeElement;
@@ -287,10 +364,24 @@ export const createInfra = (options: InfraOptions) => {
         listen(made.element, row.ref);
         // Leaving another box now would close it and move this Label from under the pointer: the
         // click moves the keyboard instead.
-        made.label.addEventListener("mousedown", (event) => {
+        if (row.ref.kind === "node") {
+          made.idField.addEventListener("mousedown", (event) => {
+            if (!selecting(event) && document.activeElement?.classList.contains("infra-box")) event.preventDefault();
+          });
+          made.idField.addEventListener("click", (event) => {
+            if (!selecting(event)) edit(made, row.ref, "id");
+          });
+        }
+        made.labelField.addEventListener("mousedown", (event) => {
           if (!selecting(event) && document.activeElement?.classList.contains("infra-box")) event.preventDefault();
         });
-        made.label.addEventListener("click", (event) => {
+        made.toggle?.addEventListener("click", (event) => {
+          event.stopPropagation();
+          if (collapsed.has(row.ref.id)) collapsed.delete(row.ref.id);
+          else collapsed.add(row.ref.id);
+          draw();
+        });
+        made.labelField.addEventListener("click", (event) => {
           // A link in a Label is followed, not edited.
           if (!selecting(event) && !(event.target as Element).closest("a[href]")) edit(made, row.ref);
         });
@@ -312,7 +403,15 @@ export const createInfra = (options: InfraOptions) => {
     const node = (row: NodeRow) => {
       const drawn = update(row);
       pictured.push([drawn, row]);
-      write(drawn.type, row.type);
+      const open = !collapsed.has(row.id);
+      // Without anything under it, the toggle keeps its place so the column stays in line.
+      drawn.toggle!.classList.toggle("invisible", row.holds === 0);
+      drawn.toggle!.disabled = row.holds === 0;
+      drawn.toggle!.setAttribute("aria-expanded", `${open}`);
+      drawn.toggle!.setAttribute("aria-label", `${open ? "Collapse" : "Expand"} ${row.id}`);
+      drawn.toggle!.title = drawn.toggle!.getAttribute("aria-label")!;
+      drawn.holds!.hidden = row.holds === 0;
+      write(drawn.holds!, `${row.holds} inside`);
       return drawn.element;
     };
     const link = (row: LinkRow) => {
@@ -339,15 +438,27 @@ export const createInfra = (options: InfraOptions) => {
     // It may have gone to the end of a long list, out of sight.
     for (const row of newlyLost) row.element.scrollIntoView({ block: "nearest" });
     // A box whose row moved gets the keyboard back.
-    if (focused instanceof HTMLTextAreaElement && focused.isConnected && focused !== document.activeElement) {
-      if ([...kept.values(), ...lost].some((row) => row.box === focused)) focused.focus();
+    if (focused instanceof HTMLElement && focused.classList.contains("infra-box") && focused.isConnected) {
+      if (focused !== document.activeElement && [...kept.values(), ...lost].some((row) => row.box === focused)) {
+        focused.focus();
+      }
     }
     heading.hidden = !listed.links.some((row) => row.shown) && !orphans("link").length;
+    const platforms = foldable(shown);
+    const anyOpen = platforms.some((id) => !collapsed.has(id));
+    write(fold, anyOpen ? "Collapse all" : "Expand all");
+    fold.disabled = platforms.length === 0;
     rows = kept;
     if (visible()) photograph(pictured);
   };
 
   search.addEventListener("input", draw);
+  fold.addEventListener("click", () => {
+    const platforms = foldable(shown!);
+    const anyOpen = platforms.some((id) => !collapsed.has(id));
+    collapsed = anyOpen ? new Set(platforms) : new Set();
+    draw();
+  });
 
   return {
     /** Brings the rows up to date with the live values, and takes any pictures that are wanting. */
@@ -360,6 +471,13 @@ export const createInfra = (options: InfraOptions) => {
     /** Marks the rows of what is selected, filtered out or not. */
     mark(refs: readonly ElementRef[]) {
       marked = new Set(refs.map(rowKey));
+      // A selected row under a folded Platform has to be seen, so its Platforms open.
+      const opening = shown ? platformsHiding(shown, refs, [...collapsed]) : [];
+      if (opening.length) {
+        collapsed = new Set([...collapsed].filter((id) => !opening.includes(id)));
+        draw();
+        return;
+      }
       for (const [key, row] of rows) showMark(row, key);
     },
     /** Scrolls to the first marked row listed, if there is one. */

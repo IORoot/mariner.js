@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 import { EntityRegistry } from "./entities.ts";
+import { ParseError } from "./errors.ts";
 import { layout, type Memory } from "./layout.ts";
 import type { MarinerMap } from "./map.ts";
 import { parseDocument } from "./parser.ts";
@@ -48,6 +49,11 @@ const pipeline = (source: string, { previous }: ParseOptions) =>
     const registry = yield* EntityRegistry;
     const before = previous && { map: previous, ...memoryOf(previous) };
     const laidOut = yield* Effect.promise(() => layout(document, registry, before));
+    if (laidOut.overrun) {
+      // Reported where the offending connection reference is written, as the parser does.
+      const lines = source.slice(0, laidOut.overrun.at).split("\n");
+      return yield* Effect.fail(new ParseError(laidOut.overrun.message, lines.length, lines.at(-1)!.length + 1));
+    }
     const parseMs = parsed - started;
     const layoutMs = performance.now() - parsed;
     // A Map that fails its own schema is a bug in the library, not in the Source.

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type Edit,
   editSource,
+  EditError,
   ParseError,
   parse,
   previousFor,
@@ -298,11 +299,21 @@ server1 --> v
 });
 
 describe("lines", () => {
-  it("writes a link of the chosen type after the others", async () => {
+  it("writes a link of the chosen type after the others, and a branch from a unit along a line", async () => {
     const source = "server a\nserver b\n\na --> b : x  %% first\n\n%% end\n";
     expect(await edited(source, { type: "link", from: "b", to: "a", operator: "-.->" })).toBe(
       source.replace("%% first\n", "%% first\nb -.-> a\n"),
     );
+
+    // A branch is written as `line@units`, and reads back as a leg of that line; restyling it changes only it.
+    const forked = "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\na --> b\n";
+    const branched = await edited(forked, { type: "link", from: "1@3", to: "c", operator: "-->" });
+    expect(branched).toBe(`${forked}1@3 --> c\n`);
+    const { links } = await parse(branched);
+    expect(links[1]).toMatchObject({ id: "1.1", from: "1", fromUnits: 3, to: "c" });
+    const restyled = await edited(branched, { type: "restyle", id: "1.1", label: "leg", color: "red" });
+    expect(restyled).toBe(`${forked}1@3 --> c : "leg" [color: red]\n`);
+    expect((await parse(restyled)).links[0]).toEqual(links[0]);
   });
 
   const source = `vpc v [at: 0,0, size: 40x30] {
@@ -542,10 +553,12 @@ b --> db : 2   %% second
     );
   });
 
-  it("removes just the chosen link", async () => {
+  it("removes just the chosen link, and refuses to leave a branch with no start", async () => {
     expect(await edited(source, { type: "delete", kind: "link", id: "3" })).toBe(
       source.replace("b --> db : 2   %% second\n", ""),
     );
+    const forked = "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\na --> b\n1@3 --> c\n";
+    await expect(edited(forked, { type: "delete", kind: "link", id: "1" })).rejects.toThrow(EditError);
   });
 });
 

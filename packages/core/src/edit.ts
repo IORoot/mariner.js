@@ -590,6 +590,9 @@ const deleteElements = (source: string, { links }: Document, map: MarinerMap, id
     .filter((_, index) => ids.has(map.links[index]?.id ?? ""))
     .map(({ from }) => cut(source, from.start, from.start));
   const linkIds = new Set(map.links.map((link) => link.id));
+  // A branch starts on its parent's route, which is gone with the parent: it has no start to keep.
+  const stranded = map.links.find((link) => linkIds.has(link.from) && ids.has(link.from) && !ids.has(link.id));
+  if (stranded) throw new EditError(`Connection "${stranded.id}" starts on "${stranded.from}", so it can't stay alone`);
   return deleteNodes(
     apply(source, cuts),
     map,

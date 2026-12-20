@@ -291,18 +291,21 @@ export const render = async (
       // A line's id says what it joins, so moving an end renames it: it is still the same statement.
       const { selection } = view.getViewState();
       const index = selection?.kind === "link" ? shown.links.findIndex((link) => link.id === selection.id) : -1;
+      const { alone } = view.getViewState();
+      /** Selects again under a new id, lit as it was. */
+      const reselect = (ref: ElementRef) => (alone ? view.pick([ref]) : view.setSelection(ref));
       // Compared by value: the playground passes a new object with each refresh.
       if (JSON.stringify(nextSettings.background) !== JSON.stringify(previousBackdrop))
         view.setBackdrop(nextSettings.background);
       previousBackdrop = nextSettings.background;
       view.setMap(next);
       const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;
-      if (moved !== undefined && moved !== selection!.id) view.setSelection({ kind: "link", id: moved });
+      if (moved !== undefined && moved !== selection!.id) reselect({ kind: "link", id: moved });
       shown = next;
       live.drew(source);
       const has = (id: string) => next.nodes.some((node) => node.id === id);
       if (renaming && has(renaming.to) && !has(renaming.id)) {
-        view.setSelection({ kind: "node", id: renaming.to });
+        reselect({ kind: "node", id: renaming.to });
         renaming = undefined;
       }
       showPanel();
@@ -326,6 +329,10 @@ export const render = async (
       },
       setGroup(ids) {
         view.setGroup(ids);
+        showPanel();
+      },
+      pick(refs) {
+        view.pick(refs);
         showPanel();
       },
       setCollapsed(ids, collapsed) {

@@ -9,14 +9,29 @@ export interface Highlight {
   readonly links: ReadonlySet<string>;
 }
 
+/** A selection that lights only what it names: `View.pick`'s. */
+export interface Alone {
+  /** The Links picked along with others; one alone is the selection. */
+  readonly groupLinks?: readonly string[] | undefined;
+}
+
 /**
  * A selected node takes its links and the nodes they connect to with it; a
  * selected link takes the nodes at its ends. A group lights itself and the
- * links between its members.
+ * links between its members. Given `alone`, nothing comes with what was picked.
  */
-export const highlighted = (map: MarinerMap, selection: ElementRef | null, group?: readonly string[]): Highlight => {
+export const highlighted = (
+  map: MarinerMap,
+  selection: ElementRef | null,
+  group?: readonly string[],
+  alone?: Alone,
+): Highlight => {
   const nodes = new Set<string>(group);
-  const links = new Set<string>();
+  const links = new Set<string>(alone?.groupLinks);
+  if (alone) {
+    if (selection) (selection.kind === "node" ? nodes : links).add(selection.id);
+    return { nodes, links };
+  }
   if (selection?.kind === "node") {
     nodes.add(selection.id);
     // A platform takes the objects it shares with another.

@@ -14,6 +14,7 @@ import {
   diagramMiddle,
   type ElementRef,
   type Footprint,
+  type Alone,
   highlighted,
   type MarinerMap,
   refit,
@@ -346,6 +347,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let tooltip: ReturnType<typeof createTooltip> | undefined;
   let selection: ElementRef | null = null;
   let group: readonly string[] | undefined;
+  let alone: Alone | undefined;
   let clearHighlight = () => {};
   /** Where the pointer rests over the canvas, in client px. */
   let pointer: { x: number; y: number } | undefined;
@@ -441,7 +443,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     clearHighlight();
     const colour = theme?.palette[theme.roles.highlight ?? ""];
     clearHighlight = shown
-      ? showHighlight(content, highlighted(shown, selection, group), colour, drawing.highlightWidth)
+      ? showHighlight(content, highlighted(shown, selection, group, alone), colour, drawing.highlightWidth)
       : () => {};
   };
 
@@ -611,6 +613,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       shown = map;
       selection = viewState.selection;
       group = viewState.group;
+      alone = viewState.alone ? viewState : undefined;
       highlight();
       showHandles();
       showLines();
@@ -662,9 +665,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
     locate: (x, y) => (gl && shown ? locatePoint(content, camera, toDevice(x, y)) : undefined),
 
-    setSelection(next, together) {
+    setSelection(next, together, only) {
       selection = next;
       group = together;
+      alone = only;
       highlight();
       showHandles();
       showLines();

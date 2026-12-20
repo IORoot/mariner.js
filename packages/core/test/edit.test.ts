@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   type Edit,
   editSource,
-  EditError,
   ParseError,
   parse,
   previousFor,
@@ -553,12 +552,23 @@ b --> db : 2   %% second
     );
   });
 
-  it("removes just the chosen link, and refuses to leave a branch with no start", async () => {
+  it("removes just the chosen link, keeping what branched or merged on it as loose ends", async () => {
     expect(await edited(source, { type: "delete", kind: "link", id: "3" })).toBe(
       source.replace("b --> db : 2   %% second\n", ""),
     );
-    const forked = "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\na --> b\n1@3 --> c\n";
-    await expect(edited(forked, { type: "delete", kind: "link", id: "1" })).rejects.toThrow(EditError);
+    // A leg keeps its route from where it left the line, under its own id; a leg of that leg keeps its id too.
+    // A merge keeps its route up to where it met the line.
+    const forked =
+      "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\nserver d [at: 20,8]\na --> b\n1@3 --> c\n1.1@2 --> d\nc --> 1@5\n";
+    const left = await edited(forked, { type: "delete", kind: "link", id: "1" });
+    expect(left).toBe(
+      "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\nserver d [at: 20,8]\n7,2 --> c [id: 1.1]\n1.1@2 --> d\nc --> 9,2\n",
+    );
+    const { links } = await parse(left);
+    expect(links.map((link) => link.id)).toEqual(["1.1", "1.1.1", "2"]);
+    expect(links[0]).toMatchObject({ fromPoint: { x: 7, y: 2 }, to: "c" });
+    expect(links[0]!.from).toBeUndefined();
+    expect(links[2]).toMatchObject({ from: "c", toPoint: { x: 9, y: 2 } });
   });
 });
 

@@ -46,7 +46,7 @@ import {
 import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
 import { getEntityType } from "./entities.ts";
-import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Offset } from "./syntax.ts";
+import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Offset, Token } from "./syntax.ts";
 import { clearShift, type Item, itemsOf, resized, settle, shifted, subtree, turnedBy } from "./world.ts";
 
 /** Changes mustn't overlap. Insertions at one spot go in the order given. */
@@ -175,12 +175,19 @@ const writeLink = ({ from, operator, to, label, ...values }: Written): string =>
 /** What a link statement says of itself, to compare with what an Edit makes of it. */
 const targetText = (to: string | Point) => (typeof to === "string" ? to : `${to.x},${to.y}`);
 
+/** A connection's name in text runs on through its `@units`, which the name's token leaves out. */
+const withUnits = (source: string, { start, end }: Token): Token => ({
+  start,
+  end: end + (/^@\d+/.exec(source.slice(end))?.[0].length ?? 0),
+  text: source.slice(start, end),
+});
+
 /** The changes that take a link statement from `was` to `next`, each touching only its own part. */
 const linkChanges = (source: string, statement: LinkStatement, was: Written, next: Written): Change[] => {
   const changes: Change[] = [];
-  if (next.from !== was.from) changes.push(replace(statement.from, next.from));
+  if (next.from !== was.from) changes.push(replace(withUnits(source, statement.from), next.from));
   if (next.operator !== was.operator) changes.push(replace(statement.operator, next.operator));
-  const target = statement.to ?? statement.pointAt!;
+  const target = withUnits(source, statement.to ?? statement.pointAt!);
   if (targetText(next.to) !== targetText(was.to)) changes.push(replace(target, targetText(next.to)));
   if (next.label !== was.label) {
     const { label } = statement;
@@ -294,7 +301,7 @@ const carry = (
   const turned = (side: NodeSide | undefined, travels: boolean) =>
     side && travels ? NODE_SIDES[(NODE_SIDES.indexOf(side) + turns + 4) % 4] : side;
   for (const link of map.links) {
-    const first = moving.has(link.from);
+    const first = link.from !== undefined && moving.has(link.from);
     const loose = link.toPoint && moving.has(under(link.toPoint) ?? "");
     const second = link.to === undefined ? Boolean(loose) : moving.has(link.to);
     const corners = Boolean(first && second && link.via);
@@ -585,14 +592,27 @@ const deleteNodes = (source: string, map: MarinerMap, ids: readonly string[]): s
  * Removes Nodes and Links by id, which no two of them share. A Map link's id counts the statements
  * between the same pair, so every Link goes first, found against the Map as it was.
  */
-const deleteElements = (source: string, { links }: Document, map: MarinerMap, ids: ReadonlySet<string>): string => {
+const deleteElements = (source: string, map: MarinerMap, ids: ReadonlySet<string>): string => {
+  const linkIds = new Set(map.links.map((link) => link.id));
+  const gone = (id: string | undefined) => id !== undefined && linkIds.has(id) && ids.has(id);
+  // A branch whose parent goes keeps its route from the point it left the parent, and a merge keeps
+  // its route to the point it reached the line: each becomes a loose end there, under the id it had.
+  source = map.links
+    .filter((link) => !ids.has(link.id) && (gone(link.from) || gone(link.to)))
+    .reduce(
+      (text, link) =>
+        rewriteLink(text, map, link.id, (was) => ({
+          ...was,
+          // A branch's id is its parent's, so it is written to keep the id it had.
+          ...(gone(link.from) && { id: link.id, from: `${link.path[0]!.x},${link.path[0]!.y}` }),
+          ...(gone(link.to) && { to: link.path.at(-1)! }),
+        })),
+      source,
+    );
+  const { links } = documentOf(source);
   const cuts = links
     .filter((_, index) => ids.has(map.links[index]?.id ?? ""))
     .map(({ from }) => cut(source, from.start, from.start));
-  const linkIds = new Set(map.links.map((link) => link.id));
-  // A branch starts on its parent's route, which is gone with the parent: it has no start to keep.
-  const stranded = map.links.find((link) => linkIds.has(link.from) && ids.has(link.from) && !ids.has(link.id));
-  if (stranded) throw new EditError(`Connection "${stranded.id}" starts on "${stranded.from}", so it can't stay alone`);
   return deleteNodes(
     apply(source, cuts),
     map,
@@ -728,7 +748,7 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
     case "save-view":
       return apply(source, saveView(source, document, edit));
     case "delete":
-      return deleteElements(source, document, map, new Set([edit.id, ...(edit.also ?? [])]));
+      return deleteElements(source, map, new Set([edit.id, ...(edit.also ?? [])]));
   }
   const node = document.nodes.find(({ id }) => id.text === edit.id);
   return node ? apply(source, propertyChanges(source, document, node, edit)) : source;
@@ -764,7 +784,7 @@ export const previousFor = (map: MarinerMap, edit: Edit): MarinerMap => {
     })),
     links: map.links.map((link) => ({
       ...link,
-      from: renamed(link.from),
+      ...(link.from !== undefined && { from: renamed(link.from) }),
       ...(link.to !== undefined && { to: renamed(link.to) }),
     })),
   };

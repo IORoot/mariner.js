@@ -80,7 +80,10 @@ export interface Offset {
 export type Side = "right-of" | "left-of" | "above" | "below";
 
 export interface LinkStatement {
+  /** The start as written: a connection or node, or the `x,y` of a loose start (see `fromPoint`). */
   readonly from: Token;
+  /** Set when the link starts at a point rather than a node or connection. */
+  readonly fromPoint?: Offset;
   readonly operator: Token & { readonly text: LinkOperator };
   /** The node at the far end; absent for a loose end, which `point` places. */
   readonly to?: Token;

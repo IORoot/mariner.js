@@ -1,0 +1,7 @@
+server router
+server web
+server api
+server db
+router --> web
+1@3 --> api
+1 --> db

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  type MapLink,
   type MarinerMap,
   type MapNode,
   parse,
@@ -14,6 +15,8 @@ import {
 } from "../src/index.ts";
 import expected from "./examples/small.map.json";
 import source from "./examples/small.mariner?raw";
+import fanOut from "./examples/fan-out.map.json";
+import fanOutSource from "./examples/fan-out.mariner?raw";
 
 const entity = (width: number, depth: number, height: number) => ({
   size: { width, depth, height },
@@ -91,6 +94,7 @@ test("puts icons on a node's slots and faces, from registered names or URLs", as
 test("parses a small diagram into a laid-out Map", async () => {
   const map = await parse(source);
   expect(map).toEqual(expected);
+  expect(await parse(fanOutSource)).toEqual(fanOut);
   // Kept beside the Map, not in it, for the performance meter.
   expect(parseTimings(map)!.layoutMs).toBeGreaterThan(0);
   expect(parseTimings(structuredClone(map))).toBeUndefined();
@@ -338,4 +342,19 @@ test.each([
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);
   expect(error).toMatchObject({ line, column, message: `${line}:${column}: ${message}` });
+});
+
+test("a connection can branch from a unit along an earlier connection, or from its end", async () => {
+  registerEntities({ types: { hub: entity(4, 4, 3), leaf: entity(4, 4, 3) } });
+  const { links } = await parse("hub r [at: 0,0]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nr --> a\n1@3 --> b\n1 --> a");
+  const [trunk, branch, end] = links as [MapLink, MapLink, MapLink];
+  expect(links).toHaveLength(3);
+  expect(branch).toMatchObject({ from: trunk.id, fromUnits: 3, to: "b" });
+  expect(end).toMatchObject({ from: trunk.id, to: "a" });
+  // Three steps along the trunk from its start at (4, 2).
+  expect(branch.path[0]).toEqual({ x: 7, y: 2, z: 0 });
+  // A raised trunk drops a step first, so one step along it is still in the air.
+  const raised = await parse("hub r [at: 0,0, z: 2]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nr --> a\n1@1 --> b");
+  expect(raised.links[1]!.path[0]).toEqual({ x: 4, y: 2, z: 1 });
+  expect(end.path[0]).toEqual(trunk.path.at(-1));
 });

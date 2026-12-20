@@ -6,7 +6,14 @@ import type { MarinerMap, MapHeader, MapLink, MapNode } from "./map.ts";
 import { place, type Resting } from "./place.ts";
 import { route } from "./route.ts";
 import { turnRect, turnSize, turnsOf } from "./turn.ts";
-import type { Document, LinkOperator, NodeStatement, Offset, Token } from "./syntax.ts";
+import {
+  isConnectionRef,
+  type Document,
+  type LinkOperator,
+  type NodeStatement,
+  type Offset,
+  type Token,
+} from "./syntax.ts";
 
 const LINK_KINDS: Record<LinkOperator, Pick<MapLink, "style" | "arrows">> = {
   "-->": { style: "solid", arrows: "forward" },
@@ -135,7 +142,7 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     layoutOptions: childrenOf.size > 1 ? { ...OPTIONS, "elk.hierarchyHandling": "INCLUDE_CHILDREN" } : FLAT_OPTIONS,
     children: (childrenOf.get(undefined) ?? []).map(elkNode),
     edges: links.flatMap(({ from, to }, index) =>
-      to ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }] : [],
+      to && !isConnectionRef(from.text) ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }] : [],
     ),
   });
 
@@ -181,28 +188,39 @@ const looked = (written: readonly (readonly [string, string])[]) => {
 export const layout = async (document: Document, registry: Registry, previous?: Previous) => {
   const { nodes, shifts, anchors } = await placeNodes(document, registry, previous);
 
+  const seen = new Map<string, number>();
+  const ids = document.links.map(({ id, from, to, fromUnits }) => {
+    const pair = `${from.text}${fromUnits === undefined ? "" : `@${fromUnits}`}>${to?.text ?? ""}`;
+    const count = (seen.get(pair) ?? 0) + 1;
+    seen.set(pair, count);
+    return id ?? (count === 1 ? pair : `${pair}#${count}`);
+  });
+  // A connection is named by its place in the text, so `1@3` starts on the first one.
+  const fromOf = (index: number) => {
+    const { from } = document.links[index]!;
+    return isConnectionRef(from.text) ? ids[Number(from.text) - 1]! : from.text;
+  };
+
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
     nodes,
-    document.links.map(({ from, to, point, fromSide, toSide, fromAt, toAt, via }) => ({
-      from: from.text,
+    document.links.map(({ to, point, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
+      id: ids[index]!,
+      from: fromOf(index),
       ...(to && { to: to.text }),
       ...(point && { toPoint: point }),
       ...(fromSide && { fromSide }),
       ...(toSide && { toSide }),
       ...(fromAt !== undefined && { fromAt }),
       ...(toAt !== undefined && { toAt }),
+      ...(fromUnits !== undefined && { fromUnits }),
       ...(via && { via }),
     })),
     (type) => registry.type(type)?.anchors,
   );
-  const seen = new Map<string, number>();
   const links = document.links.map(
     (
       {
-        id,
-        from,
-        operator,
         to,
         point,
         fromSide,
@@ -221,12 +239,9 @@ export const layout = async (document: Document, registry: Registry, previous?: 
       },
       index,
     ): MapLink => {
-      const pair = `${from.text}>${to?.text ?? ""}`;
-      const count = (seen.get(pair) ?? 0) + 1;
-      seen.set(pair, count);
       return {
-        id: id ?? (count === 1 ? pair : `${pair}#${count}`),
-        from: from.text,
+        id: ids[index]!,
+        from: fromOf(index),
         ...(to && { to: to.text }),
         ...(point && { toPoint: point }),
         ...(fromSide && { fromSide }),
@@ -236,7 +251,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
         ...(fromUnits !== undefined && { fromUnits }),
         ...(toUnits !== undefined && { toUnits }),
         ...(via && { via }),
-        ...LINK_KINDS[operator.text],
+        ...LINK_KINDS[document.links[index]!.operator.text],
         ...(label && { label: readLabel(label.text) }),
         ...looked(Object.entries(look ?? {}).map(([key, token]) => [key, token.text] as const)),
         ...(color && { color: color.text }),

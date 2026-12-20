@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "router",
+      "type": "server",
+      "position": {
+        "x": 2,
+        "y": 10,
+        "z": 0
+      },
+      "size": {
+        "width": 4,
+        "depth": 4,
+        "height": 6
+      }
+    },
+    {
+      "id": "web",
+      "type": "server",
+      "position": {
+        "x": 14,
+        "y": 10,
+        "z": 0
+      },
+      "size": {
+        "width": 4,
+        "depth": 4,
+        "height": 6
+      }
+    },
+    {
+      "id": "api",
+      "type": "server",
+      "position": {
+        "x": 2,
+        "y": 2,
+        "z": 0
+      },
+      "size": {
+        "width": 4,
+        "depth": 4,
+        "height": 6
+      }
+    },
+    {
+      "id": "db",
+      "type": "server",
+      "position": {
+        "x": 10,
+        "y": 2,
+        "z": 0
+      },
+      "size": {
+        "width": 4,
+        "depth": 4,
+        "height": 6
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "router>web",
+      "from": "router",
+      "to": "web",
+      "style": "solid",
+      "arrows": "forward",
+      "path": [
+        {
+          "x": 6,
+          "y": 12,
+          "z": 0
+        },
+        {
+          "x": 14,
+          "y": 12,
+          "z": 0
+        }
+      ]
+    },
+    {
+      "id": "1@3>api",
+      "from": "router>web",
+      "to": "api",
+      "fromUnits": 3,
+      "style": "solid",
+      "arrows": "forward",
+      "path": [
+        {
+          "x": 9,
+          "y": 12,
+          "z": 0
+        },
+        {
+          "x": 9,
+          "y": 4,
+          "z": 0
+        },
+        {
+          "x": 6,
+          "y": 4,
+          "z": 0
+        }
+      ]
+    },
+    {
+      "id": "1>db",
+      "from": "router>web",
+      "to": "db",
+      "style": "solid",
+      "arrows": "forward",
+      "path": [
+        {
+          "x": 14,
+          "y": 12,
+          "z": 0
+        },
+        {
+          "x": 12,
+          "y": 12,
+          "z": 0
+        },
+        {
+          "x": 12,
+          "y": 6,
+          "z": 0
+        }
+      ]
+    }
+  ]
+}

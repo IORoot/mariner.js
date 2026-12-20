@@ -55,6 +55,7 @@ const infra = createInfra({
   nodes: element("infra-nodes"),
   links: element("infra-links"),
   heading: element("infra-connections"),
+  metrics: (id) => view?.metrics(id) ?? [],
 });
 // The editor can't scroll while it is hidden, so it does on coming back.
 element("tab-editor").addEventListener("click", () => showSelected());
@@ -114,6 +115,7 @@ const draw = async (source: string, { fresh = false }) => {
     else {
       view = await render(source, element("view"), { ...toolbar.settings(), editable: true });
       view?.on("edit", apply);
+      view?.on("live", infra.refresh);
       // `?updates=<the reference server's /events>` shows what a poller sends to that server.
       const updates = params.get("updates");
       if (view && updates) connectUpdates(view, updates);

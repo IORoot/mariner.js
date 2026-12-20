@@ -4,7 +4,7 @@
  * move the selected nodes, not links, a unit, or four with Shift. It only reports the `Edit`; whoever owns the Source
  * applies it, and offers adding and saving the view in its own interface.
  */
-import type { Edit, ElementRef, View } from "@mariner/core";
+import type { Edit, View } from "@mariner/core";
 
 /** The ground direction of each arrow, as `[right, up]` on screen. */
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
@@ -44,24 +44,23 @@ export const createEditUi = (element: HTMLElement, { view, emit, selectAll }: Ed
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const { selection, group = [], groupLinks = [], camera } = view.getViewState();
-      /** The nodes selected: the group, or the one. */
-      const nodes = selection?.kind === "node" ? [selection.id] : group;
+      const selected = view.selected();
+      const nodes = selected.flatMap((ref) => (ref.kind === "node" ? [ref.id] : []));
       const [id, ...also] = nodes;
       const arrow = ARROWS[event.key];
       if (event.key === "Delete" || event.key === "Backspace") {
-        const [first, ...rest]: ElementRef[] = selection
-          ? [selection]
-          : [
-              ...nodes.map((id) => ({ kind: "node" as const, id })),
-              ...groupLinks.map((id) => ({ kind: "link" as const, id })),
-            ];
+        const [first, ...rest] = selected;
         if (!first) return;
         event.preventDefault();
         emit({ type: "delete", ...first, ...(rest.length && { also: rest.map((ref) => ref.id) }) });
       } else if (arrow && id !== undefined) {
         event.preventDefault();
-        emit({ type: "move", id, ...(also.length && { also }), ...stepFor(arrow, camera.yaw, event.shiftKey ? 4 : 1) });
+        emit({
+          type: "move",
+          id,
+          ...(also.length && { also }),
+          ...stepFor(arrow, view.getViewState().camera.yaw, event.shiftKey ? 4 : 1),
+        });
       }
     },
     { signal: listening.signal },

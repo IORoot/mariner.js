@@ -264,8 +264,8 @@ test("picking lights only what it names, until something is selected some other 
   const [a, b, r]: ElementRef[] = ["a", "b", "r"].map((id) => ({ kind: "node", id }));
   const [ab, bc]: ElementRef[] = map.links.map(({ id }) => ({ kind: "link", id }));
   const lit = () => {
-    const { selection, group, groupLinks, alone } = view.getViewState();
-    const { nodes, links } = highlighted(map, selection, group, alone ? { groupLinks } : undefined);
+    const state = view.getViewState();
+    const { nodes, links } = highlighted(map, state.selection, state.group, state);
     return [...nodes, ...links];
   };
 
@@ -296,6 +296,19 @@ test("picking lights only what it names, until something is selected some other 
   view.pick([ab!, bc!]);
   view.setSelection(a!);
   expect(view.getViewState()).not.toHaveProperty("alone");
+
+  // So does ⌘-click on a Link or empty ground, which drops the picked Links and keeps the Nodes.
+  view.pick([a!, b!, ab!]);
+  renderer.emit("toggle", bc!);
+  expect(view.selected()).toEqual([a, b]);
+  expect(view.getViewState()).not.toHaveProperty("alone");
+  view.pick([r!]);
+  renderer.emit("toggle", null);
+  expect(view.selected()).toEqual([r]);
+  expect(view.getViewState()).not.toHaveProperty("alone");
+  view.pick([ab!]);
+  renderer.emit("toggle", null);
+  expect(view.selected()).toEqual([]);
 
   // Nothing left of a pick is no pick.
   view.pick([ab!]);

@@ -1,7 +1,7 @@
 /**
  * A Map as the Infra tab's rows: Nodes as a tree under their Homes, then Links, each level in Source
- * order. A row says what its picture or line sample is of. Also what a click on a row selects, and
- * what has to open for it to be seen.
+ * order. A row says what its picture or line sample is of. Also what a click on a row selects, what
+ * has to open for it to be seen, and whether a redraw has left its id meaning the same thing.
  */
 import { type ElementRef, getEntityType, type MapLink, type MapNode, type MarinerMap } from "mariner";
 
@@ -27,7 +27,7 @@ export interface LinkRow extends InfraRow {
   /** An id, or the spot of a Loose end as the Source writes it. */
   readonly to: string;
   /** What its line sample shows. */
-  readonly line: Pick<MapLink, "style" | "arrows" | "color">;
+  readonly sample: Pick<MapLink, "style" | "arrows" | "color">;
 }
 
 /** A Node pictured alone. One that others stand on stays a Platform, though nothing is on it. */
@@ -74,7 +74,7 @@ export const infraRows = (map: MarinerMap, query = ""): { nodes: NodeRow[]; link
       depth: 0,
       from,
       to: to ?? `${toPoint!.x},${toPoint!.y}`,
-      line: { style, arrows, ...(color !== undefined && { color }) },
+      sample: { style, arrows, ...(color !== undefined && { color }) },
       ...(label !== undefined && { label }),
       shown: found(id, label),
     }),
@@ -124,4 +124,25 @@ export const platformsHiding = (
     }
   }
   return [...hiding];
+};
+
+/**
+ * Whether `ref` in `after` can be trusted to be what it was in `before`. A Node keeps its id and
+ * type. A Link's default id only counts the statements between its pair, so there must be as many as
+ * there were, and where there are several, the one with this id must read as it did.
+ */
+export const sameThing = (before: MarinerMap, after: MarinerMap, { kind, id }: ElementRef): boolean => {
+  if (kind === "node") {
+    const type = (map: MarinerMap) => map.nodes.find((node) => node.id === id)?.type;
+    return type(after) !== undefined && type(after) === type(before);
+  }
+  const read = (map: MarinerMap) => {
+    const link = map.links.find((link) => link.id === id);
+    if (!link) return;
+    const { path: _, ...written } = link;
+    const pair = map.links.filter(({ from, to }) => from === link.from && to === link.to).length;
+    return { pair, text: JSON.stringify(written) };
+  };
+  const [was, is] = [read(before), read(after)];
+  return was !== undefined && is !== undefined && was.pair === is.pair && (is.pair === 1 || was.text === is.text);
 };

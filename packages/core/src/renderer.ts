@@ -2,7 +2,7 @@
  * The renderer contract. Every renderer (iso-pixel, and later ones) implements
  * `Renderer`; the shared view layer (`view.ts`) is what drives it.
  */
-import type { Alone } from "./highlight.ts";
+import type { Picked } from "./highlight.ts";
 import type { MarinerMap } from "./map.ts";
 
 /** Plain numbers, so it can be saved and handed from one renderer to another. */
@@ -193,7 +193,7 @@ export interface Renderer {
   /** What is at these client px, e.g. where something is being dropped. `undefined` if nothing is on screen. */
   locate(clientX: number, clientY: number): Location | undefined;
   /** Shows the selection, along with everything `highlighted` says goes with it. */
-  setSelection(selection: ElementRef | null, group?: readonly string[], alone?: Alone): void;
+  setSelection(selection: ElementRef | null, group?: readonly string[], picked?: Picked): void;
   /** The current view as a PNG, labels included, at device resolution. */
   exportPng(): Promise<Blob>;
   /** Returns a function that removes the listener. */

@@ -1,7 +1,8 @@
 /**
  * The live part of a view's state: the values that have arrived, which of them
  * are shown and in what colours, the list that controls that, and the timer that
- * turns them grey. It asks for a redraw when any of it changes.
+ * turns them grey. It asks for a redraw when any of it changes, and tells the
+ * host through `changed`, which `metrics` then answers.
  */
 import {
   type Band,

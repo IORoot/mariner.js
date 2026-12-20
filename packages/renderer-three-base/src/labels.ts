@@ -15,6 +15,7 @@ import {
   BW_UP,
   DOWN_COLOUR,
   type ElementRef,
+  type Highlight,
   type LabelLook,
   type LabelPosition,
   type MapNode,
@@ -25,6 +26,7 @@ import {
   UP_COLOUR,
 } from "@mariner/core";
 import { type Camera, type Object3D, Vector3 } from "three";
+import { FADED } from "./fade.ts";
 import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
 /** Departure Mono (SIL OFL 1.1, see `fonts/`), a pixel font drawn for 11px. */
@@ -181,6 +183,10 @@ export const statusDot = (live: MapNode["live"], stale = false): string | undefi
 
 interface Label {
   readonly element: HTMLElement;
+  /** The Node or Link it names, if either. */
+  ref?: ElementRef | undefined;
+  /** Left out by a pick. */
+  faded?: boolean;
   /** World position the label belongs to; a platform's top corners, in order round it. */
   readonly anchors: readonly Vector3[];
   readonly priority: number;
@@ -350,14 +356,17 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
         // A collapsed container's label says what it is hiding, so it outranks the
         // rest. A platform has other spots to go to, so it gives way to entities.
         const dot = statusDot(live, stale);
+        const ref: ElementRef = { kind: "node", id };
         if (childCount !== undefined)
           return {
             ...create(text, anchors, 2, { rich: label !== undefined, look, badge: String(childCount), dot, parts }),
             below,
+            ref,
           };
         return {
           ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot, parts }),
           below,
+          ref,
         };
       });
       content.updateMatrixWorld();
@@ -369,18 +378,29 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
         while (owner && !owner.userData.ref) owner = owner.parent;
         const ref = owner?.userData.ref as ElementRef | undefined;
         const link = ref?.kind === "link" ? map.links.find(({ id }) => id === ref.id) : undefined;
-        labels.push(
-          create(text, [object.getWorldPosition(new Vector3())], 0, {
+        labels.push({
+          ...create(text, [object.getWorldPosition(new Vector3())], 0, {
             rich: text !== "",
             look: link?.look,
             ...(parts && { parts }),
           }),
-        );
+          ref,
+        });
       });
       const style = document.createElement("style");
       style.textContent = RICH_CSS;
       element.replaceChildren(style, ...labels.map((label) => label.element));
       return new Map(map.nodes.map(({ id }, index) => [id, labels[index]!.anchors]));
+    },
+
+    /** Fades the labels of whatever isn't `lit`, or with nothing given, none. Call after `update`. */
+    fade(lit: Highlight | undefined) {
+      for (const label of labels) {
+        const { ref } = label;
+        label.faded = Boolean(lit && ref && !(ref.kind === "node" ? lit.nodes : lit.links).has(ref.id));
+        // Inside the box, whose own opacity says whether there is room for it.
+        (label.element.firstElementChild as HTMLElement).style.opacity = label.faded ? String(FADED) : "";
+      }
     },
 
     /**
@@ -461,9 +481,11 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
      * a context scaled to CSS px.
      */
     paint(context: CanvasRenderingContext2D) {
-      for (const { element, box, spot } of labels) {
+      for (const { element, box, spot, faded } of labels) {
+        context.globalAlpha = faded ? FADED : 1;
         if (box && spot !== undefined) paintText(context, element, box);
       }
+      context.globalAlpha = 1;
     },
 
     dispose() {

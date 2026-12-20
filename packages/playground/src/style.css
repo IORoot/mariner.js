@@ -48,6 +48,7 @@ main { display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(
 .infra-label { min-height: 1.25rem; cursor: text; }
 .infra-label[hidden] { display: none; }
 .infra-box { field-sizing: content; min-height: 0; }
+.infra-refusal { font-size: 0.75rem; color: var(--color-error); }
 /* A Label's formatting, which the page's reset takes off. */
 .infra-label :is(h1, h2, h3, h4) { font-size: 1.15em; font-weight: 700; }
 .infra-label pre { white-space: pre-wrap; }

@@ -70,7 +70,7 @@ const infra = createInfra({
   selected: () => selectedRefs(),
   pick(refs) {
     fromRows = true;
-    open(refs);
+    expandPlatformsHiding(refs);
     view?.pick(refs);
     fromRows = false;
     // Delete and the arrows are the diagram's keys: it takes them from the rows.
@@ -80,7 +80,7 @@ const infra = createInfra({
     // A Link is gone to by the end it starts from.
     const id = ref.kind === "node" ? ref.id : shown?.links.find((link) => link.id === ref.id)?.from;
     if (!view || id === undefined) return;
-    open([{ kind: "node", id }]);
+    expandPlatformsHiding([{ kind: "node", id }]);
     view.focus(id);
     showCamera(view.getViewState().camera);
   },
@@ -188,17 +188,10 @@ const draw = async (source: string, { fresh = false }) => {
 };
 
 /** What is selected in the diagram: only what was picked, not what it lights. */
-const selectedRefs = (): ElementRef[] => {
-  const { selection, group = [], groupLinks = [] } = view?.getViewState() ?? {};
-  if (selection) return [selection];
-  return [
-    ...group.map((id): ElementRef => ({ kind: "node", id })),
-    ...groupLinks.map((id): ElementRef => ({ kind: "link", id })),
-  ];
-};
+const selectedRefs = () => view?.selected() ?? [];
 
-/** Opens any Collapsed Platform hiding one of these. */
-const open = (refs: readonly ElementRef[]) => {
+/** Expands the Collapsed Platforms hiding any of these. */
+const expandPlatformsHiding = (refs: readonly ElementRef[]) => {
   if (!view || !shown) return;
   const hiding = platformsHiding(shown, refs, view.getViewState().collapsed);
   if (hiding.length) view.setCollapsed(hiding, false);

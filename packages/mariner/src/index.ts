@@ -21,7 +21,7 @@ import {
   type CoreViewEvents,
 } from "@mariner/core";
 import { basicEntities } from "@mariner/entities-basic";
-import { createIsoLowpolyRenderer, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
+import { createIsoLowpolyRenderer, hexFor, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
 import { createIsoPixelRenderer, gameboy, paintOf, pico8 } from "@mariner/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
@@ -216,15 +216,6 @@ const rendererFor = ({ header }: MarinerMap, { renderer: setting }: RenderOption
 
 const themeFor = (map: MarinerMap, settings: RenderOptions): Theme => rendererFor(map, settings).theme;
 
-const HEX = /^#([\da-f]{3}){1,2}$/i;
-
-/** As written: a palette name or a hex value, else the palette's `fallback`. */
-const asWritten: typeof paintOf = ({ palette }, written, fallback) => {
-  if (written !== undefined && Object.hasOwn(palette, written)) return palette[written]!;
-  if (written !== undefined && HEX.test(written)) return written;
-  return palette[fallback] ?? fallback;
-};
-
 /**
  * The CSS colours of a Link's line, its opacity included, and of what it is drawn
  * on, for showing the line outside the diagram. `options` are those the diagram is drawn with.
@@ -234,7 +225,7 @@ export const linkColours = (
   { color }: Pick<MapLink, "color">,
   options: RenderOptions = {},
 ): { readonly line: string; readonly background: string } => {
-  const { theme, paint = asWritten } = rendererFor(map, options);
+  const { theme, paint = hexFor } = rendererFor(map, options);
   const [written, opacity] = color ? splitAlpha(color) : [undefined, 1];
   return { line: joinAlpha(paint(theme, written, theme.roles.link!), opacity), background: theme.background };
 };
@@ -286,6 +277,8 @@ export const render = async (
     };
     /** So that a renamed node stays selected. */
     let renaming: { readonly id: string; readonly to: string } | undefined;
+    /** Links a Delete asked to remove. Their ids may pass to Links that stay, which mustn't be selected. */
+    let deleting: ReadonlySet<string> | undefined;
     let ui: ReturnType<typeof createEditUi> | undefined;
     let panel: PropertiesPanel | undefined;
     const showPanel = () => {
@@ -304,7 +297,15 @@ export const render = async (
         view.setGroup(shown.nodes.map((node) => node.id));
         showPanel();
       };
-      ui = createEditUi(element, { view, emit, selectAll });
+      ui = createEditUi(element, {
+        view,
+        selectAll,
+        emit(edit) {
+          if (edit.type === "delete")
+            deleting = new Set(view.selected().flatMap((ref) => (ref.kind === "link" ? [ref.id] : [])));
+          emit(edit);
+        },
+      });
       panel = createPropertiesPanel(element, (edit) => {
         if (edit.type === "rename") renaming = edit;
         try {
@@ -335,10 +336,16 @@ export const render = async (
         view.setRenderer(make(wanted.create));
         name = wanted.name;
       }
+      // Fewer Links: the Delete has been made. Not so for one that was refused, whose Map comes back as it was.
+      if (deleting && next.links.length < shown.links.length) {
+        const selected = view.selected();
+        const kept = selected.filter((ref) => ref.kind !== "link" || !deleting!.has(ref.id));
+        if (kept.length < selected.length) view.pick(kept);
+        deleting = undefined;
+      }
       // A line's id says what it joins, so moving an end renames it: it is still the same statement.
-      const { selection } = view.getViewState();
+      const { selection, alone } = view.getViewState();
       const index = selection?.kind === "link" ? shown.links.findIndex((link) => link.id === selection.id) : -1;
-      const { alone } = view.getViewState();
       /** Selects again under a new id, lit as it was. */
       const reselect = (ref: ElementRef) => (alone ? view.pick([ref]) : view.setSelection(ref));
       // Compared by value: the playground passes a new object with each refresh.

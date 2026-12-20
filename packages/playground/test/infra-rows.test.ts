@@ -1,6 +1,6 @@
 import { parse } from "mariner";
 import { expect, test } from "vitest";
-import { clickedRows, infraRows, type InfraRow, platformsHiding } from "../src/infra-rows.ts";
+import { clickedRows, infraRows, type InfraRow, platformsHiding, sameThing } from "../src/infra-rows.ts";
 
 const map = () =>
   parse(`server lone "Front **door**"
@@ -30,8 +30,8 @@ test("nodes are a tree under their homes in source order, then links in source o
     { id: "lone>", from: "lone", to: "30,4" },
     { id: "a>db#2" },
   ]);
-  expect(links[0]!.line).toMatchObject({ style: "solid", arrows: "forward" });
-  expect(links[1]!.line).toMatchObject({ style: "solid", arrows: "none" });
+  expect(links[0]!.sample).toMatchObject({ style: "solid", arrows: "forward" });
+  expect(links[1]!.sample).toMatchObject({ style: "solid", arrows: "none" });
 });
 
 test("search ignores case, and keeps the platforms of a node it finds", async () => {
@@ -105,4 +105,29 @@ test("what hides an item is every Collapsed Platform above it, or above either e
   expect(hiding("node", "eu")).toEqual([]);
   expect(hiding("link", "a>db")).toEqual(["web", "eu"]);
   expect(hiding("link", "lone>")).toEqual([]);
+});
+
+test("a row's id stops standing for the same thing once a redraw removes it, renames it or may have passed it on", async () => {
+  const source = (...links: string[]) => parse(["server a", "server b", ...links].join("\n"));
+  const link = (id: string) => ({ kind: "link", id }) as const;
+  const two = await source('a --> b : "one"', 'a --> b : "two"');
+  const same = async (id: string, ...links: string[]) => sameThing(two, await source(...links), link(id));
+
+  expect(await same("a>b", 'a --> b : "one"', 'a --> b : "two"')).toBe(true);
+  // Another of the pair was relabelled: this one is untouched.
+  expect(await same("a>b", 'a --> b : "one"', 'a --> b : "2"')).toBe(true);
+  // The first is gone, and the second has its id.
+  expect(await same("a>b", 'a --> b : "two"')).toBe(false);
+  expect(await same("a>b#2", 'a --> b : "two"')).toBe(false);
+  // As many as before, but not where they were.
+  expect(await same("a>b", 'a --> b : "two"', 'a --> b : "new"')).toBe(false);
+  // The only Link of its pair can have changed in any way.
+  const one = await source('a --> b : "one"');
+  expect(sameThing(one, await source('a -.-> b : "other"'), link("a>b"))).toBe(true);
+  expect(sameThing(one, await source('b --> a : "one"'), link("a>b"))).toBe(false);
+
+  const node = { kind: "node", id: "a" } as const;
+  expect(sameThing(two, await parse('server a "Renamed label"'), node)).toBe(true);
+  expect(sameThing(two, await parse("server c"), node)).toBe(false);
+  expect(sameThing(two, await parse("database a"), node)).toBe(false);
 });

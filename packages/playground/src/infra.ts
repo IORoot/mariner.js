@@ -3,7 +3,8 @@
  * Each row's element lasts as long as the thing it lists, and only the parts that changed are
  * redrawn, so what is going on inside a row survives the next Map. Clicking a row selects and
  * double-clicking goes to it; a plain click on its Label edits it in a box instead. Which rows are
- * marked as selected is told to the tab, not kept by it.
+ * marked as selected is told to the tab, not kept by it. A box whose Node or Link a redraw takes away
+ * stays, with its text, in a row that can no longer save.
  *
  * Each row starts with a picture: a Node's is taken off screen while the tab is
  * on show, and alike Nodes share one; a Link's is a sample of its line.
@@ -18,7 +19,7 @@ import {
   type RenderOptions,
   richText,
 } from "mariner";
-import { clickedRows, infraRows, type InfraRow, type LinkRow, type NodeRow, rowKey } from "./infra-rows.ts";
+import { clickedRows, infraRows, type InfraRow, type LinkRow, type NodeRow, rowKey, sameThing } from "./infra-rows.ts";
 import { lineSample } from "./line-sample.ts";
 import type { Studio } from "./studio.ts";
 
@@ -60,6 +61,10 @@ interface Row {
   written?: string | undefined;
   /** Where the Label is being typed, in place of `label`. */
   box?: HTMLTextAreaElement | undefined;
+  /** What the box was opened on: the Map then, and what in it. */
+  boxFor?: { readonly map: MarinerMap; readonly ref: ElementRef } | undefined;
+  /** Set once a redraw has taken away what the box was for: why it can no longer save, under it. */
+  refusal?: HTMLElement | undefined;
 }
 
 const part = (name: string, tag = "div") => {
@@ -127,6 +132,8 @@ export const createInfra = (options: InfraOptions) => {
   /** By kind and id. */
   let rows = new Map<string, Row>();
   let shown: MarinerMap | undefined;
+  /** Rows no longer listing anything, kept for the text in their boxes. */
+  let lost: Row[] = [];
   /** The rows the search leaves listed, in the order shown. */
   let listedRefs: ElementRef[] = [];
   /** The row last clicked without Shift, which a Shift-click ranges from. */
@@ -187,14 +194,14 @@ export const createInfra = (options: InfraOptions) => {
       if (event.shiftKey && !own(event)) event.preventDefault();
     });
     element.addEventListener("click", (event) => {
-      if (own(event)) return;
+      if (own(event) || element.dataset["lost"]) return;
       const mods = { toggle: event.metaKey || event.ctrlKey, range: event.shiftKey };
       const next = clickedRows(selected(), listedRefs, anchor, ref, mods);
       if (!mods.range) anchor = ref;
       pick(next);
     });
     element.addEventListener("dblclick", (event) => {
-      if (!own(event)) focus(ref);
+      if (!own(event) && !element.dataset["lost"]) focus(ref);
     });
   };
 
@@ -209,6 +216,7 @@ export const createInfra = (options: InfraOptions) => {
     const close = () => {
       // First, as removing the box blurs it.
       row.box = undefined;
+      row.refusal?.remove();
       box.remove();
       row.label.hidden = false;
       draw();
@@ -216,7 +224,10 @@ export const createInfra = (options: InfraOptions) => {
     const commit = () => {
       const label = box.value.trim() ? box.value : "";
       // An untouched box writes nothing, so it can't undo a change made to the Source meanwhile.
-      if (box.value === opened || save({ type: kind === "node" ? "label" : "restyle", id, label })) close();
+      // One that has lost what it was for keeps the typing, and only Esc closes it.
+      if (row.refusal) {
+        if (box.value === opened) close();
+      } else if (box.value === opened || save({ type: kind === "node" ? "label" : "restyle", id, label })) close();
     };
     box.addEventListener("keydown", (event) => {
       // Keys typed here are not for the rows or the diagram.
@@ -233,9 +244,23 @@ export const createInfra = (options: InfraOptions) => {
     });
 
     row.box = box;
+    row.boxFor = { map: shown!, ref: { kind, id } };
     row.label.hidden = true;
     row.label.after(box);
     box.focus();
+  };
+
+  /** Says in the row why its box can't be saved. */
+  const lose = (row: Row) => {
+    const { kind, id } = row.boxFor!.ref;
+    row.refusal = part("refusal");
+    row.refusal.setAttribute("role", "alert");
+    row.refusal.textContent = `Not saved: ${kind === "node" ? "Node" : "Link"} "${id}" was removed, renamed or changed. Copy your text, then press Esc.`;
+    row.box!.after(row.refusal);
+    row.element.hidden = false;
+    // Its clicks would pick whatever has the id now.
+    row.element.dataset["lost"] = "true";
+    row.element.setAttribute("aria-current", "false");
   };
 
   const draw = () => {
@@ -244,6 +269,16 @@ export const createInfra = (options: InfraOptions) => {
     listedRefs = [...listed.nodes, ...listed.links].filter((row) => row.shown).map((row) => row.ref);
     const kept = new Map<string, Row>();
     const focused = document.activeElement;
+    const newlyLost: Row[] = [];
+    for (const [key, row] of rows) {
+      if (row.box && !sameThing(row.boxFor!.map, shown, row.boxFor!.ref)) {
+        lose(row);
+        // Out of the way of whatever has its id now.
+        rows.delete(key);
+        newlyLost.push(row);
+      }
+    }
+    lost = [...lost.filter((row) => row.box), ...newlyLost];
     const update = (row: InfraRow) => {
       const key = rowKey(row.ref);
       let drawn = rows.get(key);
@@ -283,11 +318,11 @@ export const createInfra = (options: InfraOptions) => {
     const link = (row: LinkRow) => {
       const drawn = update(row);
       write(drawn.ends, `${row.from} → ${row.to}`);
-      const colours = linkColours(shown!, row.line, look());
-      const sample = [row.line.style, row.line.arrows, colours.line, colours.background].join(" ");
-      if (drawn.wanted !== sample) {
-        drawn.wanted = sample;
-        drawn.picture.replaceChildren(lineSample(row.line, colours.line));
+      const colours = linkColours(shown!, row.sample, look());
+      const key = [row.sample.style, row.sample.arrows, colours.line, colours.background].join(" ");
+      if (drawn.wanted !== key) {
+        drawn.wanted = key;
+        drawn.picture.replaceChildren(lineSample(row.sample, colours.line));
         drawn.picture.style.background = colours.background;
       }
       return drawn.element;
@@ -295,14 +330,19 @@ export const createInfra = (options: InfraOptions) => {
     const nodeRows = listed.nodes.map(node);
     const linkRows = listed.links.map(link);
     arranging = true;
-    arrange(nodes, nodeRows);
-    arrange(links, linkRows);
+    // Rows that lost what they were for stay at the end of their list while their text is in them.
+    const orphans = (kind: ElementRef["kind"]) =>
+      lost.filter((row) => row.boxFor!.ref.kind === kind).map((row) => row.element);
+    arrange(nodes, [...nodeRows, ...orphans("node")]);
+    arrange(links, [...linkRows, ...orphans("link")]);
     arranging = false;
+    // It may have gone to the end of a long list, out of sight.
+    for (const row of newlyLost) row.element.scrollIntoView({ block: "nearest" });
     // A box whose row moved gets the keyboard back.
     if (focused instanceof HTMLTextAreaElement && focused.isConnected && focused !== document.activeElement) {
-      if ([...kept.values()].some((row) => row.box === focused)) focused.focus();
+      if ([...kept.values(), ...lost].some((row) => row.box === focused)) focused.focus();
     }
-    heading.hidden = !listed.links.some((row) => row.shown);
+    heading.hidden = !listed.links.some((row) => row.shown) && !orphans("link").length;
     rows = kept;
     if (visible()) photograph(pictured);
   };

@@ -1,6 +1,7 @@
 /**
- * The shared view layer. It owns view state (camera, collapsed containers) so
- * that every renderer behaves the same and switching renderer keeps it.
+ * The shared view layer. It owns view state (camera, collapsed containers, what
+ * is selected) so that every renderer behaves the same and switching renderer
+ * keeps it, and says when the selection changes.
  */
 import { DEFAULT_YAW, diagramMiddle, TILT, UNIT_PX } from "./camera.ts";
 import { collapse } from "./collapse.ts";
@@ -40,6 +41,8 @@ export interface View {
   /** Disposes the current renderer and draws with this one; view state and listeners carry over. */
   setRenderer(renderer: Renderer): void;
   getViewState(): ViewState;
+  /** Everything selected: what was picked, not what it lights. */
+  selected(): readonly ElementRef[];
   setCamera(camera: Camera): void;
   /** Selects as a click would; an element that isn't there selects nothing. Fires no click. */
   setSelection(selection: ElementRef | null): void;
@@ -179,8 +182,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   };
 
   const showSelection = () => {
-    const { selection, group, alone } = viewState;
-    renderer.setSelection(selection, group, alone ? viewState : undefined);
+    renderer.setSelection(viewState.selection, viewState.group, viewState);
     tellSelected();
   };
 
@@ -189,7 +191,6 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     showSelection();
   };
 
-  /** Everything selected, as refs. */
   const selected = (): ElementRef[] => {
     const { selection, group = [], groupLinks = [] } = viewState;
     if (selection) return [selection];
@@ -266,9 +267,12 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       showSelection();
     });
     renderer.on("toggle", (ref) => {
-      // Only nodes gather into a group.
-      if (ref?.kind !== "node") return;
-      const { selection, group = selection?.kind === "node" ? [selection.id] : [] } = viewState;
+      const { selection, group = selection?.kind === "node" ? [selection.id] : [], alone } = viewState;
+      // Only nodes gather into a group. Elsewhere it just ends a pick, leaving its nodes lit as usual.
+      if (ref?.kind !== "node") {
+        if (alone) select(null, group);
+        return;
+      }
       select(null, group.includes(ref.id) ? group.filter((id) => id !== ref.id) : [...group, ref.id]);
     });
     renderer.on("lasso", (ids) => select(null, ids));
@@ -301,6 +305,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       redraw();
     },
     getViewState: () => viewState,
+    selected,
     setCamera,
     setSelection: (selection) => select(selection),
     setGroup: (ids) => select(null, ids),

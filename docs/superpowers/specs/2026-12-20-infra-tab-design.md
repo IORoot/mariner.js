@@ -48,6 +48,7 @@ A box above the rows filters by id, Entity type or Label, ignoring case. A match
 - Selecting a row leaves the camera alone. It opens any Collapsed Platform hiding the item (for a Link, hiding either end).
 - Double-click pans and zooms to a Node, or to a Link's `from` Node.
 - A single selection opens the existing properties panel.
+- After a Delete, a Link that takes over a deleted Link's default id is not selected.
 - With rows selected, Delete removes all of them as one Undo step, and the arrows move the selected Nodes, ignoring Links. Neither fires while typing in a Label or the search box.
 
 ## Editing Labels
@@ -59,6 +60,7 @@ Labels are the only thing edited in rows, one at a time. There is no bulk set.
 - A save is one Edit (`label` for a Node, `restyle` for a Link) and one Undo step.
 - If the Source has an error or is ahead of the diagram, the save is refused with the usual message and the box keeps the typing.
 - A live update or redraw must not replace a box being typed in.
+- A Link's default id is positional. If a redraw removes or renames what a box is for, or leaves its id possibly meaning another Link, the box stays with its text and a message, and saving is refused. Esc discards it.
 
 ## Library changes
 

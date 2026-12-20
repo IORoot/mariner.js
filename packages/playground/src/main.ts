@@ -73,6 +73,8 @@ const infra = createInfra({
     open(refs);
     view?.pick(refs);
     fromRows = false;
+    // Delete and the arrows are the diagram's keys: it takes them from the rows.
+    element("view").focus({ preventScroll: true });
   },
   focus(ref) {
     // A Link is gone to by the end it starts from.

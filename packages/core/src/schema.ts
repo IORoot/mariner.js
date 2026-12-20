@@ -68,6 +68,8 @@ const MapLink = Schema.Struct({
   toSide: Schema.optionalKey(Schema.Literals(["left", "top", "right", "bottom"])),
   fromAt: Schema.optionalKey(Schema.Int),
   toAt: Schema.optionalKey(Schema.Int),
+  fromUnits: Schema.optionalKey(Schema.Int),
+  toUnits: Schema.optionalKey(Schema.Int),
   via: Schema.optionalKey(Schema.Array(Schema.Struct({ x: Schema.Int, y: Schema.Int }))),
   style: Schema.Literals(["solid", "dashed", "thick"]),
   arrows: Schema.Literals(["none", "forward", "both"]),

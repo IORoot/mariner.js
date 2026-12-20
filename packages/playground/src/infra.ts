@@ -241,5 +241,12 @@ export const createInfra = ({ search, nodes, links, heading, metrics, selected, 
       marked = new Set(refs.map(rowKey));
       for (const [key, row] of rows) showMark(row, key);
     },
+    /** Scrolls to the first marked row listed, if there is one. */
+    reveal() {
+      for (const list of [nodes, links]) {
+        const row = list.querySelector('[aria-current="true"]:not([hidden])');
+        if (row) return row.scrollIntoView({ block: "nearest" });
+      }
+    },
   };
 };

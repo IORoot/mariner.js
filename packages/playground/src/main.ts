@@ -59,9 +59,10 @@ const infra = createInfra({
   metrics: (id) => view?.metrics(id) ?? [],
   selected: () => selectedRefs(),
   pick(refs) {
+    fromRows = true;
     open(refs);
     view?.pick(refs);
-    showSelected();
+    fromRows = false;
   },
   focus(ref) {
     // A Link is gone to by the end it starts from.
@@ -81,8 +82,11 @@ const infra = createInfra({
     }
   },
 });
-// The editor can't scroll while it is hidden, so it does on coming back.
+/** A row was clicked: the list is where the user wants it, so it isn't scrolled. */
+let fromRows = false;
+// A hidden tab can't scroll, so each does on coming back.
 element("tab-editor").addEventListener("click", () => showSelected());
+element("tab-infra").addEventListener("click", () => infra.reveal());
 const status = element("status");
 
 let view: View | undefined;
@@ -145,10 +149,10 @@ const draw = async (source: string, { fresh = false }) => {
       if (view && updates) connectUpdates(view, updates);
       view?.on("camera", showCamera);
       // A double click closes a platform, which leaves nothing selected.
-      view?.on("click", showSelected);
-      view?.on("toggle", showSelected);
-      view?.on("lasso", showSelected);
-      view?.on("doubleClick", showSelected);
+      view?.on("select", () => {
+        showSelected();
+        if (!fromRows) infra.reveal();
+      });
     }
     shown = map;
     infra.show(map);
@@ -161,7 +165,7 @@ const draw = async (source: string, { fresh = false }) => {
     report();
     // The text may have asked for another look.
     if (onLibrary()) library.refresh();
-    // An edit may have moved what is selected, or removed it.
+    // The code of what is selected may have moved with the text.
     showSelected();
   } catch (error) {
     if (!stale()) report(error);
@@ -396,7 +400,6 @@ const auto = createAutoRelayout({
   relayout,
 });
 
-element("view").addEventListener("keyup", () => showSelected());
 element("view").addEventListener("pointerdown", () => (dragging = true), { capture: true });
 for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => (dragging = false));
 element("relayout").addEventListener("click", relayout);
@@ -512,7 +515,6 @@ if (import.meta.env.DEV) {
         view: () => view,
         viewed() {
           if (view) showCamera(view.getViewState().camera);
-          showSelected();
         },
         look,
         pick: toolbar.pick,

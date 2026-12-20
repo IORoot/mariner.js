@@ -303,3 +303,38 @@ test("picking lights only what it names, until something is selected some other 
   view.pick([a!]);
   expect(view.getViewState()).toEqual({ camera: view.getViewState().camera, collapsed: ["r"], selection: null });
 });
+
+test("tells of each change to what is selected, however it was made", async () => {
+  const map = await parse("region r {\n  server a\n}\nserver b\na --> b");
+  const renderer = fakeRenderer();
+  const view = createView({ element: {} as HTMLElement, renderer: renderer as Renderer, theme: {} as Theme, map });
+  const [a, b]: ElementRef[] = ["a", "b"].map((id) => ({ kind: "node", id }));
+  const ab: ElementRef = { kind: "link", id: map.links[0]!.id };
+  const told: (readonly ElementRef[])[] = [];
+  const off = view.on("select", (refs) => told.push(refs));
+  const news = () => told.splice(0);
+
+  renderer.emit("click", a!);
+  renderer.emit("toggle", b!);
+  renderer.emit("lasso", ["b"]);
+  view.setSelection(ab);
+  view.select("a");
+  view.setGroup(["a", "b"]);
+  view.pick([a!, ab]);
+  expect(news()).toEqual([[a], [a, b], [b], [ab], [a], [a, b], [a, ab]]);
+
+  // Only a change is told: not the same things again, lit another way or redrawn.
+  view.setMap(map);
+  view.pick([ab, a!]);
+  view.setRenderer(fakeRenderer() as Renderer);
+  expect(news()).toEqual([]);
+
+  // A redraw that hides or removes something selected.
+  view.setCollapsed(["r"], true);
+  view.setMap(await parse("server c"));
+  expect(news()).toEqual([[ab], []]);
+
+  off();
+  view.select("c");
+  expect(news()).toEqual([]);
+});

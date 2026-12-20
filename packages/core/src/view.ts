@@ -25,6 +25,14 @@ export interface ViewOptions {
   readonly backdrop?: Backdrop;
 }
 
+export interface CoreViewEvents extends RendererEvents {
+  /**
+   * What is selected has changed, however it did: in the view, by a call, or by a
+   * redraw that hid or removed something. Has everything now selected.
+   */
+  select: readonly ElementRef[];
+}
+
 export interface View {
   setMap(map: MarinerMap): void;
   /** Sets the global background, or the theme's with none. Takes effect at once. */
@@ -33,26 +41,27 @@ export interface View {
   setRenderer(renderer: Renderer): void;
   getViewState(): ViewState;
   setCamera(camera: Camera): void;
-  /** Selects as a click would; an element that isn't there selects nothing. Fires no event. */
+  /** Selects as a click would; an element that isn't there selects nothing. Fires no click. */
   setSelection(selection: ElementRef | null): void;
   /**
    * Selects the Node or Link with this id, or nothing without one. Unlike
    * `setSelection`, throws, changing nothing, for an id that is neither, or one
-   * hidden in a Collapsed Platform. Fires no event.
+   * hidden in a Collapsed Platform. Fires no click.
    */
   select(id?: string): void;
-  /** Selects several nodes together; one alone is an ordinary selection. Fires no event. */
+  /** Selects several nodes together; one alone is an ordinary selection. Fires no click. */
   setGroup(ids: readonly string[]): void;
   /**
    * Selects exactly these Nodes and Links, lighting nothing else with them. Those
    * not on show are dropped. Any other way of selecting goes back to the usual
-   * highlighting. Fires no event.
+   * highlighting. Fires no click.
    */
   pick(refs: readonly ElementRef[]): void;
   /**
    * Collapses or opens these Platforms, leaving the rest as they are, and the
    * Source as it is. Throws, changing nothing, for an id that is no Node, a Node
-   * that is not a Platform, or collapsing one with nothing on it. Fires no event.
+   * that is not a Platform, or collapsing one with nothing on it. Fires no event but
+   * `select`, when something selected is hidden.
    */
   setCollapsed(ids: readonly string[], collapsed: boolean): void;
   /**
@@ -65,7 +74,7 @@ export interface View {
   exportPng(): Promise<Blob>;
   /** What is at these client px; see `Renderer.locate`. */
   locate(clientX: number, clientY: number): Location | undefined;
-  on<E extends keyof RendererEvents>(event: E, listener: (payload: RendererEvents[E]) => void): () => void;
+  on<E extends keyof CoreViewEvents>(event: E, listener: (payload: CoreViewEvents[E]) => void): () => void;
   dispose(): void;
 }
 
@@ -172,6 +181,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   const showSelection = () => {
     const { selection, group, alone } = viewState;
     renderer.setSelection(selection, group, alone ? viewState : undefined);
+    tellSelected();
   };
 
   const select = (selection: ElementRef | null, ids?: readonly string[]) => {
@@ -179,8 +189,8 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     showSelection();
   };
 
-  /** What `pick` chose, as refs. */
-  const picked = (): ElementRef[] => {
+  /** Everything selected, as refs. */
+  const selected = (): ElementRef[] => {
     const { selection, group = [], groupLinks = [] } = viewState;
     if (selection) return [selection];
     return [
@@ -189,11 +199,26 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     ];
   };
 
+  const selectListeners = new Set<(refs: readonly ElementRef[]) => void>();
+  /** What the listeners were last told of, in any order. */
+  let told = "";
+  const tellSelected = () => {
+    const refs = selected();
+    const next = refs
+      .map(({ kind, id }) => `${kind} ${id}`)
+      .sort()
+      .join("\n");
+    if (next === told) return;
+    told = next;
+    for (const listener of selectListeners) listener(refs);
+  };
+
   /** Call when `map` or what is collapsed changes. */
   const redraw = () => {
     visible = collapse(map, viewState.collapsed);
-    viewState = viewState.alone ? picking(picked()) : choosing(viewState.selection, viewState.group);
+    viewState = viewState.alone ? picking(selected()) : choosing(viewState.selection, viewState.group);
     renderer.update(visible, viewState, currentTheme);
+    tellSelected();
   };
 
   const nodeCalled = (id: string): MapNode => {
@@ -303,7 +328,12 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     exportPng: () => renderer.exportPng(),
     locate: (clientX, clientY) => renderer.locate(clientX, clientY),
     on(event, listener) {
-      const attach = (to: Renderer) => to.on(event, listener);
+      if (event === "select") {
+        const added = listener as (refs: readonly ElementRef[]) => void;
+        selectListeners.add(added);
+        return () => void selectListeners.delete(added);
+      }
+      const attach = (to: Renderer) => to.on(event as keyof RendererEvents, listener as never);
       listeners.set(attach, attach(renderer));
       return () => {
         listeners.get(attach)?.();

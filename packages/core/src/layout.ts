@@ -11,6 +11,7 @@ import {
   isRefEnd,
   type Document,
   type LinkOperator,
+  type LinkStatement,
   type NodeStatement,
   type Offset,
   type Token,
@@ -195,13 +196,16 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   const ids = connections.ids;
   // A connection end that names another connection is written as that connection's id.
   const endOf = (text: string, named: number | undefined) => (named === undefined ? text : ids[named]!);
+  // A link starts at a point, or at the node or connection it names.
+  const startOf = (link: LinkStatement, index: number) =>
+    link.fromPoint ? { fromPoint: link.fromPoint } : { from: endOf(link.from.text, connections.from[index]) };
 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
     nodes,
-    document.links.map(({ to, toUnits, point, fromPoint, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
+    document.links.map(({ to, toUnits, point, fromSide, toSide, fromAt, toAt, fromUnits, via }, index) => ({
       id: ids[index]!,
-      ...(fromPoint ? { fromPoint } : { from: endOf(document.links[index]!.from.text, connections.from[index]) }),
+      ...startOf(document.links[index]!, index),
       ...(to && { to: endOf(to.text, connections.to[index]) }),
       ...(toUnits !== undefined && { toUnits }),
       ...(point && { toPoint: point }),
@@ -214,18 +218,22 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     })),
     (type) => registry.type(type)?.anchors,
   );
-  // A branch can only start on a unit its parent's path has, so nothing is clamped to the end.
-  const overrunAt = document.links.findIndex(({ fromUnits }, index) => {
-    const parent = connections.from[index];
-    return fromUnits !== undefined && parent !== undefined && fromUnits > unitsIn(paths[parent]!);
-  });
-  const overrun = overrunAt < 0 ? undefined : document.links[overrunAt]!;
+  // A branch starts, and a merge ends, only on a unit its parent's path has: nothing is clamped to the end.
+  const beyondEnd = document.links.flatMap((link, index) =>
+    [
+      { end: link.from, units: link.fromUnits, parent: connections.from[index] },
+      { end: link.to, units: link.toUnits, parent: connections.to[index] },
+    ].flatMap(({ end, units, parent }) =>
+      end && units !== undefined && parent !== undefined && units > unitsIn(paths[parent]!)
+        ? [{ end, units, parent }]
+        : [],
+    ),
+  )[0];
   const links = document.links.map(
     (
       {
         to,
         point,
-        fromPoint,
         fromSide,
         toSide,
         fromAt,
@@ -244,7 +252,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     ): MapLink => {
       return {
         id: ids[index]!,
-        ...(fromPoint ? { fromPoint } : { from: endOf(document.links[index]!.from.text, connections.from[index]) }),
+        ...startOf(document.links[index]!, index),
         ...(to && { to: endOf(to.text, connections.to[index]) }),
         ...(point && { toPoint: point }),
         ...(fromSide && { fromSide }),
@@ -272,9 +280,9 @@ export const layout = async (document: Document, registry: Registry, previous?: 
 
   const { header } = document;
   const map: MarinerMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
-  const past = overrun && {
-    at: overrun.from.start,
-    message: `Position ${overrun.fromUnits} is past the end of connection "${overrun.from.text}" (${unitsIn(paths[connections.from[overrunAt]!]!)} units)`,
+  const outside = beyondEnd && {
+    at: beyondEnd.end.start,
+    message: `Position ${beyondEnd.units} is past the end of connection "${beyondEnd.end.text}" (${unitsIn(paths[beyondEnd.parent]!)} units)`,
   };
-  return { map, shifts, anchors, overrun: past };
+  return { map, shifts, anchors, positionError: outside };
 };

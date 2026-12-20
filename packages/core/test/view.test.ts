@@ -38,6 +38,7 @@ const fakeRenderer = () => {
     setSelection: (selection: ElementRef | null) => void renderer.shown.push(selection),
     getCamera: () => renderer.drawn!.camera,
     setCamera() {},
+    setBranching() {},
     exportPng: async () => new Blob(),
     on(event: string, listener: (payload: never) => void) {
       const set = listeners.get(event) ?? new Set();

@@ -2,6 +2,10 @@
  * What an editable view shows for drawing lines: a dot on each side of the node
  * under the pointer to drag a line out of, and on a selected line its ends,
  * corners and stretches to reshape it by. HTML and SVG over the canvas.
+ *
+ * In Branch mode (`setBranching`) hovering a line shows its unit scale, and a
+ * press on a unit starts a branch there. The next press ends the connection on a
+ * node, on a unit of another line (a merge), or on a loose end.
  */
 import {
   across,
@@ -31,6 +35,9 @@ import {
 } from "@mariner/core";
 import { type Camera, Vector3 } from "three";
 import { isPlatform } from "./overlaps.ts";
+
+/** The look of a handle: a dark dot with a white rim. */
+const DOT = { fill: "#222", stroke: "#fff", "stroke-width": 2 };
 
 /** Screen px within which a platform's side dot takes a dropped end. */
 const SNAP = 12;
@@ -430,7 +437,6 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
 
   /** Branch mode's drawing: the units of the hovered line, the unit a press takes, and a branch under way. */
   const placeBranch = () => {
-    const dot = { fill: "#222", stroke: "#fff", "stroke-width": 2 };
     const line = snap && map?.links.find((link) => link.id === snap!.id);
     if (line) {
       unitPointsIn(line.path).forEach((at, units) => {
@@ -461,7 +467,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     if (hovered) {
       const screen = project(hovered.at, hovered.at.z);
       grip(
-        element("circle", { cx: screen.x, cy: screen.y, r: 6, ...dot, fill: "#29adff" }),
+        element("circle", { cx: screen.x, cy: screen.y, r: 6, ...DOT, fill: "#29adff" }),
         "Click to start a branch here",
         "crosshair",
         () => startBranch(`${hovered.id}@${hovered.units}`, hovered.at),
@@ -470,7 +476,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     const node = nodeOf(dotted);
     if (node && !started) {
       for (const { side, z, at, screen } of sideDots(node)) {
-        const made = element("circle", { cx: screen.x, cy: screen.y, r: 5, ...dot, fill: "#29adff" });
+        const made = element("circle", { cx: screen.x, cy: screen.y, r: 5, ...DOT, fill: "#29adff" });
         grip(made, "Click to start a branch from this side", "crosshair", () =>
           startBranch(node.id, { ...at, z }, side),
         );
@@ -478,7 +484,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     }
     if (started) {
       const screen = project(started.at, started.at.z);
-      element("circle", { cx: screen.x, cy: screen.y, r: 5, ...dot, fill: "#29adff" });
+      element("circle", { cx: screen.x, cy: screen.y, r: 5, ...DOT, fill: "#29adff" });
     }
     if (preview) {
       polyline(
@@ -486,6 +492,12 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
         { stroke: "#fff", "stroke-width": 2, "stroke-dasharray": "6 4" },
       );
     }
+  };
+
+  /** Branch mode: forgets the connection under way, and any preview of it. */
+  const dropBranch = () => {
+    started = undefined;
+    preview = undefined;
   };
 
   /** Branch mode: a connection under way, from a node's side or a line's unit; the next press ends it. */
@@ -500,7 +512,6 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     svg.replaceChildren();
     if (!map) return;
     if (branching) return placeBranch();
-    const dot = { fill: "#222", stroke: "#fff", "stroke-width": 2 };
 
     const line = selected();
     if (line) {
@@ -525,7 +536,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
           cx: a.x + (b.x - a.x) / 4,
           cy: a.y + (b.y - a.y) / 4,
           r: 4,
-          ...dot,
+          ...DOT,
           "stroke-width": 1.5,
         });
         grip(adder, "Drag to add corners", "copy", (down) => dragStretch(line, i, bump, down));
@@ -538,7 +549,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
           y: at.y - 5,
           width: 10,
           height: 10,
-          ...dot,
+          ...DOT,
           ...(chosen && { fill: "#29adff" }),
         });
         const hit = element("circle", { cx: at.x, cy: at.y, r: 10, fill: "transparent" });
@@ -548,7 +559,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
         ["from", points[0]!],
         ["to", points.at(-1)!],
       ] as const) {
-        const end = element("circle", { cx: at.x, cy: at.y, r: 7, ...dot, fill: "#fff", stroke: "#222" });
+        const end = element("circle", { cx: at.x, cy: at.y, r: 7, ...DOT, fill: "#fff", stroke: "#222" });
         grip(end, "Drag to move this end", "grab", (down) => dragEnd(line, which, down));
       }
       if (picked && picked.index < points.length - 1 && !preview) {
@@ -571,7 +582,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     const node = nodeOf(over ?? dotted ?? (selection?.kind === "node" ? selection.id : undefined));
     if (node && !(line && !preview)) {
       for (const { side, screen } of sideDots(node)) {
-        const made = element("circle", { cx: screen.x, cy: screen.y, r: 5, ...dot, fill: "#29adff" });
+        const made = element("circle", { cx: screen.x, cy: screen.y, r: 5, ...DOT, fill: "#29adff" });
         grip(made, "Drag to draw a line", "crosshair", (down) => drawFrom(node, side, down));
       }
     }
@@ -605,8 +616,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       if (!branching || !started || svg.contains(event.target as Node)) return;
       const { from, fromSide } = started;
       const target = endAt(event.clientX, event.clientY, { except: /^(.+)@\d+$/.exec(from)?.[1] });
-      started = undefined;
-      preview = undefined;
+      dropBranch();
       // A connection back on the node it leaves from is no line at all.
       if (target && target.to !== from)
         connect({
@@ -623,8 +633,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     "keydown",
     (event) => {
       if (event.key !== "Escape" || !started) return;
-      started = undefined;
-      preview = undefined;
+      dropBranch();
       place();
     },
     { signal: life.signal },

@@ -49,10 +49,10 @@ const pipeline = (source: string, { previous }: ParseOptions) =>
     const registry = yield* EntityRegistry;
     const before = previous && { map: previous, ...memoryOf(previous) };
     const laidOut = yield* Effect.promise(() => layout(document, registry, before));
-    if (laidOut.overrun) {
+    if (laidOut.positionError) {
       // Reported where the offending connection reference is written, as the parser does.
-      const lines = source.slice(0, laidOut.overrun.at).split("\n");
-      return yield* Effect.fail(new ParseError(laidOut.overrun.message, lines.length, lines.at(-1)!.length + 1));
+      const lines = source.slice(0, laidOut.positionError.at).split("\n");
+      return yield* Effect.fail(new ParseError(laidOut.positionError.message, lines.length, lines.at(-1)!.length + 1));
     }
     const parseMs = parsed - started;
     const layoutMs = performance.now() - parsed;

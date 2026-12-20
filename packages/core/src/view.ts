@@ -1,7 +1,8 @@
 /**
  * The shared view layer. It owns view state (camera, collapsed containers, what
  * is selected) so that every renderer behaves the same and switching renderer
- * keeps it, and says when the selection changes.
+ * keeps it, and says when the selection changes. It also owns Branch mode, which
+ * is switched on here and passed to the renderer.
  */
 import { DEFAULT_YAW, diagramMiddle, TILT, UNIT_PX } from "./camera.ts";
 import { collapse } from "./collapse.ts";
@@ -278,7 +279,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     renderer = next;
     renderer.mount(element);
     renderer.setEditable(options.editable ?? false);
-    renderer.setBranching?.(branching);
+    renderer.setBranching(branching);
     renderer.update(visible, viewState, currentTheme);
     // Ahead of the callers' listeners, so that they see the new selection.
     renderer.on("click", (selection) => {
@@ -326,7 +327,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     },
     setBranching(next) {
       branching = next;
-      renderer.setBranching?.(next);
+      renderer.setBranching(next);
     },
     setBackdrop(backdrop) {
       const { backdrop: _, ...rest } = viewState;

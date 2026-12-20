@@ -21,6 +21,9 @@ import { contrasting, darker, hexOf, pick } from "./themes.ts";
 import { type FaceColours, type Skin, voxelGeometry, type VoxelSkin } from "./voxels.ts";
 
 export { gameboy, pico8 } from "./themes.ts";
+/** The CSS hex a colour written in the Source is drawn in, else that of the palette's `fallback`. */
+export const paintOf = (theme: Theme, written: string | undefined, fallback: string): string =>
+  hexOf(theme, pick(theme, written, fallback));
 export { voxSkin } from "./vox.ts";
 export type { Skin, VoxelSkin } from "./voxels.ts";
 

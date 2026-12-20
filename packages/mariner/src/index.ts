@@ -8,9 +8,12 @@ import {
   type LiveMetric,
   type LiveReply,
   type ElementRef,
+  joinAlpha,
+  type MapLink,
   type MarinerMap,
   parse,
   registerEntities,
+  splitAlpha,
   type Renderer,
   type RendererEvents,
   type Theme,
@@ -20,7 +23,7 @@ import {
 import { basicEntities } from "@mariner/entities-basic";
 import { createIsoLowpolyRenderer, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
-import { createIsoPixelRenderer, gameboy, pico8 } from "@mariner/renderer-iso-pixel";
+import { createIsoPixelRenderer, gameboy, paintOf, pico8 } from "@mariner/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
 import { createLiveView } from "./live-view.ts";
@@ -53,6 +56,8 @@ export {
   type LiveValue,
   type SharedLookKey,
   type MarinerMap,
+  type MapLink,
+  type MapNode,
   type LinkOperator,
   type Location,
   type NodeMove,
@@ -95,14 +100,16 @@ interface Registered {
   readonly create: CreateRenderer;
   /** The colours it draws in. */
   readonly theme: Theme;
+  /** How it draws a colour written in the Source; absent is as written. */
+  readonly paint?: typeof paintOf;
 }
 
 /** What draws a Source whose header names no renderer. */
 const DEFAULT_RENDERER = "iso-lowpoly";
 
 const renderers = new Map<string, Registered>([
-  ["iso-pixel", { create: createIsoPixelRenderer, theme: pico8 }],
-  ["gameboy", { create: createIsoPixelRenderer, theme: gameboy }],
+  ["iso-pixel", { create: createIsoPixelRenderer, theme: pico8, paint: paintOf }],
+  ["gameboy", { create: createIsoPixelRenderer, theme: gameboy, paint: paintOf }],
   ["iso-lowpoly", { create: createIsoLowpolyRenderer, theme: navy }],
   ...styles.map((style): [string, Registered] => [
     style.name,
@@ -208,6 +215,29 @@ const rendererFor = ({ header }: MarinerMap, { renderer: setting }: RenderOption
 };
 
 const themeFor = (map: MarinerMap, settings: RenderOptions): Theme => rendererFor(map, settings).theme;
+
+const HEX = /^#([\da-f]{3}){1,2}$/i;
+
+/** As written: a palette name or a hex value, else the palette's `fallback`. */
+const asWritten: typeof paintOf = ({ palette }, written, fallback) => {
+  if (written !== undefined && Object.hasOwn(palette, written)) return palette[written]!;
+  if (written !== undefined && HEX.test(written)) return written;
+  return palette[fallback] ?? fallback;
+};
+
+/**
+ * The CSS colours of a Link's line, its opacity included, and of what it is drawn
+ * on, for showing the line outside the diagram. `options` are those the diagram is drawn with.
+ */
+export const linkColours = (
+  map: MarinerMap,
+  { color }: Pick<MapLink, "color">,
+  options: RenderOptions = {},
+): { readonly line: string; readonly background: string } => {
+  const { theme, paint = asWritten } = rendererFor(map, options);
+  const [written, opacity] = color ? splitAlpha(color) : [undefined, 1];
+  return { line: joinAlpha(paint(theme, written, theme.roles.link!), opacity), background: theme.background };
+};
 
 /**
  * Draws Source into `element`, which needs a size. Never rejects: if the diagram

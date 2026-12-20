@@ -30,6 +30,8 @@ test("nodes are a tree under their homes in source order, then links in source o
     { id: "lone>", from: "lone", to: "30,4" },
     { id: "a>db#2" },
   ]);
+  expect(links[0]!.line).toMatchObject({ style: "solid", arrows: "forward" });
+  expect(links[1]!.line).toMatchObject({ style: "solid", arrows: "none" });
 });
 
 test("search ignores case, and keeps the platforms of a node it finds", async () => {
@@ -47,6 +49,32 @@ test("search ignores case, and keeps the platforms of a node it finds", async ()
   expect(found("lone>")).toEqual([[], ["lone>"]]);
   // Rows filtered out are still there to be hidden, not dropped.
   expect(infraRows(drawn, "nothing").nodes).toHaveLength(6);
+});
+
+test("nodes that look the same are pictured the same, each alone and a platform empty", async () => {
+  const { nodes } = infraRows(
+    await parse(`server a "One"
+server b
+server c [color: red]
+server d [icon: nginx on top]
+database e
+region full {
+  server f
+}
+server host {
+  vm guest
+}`),
+  );
+  const picture = (id: string) => nodes.find((row) => row.id === id)!.picture;
+
+  // Neither id, Label nor where it stands tells two apart.
+  expect(picture("b")).toEqual(picture("a"));
+  expect(picture("f")).toEqual(picture("a"));
+  for (const other of ["c", "d", "e", "host"]) expect(picture(other)).not.toEqual(picture("a"));
+  expect(picture("c").colors).toEqual({ body: "red" });
+  expect(picture("full")).not.toHaveProperty("childCount");
+  // One that holds others only because the Source puts them on it still looks a platform.
+  expect(picture("host")).toMatchObject({ type: "server", childCount: 0 });
 });
 
 test("click selects a row, ⌘-click adds or removes one, Shift-click takes the range from the last clicked", async () => {

@@ -28,6 +28,7 @@ const fake = () => {
       seen.theme = theme.name;
     },
     setEditable: (editable) => void (seen.editable = editable),
+    setBranching() {},
     setSelection() {},
     on(event, listener) {
       if (event === "move") seen.move = listener as never;

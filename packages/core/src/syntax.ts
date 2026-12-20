@@ -1,4 +1,9 @@
-/** What the parser produces: the Source's statements, before layout. */
+/**
+ * What the parser produces: the Source's statements, before layout. It also says
+ * how connections are named: by id, or by ordinal (`1`, `1.2`), with `@units` for
+ * a position along one. Ids are hierarchical (`1`, `1.1`, `1.1.1`), an explicit
+ * `id:` overrides the generated one, and a generated id skips any the text writes.
+ */
 import type { Traffic } from "./renderer.ts";
 import type { Camera, NodeSide } from "./renderer.ts";
 
@@ -149,12 +154,16 @@ export interface Connections {
 export const connectionsOf = (links: readonly LinkStatement[]): Connections => {
   const ids: string[] = [];
   const ordinals: string[] = [];
+  // Positions count every connection in the text, for refs.
   const children: number[] = [];
-  // Roots are counted by position for refs, but numbered from the highest id given so far: a deleted
-  // number is never reused, and a root that keeps its id leaves the others as they are.
+  // The number each child's id is made from: every child counts, and a generated id skips any the text writes.
+  const idChildren: number[] = [];
+  const written = new Set(links.flatMap(({ id }) => (id === undefined ? [] : [id])));
   let position = 0;
+  // Roots are numbered from the highest id given so far: a deleted number is never reused, and a root that
+  // keeps its id leaves the others as they are.
   let top = 0;
-  const named = (name: string, before: number) => {
+  const indexOfRef = (name: string, before: number) => {
     for (let index = 0; index < before; index++) {
       if (links[index]!.id === name || ordinals[index] === name) return index;
     }
@@ -163,19 +172,22 @@ export const connectionsOf = (links: readonly LinkStatement[]): Connections => {
   const from: (number | undefined | -1)[] = [];
   const to: (number | undefined | -1)[] = [];
   links.forEach(({ id, from: start, fromUnits, to: end, toUnits }, index) => {
-    const parent = isRefEnd(start.text, fromUnits) ? named(start.text, index) : undefined;
-    const target = end && isRefEnd(end.text, toUnits) ? named(end.text, index) : undefined;
+    const parent = isRefEnd(start.text, fromUnits) ? indexOfRef(start.text, index) : undefined;
+    const target = end && isRefEnd(end.text, toUnits) ? indexOfRef(end.text, index) : undefined;
     from.push(parent);
     to.push(target);
     if (parent !== undefined && parent >= 0) {
-      const branch = (children[parent] ?? 0) + 1;
-      children[parent] = branch;
-      ordinals.push(`${ordinals[parent]}.${branch}`);
+      children[parent] = (children[parent] ?? 0) + 1;
+      ordinals.push(`${ordinals[parent]}.${children[parent]}`);
+      let branch = (idChildren[parent] ?? 0) + 1;
+      while (id === undefined && written.has(`${ids[parent]}.${branch}`)) branch++;
+      idChildren[parent] = branch;
       ids.push(id ?? `${ids[parent]}.${branch}`);
     } else {
       position++;
       ordinals.push(`${position}`);
       top = /^\d+$/.test(id ?? "") ? Math.max(top + 1, Number(id)) : top + 1;
+      while (id === undefined && written.has(`${top}`)) top++;
       ids.push(id ?? `${top}`);
     }
   });

@@ -195,19 +195,20 @@ export type Routed = Pick<
   | "via"
 >;
 
+/** The grid steps between two points, counting vertical ones. */
+const stepsBetween = (from: Position, to: Position): number =>
+  Math.abs(to.x - from.x) + Math.abs(to.y - from.y) + Math.abs(to.z - from.z);
+
 /** How many grid steps a path is, counting vertical ones. */
 export const unitsIn = (path: readonly Position[]): number =>
-  path.slice(1).reduce((total, to, index) => {
-    const from = path[index]!;
-    return total + Math.abs(to.x - from.x) + Math.abs(to.y - from.y) + Math.abs(to.z - from.z);
-  }, 0);
+  path.slice(1).reduce((total, to, index) => total + stepsBetween(path[index]!, to), 0);
 
 /** The point `units` grid steps along a path, counting vertical steps. */
 const pointAlong = (path: readonly Position[], units: number): Position => {
   let left = units;
   for (let index = 1; index < path.length; index++) {
     const [from, to] = [path[index - 1]!, path[index]!];
-    const length = Math.abs(to.x - from.x) + Math.abs(to.y - from.y) + Math.abs(to.z - from.z);
+    const length = stepsBetween(from, to);
     if (left <= length) {
       const step = (axis: "x" | "y" | "z") =>
         from[axis] + Math.sign(to[axis] - from[axis]) * Math.min(Math.abs(to[axis] - from[axis]), left);

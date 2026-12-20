@@ -258,6 +258,10 @@ api --> db
     );
     expect(await rename("web-vpc", "main")).toBe(source.replace("vpc web-vpc", "vpc main"));
     expect(await rename("web", "web")).toBe(source);
+    // A branch of a line keeps its id when the node the line starts from is renamed.
+    const forked = `${source}1@1 --> api\n`;
+    const renamed = await editSource(forked, await parse(forked), { type: "rename", id: "web", to: "front" });
+    expect((await parse(renamed)).links.map(({ id }) => id)).toEqual(["1", "2", "3", "1.1"]);
   });
 
   it("rejects an id that is taken or can't be written", async () => {
@@ -303,7 +307,7 @@ describe("lines", () => {
   it("writes a link of the chosen type after the others, and a branch from a unit along a line", async () => {
     const source = "server a\nserver b\n\na --> b : x  %% first\n\n%% end\n";
     expect(await edited(source, { type: "link", from: "b", to: "a", operator: "-.->" })).toBe(
-      source.replace("%% first\n", "%% first\nb -.-> a\n"),
+      source.replace("%% first\n", "%% first\nb -.-> a [id: 2]\n"),
     );
 
     // A branch is written as `line@units`, and reads back as a leg of that line. It copies its parent's style
@@ -313,16 +317,20 @@ describe("lines", () => {
     const [trunk] = (await parse(forked)).links;
     expect(unitNearest(trunk!.path, ({ x, y }) => ({ x, y }), { x: 7.4, y: 2.3 })).toBe(3);
     const branched = await edited(forked, { type: "link", from: "1@3", to: "c", operator: "-->" });
-    expect(branched).toBe(`${forked}1@3 -.-> c [color: red]\n`);
+    // The id is written when the connection is made, so later text can't renumber it.
+    expect(branched).toBe(`${forked}1@3 -.-> c [color: red, id: 1.1]\n`);
     const { links } = await parse(branched);
     expect(links[1]).toMatchObject({ id: "1.1", from: "1", fromUnits: 3, to: "c", style: "dashed" });
+    // Typed in ahead of it, a new branch takes the next free id, and the one made here keeps its own.
+    const typed = branched.replace("1@3 -.-> c", "1@1 --> c\n1@3 -.-> c");
+    expect((await parse(typed)).links.map(({ id }) => id)).toEqual(["1", "1.2", "1.1"]);
     const restyled = await edited(branched, { type: "restyle", id: "1.1", label: "leg", color: "blue" });
-    expect(restyled).toBe(`${forked}1@3 -.-> c : "leg" [color: blue]\n`);
+    expect(restyled).toBe(`${forked}1@3 -.-> c : "leg" [color: blue, id: 1.1]\n`);
     expect((await parse(restyled)).links[0]).toEqual(links[0]);
     // The other way round: a connection from a node that ends on a unit of a line is a merge.
     const merged = await edited(forked, { type: "link", from: "c", to: "1@3", operator: "-->" });
-    expect(merged).toBe(`${forked}c --> 1@3\n`);
-    expect((await parse(merged)).links[1]).toMatchObject({ from: "c", to: "1", toUnits: 3 });
+    expect(merged).toBe(`${forked}c --> 1@3 [id: 2]\n`);
+    expect((await parse(merged)).links[1]).toMatchObject({ id: "2", from: "c", to: "1", toUnits: 3 });
   });
 
   const source = `vpc v [at: 0,0, size: 40x30] {
@@ -341,10 +349,10 @@ describe("lines", () => {
       toSide: "bottom",
       operator: "-->",
     });
-    expect(drawn).toBe(`${source}a --> b [from: bottom, to: bottom]\n`);
+    expect(drawn).toBe(`${source}a --> b [from: bottom, to: bottom, id: 1]\n`);
     expect(
       await edited(source, { type: "link", from: "a", fromSide: "right", to: { x: -3, y: 20 }, operator: "-->" }),
-    ).toBe(`${source}a --> -3,20 [from: right]\n`);
+    ).toBe(`${source}a --> -3,20 [from: right, id: 1]\n`);
 
     const id = "1";
     const via = [
@@ -352,7 +360,7 @@ describe("lines", () => {
       { x: 26, y: 16 },
     ];
     const shaped = await edited(drawn, { type: "reshape", id, via });
-    expect(shaped).toBe(`${source}a --> b [from: bottom, to: bottom, via: 6,16 26,16]\n`);
+    expect(shaped).toBe(`${source}a --> b [from: bottom, to: bottom, id: 1, via: 6,16 26,16]\n`);
     expect(await pathOf(shaped)).toEqual([
       [6, 8],
       [6, 16],

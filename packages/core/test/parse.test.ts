@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  createLiveStore,
   type MapLink,
   type MarinerMap,
   type MapNode,
@@ -345,6 +346,7 @@ test.each([
   ["%%{ camera: 1,2,0,4 }%%", 1, 13, 'Expected "camera: panX,panY,zoom,yaw"'],
   ["server a\nserver b\n1@1 --> b", 3, 1, 'Unknown connection "1"'],
   ["server a\nserver b\na --> b\n1@12 --> a", 4, 1, 'Position 12 is past the end of connection "1" (8 units)'],
+  ["server a\nserver b\na --> b\nb --> 1@12", 4, 7, 'Position 12 is past the end of connection "1" (8 units)'],
 ])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);
@@ -353,9 +355,10 @@ test.each([
 
 test("a connection can branch from a unit along an earlier connection, or from its end", async () => {
   registerEntities({ types: { hub: entity(4, 4, 3), leaf: entity(4, 4, 3) } });
-  const { links } = await parse(
+  const parsed = await parse(
     "hub r [at: 0,0]\nleaf a [at: 20,0]\nleaf b [at: 20,10]\nleaf c [at: 30,0]\nr --> a\n1@3 --> b\n1 --> a [id: spur]\nspur@1 --> c",
   );
+  const { links } = parsed;
   const [trunk, branch, end, nested] = links as [MapLink, MapLink, MapLink, MapLink];
   expect(links).toHaveLength(4);
   // Roots are numbered in declaration order, and branches take their parent's id plus an index.
@@ -378,4 +381,13 @@ test("a connection can branch from a unit along an earlier connection, or from i
   expect(onto.path.at(-1)).toEqual({ x: 9, y: 2, z: 0 });
   expect(into).toMatchObject({ from: "b", to: "a" });
   expect(into.id).not.toBe(onto.id);
+  // Live data goes to the one segment it names: its parent and its siblings keep their own.
+  const live = createLiveStore({ now: () => 1000 });
+  live.apply({ "1.1": { "bw-up": { value: 50, unit: "%" } } });
+  expect(live.applyTo(parsed).links.map(({ id, bandwidth }) => [id, bandwidth?.up])).toEqual([
+    ["1", undefined],
+    ["1.1", 50],
+    ["spur", undefined],
+    ["spur.1", undefined],
+  ]);
 });

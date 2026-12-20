@@ -238,9 +238,21 @@ const connect = (
   const { links } = documentOf(source);
   const statement = writeLink({ from, to, fromSide, toSide, ...styleFrom(source, map, from, operator) });
   const last = links.at(-1);
-  if (!last) return apply(source, [lastLine(source, statement)]);
-  const indent = indentOf(source, last.from.start);
-  return apply(source, [lineAfter(source, last.from.start, `${indent}${statement}`)]);
+  const added = last
+    ? apply(source, [lineAfter(source, last.from.start, `${indentOf(source, last.from.start)}${statement}`)])
+    : apply(source, [lastLine(source, statement)]);
+  return pinLast(added);
+};
+
+/**
+ * Writes the id the text gives the last connection, which is the one just made, so that a connection
+ * typed in ahead of it later can't renumber it.
+ */
+const pinLast = (text: string): string => {
+  const { links } = documentOf(text);
+  const created = links.at(-1)!;
+  const was = writtenIn(text, created);
+  return apply(text, linkChanges(text, created, was, { ...was, id: connectionsOf(links).ids.at(-1)! }));
 };
 
 const reshape = (
@@ -602,15 +614,6 @@ const deleteNodes = (source: string, map: MarinerMap, ids: readonly string[]): s
   return source;
 };
 
-/**
- * Removes Nodes and Links by id, which no two of them share. A Map link's id counts the statements
- * between the same pair, so every Link goes first, found against the Map as it was.
- */
-/**
- * Throws if a connection that survives a delete would be named by a different connection than before: a
- * reference like `2@1` counts the roots, so removing root 1 would otherwise silently move it. Ends that
- * named a removed connection are exempt, since those are the loose ends the delete leaves behind.
- */
 /** The indices in the Map of the links a delete leaves: not removed, and not on a removed node. */
 const survivorsOf = (map: MarinerMap, ids: ReadonlySet<string>, doomed: ReadonlySet<string>): number[] =>
   map.links.flatMap((link, index) =>
@@ -625,7 +628,7 @@ const survivorsOf = (map: MarinerMap, ids: ReadonlySet<string>, doomed: Readonly
  * Writes `[id: ...]` on each surviving link whose id the text would now give it differently, so that
  * a delete renumbers nothing. Run after `referencesHold`, which has checked the text parses.
  */
-const pinIds = (text: string, map: MarinerMap, survivors: readonly number[]): string => {
+const keepIds = (text: string, map: MarinerMap, survivors: readonly number[]): string => {
   const { links } = documentOf(text);
   const now = connectionsOf(links).ids;
   return apply(
@@ -639,6 +642,11 @@ const pinIds = (text: string, map: MarinerMap, survivors: readonly number[]): st
   );
 };
 
+/**
+ * Throws if a connection that survives a delete would be named by a different connection than before: a
+ * reference like `2@1` counts the roots, so removing root 1 would otherwise silently move it. Ends that
+ * named a removed connection are exempt, since those are the loose ends the delete leaves behind.
+ */
 const referencesHold = (
   before: string,
   after: string,
@@ -670,6 +678,10 @@ const referencesHold = (
   });
 };
 
+/**
+ * Removes Nodes and Links by id, which no two of them share. A Map link's id counts the statements
+ * between the same pair, so every Link goes first, found against the Map as it was.
+ */
 const deleteElements = (source: string, map: MarinerMap, ids: ReadonlySet<string>): string => {
   const before = source;
   const linkIds = new Set(map.links.map((link) => link.id));
@@ -697,7 +709,7 @@ const deleteElements = (source: string, map: MarinerMap, ids: ReadonlySet<string
   const doomed = new Set(nodeIds.flatMap((id) => [...subtree(items, id)]));
   const next = deleteNodes(apply(source, cuts), map, nodeIds);
   referencesHold(before, next, map, ids, doomed);
-  return pinIds(next, map, survivorsOf(map, ids, doomed));
+  return keepIds(next, map, survivorsOf(map, ids, doomed));
 };
 
 const saveCamera = (source: string, { header }: Document, camera: Camera): Change => {

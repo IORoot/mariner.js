@@ -16,6 +16,7 @@ import {
   type MarinerMap,
   type LinkShape,
   type Location,
+  type MapLink,
   type MapNode,
   moveCorner,
   moveStretch,
@@ -68,6 +69,36 @@ interface End {
 }
 
 const rectOf = ({ position, size }: MapNode) => ({ ...position, width: size.width, depth: size.depth });
+
+/**
+ * A selected line as the handles see it: its corners, and the node each end is on. An end that is on
+ * another line (a branch's start, a merge's end) or loose has no node, and is still handled.
+ */
+export interface HandledLine {
+  readonly link: MapLink;
+  readonly corners: readonly Point[];
+  readonly fromNode?: MapNode | undefined;
+  readonly fromSide?: NodeSide | undefined;
+  readonly toNode?: MapNode | undefined;
+  readonly toSide?: NodeSide | undefined;
+}
+
+export const handledLine = (map: MarinerMap, selection: ElementRef | null): HandledLine | undefined => {
+  const link = selection?.kind === "link" ? map.links.find((l) => l.id === selection.id) : undefined;
+  if (!link) return;
+  const corners = simplify(link.path);
+  if (corners.length < 2) return;
+  const fromNode = map.nodes.find((node) => node.id === link.from);
+  const toNode = map.nodes.find((node) => node.id === link.to);
+  return {
+    link,
+    corners,
+    fromNode,
+    fromSide: fromNode && (link.fromSide ?? sideOf(rectOf(fromNode), corners[0]!)),
+    toNode,
+    toSide: toNode && (link.toSide ?? sideOf(rectOf(toNode), corners.at(-1)!)),
+  };
+};
 
 export const createLineHandles = ({ document, camera, size, origin, locate, connect, reshape }: LineHandlesOptions) => {
   const svg = document.createElementNS(NAMESPACE, "svg");
@@ -132,14 +163,19 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       return { side, at, z, screen: project(at, z) };
     });
 
+  /** Whether line `id` comes before line `than` in the text, so that a reference to it can be written there. */
+  const precedes = (id: string, than: string) =>
+    map!.links.findIndex((link) => link.id === id) < map!.links.findIndex((link) => link.id === than);
+
   /**
-   * What an end dropped here would attach to. In Branch mode (`branch`) a line under the pointer is a
-   * unit of it, which a merge ends on; `except` is the line a branch starts from, which it may not end on.
+   * What an end dropped here would attach to. With `branch` a line under the pointer is a unit of it, which
+   * a branch or merge can start or end on: `except` is a line it may not use, and `before` a connection
+   * whose text must come after the line's (`before` absent: any line will do, as in Branch mode).
    */
   const endAt = (
     clientX: number,
     clientY: number,
-    branch?: { readonly except?: string | undefined },
+    branch?: { readonly except?: string | undefined; readonly before?: string | undefined },
   ): End | undefined => {
     const pointer = fromClient(clientX, clientY);
     const spot = locate(clientX, clientY);
@@ -154,7 +190,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       if (dot) return { to: platform.id, side: dot.side, at: dot.at };
     }
     const line = branch && lineAt(clientX, clientY);
-    if (line && line !== branch?.except) {
+    if (line && line !== branch.except && (branch.before === undefined || precedes(line, branch.before))) {
       const { units, at } = snapTo(line, pointer)!;
       return { to: `${line}@${units}`, at: { x: at.x, y: at.y } };
     }
@@ -238,39 +274,37 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     );
   };
 
-  /** The selected line's corners on the ground, with what it is attached to. */
-  const selected = () => {
-    const link = selection?.kind === "link" ? map?.links.find((l) => l.id === selection!.id) : undefined;
-    if (!link) return;
-    const corners = simplify(link.path);
-    const [from, to] = [nodeOf(link.from), nodeOf(link.to)];
-    if (corners.length < 2 || !from) return;
-    const fromSide = link.fromSide ?? sideOf(rectOf(from), corners[0]!);
-    const toSide = to && (link.toSide ?? sideOf(rectOf(to), corners.at(-1)!));
-    return { link, corners, fromSide, toSide };
-  };
+  type Line = HandledLine;
 
-  type Line = NonNullable<ReturnType<typeof selected>>;
+  const selected = (): Line | undefined => map && handledLine(map, selection);
 
   const lengthways = (side: NodeSide) => (axisOf(side) === "x" ? "y" : "x");
 
-  /** Where each end of the line can be slid to. */
-  const reachOf = ({ link, corners, fromSide, toSide }: Line): Ends => {
-    const along = (node: MapNode | undefined, side: NodeSide | undefined, end: Point): Reach => {
-      if (!node || !side) return ANYWHERE;
+  /**
+   * Where each end of the line can be slid to. An end on a node slides along its side; an end on a line
+   * or loose stays where it is, as the text can only name a unit of a line or a point it was given.
+   */
+  const reachOf = ({ link, corners, fromNode, fromSide, toNode, toSide }: Line): Ends => {
+    const along = (node: MapNode, side: NodeSide, end: Point): Reach => {
       const { x, y } = node.position;
       return axisOf(side) === "x"
         ? { x: [end.x, end.x], y: [y, y + node.size.depth] }
         : { x: [x, x + node.size.width], y: [end.y, end.y] };
     };
+    const fixed = (end: Point): Reach => ({ x: [end.x, end.x], y: [end.y, end.y] });
     return {
-      from: along(nodeOf(link.from), fromSide, corners[0]!),
-      to: along(nodeOf(link.to), toSide, corners.at(-1)!),
+      from: fromNode && fromSide ? along(fromNode, fromSide, corners[0]!) : fixed(corners[0]!),
+      to:
+        toNode && toSide
+          ? along(toNode, toSide, corners.at(-1)!)
+          : link.to === undefined
+            ? ANYWHERE
+            : fixed(corners.at(-1)!),
     };
   };
 
   /** Writes a line that runs through `corners`, ends and all. */
-  const shape = ({ link, fromSide, toSide }: Line, corners: readonly Point[]) => {
+  const shape = ({ link, fromNode, fromSide, toNode, toSide }: Line, corners: readonly Point[]) => {
     const whole = corners.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }));
     const [first, last] = [whole[0]!, whole.at(-1)!];
     const offset = (node: MapNode, side: NodeSide, end: Point) => {
@@ -278,7 +312,6 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       const length = axis === "x" ? node.size.width : node.size.depth;
       return Math.max(0, Math.min(length, end[axis] - node.position[axis]));
     };
-    const [from, to] = [nodeOf(link.from)!, nodeOf(link.to)];
     // A straight line still needs a corner written, or it would be routed afresh.
     const via =
       whole.length > 2
@@ -287,9 +320,9 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     reshape({
       id: link.id,
       // The sides are written too, or a new corner could make the line pick others.
-      fromSide,
-      fromAt: offset(from, fromSide, first),
-      ...(to && toSide ? { toSide, toAt: offset(to, toSide, last) } : { to: last }),
+      ...(fromNode && fromSide && { fromSide, fromAt: offset(fromNode, fromSide, first) }),
+      // A loose end gets its point; one on a node or a line keeps what the text says.
+      ...(toNode && toSide ? { toSide, toAt: offset(toNode, toSide, last) } : link.to === undefined && { to: last }),
       via,
     });
   };
@@ -366,7 +399,8 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     track(
       down,
       ({ clientX, clientY }) => {
-        const found = endAt(clientX, clientY);
+        // As Branch mode picks a start: a node, or a unit of a line the text has already given.
+        const found = endAt(clientX, clientY, { before: link.id });
         // A line starts from a node: only its far end can be left loose.
         target = which === "from" && typeof found?.to !== "string" ? undefined : found;
         if (!target) return;

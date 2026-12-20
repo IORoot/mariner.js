@@ -37,6 +37,11 @@ export interface ViewState {
   readonly alone?: boolean;
   /** The global background, when the user has set one; otherwise the theme's. */
   readonly backdrop?: Backdrop;
+  /**
+   * Objects (not platforms) tipped to face up, so a top view shows what they are. Only ever set while the camera
+   * looks straight down: the view clears it otherwise.
+   */
+  readonly flipped?: boolean;
 }
 
 /** What is drawn behind the diagram, for every diagram alike. */

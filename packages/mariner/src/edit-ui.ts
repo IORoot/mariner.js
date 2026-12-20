@@ -53,7 +53,7 @@ export const createEditUi = (element: HTMLElement, { view, emit, selectAll }: Ed
         if (!first) return;
         event.preventDefault();
         emit({ type: "delete", ...first, ...(rest.length && { also: rest.map((ref) => ref.id) }) });
-      } else if (arrow && id !== undefined) {
+      } else if (arrow && id !== undefined && !view.getViewState().flipped) {
         event.preventDefault();
         emit({
           type: "move",

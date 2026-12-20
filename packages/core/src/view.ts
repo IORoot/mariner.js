@@ -44,6 +44,11 @@ export interface View {
   /** Everything selected: what was picked, not what it lights. */
   selected(): readonly ElementRef[];
   setCamera(camera: Camera): void;
+  /**
+   * Tips the objects (not platforms) to face up, or back. Only in the top view: anywhere else it does nothing, and
+   * the flip is cleared when the camera leaves the top view.
+   */
+  setFlipped(flipped: boolean): void;
   /** Selects as a click would; an element that isn't there selects nothing. Fires no click. */
   setSelection(selection: ElementRef | null): void;
   /**
@@ -251,9 +256,15 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     throw new Error(`"${id}" is hidden inside Collapsed "${around}": open it first`);
   };
 
+  /** Straight down, with nothing rolled: the view a flip is for. */
+  const looksDown = ({ pitch, roll }: Camera) => pitch === 90 && !roll;
+
   const setCamera = (camera: Camera) => {
-    viewState = { ...viewState, camera };
+    const { flipped: _, ...rest } = viewState;
+    const leftTop = viewState.flipped && !looksDown(camera);
+    viewState = { ...(leftTop ? rest : viewState), camera };
     renderer.setCamera(camera);
+    if (leftTop) redraw();
   };
 
   const use = (next: Renderer) => {
@@ -298,6 +309,12 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     setRenderer(next) {
       renderer.dispose();
       use(next);
+    },
+    setFlipped(flipped) {
+      const { flipped: _, ...rest } = viewState;
+      if (!flipped || !looksDown(viewState.camera)) viewState = rest;
+      else viewState = { ...rest, flipped: true };
+      redraw();
     },
     setBackdrop(backdrop) {
       const { backdrop: _, ...rest } = viewState;

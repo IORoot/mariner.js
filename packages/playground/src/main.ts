@@ -83,7 +83,7 @@ const infra = createInfra({
     if (!view || id === undefined) return;
     expandPlatformsHiding([{ kind: "node", id }]);
     view.focus(id);
-    showCamera(view.getViewState().camera);
+    showView();
   },
   save(edit) {
     try {
@@ -163,7 +163,7 @@ const draw = async (source: string, { fresh = false }) => {
       // `?updates=<the reference server's /events>` shows what a poller sends to that server.
       const updates = params.get("updates");
       if (view && updates) connectUpdates(view, updates);
-      view?.on("camera", showCamera);
+      view?.on("camera", showView);
       // A double click closes a platform, which leaves nothing selected.
       view?.on("select", () => {
         showSelected();
@@ -173,7 +173,7 @@ const draw = async (source: string, { fresh = false }) => {
     shown = map;
     infra.show(map);
     labelSettings.show(map.header?.look);
-    if (view) showCamera(view.getViewState().camera);
+    if (view) showView();
     shownText = source;
     layouts.delete(source);
     layouts.set(source, map);
@@ -428,11 +428,27 @@ const library = createLibrary({
 });
 const onLibrary = () => !element("library").hidden;
 element("tab-library").addEventListener("click", () => library.refresh());
+/** Shows the camera buttons and the Flip button as the view has them now. */
+const showView = () => {
+  const state = view?.getViewState();
+  if (!state) return;
+  showCamera(state.camera);
+  const top = state.camera.pitch === 90 && !state.camera.roll;
+  const flip = element("view-flip");
+  flip.hidden = !top;
+  flip.classList.toggle("btn-active", Boolean(state.flipped));
+  flip.setAttribute("aria-pressed", `${Boolean(state.flipped)}`);
+};
 /** Moves the camera, which the view doesn't announce, so the buttons are told. */
 const look = (camera: Camera) => {
   view?.setCamera(camera);
-  showCamera(camera);
+  showView();
 };
+element("view-flip").addEventListener("click", () => {
+  if (!view) return;
+  view.setFlipped(!view.getViewState().flipped);
+  showView();
+});
 element("reset").addEventListener("click", () => look(DEFAULT_CAMERA));
 for (const from of ["iso", "top"] as const) {
   element(`view-${from}`).addEventListener("click", () => {
@@ -524,7 +540,7 @@ if (import.meta.env.DEV) {
         settle,
         view: () => view,
         viewed() {
-          if (view) showCamera(view.getViewState().camera);
+          if (view) showView();
         },
         look,
         pick: toolbar.pick,

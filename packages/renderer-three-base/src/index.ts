@@ -77,6 +77,7 @@ export {
   type IconRect,
   type IconStyle,
 } from "./icons.ts";
+import { faceUpObjects } from "./flip.ts";
 
 export interface ThreeDrawing {
   /**
@@ -386,7 +387,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let handles: ReturnType<typeof createHandles> | undefined;
   let lineHandles: ReturnType<typeof createLineHandles> | undefined;
   let editable = false;
-  const showHandles = () => handles?.show(shown, editable && selection?.kind === "node" ? selection.id : undefined);
+  /** Tipped to face up: nothing can be moved from there, so the handles are hidden. */
+  let flipped = false;
+  const showHandles = () =>
+    handles?.show(shown, editable && !flipped && selection?.kind === "node" ? selection.id : undefined);
   const showLines = () => lineHandles?.show(editable ? shown : undefined, selection);
   /** By node id, the scene vectors that go where it goes: its objects and label. */
   let followers = new Map<string, Vector3[]>();
@@ -395,7 +399,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
   /** Drags the node under the pointer, with everything inside it. */
   const grab = (x: number, y: number): Grab | undefined => {
-    const ref = editable && !dropped ? pick(x, y) : null;
+    const ref = editable && !flipped && !dropped ? pick(x, y) : null;
     if (ref?.kind !== "node" || !shown) return;
     const map = shown;
     // One of a group takes the rest with it.
@@ -572,6 +576,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
     update(next, viewState, nextTheme) {
       given = next;
+      flipped = viewState.flipped === true;
       const map = drawing.footprint ? refit(next, drawing.footprint) : next;
       theme = nextTheme;
       clearHighlight();
@@ -579,7 +584,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       disposeTree(content);
       content.clear();
       const drawn = separateFinishes(map);
-      content.add(drawing.build(drawn.map, theme, draw));
+      const built = drawing.build(drawn.map, theme, draw);
+      if (viewState.flipped) faceUpObjects(built, drawn.map);
+      content.add(built);
       // What was built is one group of the nodes' and lines' objects.
       finish(content.children[0]!, drawn.finishes, theme);
       backdrop = viewState.backdrop;

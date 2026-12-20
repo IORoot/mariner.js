@@ -148,9 +148,6 @@ const refresh = (source: string, options: { fresh?: boolean } = {}) => (drawing 
 /** The latest `refresh`. */
 let drawing: Promise<void> = Promise.resolve();
 
-/** Branch mode, kept across Maps: a view made while it is on starts in it. */
-let branching = false;
-
 const draw = async (source: string, { fresh = false }) => {
   const run = ++latest;
   // Stale once a newer run starts, or the text moves on while this one is parsing.
@@ -163,7 +160,6 @@ const draw = async (source: string, { fresh = false }) => {
     else {
       view = await render(source, element("view"), { ...toolbar.settings(), editable: true });
       view?.on("edit", apply);
-      view?.setBranching(branching);
       view?.on("live", infra.refresh);
       // `?updates=<the reference server's /events>` shows what a poller sends to that server.
       const updates = params.get("updates");
@@ -466,12 +462,11 @@ element("view-flip").addEventListener("click", () => {
 });
 /** Branch mode: a line's units show, and a press on one starts a branch. Escape leaves it. */
 const setBranching = (on: boolean) => {
-  branching = on;
   view?.setBranching(on);
   element("branch").classList.toggle("btn-active", on);
   element("branch").setAttribute("aria-pressed", `${on}`);
 };
-element("branch").addEventListener("click", () => setBranching(!branching));
+element("branch").addEventListener("click", () => setBranching(!view?.getBranching()));
 /**
  * The Branch control is offered only while a connection is selected, under the properties panel.
  * Losing that selection ends Branch mode, so the mode is never on where nothing shows it.
@@ -480,7 +475,7 @@ const showBranch = () => {
   const branch = element("branch");
   const connection = view?.getViewState().selection?.kind === "link";
   branch.hidden = !connection;
-  if (!connection && branching) setBranching(false);
+  if (!connection && view?.getBranching()) setBranching(false);
   const panel = element("view").querySelector<HTMLElement>('[data-mariner="properties"]');
   if (connection && panel) {
     const bottom = panel.getBoundingClientRect().bottom - element("view").getBoundingClientRect().top;
@@ -488,7 +483,7 @@ const showBranch = () => {
   }
 };
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && branching) setBranching(false);
+  if (event.key === "Escape" && view?.getBranching()) setBranching(false);
 });
 element("reset").addEventListener("click", () => look(DEFAULT_CAMERA));
 for (const from of ["iso", "top"] as const) {

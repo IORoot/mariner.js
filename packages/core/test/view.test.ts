@@ -24,6 +24,8 @@ const fakeRenderer = () => {
     disposed: false,
     /** Every selection it has been told to show. */
     shown: [] as (ElementRef | null)[],
+    /** Every Branch mode it has been told, in order. */
+    branched: [] as boolean[],
     emit(event: string, payload: unknown) {
       for (const listener of listeners.get(event) ?? []) listener(payload as never);
     },
@@ -38,7 +40,7 @@ const fakeRenderer = () => {
     setSelection: (selection: ElementRef | null) => void renderer.shown.push(selection),
     getCamera: () => renderer.drawn!.camera,
     setCamera() {},
-    setBranching() {},
+    setBranching: (on: boolean) => void renderer.branched.push(on),
     exportPng: async () => new Blob(),
     on(event: string, listener: (payload: never) => void) {
       const set = listeners.get(event) ?? new Set();
@@ -67,10 +69,13 @@ test("switching renderer keeps the view state and the listeners", async () => {
   const camera: Camera = { panX: 3, panY: -2, zoom: 2, yaw: 90 };
   first.emit("camera", camera);
   const before = view.getViewState();
+  view.setBranching(true);
 
   view.setRenderer(second as Renderer);
 
   expect(first.disposed).toBe(true);
+  expect(view.getBranching()).toBe(true);
+  expect(second.branched).toEqual([true]);
   expect(second.drawn).toEqual(before);
   expect(second.drawn!.camera).toEqual(camera);
   second.emit("click", null);

@@ -56,6 +56,8 @@ export interface View {
    * on across Maps and renderers.
    */
   setBranching(branching: boolean): void;
+  /** Whether Branch mode is on. The view is the only place it is kept. */
+  getBranching(): boolean;
   /** Selects as a click would; an element that isn't there selects nothing. Fires no click. */
   setSelection(selection: ElementRef | null): void;
   /**
@@ -329,6 +331,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       branching = next;
       renderer.setBranching(next);
     },
+    getBranching: () => branching,
     setBackdrop(backdrop) {
       const { backdrop: _, ...rest } = viewState;
       viewState = { ...rest, ...(backdrop && { backdrop }) };

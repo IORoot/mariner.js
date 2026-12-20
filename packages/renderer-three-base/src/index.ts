@@ -566,6 +566,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         size: () => ({ width: parseFloat(canvas.style.width), height: parseFloat(canvas.style.height) }),
         origin: () => canvas.getBoundingClientRect(),
         locate: (x, y) => (shown ? locatePoint(content, camera, toDevice(x, y)) : undefined),
+        branching: () => branching,
         connect: (link) => emit("connect", link),
         reshape: (shape) => emit("reshape", given && shown && drawing.footprint ? unfit(shape, given, shown) : shape),
       });
@@ -666,7 +667,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     setBranching(next) {
       branching = next;
       showHandles();
-      lineHandles?.setBranching(next);
+      lineHandles?.branchChanged();
     },
 
     async exportPng() {

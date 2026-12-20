@@ -5,6 +5,7 @@ import {
   EditError,
   ParseError,
   parse,
+  pinConnectionIds,
   previousFor,
   sourceSpans,
   registerEntities,
@@ -331,6 +332,17 @@ describe("lines", () => {
     const merged = await edited(forked, { type: "link", from: "c", to: "1@3", operator: "-->" });
     expect(merged).toBe(`${forked}c --> 1@3 [id: 2]\n`);
     expect((await parse(merged)).links[1]).toMatchObject({ id: "2", from: "c", to: "1", toUnits: 3 });
+  });
+
+  it("pins the ids a hand-typed diagram gives its connections, so a branch inserted above keeps them", async () => {
+    const typed =
+      "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 12,8]\nserver d [at: 20,8]\na --> b\n1@3 --> c\n";
+    const pinned = pinConnectionIds(typed);
+    expect(pinned).toBe(
+      typed.replace("a --> b\n", "a --> b [id: 1]\n").replace("1@3 --> c\n", "1@3 --> c [id: 1.1]\n"),
+    );
+    const inserted = pinned.replace("1@3 --> c", "1@2 --> d\n1@3 --> c");
+    expect((await parse(inserted)).links.map(({ id }) => id)).toEqual(["1", "1.2", "1.1"]);
   });
 
   const source = `vpc v [at: 0,0, size: 40x30] {

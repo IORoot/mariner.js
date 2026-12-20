@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type Edit,
   editSource,
+  EditError,
   ParseError,
   parse,
   previousFor,
@@ -569,6 +570,12 @@ b --> db : 2   %% second
     expect(links[0]).toMatchObject({ fromPoint: { x: 7, y: 2 }, to: "c" });
     expect(links[0]!.from).toBeUndefined();
     expect(links[2]).toMatchObject({ from: "c", toPoint: { x: 9, y: 2 } });
+    // `2@1` counts the roots, so removing root 1 would make it name a different line: that delete is refused,
+    // while removing the branch it names goes ahead.
+    const counted =
+      "server a [at: 0,0]\nserver b [at: 12,0]\nserver c [at: 0,8]\nserver d [at: 12,8]\na --> b\nc --> d\n2@1 --> d\n";
+    await expect(edited(counted, { type: "delete", kind: "link", id: "1" })).rejects.toThrow(EditError);
+    expect(await edited(counted, { type: "delete", kind: "link", id: "2.1" })).toBe(counted.replace("2@1 --> d\n", ""));
   });
 });
 

@@ -6,7 +6,7 @@ import { LOOK_ATTRIBUTES, lookProblem, type SharedLookKey, writeLabel } from "./
 import type { Traffic } from "./renderer.ts";
 import { Effect } from "effect";
 import type { MarinerMap } from "./map.ts";
-import { EditError } from "./errors.ts";
+import { EditError, ParseError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
 import type { Change, Edit } from "./edit-types.ts";
@@ -46,6 +46,7 @@ import {
 import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
 import { getEntityType } from "./entities.ts";
+import { connectionsOf } from "./syntax.ts";
 import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Offset, Token } from "./syntax.ts";
 import { clearShift, type Item, itemsOf, resized, settle, shifted, subtree, turnedBy } from "./world.ts";
 
@@ -592,7 +593,50 @@ const deleteNodes = (source: string, map: MarinerMap, ids: readonly string[]): s
  * Removes Nodes and Links by id, which no two of them share. A Map link's id counts the statements
  * between the same pair, so every Link goes first, found against the Map as it was.
  */
+/**
+ * Throws if a connection that survives a delete would be named by a different connection than before: a
+ * reference like `2@1` counts the roots, so removing root 1 would otherwise silently move it. Ends that
+ * named a removed connection are exempt, since those are the loose ends the delete leaves behind.
+ */
+const referencesHold = (
+  before: string,
+  after: string,
+  map: MarinerMap,
+  ids: ReadonlySet<string>,
+  doomed: ReadonlySet<string>,
+) => {
+  const survivors = map.links.flatMap((link, index) =>
+    ids.has(link.id) ||
+    (link.from !== undefined && doomed.has(link.from)) ||
+    (link.to !== undefined && doomed.has(link.to))
+      ? []
+      : [index],
+  );
+  const was = connectionsOf(documentOf(before).links);
+  let now: ReturnType<typeof connectionsOf>;
+  try {
+    now = connectionsOf(documentOf(after).links);
+  } catch (thrown) {
+    // A reference to a connection that is no longer there: the parser names it.
+    if (thrown instanceof ParseError) throw new EditError(`The delete would break a reference: ${thrown.message}`);
+    throw thrown;
+  }
+  if (now.from.length !== survivors.length) throw new EditError("The delete would leave a reference unclear");
+  survivors.forEach((index, at) => {
+    const link = map.links[index]!;
+    for (const [end, named, wasAt, nowAt] of [
+      ["from", link.from, was.from[index], now.from[at]],
+      ["to", link.to, was.to[index], now.to[at]],
+    ] as const) {
+      if (named === undefined || ids.has(named) || wasAt === undefined) continue;
+      if (nowAt === undefined || survivors[nowAt] !== wasAt)
+        throw new EditError(`The delete would change what "${named}" refers to in "${link.id}" (${end})`);
+    }
+  });
+};
+
 const deleteElements = (source: string, map: MarinerMap, ids: ReadonlySet<string>): string => {
+  const before = source;
   const linkIds = new Set(map.links.map((link) => link.id));
   const gone = (id: string | undefined) => id !== undefined && linkIds.has(id) && ids.has(id);
   // A branch whose parent goes keeps its route from the point it left the parent, and a merge keeps
@@ -613,11 +657,12 @@ const deleteElements = (source: string, map: MarinerMap, ids: ReadonlySet<string
   const cuts = links
     .filter((_, index) => ids.has(map.links[index]?.id ?? ""))
     .map(({ from }) => cut(source, from.start, from.start));
-  return deleteNodes(
-    apply(source, cuts),
-    map,
-    [...ids].filter((id) => !linkIds.has(id)),
-  );
+  const nodeIds = [...ids].filter((id) => !linkIds.has(id));
+  const items = itemsOf(map);
+  const doomed = new Set(nodeIds.flatMap((id) => [...subtree(items, id)]));
+  const next = deleteNodes(apply(source, cuts), map, nodeIds);
+  referencesHold(before, next, map, ids, doomed);
+  return next;
 };
 
 const saveCamera = (source: string, { header }: Document, camera: Camera): Change => {

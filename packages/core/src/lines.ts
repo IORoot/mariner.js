@@ -10,6 +10,9 @@ export interface Point {
   readonly y: number;
 }
 
+/** A point rounded to whole units, the spot a line's end is written at. */
+export const roundPoint = ({ x, y }: Point): Point => ({ x: Math.round(x), y: Math.round(y) });
+
 export type Axis = "x" | "y";
 
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;

@@ -555,23 +555,26 @@ const add = (source: string, map: MarinerMap, { entity, parent, at }: Edit & { t
 /** The gap, in units, between an object and its copy. */
 const COPY_GAP = 2;
 
+/** The middle of a node on the ground. */
+const centre = ({ position, size }: MapNode): Point => ({
+  x: position.x + size.width / 2,
+  y: position.y + size.depth / 2,
+});
+
+/** The side of a node facing a point, as a line to that point would leave it. */
+const sideToward = (node: MapNode, point: Point): NodeSide => {
+  const c = centre(node);
+  const [dx, dy] = [point.x - c.x, point.y - c.y];
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";
+  return dy >= 0 ? "bottom" : "top";
+};
+
 /** A copy of a connection, written after it with the same style and label, offset two units from it. Ends on nodes stay on those nodes, moved two units along their side. */
 const duplicateLink = (source: string, map: MarinerMap, link: MapLink): string => {
   const statement = documentOf(source).links[map.links.indexOf(link)];
   if (!statement) return source;
   const offset = (point: Point): Point => ({ x: point.x + COPY_GAP, y: point.y });
   const nodeNamed = (id: string | undefined) => map.nodes.find((node) => node.id === id);
-  const centre = ({ position, size }: MapNode): Point => ({
-    x: position.x + size.width / 2,
-    y: position.y + size.depth / 2,
-  });
-  /** The side of a node facing a point, as the line would leave it. */
-  const sideToward = (node: MapNode, point: Point): NodeSide => {
-    const c = centre(node);
-    const [dx, dy] = [point.x - c.x, point.y - c.y];
-    if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";
-    return dy >= 0 ? "bottom" : "top";
-  };
   /** Where an attached end of the copy sits: two units along its side from the original, or back if that runs off it. */
   const shifted = (node: MapNode, side: NodeSide, at: number | undefined) => {
     const length = side === "left" || side === "right" ? node.size.depth : node.size.width;
@@ -647,20 +650,34 @@ const deleteNode = (source: string, map: MarinerMap, id: string): string => {
   for (const link of map.links) {
     const ends = [link.from, link.to].filter((end): end is string => end !== undefined && doomed.has(end));
     if (!ends.length) continue;
-    // Where the end stood: on the side the line met, or else the node's minimum corner.
-    const at = (end: string, side: NodeSide | undefined) => {
+    // Where the end stood: on the side the line met, or else the side of its node facing the other end, as an auto-routed line leaves it.
+    const at = (end: string, side: NodeSide | undefined, other: Point) => {
       const item = before.find((one) => one.id === end)!;
-      return side ? sidePoint(item, side) : { x: item.x, y: item.y };
+      const node = map.nodes.find((one) => one.id === end)!;
+      return sidePoint(item, side ?? sideToward(node, other));
+    };
+    // The other end as the text has it now: a node deleted earlier in this call has left a ground point behind.
+    const spotOf = (end: string | Point): Point => {
+      if (typeof end !== "string") return end;
+      const node = map.nodes.find((one) => one.id === end);
+      if (node) return centre(node);
+      const [x, y] = end.split(",").map(Number) as [number, number];
+      return { x, y };
     };
     source = rewriteLink(source, map, link.id, (was) => ({
       ...was,
       ...(link.from &&
         doomed.has(link.from) && {
-          from: targetText(at(link.from, link.fromSide)),
+          from: targetText(at(link.from, link.fromSide, spotOf(was.to))),
           fromSide: undefined,
           fromAt: undefined,
         }),
-      ...(link.to && doomed.has(link.to) && { to: at(link.to, link.toSide), toSide: undefined, toAt: undefined }),
+      ...(link.to &&
+        doomed.has(link.to) && {
+          to: at(link.to, link.toSide, spotOf(was.from)),
+          toSide: undefined,
+          toAt: undefined,
+        }),
     }));
   }
 

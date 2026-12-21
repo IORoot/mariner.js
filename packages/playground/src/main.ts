@@ -238,6 +238,8 @@ const apply = (edit: Edit) => {
   const stale = !shown || text !== shownText;
   const next = stale ? text : editSource(text, shown!, edit);
   if (next === text) {
+    // Nothing drawn, so nothing to select once the text draws a line.
+    linksBeforeDrawn = undefined;
     // An emptied route is the panel's "Reset route"; a dragged one just springs back.
     if (stale && (PROPERTY_EDITS.includes(edit.type) || (edit.type === "reshape" && edit.via?.length === 0))) {
       throw new Error(BEHIND);

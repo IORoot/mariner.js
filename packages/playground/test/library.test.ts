@@ -14,7 +14,7 @@ test("each Connections look is dropped as its operator on the ground, the red on
     "3,7 --- 7,7 [id: connection1]\n",
     "3,7 --> 7,7 [id: connection1, color: red]\n",
   ]);
-  expect(editSource("", await parse(""), connectionBetween({ x: 1.4, y: 7 }, { x: 9.6, y: 2 }))).toBe(
-    "1,7 --> 10,2 [id: connection1]\n",
-  );
+  expect(
+    editSource("", await parse(""), connectionBetween({ x: 1.4, y: 7 }, { x: 9.6, y: 2 }, { operator: "-->" })),
+  ).toBe("1,7 --> 10,2 [id: connection1]\n");
 });

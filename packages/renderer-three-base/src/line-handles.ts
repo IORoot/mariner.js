@@ -21,6 +21,7 @@ import {
   type Point,
   type Reach,
   removeCorner,
+  roundPoint,
   sideOf,
   sidePoint,
   simplify,
@@ -130,7 +131,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       if (dot) return { to: platform.id, side: dot.side, at: dot.at };
     }
     if (!spot) return;
-    const at = { x: Math.round(spot.x), y: Math.round(spot.y) };
+    const at = roundPoint(spot);
     return { to: at, at };
   };
 

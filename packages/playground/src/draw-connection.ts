@@ -1,23 +1,18 @@
 /** Draws a connection from a press on empty ground: two clicks by default, or press, drag and release when the setting is on. A press on an object or a platform keeps its usual editing. */
-import type { Edit, View } from "mariner-js";
+import { type Edit, type Point, roundPoint, type View } from "mariner-js";
 import { connectionBetween } from "./library.ts";
 
-export interface Point {
-  x: number;
-  y: number;
-}
-
-const sameSpot = (a: Point, b: Point) => Math.round(a.x) === Math.round(b.x) && Math.round(a.y) === Math.round(b.y);
-
-/** The connection between two points on the ground, or nothing when both round to one spot. */
-export const dragConnection = (from: Point, to: Point): Edit | undefined =>
-  sameSpot(from, to) ? undefined : connectionBetween(from, to);
+/** The connection between two points on the ground, as a plain arrow, or nothing when both round to one spot. */
+export const lineBetween = (from: Point, to: Point): Edit | undefined => {
+  const [a, b] = [roundPoint(from), roundPoint(to)];
+  return a.x === b.x && a.y === b.y ? undefined : connectionBetween(a, b, { operator: "-->" });
+};
 
 /** One click on empty ground by default: the first starts a line, the next ends it. A click on the same spot keeps the start. */
 export const clickStep = (pending: Point | undefined, at: Point): { pending?: Point; edit?: Edit } => {
   if (!pending) return { pending: at };
-  if (sameSpot(pending, at)) return { pending };
-  return { edit: connectionBetween(pending, at) };
+  const edit = lineBetween(pending, at);
+  return edit ? { edit } : { pending };
 };
 
 export interface DrawConnectionOptions {
@@ -63,7 +58,7 @@ export const createDrawConnection = ({ diagram, dragToDraw, view, add }: DrawCon
           if (up.pointerId !== down.pointerId) return;
           gesture.abort();
           const end = view()?.locate(up.clientX, up.clientY);
-          const edit = end && dragConnection(at, end);
+          const edit = end && lineBetween(at, end);
           if (edit) add(edit);
         },
         { signal },

@@ -219,7 +219,7 @@ const nextConnection = (map: MarinerMap) => {
 const connect = (
   source: string,
   map: MarinerMap,
-  { from, fromSide, to, toSide, operator }: Edit & { type: "link" },
+  { from, fromSide, to, toSide, operator, color }: Edit & { type: "link" },
 ): string => {
   const ground = typeof from !== "string" && typeof to !== "string";
   if (fromSide || toSide || typeof to !== "string" || typeof from !== "string") source = pinned(source, map);
@@ -232,6 +232,7 @@ const connect = (
     id,
     fromSide,
     toSide,
+    ...(color && { color }),
   });
   const last = links.at(-1);
   if (!last) return apply(source, [lastLine(source, statement)]);

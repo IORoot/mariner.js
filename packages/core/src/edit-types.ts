@@ -58,7 +58,8 @@ export type Edit =
   | { readonly type: "add"; readonly entity: string; readonly parent?: string; readonly at?: Offset }
   /** A copy of the object `id`, two units to its right, with the same text, look and colours. */
   | { readonly type: "duplicate"; readonly id: string }
-  | ({ readonly type: "link"; readonly operator: LinkOperator } & NewLink)
+  /** A new line; a colour, if given, is written as the line's colour. */
+  | ({ readonly type: "link"; readonly operator: LinkOperator; readonly color?: string } & NewLink)
   | ({ readonly type: "reshape" } & LinkShape)
   /** A line's type, label and colour; an empty label or colour takes it away. */
   | {

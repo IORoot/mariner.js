@@ -1,6 +1,6 @@
 /**
  * Every entity type, pictured, to drag onto the diagram as a new node. Connections
- * are not listed here: they are drawn on the ground (see draw-connection.ts).
+ * are drawn on the ground. Complete pictured templates follow Shapes.
  */
 import {
   type Edit,
@@ -15,6 +15,7 @@ import {
   type View,
 } from "mariner-js";
 import type { Studio } from "./studio.ts";
+import { templates } from "./templates.ts";
 
 export interface LibraryOptions {
   /** Where the types are listed. */
@@ -23,6 +24,8 @@ export interface LibraryOptions {
   readonly diagram: HTMLElement;
   view(): View | undefined;
   add(edit: Edit): void;
+  /** Replaces the diagram with a complete template. */
+  load(source: string): void;
   /** Takes the pictures. */
   readonly studio: Studio;
   /** What the diagram is drawn with, which the pictures follow. */
@@ -37,7 +40,7 @@ export const connectionBetween = (from: Point, to: Point, { operator }: { readon
   to: roundPoint(to),
 });
 
-export const createLibrary = ({ list, diagram, view, add, look, studio }: LibraryOptions) => {
+export const createLibrary = ({ list, diagram, view, add, load, look, studio }: LibraryOptions) => {
   /** The diagram's view at a point on screen, if the point is on the drawing. */
   const locate = (x: number, y: number) => {
     // Only the drawing takes a drop, not the controls over it.
@@ -115,12 +118,38 @@ export const createLibrary = ({ list, diagram, view, add, look, studio }: Librar
     (primitiveNames.includes(entity) ? shapes.grid : list).append(item);
   }
   list.append(shapes.section);
+  const demos = group("Templates");
+  demos.section.classList.add("templates");
+  const templatePictures = new Map<string, HTMLImageElement>();
+  for (const template of templates) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "tile template-tile";
+    item.dataset["template"] = template.id;
+    item.title = `Load ${template.name}`;
+    const picture = document.createElement("img");
+    picture.alt = "";
+    picture.draggable = false;
+    templatePictures.set(template.id, picture);
+    item.append(picture, template.name);
+    item.addEventListener("click", () => load(template.source));
+    demos.grid.append(item);
+  }
+  list.append(demos.section);
 
   /** The look the pictures were last taken with. */
   let taken: string | undefined;
   let queue = Promise.resolve();
 
   const photograph = async (options: RenderOptions) => {
+    // Templates are first so their larger pictures do not wait for every entity.
+    for (const template of templates) {
+      const picture = templatePictures.get(template.id)!;
+      const shot = await studio.takeMap(await parse(template.source), options);
+      const old = picture.src;
+      picture.src = URL.createObjectURL(shot);
+      if (old) URL.revokeObjectURL(old);
+    }
     for (const [entity, picture] of pictures) {
       const [node] = (await parse(`${entity} picture`)).nodes;
       const shot = await studio.take(node!, options);

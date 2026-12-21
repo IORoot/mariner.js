@@ -125,19 +125,23 @@ export type Traffic = (typeof TRAFFIC)[number];
  */
 export const ARROWHEADS = ["none", "start", "end", "both"] as const;
 export type ArrowHeads = (typeof ARROWHEADS)[number];
-/** A number of units, from 0 up to `MAX_LINK_UNITS`. */
+/** A number of units, from 0 up to `MAX_LINK_UNITS`; default 0.5. */
 export type ArrowSize = number;
-/** The old words for arrow size, as units. Medium is the default head. */
+/** Legacy words for arrow size, as units. */
 export const ARROW_SIZE_WORDS = { small: 1.05, medium: 1.5, large: 2.1 } as const;
-export const DEFAULT_ARROW_SIZE = ARROW_SIZE_WORDS.medium;
+export const DEFAULT_ARROW_SIZE = 0.5;
 export const LINE_STYLES = ["solid", "dashed"] as const;
 export type LineStyle = (typeof LINE_STYLES)[number];
-/** A number of units, from 0 up to `MAX_LINK_UNITS`. */
+/** Per-connection outline overrides; absent uses the renderer's default. */
+export type LinkOutline = "none";
+/** A number of units, from 0 up to `MAX_LINK_UNITS`; default 0.1. */
 export type Thickness = number;
-/** The old words for thickness, as units. Normal is the default line. */
+/** The width of moving traffic, in units. */
+export type TrafficWidth = number;
+/** The old words for thickness, as units. Normal is retained for compatibility. */
 export const THICKNESS_WORDS = { thin: 0.12, normal: 0.25, thick: 0.5 } as const;
-export const DEFAULT_THICKNESS = THICKNESS_WORDS.normal;
-/** The largest arrow size or thickness a line may be written with, in units. */
+export const DEFAULT_THICKNESS = 0.1;
+/** The largest arrow size, thickness or traffic width a line may be written with, in units. */
 export const MAX_LINK_UNITS = 5;
 
 /** A platform's sides as seen in the default view, clockwise: -x, -y, +x, +y. */

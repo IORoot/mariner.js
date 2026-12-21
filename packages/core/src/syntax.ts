@@ -1,5 +1,15 @@
 /** What the parser produces: the Source's statements, before layout. */
-import type { ArrowHeads, ArrowSize, Camera, LineStyle, NodeSide, Thickness, Traffic } from "./renderer.ts";
+import type {
+  ArrowHeads,
+  ArrowSize,
+  Camera,
+  LinkOutline,
+  LineStyle,
+  NodeSide,
+  Thickness,
+  Traffic,
+  TrafficWidth,
+} from "./renderer.ts";
 
 export interface Document {
   readonly header?: Header;
@@ -103,6 +113,8 @@ export interface LinkStatement {
   /** The colour and opacity of what moves. */
   readonly trafficColor?: Token;
   readonly trafficOpacity?: Token;
+  /** Width of moving traffic, in units. */
+  readonly trafficWidth?: TrafficWidth;
   readonly fromSide?: NodeSide;
   readonly toSide?: NodeSide;
   /** Units along that side from its minimum corner; the middle if absent. */
@@ -114,6 +126,7 @@ export interface LinkStatement {
   /** In units. */
   readonly arrowSize?: ArrowSize;
   readonly line?: LineStyle;
+  readonly outline?: LinkOutline;
   /** In units. */
   readonly thickness?: Thickness;
   /** Where the statement ends, ahead of any comment. */

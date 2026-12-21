@@ -140,11 +140,12 @@ export const traffic = (link: MapLink, look: TrafficLook): Mesh | undefined => {
 
   // Two-way lines carry a narrower stream each way, side by side.
   const both = shape.start && shape.end;
-  // A pixel band is always the same width: lanes of squares, whatever the connection's thickness.
   const pixels = kind === "pixels";
-  const width = pixels
-    ? KINDS.pixels.width
-    : KINDS[kind].width * (look.width ?? 1) * thicknessWidth(shape.thickness) * (both ? 0.6 : 1);
+  const width =
+    link.trafficWidth ??
+    (pixels
+      ? KINDS.pixels.width
+      : KINDS[kind].width * (look.width ?? 1) * thicknessWidth(shape.thickness) * (both ? 0.6 : 1));
   const half = width / 2;
   const lift = look.lift ?? 0.05;
   const corners: number[] = [];

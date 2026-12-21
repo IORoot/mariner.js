@@ -1,0 +1,55 @@
+%% Kubernetes: representative Pods on two workers, not every replica.
+cloud k8s-clients "External clients"
+region k8s-site "Cluster site" [below: k8s-clients, gap: 12] {
+  subnet k8s-edge "Public ingress" {
+    firewall k8s-firewall "Edge firewall"
+    load-balancer k8s-ingress "Ingress controller" [right-of: k8s-firewall, gap: 8]
+  }
+  cluster k8s-cluster "Kubernetes cluster" [below: k8s-edge, gap: 12] {
+    subnet k8s-control "Control plane" {
+      server k8s-api "API / scheduler / controllers"
+      database k8s-etcd "etcd" [right-of: k8s-api, gap: 8]
+    }
+    subnet k8s-services "Service network" [below: k8s-control, gap: 10] {
+      switch k8s-fabric "Worker network"
+      load-balancer k8s-web-service "Web Service" [right-of: k8s-fabric, gap: 8]
+      load-balancer k8s-api-service "API Service" [right-of: k8s-web-service, gap: 8]
+    }
+    rack k8s-worker-a "Worker A" [below: k8s-services, gap: 10] {
+      server k8s-host-a "Node A / kubelet"
+      container k8s-web-a "Web Pod A" [below: k8s-host-a, gap: 8]
+      container k8s-api-a "API Pod A" [right-of: k8s-web-a, gap: 8]
+    }
+    rack k8s-worker-b "Worker B" [right-of: k8s-worker-a, gap: 12] {
+      server k8s-host-b "Node B / kubelet"
+      container k8s-web-b "Web Pod B" [below: k8s-host-b, gap: 8]
+      container k8s-api-b "API Pod B" [right-of: k8s-web-b, gap: 8]
+    }
+    subnet k8s-storage "Persistent storage" [below: k8s-worker-a, gap: 10] {
+      nas k8s-volumes "CSI / persistent volumes"
+    }
+  }
+}
+
+%% Underlying network paths.
+k8s-clients --- k8s-firewall : WAN [id: k8s-wan]
+k8s-firewall --- k8s-fabric : Cluster uplink [id: k8s-edge-uplink]
+k8s-fabric --- k8s-host-a : Ethernet [id: k8s-worker-a-uplink]
+k8s-fabric --- k8s-host-b : Ethernet [id: k8s-worker-b-uplink]
+k8s-fabric --- k8s-api : Management LAN [id: k8s-control-uplink]
+k8s-fabric --- k8s-volumes : Storage LAN [id: k8s-storage-uplink]
+
+%% Application requests and control-plane calls.
+k8s-clients --> k8s-ingress : HTTPS [id: k8s-public-https]
+k8s-ingress --> k8s-web-service : HTTP [id: k8s-ingress-web]
+k8s-web-service --> k8s-web-a : HTTP / replica A [id: k8s-web-replica-a]
+k8s-web-service --> k8s-web-b : HTTP / replica B [id: k8s-web-replica-b]
+k8s-web-a --> k8s-api-service : HTTP [id: k8s-web-a-api]
+k8s-web-b --> k8s-api-service : HTTP [id: k8s-web-b-api]
+k8s-api-service --> k8s-api-a : HTTP / replica A [id: k8s-api-replica-a]
+k8s-api-service --> k8s-api-b : HTTP / replica B [id: k8s-api-replica-b]
+k8s-api-a --> k8s-volumes : PVC / NFS [id: k8s-api-a-volume]
+k8s-api-b --> k8s-volumes : PVC / NFS [id: k8s-api-b-volume]
+k8s-api --> k8s-etcd : TLS / 2379 [id: k8s-etcd-access]
+k8s-api --> k8s-host-a : kubelet / 10250 [id: k8s-manage-worker-a]
+k8s-api --> k8s-host-b : kubelet / 10250 [id: k8s-manage-worker-b]

@@ -1,0 +1,36 @@
+%% Home network: wired devices and a separate wireless network.
+cloud home-internet "Internet"
+zone home "Home" [below: home-internet, gap: 12] {
+  subnet home-edge "Network edge" {
+    modem home-modem "ISP modem"
+    router home-router "Home router / DHCP" [right-of: home-modem, gap: 8]
+  }
+  subnet home-wired "Wired LAN" [below: home-edge, gap: 10] {
+    switch home-switch "Gigabit switch"
+    client home-desktop "Desktop" [below: home-switch, gap: 8]
+    nas home-nas "Family files" [right-of: home-desktop, gap: 8]
+    tv home-tv "Living room TV" [right-of: home-nas, gap: 8]
+  }
+  subnet home-wireless "Wi-Fi" [right-of: home-wired, gap: 12] {
+    access-point home-ap "Wi-Fi access point"
+    laptop home-laptop "Laptop" [below: home-ap, gap: 8]
+    phone home-phone "Phone" [right-of: home-laptop, gap: 8]
+    tablet home-tablet "Tablet" [below: home-laptop, gap: 8]
+  }
+}
+
+%% Physical and wireless network connectivity is undirected.
+home-internet --- home-modem : ISP uplink [id: home-isp-uplink]
+home-modem --- home-router : Ethernet WAN [id: home-wan]
+home-router --- home-switch : Ethernet LAN [id: home-lan-uplink]
+home-switch --- home-desktop : Ethernet [id: home-desktop-cable]
+home-switch --- home-nas : Ethernet [id: home-nas-cable]
+home-switch --- home-tv : Ethernet [id: home-tv-cable]
+home-switch --- home-ap : Ethernet / PoE [id: home-ap-uplink]
+home-ap --- home-laptop : Wi-Fi [id: home-laptop-wifi]
+home-ap --- home-phone : Wi-Fi [id: home-phone-wifi]
+home-ap --- home-tablet : Wi-Fi [id: home-tablet-wifi]
+
+%% Requests are directed; containment does not imply connectivity.
+home-desktop --> home-nas : SMB [id: home-desktop-files]
+home-laptop --> home-nas : SMB [id: home-laptop-files]

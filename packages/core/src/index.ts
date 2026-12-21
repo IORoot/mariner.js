@@ -61,7 +61,7 @@ export {
   THICKNESS_WORDS,
   TRAFFIC,
 } from "./renderer.ts";
-export type { ArrowHeads, ArrowSize, LineStyle, Thickness } from "./renderer.ts";
+export type { ArrowHeads, ArrowSize, LineStyle, LinkOutline, Thickness, TrafficWidth } from "./renderer.ts";
 export { atThickness, type LinkLook, linkLook } from "./link-look.ts";
 export type {
   Backdrop,

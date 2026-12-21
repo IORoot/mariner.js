@@ -142,9 +142,11 @@ const writtenIn = (
     traffic,
     trafficColor,
     trafficOpacity,
+    trafficWidth,
     arrowheads,
     arrowSize,
     line,
+    outline,
     thickness,
     fromSide,
     toSide,
@@ -163,9 +165,11 @@ const writtenIn = (
   traffic,
   trafficColor: trafficColor?.text,
   trafficOpacity: trafficOpacity?.text,
+  trafficWidth,
   arrowheads,
   arrowSize,
   line,
+  outline,
   thickness,
   fromSide,
   toSide,
@@ -275,9 +279,11 @@ const restyle = (
     traffic,
     trafficColor,
     trafficOpacity,
+    trafficWidth,
     arrowheads,
     arrowSize,
     line,
+    outline,
     thickness,
   }: Edit & {
     type: "restyle";
@@ -298,10 +304,12 @@ const restyle = (
       ...(trafficOpacity !== undefined && {
         trafficOpacity: trafficOpacity === "" ? undefined : hundredths(trafficOpacity),
       }),
+      ...(trafficWidth !== undefined && { trafficWidth: trafficWidth === "" ? undefined : trafficWidth }),
       // Each property is its own: changing one leaves the others as they were.
       ...(arrowheads !== undefined && { arrowheads: arrowheads || undefined }),
       ...(arrowSize !== undefined && { arrowSize: arrowSize || undefined }),
       ...(line !== undefined && { line: line || undefined }),
+      ...(outline !== undefined && { outline: outline || undefined }),
       ...(thickness !== undefined && { thickness: thickness || undefined }),
     };
   });

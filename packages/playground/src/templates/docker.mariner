@@ -1,0 +1,33 @@
+%% Docker: one host, public reverse proxy, private applications and data.
+cloud docker-clients "External clients"
+zone docker-site "Hosted infrastructure" [below: docker-clients, gap: 12] {
+  firewall docker-firewall "Host firewall"
+  rack docker-host "Docker host" [below: docker-firewall, gap: 10] {
+    server docker-engine "Linux / Docker Engine"
+    subnet docker-front "Published ports" [below: docker-engine, gap: 10] {
+      proxy docker-proxy "Reverse proxy / TLS"
+    }
+    subnet docker-apps "Private application network" [below: docker-front, gap: 10] {
+      container docker-web "Web container"
+      container docker-api "API container" [right-of: docker-web, gap: 8]
+    }
+    subnet docker-data "Private data network" [below: docker-apps, gap: 10] {
+      database docker-postgres "Postgres container"
+      nas docker-volumes "Persistent host volumes" [right-of: docker-postgres, gap: 8]
+    }
+  }
+  bucket docker-backups "Off-host backups" [right-of: docker-host, gap: 12]
+}
+
+%% Physical host connectivity; nested networks are Docker boundaries.
+docker-clients --- docker-firewall : WAN [id: docker-wan]
+docker-firewall --- docker-engine : Ethernet [id: docker-host-uplink]
+
+%% Application requests and backup operations.
+docker-clients --> docker-proxy : HTTPS / 443 [id: docker-public-https]
+docker-proxy --> docker-web : HTTP / 8080 [id: docker-proxy-web]
+docker-proxy --> docker-api : HTTP / 3000 [id: docker-proxy-api]
+docker-web --> docker-api : HTTP [id: docker-web-api]
+docker-api --> docker-postgres : Postgres / 5432 [id: docker-api-database]
+docker-postgres --> docker-volumes : Volume I/O [id: docker-database-volume]
+docker-engine --> docker-backups : HTTPS / volume backup [id: docker-offsite-backup]

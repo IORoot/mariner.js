@@ -24,11 +24,11 @@ const ribbon = (group: Object3D) => {
 };
 
 test("a Link's line gets wider and takes its band's colour from the higher of its bandwidth values, and its label shows both when shown", () => {
-  expect(ribbon(cable(link, "#ffffff")).width).toBeCloseTo(0.25);
+  expect(ribbon(cable(link, "#ffffff")).width).toBeCloseTo(0.1);
 
   // 80 is 1.8 times the solid width, and amber whatever colour the Source gave.
   const busy = { ...link, bandwidth: { up: 30, down: 80, colour: "#f59f00" } };
-  expect(ribbon(cable(busy, "#ffffff"))).toEqual({ width: expect.closeTo(0.45), colour: "f59f00" });
+  expect(ribbon(cable(busy, "#ffffff"))).toEqual({ width: expect.closeTo(0.18), colour: "f59f00" });
   const labelled = (one: MapLink) =>
     cable(one, "#ffffff").children.find((child: Object3D) => child.userData.parts !== undefined)?.userData;
   expect(labelled(busy)).toBeUndefined();

@@ -26,7 +26,7 @@ import { createInfra } from "./infra.ts";
 import { platformsHiding } from "./infra-rows.ts";
 import { createLibrary } from "./library.ts";
 import { createDrawConnection } from "./draw-connection.ts";
-import { createStudio } from "./studio.ts";
+import { createStudio, frameMap } from "./studio.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
 import { createColourThemes } from "./colour-themes.ts";
@@ -146,11 +146,12 @@ const report = (error?: unknown) => {
  * On error the last diagram that worked stays on screen. `fresh` lays the whole
  * diagram out again instead of leaving nodes where they are.
  */
-const refresh = (source: string, options: { fresh?: boolean } = {}) => (drawing = draw(source, options));
+const refresh = (source: string, options: { fresh?: boolean; frame?: boolean } = {}) =>
+  (drawing = draw(source, options));
 /** The latest `refresh`. */
 let drawing: Promise<void> = Promise.resolve();
 
-const draw = async (source: string, { fresh = false }) => {
+const draw = async (source: string, { fresh = false, frame = false }) => {
   const run = ++latest;
   // Stale once a newer run starts, or the text moves on while this one is parsing.
   const stale = () => run !== latest || editor.state.doc.toString() !== source;
@@ -173,6 +174,7 @@ const draw = async (source: string, { fresh = false }) => {
         if (!fromRows) infra.reveal();
       });
     }
+    if (frame && view) view.setCamera(frameMap(map, element("view")));
     shown = map;
     infra.show(map);
     labelSettings.show(map.header?.look);
@@ -253,7 +255,12 @@ const apply = (edit: Edit) => {
 };
 
 /** Changes the text as one step, and shows it at once. */
-const replaceText = (next: string, userEvent: string, annotations: Annotation<unknown>[] = []) => {
+const replaceText = (
+  next: string,
+  userEvent: string,
+  annotations: Annotation<unknown>[] = [],
+  options: { fresh?: boolean; frame?: boolean } = {},
+) => {
   const text = editor.state.doc.toString();
   // Only the part that differs, so the cursor and the scroll position stay.
   let from = 0;
@@ -265,7 +272,7 @@ const replaceText = (next: string, userEvent: string, annotations: Annotation<un
   // No need to wait for more typing.
   clearTimeout(timer);
   void publish(next);
-  void refresh(next);
+  void refresh(next, options);
 };
 
 /** Keeps the address a share link to the text. */
@@ -280,7 +287,9 @@ const unreadableLink = () => report(new Error("Couldn't read the shared link"));
 let linkIsBad = false;
 const shared = await sharedText(location.hash).catch(() => void (linkIsBad = true));
 
-const versions = createHistory(shared ?? initial);
+/** Source loaded without user edits; differs after typing or editing in the View. */
+let loadedText = shared ?? initial;
+const versions = createHistory(loadedText);
 let versionTimer: ReturnType<typeof setTimeout> | undefined;
 const historyList = element("history");
 const undoButton = element("undo") as HTMLButtonElement;
@@ -356,6 +365,7 @@ window.addEventListener("hashchange", () => {
   sharedText(location.hash).then((text) => {
     if (text === undefined || text === editor.state.doc.toString()) return;
     // Another diagram, not an edit: lay it out from scratch.
+    loadedText = text;
     shown = undefined;
     layouts.clear();
     editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } });
@@ -433,6 +443,19 @@ const library = createLibrary({
   view: () => view,
   look: pictureLook,
   studio,
+  load(source) {
+    const text = editor.state.doc.toString();
+    if (text === source) return;
+    if (text !== loadedText && !window.confirm("Replace your edited diagram with this template? You can undo this."))
+      return;
+    remember();
+    view?.pick([]);
+    if (view) view.setCollapsed(view.getViewState().collapsed, false);
+    linksBeforeDrawn = undefined;
+    layouts.clear();
+    loadedText = source;
+    replaceText(source, "template", [isolateHistory.of("full")], { fresh: true, frame: true });
+  },
   add(edit) {
     if (editor.state.doc.toString() === shownText) apply(edit);
     else report(new Error(BEHIND));
@@ -484,6 +507,14 @@ element("view-rotate").addEventListener("click", () => {
   look({ ...camera, yaw: (((camera.yaw + 90) % 360) + 360) % 360 });
 });
 element("reset").addEventListener("click", () => look(DEFAULT_CAMERA));
+element("clear-view").addEventListener("click", () => {
+  if (!shown || (!shown.nodes.length && !shown.links.length)) return;
+  if (editor.state.doc.toString() !== shownText) return report(new Error(BEHIND));
+  const nodes = shown.nodes.map(({ id }) => id);
+  const links = shown.links.map(({ id }) => id);
+  const [id, ...also] = [...nodes, ...links];
+  apply({ type: "delete", kind: nodes.length ? "node" : "link", id: id!, also });
+});
 for (const from of ["iso", "top"] as const) {
   element(`view-${from}`).addEventListener("click", () => {
     if (view) look(viewedAs(from, view.getViewState().camera));

@@ -1,6 +1,6 @@
 /**
- * Pictures of single Nodes, for the Library and Infra tabs. One view, off the
- * screen, takes them all, one after another: browsers allow few WebGL canvases.
+ * Pictures of Nodes and template Maps for Library and Infra. One offscreen View
+ * takes them all in sequence: browsers allow few WebGL canvases.
  */
 import { type Camera, type MapNode, type MarinerMap, render, type RenderOptions, type View } from "mariner-js";
 
@@ -9,14 +9,32 @@ const PICTURE = { width: 128, height: 104, fit: 0.86 };
 /** CSS px per unit at zoom 1. */
 const UNIT_PX = 8;
 
-/** Frames a Node of this size to fill the picture. */
-const framing = ({ width, depth, height }: MapNode["size"]): Camera => {
+/** Frames a box in an isometric view. */
+const framing = ({ width, depth, height }: MapNode["size"], viewport = PICTURE): Camera => {
   // An isometric box is this wide and tall on screen, in units.
   const across = (width + depth) * Math.SQRT1_2;
   const down = (width + depth) * 0.41 + height * 0.82;
-  const zoom = (PICTURE.fit * Math.min(PICTURE.width / across, PICTURE.height / down)) / UNIT_PX;
+  const zoom = (viewport.fit * Math.min(viewport.width / across, viewport.height / down)) / UNIT_PX;
   // Aimed at the middle of the box rather than the ground under it.
   return { panX: -height / 2, panY: -height / 2, zoom, yaw: 0 };
+};
+
+/** Frames a complete template without inheriting an old camera. */
+export const frameMap = (map: MarinerMap, element: HTMLElement): Camera => {
+  if (!map.nodes.length) return { panX: 0, panY: 0, zoom: 1, yaw: 0 };
+  const left = Math.min(...map.nodes.map((node) => node.position.x));
+  const top = Math.min(...map.nodes.map((node) => node.position.y));
+  const right = Math.max(...map.nodes.map((node) => node.position.x + node.size.width));
+  const bottom = Math.max(...map.nodes.map((node) => node.position.y + node.size.depth));
+  const height = Math.max(...map.nodes.map((node) => node.position.z + node.size.height));
+  return framing(
+    { width: right - left, depth: bottom - top, height },
+    {
+      width: element.clientWidth,
+      height: element.clientHeight,
+      fit: 0.8,
+    },
+  );
 };
 
 export const createStudio = () => {
@@ -33,6 +51,10 @@ export const createStudio = () => {
       nodes: [{ ...node, id: `shot-${++shots}`, position: { x: 0, y: 0, z: 0 } }],
       links: [],
     };
+    return shootMap(map, options, framing(node.size));
+  };
+
+  const shootMap = async (map: MarinerMap, options: RenderOptions, camera?: Camera) => {
     const settings = { ...options, labels: false, animate: false };
     if (!view) {
       document.body.append(stage);
@@ -40,11 +62,17 @@ export const createStudio = () => {
       if (!view) throw new Error("There is no view to take pictures with");
     }
     view.setMap(map, settings);
-    view.setCamera(framing(node.size));
+    view.setCamera(camera ?? frameMap(map, stage));
     return view.exportPng();
   };
 
   return {
+    /** A PNG of a complete template, using the same queued View as individual Nodes. */
+    takeMap(map: MarinerMap, options: RenderOptions): Promise<Blob> {
+      const shot = queue.then(() => shootMap(map, options));
+      queue = shot.catch(() => {});
+      return shot;
+    },
     /** A PNG of `node` alone, drawn as `options` say. None if it is no longer `wanted` when its turn comes. */
     take(node: MapNode, options: RenderOptions, wanted: () => boolean = () => true): Promise<Blob | undefined> {
       const shot = queue.then(() => (wanted() ? shoot(node, options) : undefined));

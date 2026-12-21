@@ -85,6 +85,7 @@ export {
   type ArrowSize,
   type LineStyle,
   type Thickness,
+  type TrafficWidth,
 } from "@mariner/core";
 export { navy } from "@mariner/renderer-iso-lowpoly";
 export { gameboy, pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-pixel";

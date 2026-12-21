@@ -1,5 +1,15 @@
 import type { LabelLook } from "./look.ts";
-import type { ArrowHeads, ArrowSize, Camera, LineStyle, NodeSide, Thickness, Traffic } from "./renderer.ts";
+import type {
+  ArrowHeads,
+  ArrowSize,
+  Camera,
+  LinkOutline,
+  LineStyle,
+  NodeSide,
+  Thickness,
+  Traffic,
+  TrafficWidth,
+} from "./renderer.ts";
 
 /**
  * The Map: the public, renderer-agnostic JSON model of a laid-out diagram.
@@ -124,6 +134,8 @@ export interface MapLink {
   readonly arrowheads?: ArrowHeads;
   readonly arrowSize?: ArrowSize;
   readonly line?: LineStyle;
+  /** `none` disables this connection's outline where the renderer uses one. */
+  readonly outline?: LinkOutline;
   readonly thickness?: Thickness;
   readonly label?: string;
   readonly look?: LabelLook;
@@ -135,6 +147,8 @@ export interface MapLink {
   readonly bandwidth?: MapBandwidth;
   /** What moves along it, if the text says; else the renderer chooses. */
   readonly traffic?: Traffic;
+  /** Moving traffic width in units, independent of line thickness; absent uses the pattern's default. */
+  readonly trafficWidth?: TrafficWidth;
   /** How what moves along it looks, where the Source says. */
   readonly trafficStyle?: TrafficStyle;
   /**

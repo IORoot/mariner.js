@@ -1,0 +1,101 @@
+%% Large business: representative sites and workloads, not every device.
+cloud large-isp-a "ISP A / Internet"
+cloud large-isp-b "ISP B / Internet" [right-of: large-isp-a, gap: 12]
+zone large-hq "Headquarters" [below: large-isp-a, gap: 12] {
+  subnet large-hq-edge "Redundant network edge" {
+    firewall large-firewall-a "HQ firewall A"
+    firewall large-firewall-b "HQ firewall B" [right-of: large-firewall-a, gap: 8]
+    switch large-core-a "Core switch A" [below: large-firewall-a, gap: 8]
+    switch large-core-b "Core switch B" [right-of: large-core-a, gap: 8]
+  }
+  subnet large-corporate "Corporate VLAN" [below: large-hq-edge, gap: 10] {
+    client large-corporate-client "Finance / HR teams"
+  }
+  subnet large-engineering "Engineering VLAN" [right-of: large-corporate, gap: 10] {
+    client large-engineering-client "Engineering teams"
+  }
+  rack large-internal "Internal services" [below: large-corporate, gap: 10] {
+    server large-identity "Directory / DNS"
+    server large-erp "ERP / intranet" [right-of: large-identity, gap: 8]
+    database large-erp-db "ERP database" [below: large-identity, gap: 8]
+    nas large-files "Corporate files" [right-of: large-erp-db, gap: 8]
+  }
+}
+zone large-branches "Branch sites" [right-of: large-hq, gap: 14] {
+  zone large-branch-east "East branch" {
+    router large-east-router "East SD-WAN router"
+    switch large-east-switch "East access switch" [below: large-east-router, gap: 8]
+    client large-east-staff "East branch staff" [below: large-east-switch, gap: 8]
+  }
+  zone large-branch-west "West branch" [below: large-branch-east, gap: 10] {
+    router large-west-router "West SD-WAN router"
+    switch large-west-switch "West access switch" [below: large-west-router, gap: 8]
+    client large-west-staff "West branch staff" [below: large-west-switch, gap: 8]
+  }
+}
+region large-production "Separate production infrastructure" [below: large-hq, gap: 14] {
+  vpc large-prod-network "Production network" {
+    subnet large-prod-edge "Public edge" {
+      load-balancer large-prod-ingress "Redundant HTTPS ingress"
+    }
+    cluster large-apps "Private application tier" [below: large-prod-edge, gap: 10] {
+      rack large-az-a "Availability zone A" {
+        server large-app-a "Web / API replica A"
+        database large-db-primary "Database primary" [below: large-app-a, gap: 8]
+      }
+      rack large-az-b "Availability zone B" [right-of: large-az-a, gap: 10] {
+        server large-app-b "Web / API replica B"
+        database large-db-standby "Database standby" [below: large-app-b, gap: 8]
+      }
+    }
+  }
+  bucket large-backups "Isolated backup account" [right-of: large-prod-network, gap: 12]
+}
+
+%% Physical network paths; redundant uplinks are explicit.
+large-isp-a --- large-firewall-a : Primary WAN [id: large-hq-wan-a]
+large-isp-b --- large-firewall-b : Secondary WAN [id: large-hq-wan-b]
+large-firewall-a --- large-firewall-b : HA heartbeat [id: large-firewall-ha]
+large-firewall-a --- large-core-a : Primary LAN [id: large-edge-a-core-a]
+large-firewall-a --- large-core-b : Redundant LAN [id: large-edge-a-core-b]
+large-firewall-b --- large-core-a : Redundant LAN [id: large-edge-b-core-a]
+large-firewall-b --- large-core-b : Primary LAN [id: large-edge-b-core-b]
+large-core-a --- large-core-b : Core interconnect [id: large-core-interconnect]
+large-core-a --- large-corporate-client : Corporate access [id: large-corporate-access]
+large-core-b --- large-engineering-client : Engineering access [id: large-engineering-access]
+large-core-a --- large-identity : Server LAN A [id: large-identity-lan-a]
+large-core-b --- large-identity : Server LAN B [id: large-identity-lan-b]
+large-core-a --- large-erp : Server LAN [id: large-erp-lan]
+large-core-b --- large-erp-db : Data LAN [id: large-erp-db-lan]
+large-core-b --- large-files : Storage LAN [id: large-files-lan]
+large-isp-a --- large-east-router : East primary ISP [id: large-east-wan-a]
+large-isp-b --- large-east-router : East backup ISP [id: large-east-wan-b]
+large-isp-a --- large-west-router : West primary ISP [id: large-west-wan-a]
+large-isp-b --- large-west-router : West backup ISP [id: large-west-wan-b]
+large-east-router --- large-east-switch : Ethernet [id: large-east-uplink]
+large-east-switch --- large-east-staff : Ethernet [id: large-east-access]
+large-west-router --- large-west-switch : Ethernet [id: large-west-uplink]
+large-west-switch --- large-west-staff : Ethernet [id: large-west-access]
+
+%% Directed overlay sessions and application requests.
+large-east-router --> large-firewall-a : IPsec / primary tunnel [id: large-east-vpn-primary]
+large-east-router --> large-firewall-b : IPsec / standby tunnel [id: large-east-vpn-standby]
+large-west-router --> large-firewall-a : IPsec / primary tunnel [id: large-west-vpn-primary]
+large-west-router --> large-firewall-b : IPsec / standby tunnel [id: large-west-vpn-standby]
+large-corporate-client --> large-identity : DNS / identity [id: large-corporate-identity]
+large-engineering-client --> large-identity : DNS / identity [id: large-engineering-identity]
+large-corporate-client --> large-erp : HTTPS [id: large-corporate-erp]
+large-east-staff --> large-erp : HTTPS / over VPN [id: large-east-erp]
+large-west-staff --> large-erp : HTTPS / over VPN [id: large-west-erp]
+large-engineering-client --> large-files : SMB [id: large-engineering-files]
+large-erp --> large-erp-db : SQL / TLS [id: large-erp-data]
+large-isp-a --> large-prod-ingress : HTTPS / provider A [id: large-production-entry-a]
+large-isp-b --> large-prod-ingress : HTTPS / provider B [id: large-production-entry-b]
+large-prod-ingress --> large-app-a : HTTP / replica A [id: large-ingress-app-a]
+large-prod-ingress --> large-app-b : HTTP / replica B [id: large-ingress-app-b]
+large-app-a --> large-db-primary : SQL / TLS [id: large-app-a-data]
+large-app-b --> large-db-primary : SQL / TLS [id: large-app-b-data]
+large-db-primary --> large-db-standby : Streaming replication [id: large-database-replication]
+large-db-primary --> large-backups : Encrypted snapshots [id: large-production-backup]
+large-erp-db --> large-backups : Encrypted database backup [id: large-erp-offsite]
+large-files --> large-backups : Encrypted file backup [id: large-files-offsite]

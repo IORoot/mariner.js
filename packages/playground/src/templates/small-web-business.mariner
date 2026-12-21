@@ -1,0 +1,47 @@
+%% Small web business: a hosted application and a small staff office.
+cloud swb-customers "Customers / Internet"
+region swb-hosting "Cloud hosting" [below: swb-customers, gap: 12] {
+  vpc swb-vpc "Application network" {
+    subnet swb-public "Public subnet" {
+      load-balancer swb-ingress "HTTPS load balancer"
+    }
+    subnet swb-apps "Private application subnet" [below: swb-public, gap: 10] {
+      server swb-web "Web / API"
+    }
+    subnet swb-data "Private data subnet" [below: swb-apps, gap: 10] {
+      database swb-database "Managed Postgres"
+      bucket swb-assets "Customer uploads" [right-of: swb-database, gap: 8]
+    }
+  }
+  bucket swb-backups "Isolated database backups" [right-of: swb-vpc, gap: 12]
+}
+zone swb-office "Small office" [right-of: swb-hosting, gap: 14] {
+  subnet swb-office-edge "Office network" {
+    firewall swb-router "Router / firewall"
+    switch swb-switch "Office switch" [below: swb-router, gap: 8]
+    access-point swb-ap "Staff Wi-Fi" [right-of: swb-switch, gap: 8]
+  }
+  subnet swb-staff "Staff devices" [below: swb-office-edge, gap: 10] {
+    laptop swb-admin "Developer laptop"
+    client swb-operations "Operations desktop" [right-of: swb-admin, gap: 8]
+    printer swb-printer "Office printer" [below: swb-admin, gap: 8]
+  }
+}
+
+%% Office physical network.
+swb-customers --- swb-router : Office ISP [id: swb-office-wan]
+swb-router --- swb-switch : Ethernet [id: swb-office-uplink]
+swb-switch --- swb-ap : Ethernet / PoE [id: swb-ap-uplink]
+swb-ap --- swb-admin : Wi-Fi [id: swb-admin-wifi]
+swb-switch --- swb-operations : Ethernet [id: swb-operations-cable]
+swb-switch --- swb-printer : Ethernet [id: swb-printer-cable]
+
+%% Public requests, private data access and staff administration.
+swb-customers --> swb-ingress : HTTPS [id: swb-customer-https]
+swb-ingress --> swb-web : HTTP [id: swb-ingress-web]
+swb-web --> swb-database : Postgres / TLS [id: swb-web-database]
+swb-web --> swb-assets : HTTPS / object storage [id: swb-web-assets]
+swb-database --> swb-backups : Encrypted snapshots [id: swb-database-backup]
+swb-admin --> swb-web : SSH / restricted admin [id: swb-admin-deploy]
+swb-operations --> swb-ingress : HTTPS / staff portal [id: swb-staff-portal]
+swb-operations --> swb-printer : IPP [id: swb-office-print]

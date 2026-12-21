@@ -81,4 +81,14 @@ test("traffic flows the way the arrows point, flat like its line, and the text c
   expect(flow({ arrows: "none" })).toBeUndefined();
   expect(flow({ arrows: "none", traffic: "dots" })).toEqual([1]);
   expect(flow({ traffic: "none" })).toBeUndefined();
+
+  const width = (extra: Partial<MapLink>) => {
+    const mesh = traffic({ ...link, ...extra }, look)!;
+    mesh.geometry.computeBoundingBox();
+    return mesh.geometry.boundingBox!.max.z - mesh.geometry.boundingBox!.min.z;
+  };
+  expect(width({})).toBeCloseTo(0.6);
+  expect(width({ traffic: "pixels" })).toBeCloseTo(8);
+  expect(width({ traffic: "pixels", trafficWidth: 0.4 })).toBeCloseTo(0.4);
+  expect(width({ trafficWidth: 0.4, thickness: 0.5 })).toBeCloseTo(0.4);
 });

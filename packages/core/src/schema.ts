@@ -75,6 +75,7 @@ const MapLink = Schema.Struct({
   arrowheads: Schema.optionalKey(Schema.Literals(ARROWHEADS)),
   arrowSize: Schema.optionalKey(Schema.Number),
   line: Schema.optionalKey(Schema.Literals(LINE_STYLES)),
+  outline: Schema.optionalKey(Schema.Literal("none")),
   thickness: Schema.optionalKey(Schema.Number),
   label: Schema.optionalKey(Schema.String),
   look: Schema.optionalKey(Look),
@@ -89,6 +90,7 @@ const MapLink = Schema.Struct({
     }),
   ),
   traffic: Schema.optionalKey(Schema.Literals(TRAFFIC)),
+  trafficWidth: Schema.optionalKey(Schema.Number),
   trafficStyle: Schema.optionalKey(TrafficStyle),
   path: Schema.Array(Position),
 });

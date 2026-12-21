@@ -1,0 +1,71 @@
+%% Medium business: representative departmental clients and separate hosting.
+cloud medium-internet "Internet / customers"
+zone medium-office "Main office" [below: medium-internet, gap: 12] {
+  subnet medium-edge "Network edge" {
+    firewall medium-firewall "Office firewall / VPN"
+    switch medium-core "Core switch" [right-of: medium-firewall, gap: 8]
+  }
+  subnet medium-sales "Sales VLAN" [below: medium-edge, gap: 10] {
+    switch medium-sales-switch "Sales access switch"
+    laptop medium-sales-client "Sales team" [below: medium-sales-switch, gap: 8]
+  }
+  subnet medium-engineering "Engineering VLAN" [right-of: medium-sales, gap: 10] {
+    switch medium-eng-switch "Engineering access switch"
+    client medium-eng-client "Engineering team" [below: medium-eng-switch, gap: 8]
+  }
+  subnet medium-finance "Finance VLAN" [right-of: medium-engineering, gap: 10] {
+    switch medium-finance-switch "Finance access switch"
+    client medium-finance-client "Finance team" [below: medium-finance-switch, gap: 8]
+  }
+  rack medium-services "Internal services VLAN" [below: medium-sales, gap: 12] {
+    server medium-directory "Directory / DNS"
+    server medium-erp "ERP / intranet" [right-of: medium-directory, gap: 8]
+    database medium-erp-db "ERP database" [below: medium-directory, gap: 8]
+    nas medium-files "Shared files" [right-of: medium-erp-db, gap: 8]
+  }
+  nas medium-backup "Office backup appliance" [right-of: medium-services, gap: 10]
+}
+region medium-hosting "Public cloud hosting" [right-of: medium-office, gap: 14] {
+  vpc medium-vpc "Production network" {
+    subnet medium-public "Public subnet" {
+      load-balancer medium-ingress "Public HTTPS ingress"
+    }
+    subnet medium-private "Private workloads" [below: medium-public, gap: 10] {
+      server medium-web "Website / customer API"
+      database medium-web-db "Managed Postgres" [below: medium-web, gap: 8]
+    }
+  }
+  bucket medium-offsite "Isolated offsite backups" [below: medium-vpc, gap: 10]
+}
+
+%% Office physical topology; departmental boundaries are VLANs.
+medium-internet --- medium-firewall : Business ISP [id: medium-office-wan]
+medium-firewall --- medium-core : Ethernet trunk [id: medium-core-uplink]
+medium-core --- medium-sales-switch : Sales VLAN trunk [id: medium-sales-uplink]
+medium-core --- medium-eng-switch : Engineering VLAN trunk [id: medium-eng-uplink]
+medium-core --- medium-finance-switch : Finance VLAN trunk [id: medium-finance-uplink]
+medium-sales-switch --- medium-sales-client : Ethernet [id: medium-sales-client-cable]
+medium-eng-switch --- medium-eng-client : Ethernet [id: medium-eng-client-cable]
+medium-finance-switch --- medium-finance-client : Ethernet [id: medium-finance-client-cable]
+medium-core --- medium-directory : Server VLAN [id: medium-directory-uplink]
+medium-core --- medium-erp : Server VLAN [id: medium-erp-uplink]
+medium-core --- medium-erp-db : Server VLAN [id: medium-erp-db-uplink]
+medium-core --- medium-files : Server VLAN [id: medium-files-uplink]
+medium-core --- medium-backup : Backup VLAN [id: medium-backup-uplink]
+
+%% Internal application requests and public production traffic.
+medium-sales-client --> medium-directory : DNS / identity [id: medium-sales-identity]
+medium-eng-client --> medium-directory : DNS / identity [id: medium-eng-identity]
+medium-finance-client --> medium-directory : DNS / identity [id: medium-finance-identity]
+medium-sales-client --> medium-erp : HTTPS / CRM [id: medium-sales-erp]
+medium-finance-client --> medium-erp : HTTPS / accounting [id: medium-finance-erp]
+medium-eng-client --> medium-files : SMB [id: medium-engineering-files]
+medium-erp --> medium-erp-db : SQL / TLS [id: medium-erp-data]
+medium-files --> medium-backup : Snapshot replication [id: medium-files-backup]
+medium-erp-db --> medium-backup : Database backup [id: medium-erp-backup]
+medium-backup --> medium-offsite : HTTPS / encrypted backup [id: medium-office-offsite]
+medium-internet --> medium-ingress : HTTPS [id: medium-public-https]
+medium-ingress --> medium-web : HTTP [id: medium-ingress-web]
+medium-web --> medium-web-db : Postgres / TLS [id: medium-web-data]
+medium-web-db --> medium-offsite : Encrypted snapshots [id: medium-cloud-backup]
+medium-eng-client --> medium-web : SSH / restricted deploy [id: medium-production-admin]

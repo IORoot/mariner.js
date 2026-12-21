@@ -6,6 +6,7 @@ import type {
   Camera,
   ElementRef,
   LineStyle,
+  LinkOutline,
   LinkShape,
   NewLink,
   NodeMove,
@@ -14,6 +15,7 @@ import type {
   NodeTurn,
   Thickness,
   Traffic,
+  TrafficWidth,
 } from "./renderer.ts";
 import type { LinkOperator, Offset } from "./syntax.ts";
 
@@ -75,9 +77,13 @@ export type Edit =
       readonly traffic?: Traffic | "";
       readonly trafficColor?: string;
       readonly trafficOpacity?: number | "";
+      /** Full width of moving traffic, in units, independent of line thickness. */
+      readonly trafficWidth?: TrafficWidth | "";
       readonly arrowheads?: ArrowHeads | "";
       readonly arrowSize?: ArrowSize | "";
       readonly line?: LineStyle | "";
+      /** `none` disables this connection's renderer outline; blank restores it. */
+      readonly outline?: LinkOutline | "";
       readonly thickness?: Thickness | "";
     }
   /** The colours of several nodes at once: each takes those its type has a role for. Without `colors`, all of theirs go. */

@@ -4,8 +4,8 @@
  * Unlit, so every renderer shows exactly the colour it asks for.
  */
 import {
+  ARROW_SIZE_WORDS,
   type ArrowSize,
-  DEFAULT_ARROW_SIZE,
   DEFAULT_THICKNESS,
   linkLook,
   type MapLink,
@@ -17,8 +17,8 @@ import { traffic } from "./traffic.ts";
 
 /** Where a label anchor sits above its cable: where the top of the old voxel cable was. */
 const labelLift = (thickness: number) => (thickness > DEFAULT_THICKNESS ? 1.25 : 0.5);
-/** How much an arrowhead's size is scaled by the link's `arrowSize`, against the default head. */
-export const arrowScale = (size: ArrowSize): number => size / DEFAULT_ARROW_SIZE;
+/** How much an arrowhead's size is scaled by its `arrowSize`, against the legacy medium head. */
+export const arrowScale = (size: ArrowSize): number => size / ARROW_SIZE_WORDS.medium;
 /** Dash and gap length, in units. */
 const DASH = 1;
 /** An arrowhead's length at medium, in units. It does not grow with the cable's width. */

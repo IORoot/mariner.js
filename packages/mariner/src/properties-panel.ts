@@ -1,7 +1,7 @@
 /**
  * The side panel for the selected node's id, label, colours, icons and collapsed
- * state, or the selected line's arrowheads, arrow size, line style, thickness, label
- * and colour. It only asks for edits: what it shows comes from the Map, so a field
+ * state, or the selected connection's collapsible sections: label, line, arrow heads and
+ * traffic. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
 import {
@@ -147,7 +147,14 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       made.addEventListener("change", () => onChange(made.value));
       return made;
     };
-    const lookFields = (kind: "node" | "link", id: string, look: LabelLook = {}) => {
+    /** A collapsible group of fields, closed until opened, as `Label style` is. */
+    const section = (title: string, ...rows: HTMLElement[]) => {
+      const group = create("details", "display:block;margin-top:8px");
+      group.dataset["mariner"] = "group";
+      group.append(create("summary", "cursor:pointer", { textContent: title }), ...rows);
+      return group;
+    };
+    const lookRows = (kind: "node" | "link", id: string, look: LabelLook = {}): HTMLElement[] => {
       const set = (key: LookKey | undefined, value: string) =>
         void attempt({ type: "look", kind, id, ...(key && { key }), value });
       const written = (key: LookKey) => String(look[key] ?? "");
@@ -186,10 +193,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           "px",
         );
 
-      const group = create("details", "display:block;margin-top:8px");
-      group.dataset["mariner"] = "group";
-      group.append(
-        create("summary", "cursor:pointer", { textContent: "Label style" }),
+      return [
         field("Link", text("href", "https://…")),
         field("Position", position),
         field("Offset right", shift("x")),
@@ -200,9 +204,10 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         colour("color", "Text"),
         colour("background", "Background"),
         action("Reset label style", () => set(undefined, ""), Object.keys(look).length > 0),
-      );
-      return group;
+      ];
     };
+    const lookFields = (kind: "node" | "link", id: string, look: LabelLook = {}) =>
+      section("Label style", ...lookRows(kind, id, look));
 
     if (link) {
       const { id } = link;
@@ -217,11 +222,15 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         return made;
       };
       /** A number of units, written to its own property. Blank puts the default back. */
-      const units = (name: "arrowSize" | "thickness", current: number, fallback: number) => {
+      const units = (
+        name: "arrowSize" | "thickness" | "trafficWidth",
+        current: number | undefined,
+        fallback: number | string,
+      ) => {
         const made = create("input", `${control};width:100%;min-width:0`, {
           name,
-          value: String(current),
-          placeholder: `${fallback} units`,
+          value: current === undefined ? "" : String(current),
+          placeholder: typeof fallback === "number" ? `${fallback} units` : fallback,
           inputMode: "decimal",
           spellcheck: false,
         });
@@ -231,16 +240,18 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         });
         return made;
       };
-      const colour = createColourPicker(document, {
-        label: "Colour",
-        name: "color",
-        value: link.color ?? "",
-        swatches: Object.entries(theme.palette),
-        clearable: true,
-        alpha: true,
-        fallback: theme.palette[theme.roles.link!],
-        onPick: (color) => void attempt({ type: "restyle", id, color }),
-      });
+      /** The connection's own colour. Its arrowheads have none of their own, so both sections show this one. */
+      const linkColour = (name: string) =>
+        createColourPicker(document, {
+          label: "Colour",
+          name,
+          value: link.color ?? "",
+          swatches: Object.entries(theme.palette),
+          clearable: true,
+          alpha: true,
+          fallback: theme.palette[theme.roles.link!],
+          onPick: (color) => void attempt({ type: "restyle", id, color }),
+        });
       const moving = create("select", `${control};width:100%`, { name: "traffic" });
       moving.append(
         create("option", "", { value: "", textContent: "the style's own" }),
@@ -273,25 +284,39 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         () => void attempt({ type: "restyle", id, trafficOpacity: Number(movingOpacity.value) / 100 }),
       );
       const rows: HTMLElement[] = [
-        create("strong", "", { textContent: "line" }),
-        field("Arrowheads", choose("arrowheads", ARROWHEADS, heads)),
-        field("Arrow size (units)", units("arrowSize", shown.arrowSize, DEFAULT_ARROW_SIZE)),
-        field("Line", choose("line", LINE_STYLES, shown.line)),
-        field("Thickness (units)", units("thickness", shown.thickness, DEFAULT_THICKNESS)),
-        field("Traffic", moving),
-        movingColour,
-        field("Traffic opacity", movingOpacity),
-        field(
+        section(
           "Label",
-          lines("label", link.label ?? "", (label) => void attempt({ type: "restyle", id, label })),
+          field(
+            "Text",
+            lines("label", link.label ?? "", (label) => void attempt({ type: "restyle", id, label })),
+          ),
+          ...lookRows("link", id, link.look),
         ),
-        lookFields("link", id, link.look),
-        colour,
+        section(
+          "Line",
+          field("Type", choose("line", LINE_STYLES, shown.line)),
+          field("Thickness (units)", units("thickness", shown.thickness, DEFAULT_THICKNESS)),
+          linkColour("color"),
+        ),
+        section(
+          "Arrow heads",
+          field("Ends", choose("arrowheads", ARROWHEADS, heads)),
+          field("Size (units)", units("arrowSize", shown.arrowSize, DEFAULT_ARROW_SIZE)),
+          linkColour("arrowColor"),
+        ),
+        section(
+          "Traffic",
+          field("Type", moving),
+          field("Thickness (units)", units("trafficWidth", link.trafficWidth, "Pattern default")),
+          movingColour,
+          field("Opacity", movingOpacity),
+        ),
         resetStyle(
           Boolean(
             link.color ||
               link.traffic ||
               link.trafficStyle ||
+              link.trafficWidth ||
               link.arrowheads ||
               link.arrowSize ||
               link.line ||
@@ -304,6 +329,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
             traffic: "",
             trafficColor: "",
             trafficOpacity: "",
+            trafficWidth: "",
             arrowheads: "",
             arrowSize: "",
             line: "",

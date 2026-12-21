@@ -1,0 +1,45 @@
+%% Small homelab: separate management, workloads and storage.
+cloud lab-internet "Internet"
+zone lab-home "Homelab" [below: lab-internet, gap: 12] {
+  subnet lab-edge "Network edge" {
+    modem lab-modem "ISP modem"
+    firewall lab-firewall "Router / firewall" [right-of: lab-modem, gap: 8]
+    switch lab-switch "Managed switch" [right-of: lab-firewall, gap: 8]
+  }
+  subnet lab-management "Management VLAN" [below: lab-edge, gap: 10] {
+    laptop lab-admin "Admin laptop"
+    server lab-hypervisor "Hypervisor / management" [right-of: lab-admin, gap: 8]
+  }
+  cluster lab-workloads "Workload VLAN" [below: lab-management, gap: 10] {
+    vm lab-services "Services VM"
+    container lab-media "Media server" [right-of: lab-services, gap: 8]
+    container lab-home-assistant "Home automation" [below: lab-services, gap: 8]
+    proxy lab-proxy "Internal reverse proxy" [right-of: lab-home-assistant, gap: 8]
+  }
+  subnet lab-storage "Storage VLAN" [right-of: lab-workloads, gap: 12] {
+    nas lab-nas "NAS / shared storage"
+    nas lab-backup "Local backup NAS" [below: lab-nas, gap: 8]
+  }
+}
+bucket lab-offsite "Encrypted offsite backup" [right-of: lab-home, gap: 12]
+
+%% Physical uplinks; VLANs share the managed switch.
+lab-internet --- lab-modem : ISP uplink [id: lab-isp-uplink]
+lab-modem --- lab-firewall : Ethernet WAN [id: lab-wan]
+lab-firewall --- lab-switch : VLAN trunk [id: lab-switch-trunk]
+lab-switch --- lab-admin : Management VLAN [id: lab-admin-uplink]
+lab-switch --- lab-hypervisor : VLAN trunk [id: lab-host-uplink]
+lab-switch --- lab-nas : Storage VLAN [id: lab-nas-uplink]
+lab-switch --- lab-backup : Storage VLAN [id: lab-backup-uplink]
+
+%% Management and workload requests, then two backup destinations.
+lab-admin --> lab-hypervisor : HTTPS / management [id: lab-admin-console]
+lab-admin --> lab-proxy : HTTPS [id: lab-admin-services]
+lab-proxy --> lab-services : HTTP [id: lab-proxy-services]
+lab-proxy --> lab-media : HTTP [id: lab-proxy-media]
+lab-proxy --> lab-home-assistant : HTTP [id: lab-proxy-automation]
+lab-hypervisor --> lab-nas : NFS / VM disks [id: lab-vm-storage]
+lab-media --> lab-nas : SMB / media [id: lab-media-storage]
+lab-services --> lab-nas : NFS / files [id: lab-service-storage]
+lab-nas --> lab-backup : Snapshot replication [id: lab-local-backup]
+lab-backup --> lab-offsite : HTTPS / encrypted backup [id: lab-offsite-backup]

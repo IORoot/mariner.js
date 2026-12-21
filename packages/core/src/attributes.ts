@@ -17,6 +17,7 @@ import {
   type Camera,
   LINE_STYLES,
   type LineStyle,
+  type LinkOutline,
   MAX_LINK_UNITS,
   NODE_SIDES,
   type NodeSide,
@@ -24,6 +25,7 @@ import {
   type Thickness,
   TRAFFIC,
   type Traffic,
+  type TrafficWidth,
 } from "./renderer.ts";
 import type { Attribute, Icon, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
@@ -622,9 +624,11 @@ interface LinkReading {
   traffic?: Traffic;
   trafficColor?: Token;
   trafficOpacity?: Token;
+  trafficWidth?: TrafficWidth;
   arrowheads?: ArrowHeads;
   arrowSize?: ArrowSize;
   line?: LineStyle;
+  outline?: LinkOutline;
   thickness?: Thickness;
   readonly sides: { from?: NodeSide; to?: NodeSide };
   readonly offsets: { from?: number; to?: number };
@@ -639,10 +643,12 @@ export interface LinkValues {
   readonly traffic?: Traffic | undefined;
   readonly trafficColor?: string | undefined;
   readonly trafficOpacity?: string | undefined;
+  readonly trafficWidth?: TrafficWidth | undefined;
   readonly arrowheads?: ArrowHeads | undefined;
   /** In units. */
   readonly arrowSize?: ArrowSize | undefined;
   readonly line?: LineStyle | undefined;
+  readonly outline?: LinkOutline | undefined;
   /** In units. */
   readonly thickness?: Thickness | undefined;
   readonly fromSide?: NodeSide | undefined;
@@ -716,7 +722,7 @@ const unitsLink = (
       const units = Object.hasOwn(words, text) ? words[text]! : /^\d*\.?\d+$/.test(text) ? Number(text) : NaN;
       if (!(units > 0 && units <= MAX_LINK_UNITS))
         reading.fail(
-          `Expected "${key.text}: a number of units from 0 to ${MAX_LINK_UNITS}, or ${Object.keys(words).join(", ")}"`,
+          `Expected "${key.text}: a number of units from 0 to ${MAX_LINK_UNITS}${Object.keys(words).length ? `, or ${Object.keys(words).join(", ")}` : ""}"`,
           value?.start ?? key.end,
         );
       Object.assign(reading, { [field]: units });
@@ -818,8 +824,8 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
     remove: { type: "restyle", arrowheads: "" },
   }),
   unitsLink("arrowSize", ARROW_SIZE_WORDS, "arrowSize", {
-    text: "arrowSize: 1.5",
-    expect: { arrowSize: 1.5 },
+    text: "arrowSize: 0.5",
+    expect: { arrowSize: 0.5 },
     remove: { type: "restyle", arrowSize: "" },
   }),
   choiceLink("line", LINE_STYLES, "line", {
@@ -827,10 +833,35 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
     expect: { line: "dashed" },
     remove: { type: "restyle", line: "" },
   }),
+  defineLink("outline", {
+    check: ({ key, value }, reading) => {
+      if (value?.text !== "none") reading.fail('Expected "outline: none"', value?.start ?? key.end);
+      reading.outline = "none";
+    },
+    write: ({ outline }) => (outline ? [`outline: ${outline}`] : []),
+    example: { text: "outline: none", expect: { outline: "none" }, remove: { type: "restyle", outline: "" } },
+  }),
   unitsLink("thickness", THICKNESS_WORDS, "thickness", {
-    text: "thickness: 0.4",
-    expect: { thickness: 0.4 },
+    text: "thickness: 0.1",
+    expect: { thickness: 0.1 },
     remove: { type: "restyle", thickness: "" },
+  }),
+  defineLink("traffic-width", {
+    check: ({ key, value }, reading) => {
+      const units = /^\d*\.?\d+$/.test(value?.text ?? "") ? Number(value!.text) : NaN;
+      if (!(units > 0 && units <= MAX_LINK_UNITS))
+        reading.fail(
+          `Expected "traffic-width: a number of units from 0 to ${MAX_LINK_UNITS}"`,
+          value?.start ?? key.end,
+        );
+      reading.trafficWidth = units;
+    },
+    write: ({ trafficWidth }) => (trafficWidth !== undefined ? [`traffic-width: ${trafficWidth}`] : []),
+    example: {
+      text: "traffic-width: 0.4",
+      expect: { trafficWidth: 0.4 },
+      remove: { type: "restyle", trafficWidth: "" },
+    },
   }),
   linkSide("from", { text: "from: top 2", expect: { fromSide: "top", fromAt: 2 }, noRemoval: SIDES_STAY }),
   linkSide("to", { text: "to: left", expect: { toSide: "left" }, noRemoval: SIDES_STAY }),
@@ -863,16 +894,19 @@ export const readLinkAttributes = (attributes: readonly Attribute[], loose: bool
   for (const attribute of attributes) {
     claimedBy(LINK_ATTRIBUTES, attribute, "link", fail).check(attribute, reading);
   }
-  const { id, color, look, traffic, trafficColor, trafficOpacity, sides, offsets, via } = reading;
+  const { id, color, look, traffic, trafficColor, trafficOpacity, trafficWidth, outline, sides, offsets, via } =
+    reading;
   return {
     ...(id && { id }),
     ...(reading.arrowheads && { arrowheads: reading.arrowheads }),
-    ...(reading.arrowSize && { arrowSize: reading.arrowSize }),
+    ...(reading.arrowSize !== undefined && { arrowSize: reading.arrowSize }),
     ...(reading.line && { line: reading.line }),
+    ...(outline && { outline }),
     ...(reading.thickness && { thickness: reading.thickness }),
     ...(Object.keys(look).length && { look }),
     ...(color && { color }),
     ...(traffic && { traffic }),
+    ...(trafficWidth && { trafficWidth }),
     ...(trafficColor && { trafficColor }),
     ...(trafficOpacity && { trafficOpacity }),
     ...(sides.from && { fromSide: sides.from }),

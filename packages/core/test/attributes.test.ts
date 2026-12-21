@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { editSource, parse, registerEntities } from "../src/index.ts";
+import { linkLook } from "../src/link-look.ts";
 import { HEADER_SETTINGS, LINK_ATTRIBUTES, NODE_ATTRIBUTES } from "../src/attributes.ts";
 
 const entity = { size: { width: 4, depth: 4, height: 3 }, colourRoles: ["body", "light"] };
@@ -57,13 +58,30 @@ describe("every link attribute", () => {
   });
 });
 
-describe("arrow size and thickness", () => {
-  it("reads a number of units or an old word, and refuses anything else above 0 up to 5", async () => {
-    const link = async (text: string) => (await parse(`server a [at: 8,0]\n${AROUND}a --> b [${text}]\n`)).links[0];
-    expect(await link("arrowSize: small, thickness: thick")).toMatchObject({ arrowSize: 1.05, thickness: 0.5 });
-    expect(await link("arrowSize: 5, thickness: 0.4")).toMatchObject({ arrowSize: 5, thickness: 0.4 });
-    for (const bad of ["arrowSize: 0", "arrowSize: 5.5", "thickness: -1", "thickness: huge"]) {
-      await expect(parse(`server a [at: 8,0]\n${AROUND}a --> b [${bad}]\n`), bad).rejects.toThrow("from 0 to 5");
+describe("line units", () => {
+  it("uses the requested defaults and reads traffic width in units", async () => {
+    const source = `server a [at: 8,0]\n${AROUND}a --> b\n`;
+    const plain = (await parse(source)).links[0]!;
+    expect(linkLook(plain)).toMatchObject({ arrowSize: 0.5, thickness: 0.1 });
+
+    const text = source.replace("a --> b", "a --> b [traffic-width: 0.4]");
+    const map = await parse(text);
+    expect(map.links[0]).toMatchObject({ trafficWidth: 0.4 });
+    expect(editSource(text, map, { type: "restyle", id: "a>b", trafficWidth: "" })).toBe(source);
+    expect(() => editSource(text, map, { type: "restyle", id: "a>b", trafficWidth: 0 })).toThrow("traffic-width");
+    const thick = await parse(source.replace("a --> b", "a ==> b"));
+    expect(linkLook(thick.links[0]!)).toMatchObject({ arrowSize: 0.5, thickness: 0.5 });
+    const words = await parse(source.replace("a --> b", "a --> b [arrowSize: medium, thickness: normal]"));
+    expect(linkLook(words.links[0]!)).toMatchObject({ arrowSize: 1.5, thickness: 0.25 });
+    const explicit = await parse(
+      source.replace("a --> b", "a --> b [arrowSize: 1.2, thickness: 0.4, traffic-width: 5]"),
+    );
+    expect(linkLook(explicit.links[0]!)).toMatchObject({ arrowSize: 1.2, thickness: 0.4 });
+    expect(explicit.links[0]).toMatchObject({ trafficWidth: 5 });
+    for (const bad of ["0", "5.5", "-1", "nope"]) {
+      await expect(parse(source.replace("a --> b", `a --> b [traffic-width: ${bad}]`)), bad).rejects.toThrow(
+        "traffic-width",
+      );
     }
   });
 });

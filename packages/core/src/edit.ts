@@ -43,7 +43,7 @@ import {
   type NodeSide,
   type NodeTurn,
 } from "./renderer.ts";
-import type { Point } from "./lines.ts";
+import { type Point, sidePoint } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
 import { getEntityType } from "./entities.ts";
 import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Offset } from "./syntax.ts";
@@ -615,19 +615,24 @@ const deleteNode = (source: string, map: MarinerMap, id: string): string => {
   });
   const staying = items.filter((item) => !doomed.has(item.id));
   source = write(source, staying);
-  // A link never goes with a node: each end on a node that goes becomes a ground point where it stood.
+  // A link never goes with a node: each end on a node that goes becomes a ground point on the side it met.
   for (const link of map.links) {
     const ends = [link.from, link.to].filter((end): end is string => end !== undefined && doomed.has(end));
     if (!ends.length) continue;
-    const at = (end: string) => {
+    // Where the end stood: on the side the line met, or else the node's minimum corner.
+    const at = (end: string, side: NodeSide | undefined) => {
       const item = before.find((one) => one.id === end)!;
-      return { x: item.x, y: item.y };
+      return side ? sidePoint(item, side) : { x: item.x, y: item.y };
     };
     source = rewriteLink(source, map, link.id, (was) => ({
       ...was,
       ...(link.from &&
-        doomed.has(link.from) && { from: targetText(at(link.from)), fromSide: undefined, fromAt: undefined }),
-      ...(link.to && doomed.has(link.to) && { to: at(link.to), toSide: undefined, toAt: undefined }),
+        doomed.has(link.from) && {
+          from: targetText(at(link.from, link.fromSide)),
+          fromSide: undefined,
+          fromAt: undefined,
+        }),
+      ...(link.to && doomed.has(link.to) && { to: at(link.to, link.toSide), toSide: undefined, toAt: undefined }),
     }));
   }
 

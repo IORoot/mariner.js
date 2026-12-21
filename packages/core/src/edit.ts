@@ -5,7 +5,7 @@
 import { LOOK_ATTRIBUTES, lookProblem, type SharedLookKey, writeLabel } from "./look.ts";
 import type { Traffic } from "./renderer.ts";
 import { Effect } from "effect";
-import type { MarinerMap } from "./map.ts";
+import type { MapLink, MarinerMap } from "./map.ts";
 import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
@@ -554,8 +554,27 @@ const add = (source: string, map: MarinerMap, { entity, parent, at }: Edit & { t
 /** The gap, in units, between an object and its copy. */
 const COPY_GAP = 2;
 
+/** A copy of a connection, written after it with the same style and label, its ends two units to the right. Ends on nodes stay on those nodes. */
+const duplicateLink = (source: string, map: MarinerMap, link: MapLink): string => {
+  const statement = documentOf(source).links[map.links.indexOf(link)];
+  if (!statement) return source;
+  const offset = (point: Point): Point => ({ x: point.x + COPY_GAP, y: point.y });
+  const was = writtenIn(source, statement);
+  const copy: Written = {
+    ...was,
+    id: nextConnection(map),
+    from: link.fromPoint ? `${link.fromPoint.x + COPY_GAP},${link.fromPoint.y}` : was.from,
+    to: link.toPoint ? offset(link.toPoint) : was.to,
+    via: was.via?.map(offset),
+  };
+  const indent = indentOf(source, statement.from.start);
+  return apply(source, [lineAfter(source, statement.from.start, `${indent}${writeLink(copy)}`)]);
+};
+
 /** A copy of an object, written after it with the same statement, two units to its right. Platforms and nodes with contents aren't copied. */
 const duplicate = (source: string, map: MarinerMap, { id }: Edit & { type: "duplicate" }): string => {
+  const link = map.links.find((one) => one.id === id);
+  if (link) return duplicateLink(source, map, link);
   const items = itemsOf(map);
   const item = items.find((one) => one.id === id);
   const { nodes } = documentOf(source);

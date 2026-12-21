@@ -33,7 +33,7 @@ export interface EditUiOptions {
 
 export const createEditUi = (element: HTMLElement, { view, emit, selectAll }: EditUiOptions) => {
   const listening = new AbortController();
-  /** The node Cmd-C copied, which Cmd-V pastes a copy of. */
+  /** The node or connection Cmd-C copied, which Cmd-V pastes a copy of. */
   let copied: string | undefined;
 
   element.addEventListener(
@@ -49,9 +49,10 @@ export const createEditUi = (element: HTMLElement, { view, emit, selectAll }: Ed
       const selected = view.selected();
       const nodes = selected.flatMap((ref) => (ref.kind === "node" ? [ref.id] : []));
       const [id, ...also] = nodes;
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "c" && id !== undefined) {
+      const [head] = selected;
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "c" && head !== undefined) {
         event.preventDefault();
-        copied = id;
+        copied = head.id;
         return;
       }
       if (

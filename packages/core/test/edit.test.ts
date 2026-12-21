@@ -282,6 +282,13 @@ describe("adding", () => {
     );
   });
 
+  it("copies a connection two units to its right, keeping its style, label and look", async () => {
+    const source = "1,1 ==> 6,4 : go [id: connection1, color: red]\n";
+    expect(await edited(source, { type: "duplicate", id: "connection1" })).toBe(
+      `${source}3,1 ==> 8,4 : go [id: connection2, color: red]\n`,
+    );
+  });
+
   it("adds a statement with an unused id to the platform it lands on", async () => {
     const source = `vpc v [at: 0,0, size: 20x12] {
     server server1 [at: 2,2]   %% first

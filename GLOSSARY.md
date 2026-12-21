@@ -44,9 +44,12 @@ _Avoid_: parent, owner
 Said of a **Platform** shown closed, as a single block with a count of what it holds.
 _Avoid_: folded, minimised
 
+**Connection**:
+The name shown in the Library panel and the toolbar for a **Link** the author draws.
+
 **Link**:
 A joining of one **Node** to another, or to a **Loose end**, with a direction or none.
-_Avoid_: line, connection, edge, cable
+_Avoid_: line, edge, cable
 
 **Loose end**:
 The end of a **Link** that is left at a spot on the ground, joined to nothing.

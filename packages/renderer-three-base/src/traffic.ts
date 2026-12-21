@@ -3,7 +3,7 @@
  * patterned by a shader, so that any number of pulses costs one draw call.
  * Hidden until the clock first moves it, so a still diagram has none.
  */
-import { linkLook, type MapLink, type Position, type Thickness, type Traffic } from "@mariner/core";
+import { DEFAULT_THICKNESS, linkLook, type MapLink, type Position, type Traffic } from "@mariner/core";
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial } from "three";
 import type { Animate } from "./clock.ts";
 
@@ -121,8 +121,8 @@ const material = (
       }`,
   });
 
-/** How much wider a line's traffic is for its thickness. */
-const THICKNESS_WIDTH: Record<Thickness, number> = { thin: 0.7, normal: 1, thick: 1.5 };
+/** How much wider a line's traffic is for its thickness: the square root, so thin and thick lines sit near 0.7 and 1.5. */
+const thicknessWidth = (thickness: number) => Math.sqrt(thickness / DEFAULT_THICKNESS);
 
 /** The traffic of a link: none on a line without arrows, unless the text asks for some. */
 export const traffic = (link: MapLink, look: TrafficLook): Mesh | undefined => {
@@ -139,7 +139,7 @@ export const traffic = (link: MapLink, look: TrafficLook): Mesh | undefined => {
 
   // Two-way lines carry a narrower stream each way, side by side.
   const both = shape.start && shape.end;
-  const width = KINDS[kind].width * (look.width ?? 1) * THICKNESS_WIDTH[shape.thickness] * (both ? 0.6 : 1);
+  const width = KINDS[kind].width * (look.width ?? 1) * thicknessWidth(shape.thickness) * (both ? 0.6 : 1);
   const half = width / 2;
   const lift = look.lift ?? 0.05;
   const corners: number[] = [];

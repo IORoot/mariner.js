@@ -1,5 +1,5 @@
 /** A greenhouse habitat painted on white: rounded pods, portholes, turquoise water and soft leaves. */
-import { linkLook, type Theme } from "@mariner/core";
+import { atThickness, linkLook, type Theme } from "@mariner/core";
 import { cable } from "@mariner/renderer-three-base";
 import { BufferGeometry, CircleGeometry, Mesh, MeshBasicMaterial } from "three";
 import { inkLines } from "../../kit.ts";
@@ -114,7 +114,7 @@ export const biodome: Style = {
   /** A water pipe: inked down both sides, with a pale collar at every bend. */
   cable(link, colour) {
     const group = cable(link, colour);
-    const half = { thin: 0.12, normal: 0.2, thick: 0.34 }[linkLook(link).thickness];
+    const half = atThickness(0.2, linkLook(link).thickness);
     const segments: number[] = [];
     const collars: BufferGeometry[] = [];
     link.path.forEach((b, i) => {

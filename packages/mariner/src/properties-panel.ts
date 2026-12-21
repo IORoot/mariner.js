@@ -7,7 +7,6 @@
 import {
   type Edit,
   type ElementRef,
-  ARROW_SIZES,
   ARROWHEADS,
   entityTypeNames,
   fontChoices,
@@ -23,7 +22,8 @@ import {
   type MarinerMap,
   type MapLink,
   type MapNode,
-  THICKNESSES,
+  DEFAULT_ARROW_SIZE,
+  DEFAULT_THICKNESS,
   type Theme,
   TRAFFIC,
   type Traffic,
@@ -209,15 +209,26 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       const shown = linkLook(link);
       const heads = shown.start ? (shown.end ? "both" : "start") : shown.end ? "end" : "none";
       /** A select that writes its own property and no other. */
-      const choose = <T extends string>(
-        name: "arrowheads" | "arrowSize" | "line" | "thickness",
-        values: readonly T[],
-        current: T,
-      ) => {
+      const choose = <T extends string>(name: "arrowheads" | "line", values: readonly T[], current: T) => {
         const made = create("select", `${control};width:100%`, { name });
         made.append(...values.map((value) => create("option", "", { value, textContent: value })));
         made.value = current;
         made.addEventListener("change", () => void attempt({ type: "restyle", id, [name]: made.value }));
+        return made;
+      };
+      /** A number of units, written to its own property. Blank puts the default back. */
+      const units = (name: "arrowSize" | "thickness", current: number, fallback: number) => {
+        const made = create("input", `${control};width:100%;min-width:0`, {
+          name,
+          value: String(current),
+          placeholder: `${fallback} units`,
+          inputMode: "decimal",
+          spellcheck: false,
+        });
+        made.addEventListener("change", () => {
+          const typed = made.value.trim();
+          void attempt({ type: "restyle", id, [name]: typed === "" ? "" : Number(typed) });
+        });
         return made;
       };
       const colour = createColourPicker(document, {
@@ -264,9 +275,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       const rows: HTMLElement[] = [
         create("strong", "", { textContent: "line" }),
         field("Arrowheads", choose("arrowheads", ARROWHEADS, heads)),
-        field("Arrow size", choose("arrowSize", ARROW_SIZES, shown.arrowSize)),
+        field("Arrow size (units)", units("arrowSize", shown.arrowSize, DEFAULT_ARROW_SIZE)),
         field("Line", choose("line", LINE_STYLES, shown.line)),
-        field("Thickness", choose("thickness", THICKNESSES, shown.thickness)),
+        field("Thickness (units)", units("thickness", shown.thickness, DEFAULT_THICKNESS)),
         field("Traffic", moving),
         movingColour,
         field("Traffic opacity", movingOpacity),

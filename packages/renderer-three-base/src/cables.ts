@@ -3,17 +3,22 @@
  * vertical legs as two crossed ribbons, so that they show from any side.
  * Unlit, so every renderer shows exactly the colour it asks for.
  */
-import { type ArrowSize, linkLook, type MapLink, type Position, type Thickness } from "@mariner/core";
+import {
+  type ArrowSize,
+  DEFAULT_ARROW_SIZE,
+  DEFAULT_THICKNESS,
+  linkLook,
+  type MapLink,
+  type Position,
+} from "@mariner/core";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Object3D } from "three";
 import { metricParts } from "./labels.ts";
 import { traffic } from "./traffic.ts";
 
-/** Ribbon widths, in units. Dashed matches solid; thick is twice solid. */
-const WIDTHS: Record<Thickness, number> = { thin: 0.12, normal: 0.25, thick: 0.5 };
 /** Where a label anchor sits above its cable: where the top of the old voxel cable was. */
-const LABEL_LIFT: Record<Thickness, number> = { thin: 0.5, normal: 0.5, thick: 1.25 };
-/** How much an arrowhead's size is scaled by the link's `arrowSize`. */
-export const ARROW_SIZE: Record<ArrowSize, number> = { small: 0.7, medium: 1, large: 1.4 };
+const labelLift = (thickness: number) => (thickness > DEFAULT_THICKNESS ? 1.25 : 0.5);
+/** How much an arrowhead's size is scaled by the link's `arrowSize`, against the default head. */
+export const arrowScale = (size: ArrowSize): number => size / DEFAULT_ARROW_SIZE;
 /** Dash and gap length, in units. */
 const DASH = 1;
 /** An arrowhead's length at medium, in units. It does not grow with the cable's width. */
@@ -151,7 +156,8 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
     polygonOffsetUnits: -1,
     side: DoubleSide,
   });
-  const width = WIDTHS[look.thickness] * scale;
+  // A ribbon is as wide as its thickness, in units: dashed matches solid.
+  const width = look.thickness * scale;
   const half = width / 2;
   const route = legs(path);
   const total = route.reduce((sum, leg) => sum + leg.length, 0);
@@ -194,7 +200,7 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
 
   /** A flat arrowhead centred `distance` along the path, pointing out of the line at that end. */
   const arrowAt = (distance: number, forward: boolean) => {
-    const size = ARROW_LENGTH * ARROW_SIZE[look.arrowSize];
+    const size = ARROW_LENGTH * arrowScale(look.arrowSize);
     for (const corner of headCorners(path, distance, forward, size, size)) vertex(corner);
   };
   const centres = headCentres(link, ARROW_SETBACK, ARROW_LENGTH / 2);
@@ -213,7 +219,7 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
     const anchor = new Object3D();
     const { leg, along } = locate(route, total / 2);
     const { x, y, z } = plot(leg.from, leg.dir, along, leg.across, 0);
-    anchor.position.set(x, z + LABEL_LIFT[look.thickness], y);
+    anchor.position.set(x, z + labelLift(look.thickness), y);
     if (link.label) anchor.userData.label = link.label;
     if (parts.length > 0) anchor.userData.parts = parts;
     group.add(anchor);

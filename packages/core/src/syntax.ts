@@ -111,8 +111,10 @@ export interface LinkStatement {
   /** The corners of a hand-shaped route. */
   readonly via?: readonly Offset[];
   readonly arrowheads?: ArrowHeads;
+  /** In units. */
   readonly arrowSize?: ArrowSize;
   readonly line?: LineStyle;
+  /** In units. */
   readonly thickness?: Thickness;
   /** Where the statement ends, ahead of any comment. */
   readonly end: number;

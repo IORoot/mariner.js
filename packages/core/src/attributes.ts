@@ -10,16 +10,17 @@ import { EditError } from "./errors.ts";
 import { COLOUR, LOOK_ATTRIBUTES, lookKey, lookOf, lookProblem, type LookKey, type SharedLookKey } from "./look.ts";
 import type { MapLink, MapNode } from "./map.ts";
 import {
-  ARROW_SIZES,
+  ARROW_SIZE_WORDS,
   type ArrowHeads,
   type ArrowSize,
   ARROWHEADS,
   type Camera,
   LINE_STYLES,
   type LineStyle,
+  MAX_LINK_UNITS,
   NODE_SIDES,
   type NodeSide,
-  THICKNESSES,
+  THICKNESS_WORDS,
   type Thickness,
   TRAFFIC,
   type Traffic,
@@ -639,8 +640,10 @@ export interface LinkValues {
   readonly trafficColor?: string | undefined;
   readonly trafficOpacity?: string | undefined;
   readonly arrowheads?: ArrowHeads | undefined;
+  /** In units. */
   readonly arrowSize?: ArrowSize | undefined;
   readonly line?: LineStyle | undefined;
+  /** In units. */
   readonly thickness?: Thickness | undefined;
   readonly fromSide?: NodeSide | undefined;
   readonly toSide?: NodeSide | undefined;
@@ -684,7 +687,7 @@ const defineLink = (
 const choiceLink = <T extends string>(
   name: string,
   values: readonly T[],
-  field: "arrowheads" | "arrowSize" | "line" | "thickness",
+  field: "arrowheads" | "line",
   example: LinkAttribute["example"],
 ): LinkAttribute =>
   defineLink(name, {
@@ -694,6 +697,31 @@ const choiceLink = <T extends string>(
       Object.assign(reading, { [field]: one });
     },
     write: (written) => (written[field] ? [`${name}: ${written[field]}`] : []),
+    example,
+  });
+
+/**
+ * A number of units, or one of the old `words`, which stand for fixed numbers of units.
+ * Written back as a number, so an Edit that rewrites the link drops the old word.
+ */
+const unitsLink = (
+  name: "arrowSize" | "thickness",
+  words: Readonly<Record<string, number>>,
+  field: "arrowSize" | "thickness",
+  example: LinkAttribute["example"],
+): LinkAttribute =>
+  defineLink(name, {
+    check: ({ key, value }, reading) => {
+      const text = value?.text ?? "";
+      const units = Object.hasOwn(words, text) ? words[text]! : /^\d*\.?\d+$/.test(text) ? Number(text) : NaN;
+      if (!(units > 0 && units <= MAX_LINK_UNITS))
+        reading.fail(
+          `Expected "${key.text}: a number of units from 0 to ${MAX_LINK_UNITS}, or ${Object.keys(words).join(", ")}"`,
+          value?.start ?? key.end,
+        );
+      Object.assign(reading, { [field]: units });
+    },
+    write: (written) => (written[field] !== undefined ? [`${name}: ${written[field]}`] : []),
     example,
   });
 
@@ -789,9 +817,9 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
     expect: { arrowheads: "both" },
     remove: { type: "restyle", arrowheads: "" },
   }),
-  choiceLink("arrowSize", ARROW_SIZES, "arrowSize", {
-    text: "arrowSize: large",
-    expect: { arrowSize: "large" },
+  unitsLink("arrowSize", ARROW_SIZE_WORDS, "arrowSize", {
+    text: "arrowSize: 1.5",
+    expect: { arrowSize: 1.5 },
     remove: { type: "restyle", arrowSize: "" },
   }),
   choiceLink("line", LINE_STYLES, "line", {
@@ -799,9 +827,9 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
     expect: { line: "dashed" },
     remove: { type: "restyle", line: "" },
   }),
-  choiceLink("thickness", THICKNESSES, "thickness", {
-    text: "thickness: thin",
-    expect: { thickness: "thin" },
+  unitsLink("thickness", THICKNESS_WORDS, "thickness", {
+    text: "thickness: 0.4",
+    expect: { thickness: 0.4 },
     remove: { type: "restyle", thickness: "" },
   }),
   linkSide("from", { text: "from: top 2", expect: { fromSide: "top", fromAt: 2 }, noRemoval: SIDES_STAY }),

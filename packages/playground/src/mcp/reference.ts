@@ -1,9 +1,9 @@
 /** What an AI is told so that what it writes is valid. The lists are what the library has registered when asked. */
 import {
   ARROWHEADS,
-  ARROW_SIZES,
+  ARROW_SIZE_WORDS,
   LINE_STYLES,
-  THICKNESSES,
+  THICKNESS_WORDS,
   entityTypeNames,
   FONTS,
   getEntityType,
@@ -72,7 +72,7 @@ Operators: ${operators}. \`x,y\` leaves a loose end at that spot.
 - \`id: name\`: unique across the diagram
 - \`color: <name or #hex>\`
 - \`traffic: ${TRAFFIC.join("|")}\`, \`traffic-color\`, \`traffic-opacity\`
-- \`arrowheads: ${ARROWHEADS.join("|")}\`, \`arrowSize: ${ARROW_SIZES.join("|")}\`, \`line: ${LINE_STYLES.join("|")}\`, \`thickness: ${THICKNESSES.join("|")}\`
+- \`arrowheads: ${ARROWHEADS.join("|")}\`, \`arrowSize: <units>\` (default 1.5), \`line: ${LINE_STYLES.join("|")}\`, \`thickness: <units>\` (default 0.25): from 0 to 5 units; the old words ${Object.keys(ARROW_SIZE_WORDS).join("|")} and ${Object.keys(THICKNESS_WORDS).join("|")} still work
 - \`from: <${NODE_SIDES.join("|")}> [units along]\`, \`to: ...\`: the sides the route leaves and arrives by
 - \`via: x,y x,y\`: the route's corners
 

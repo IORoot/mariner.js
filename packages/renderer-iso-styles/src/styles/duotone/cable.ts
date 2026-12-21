@@ -2,8 +2,8 @@
  * A link as a roller conveyor: a dark bed with raised rails, slats across it,
  * round bends and the odd carton. The plain cable gives the ref and the label's place.
  */
-import { type Thickness, linkLook, type MapLink } from "@mariner/core";
-import { ARROW_SIZE, cable, drawnAs } from "@mariner/renderer-three-base";
+import { atThickness, linkLook, type MapLink } from "@mariner/core";
+import { arrowScale, cable, drawnAs } from "@mariner/renderer-three-base";
 import {
   BufferGeometry,
   Color,
@@ -16,7 +16,8 @@ import {
 } from "three";
 
 /** Half the belt's width, in units. */
-const HALF: Record<Thickness, number> = { thin: 0.5, normal: 0.8, thick: 1.25 };
+/** Half a default belt's width, in units: thin and thick scale from it. */
+const NORMAL_HALF = 0.8;
 /** An arrowhead's length at medium, in units. It does not grow with the belt's width. */
 const HEAD = 1.55;
 /** How high the belt's top is over the path. */
@@ -64,7 +65,7 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
   for (const anchor of group.children) anchor.position.y += 0.6;
 
   const look = linkLook(link);
-  const half = HALF[look.thickness] * scale;
+  const half = atThickness(NORMAL_HALF, look.thickness) * scale;
   const points = rounded(link.path.map(({ x, y, z }) => new Vector3(x, z, y)));
   const starts = [0];
   for (let i = 1; i < points.length; i++) starts.push(starts[i - 1]! + points[i]!.distanceTo(points[i - 1]!));
@@ -166,7 +167,7 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
   const arrow = (distance: number, forward: boolean) => {
     const { at, way, side } = locate(distance);
     if (!forward) way.negate();
-    const size = HEAD * ARROW_SIZE[look.arrowSize];
+    const size = HEAD * arrowScale(look.arrowSize);
     const p = (u: number, v: number, up: number) =>
       at.clone().addScaledVector(way, u).addScaledVector(side, v).addScaledVector(UP, up);
     const head = (tone: Color, scale: number, up: number) => {

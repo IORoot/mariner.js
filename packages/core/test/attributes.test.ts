@@ -57,6 +57,17 @@ describe("every link attribute", () => {
   });
 });
 
+describe("arrow size and thickness", () => {
+  it("reads a number of units or an old word, and refuses anything else above 0 up to 5", async () => {
+    const link = async (text: string) => (await parse(`server a [at: 8,0]\n${AROUND}a --> b [${text}]\n`)).links[0];
+    expect(await link("arrowSize: small, thickness: thick")).toMatchObject({ arrowSize: 1.05, thickness: 0.5 });
+    expect(await link("arrowSize: 5, thickness: 0.4")).toMatchObject({ arrowSize: 5, thickness: 0.4 });
+    for (const bad of ["arrowSize: 0", "arrowSize: 5.5", "thickness: -1", "thickness: huge"]) {
+      await expect(parse(`server a [at: 8,0]\n${AROUND}a --> b [${bad}]\n`), bad).rejects.toThrow("from 0 to 5");
+    }
+  });
+});
+
 describe("every header setting", () => {
   it("is read into the Map, survives an unrelated edit, and goes without a trace", async () => {
     expect(HEADER_SETTINGS.length).toBeGreaterThan(5);

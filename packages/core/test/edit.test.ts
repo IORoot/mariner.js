@@ -430,13 +430,13 @@ describe("lines", () => {
     const id = "a>b";
     let text = await edited(`${source}a --> b\n`, { type: "restyle", id, arrowheads: "both" });
     expect(text).toContain("a --> b [arrowheads: both]");
-    text = await edited(text, { type: "restyle", id, arrowSize: "large", line: "dashed" });
-    expect(text).toContain("a --> b [arrowheads: both, arrowSize: large, line: dashed]");
-    expect(await edited(text, { type: "restyle", id, thickness: "thin" })).toContain(
-      "a --> b [arrowheads: both, arrowSize: large, line: dashed, thickness: thin]",
+    text = await edited(text, { type: "restyle", id, arrowSize: 2.1, line: "dashed" });
+    expect(text).toContain("a --> b [arrowheads: both, arrowSize: 2.1, line: dashed]");
+    expect(await edited(text, { type: "restyle", id, thickness: 0.4 })).toContain(
+      "a --> b [arrowheads: both, arrowSize: 2.1, line: dashed, thickness: 0.4]",
     );
     expect(await edited(text, { type: "restyle", id, arrowheads: "" })).toContain(
-      "a --> b [arrowSize: large, line: dashed]",
+      "a --> b [arrowSize: 2.1, line: dashed]",
     );
   });
 

@@ -2,11 +2,12 @@
  * A link as a bold flat line with a white casing and large arrowheads. The plain
  * cable gives the ref and the label's place.
  */
-import { linkLook, type MapLink, type Position, type Thickness } from "@mariner/core";
-import { ARROW_SIZE, cable, drawnAs, headCentres, headCorners } from "@mariner/renderer-three-base";
+import { atThickness, linkLook, type MapLink, type Position } from "@mariner/core";
+import { arrowScale, cable, drawnAs, headCentres, headCorners } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D } from "three";
 
-const WIDTHS: Record<Thickness, number> = { thin: 0.25, normal: 0.4, thick: 1 };
+/** A default line's width, in units: thin and thick scale from it. */
+const NORMAL = 0.4;
 /** How far the white casing shows each side. */
 const CASING = 0.3;
 const DASH = [1.3, 1] as const;
@@ -48,7 +49,7 @@ export const line = (link: MapLink, sourceColour: string, background: string): O
     // Map y is three z, and map z is up.
     const vertex = ({ x, y, z }: Position) => corners.push(x, z + lift, y);
     const quad = (a: Position, b: Position, c: Position, d: Position) => [a, b, c, a, c, d].forEach(vertex);
-    const half = (WIDTHS[look.thickness] * scale) / 2 + spread;
+    const half = (atThickness(NORMAL, look.thickness) * scale) / 2 + spread;
 
     let travelled = 0;
     for (const leg of legs) {
@@ -72,7 +73,7 @@ export const line = (link: MapLink, sourceColour: string, background: string): O
     }
 
     const arrow = (distance: number, forward: boolean) => {
-      const size = HEAD * ARROW_SIZE[look.arrowSize];
+      const size = HEAD * arrowScale(look.arrowSize);
       for (const corner of headCorners(link.path, distance, forward, size + spread * 2, size * 1.1 + spread * 3.2)) {
         vertex(corner);
       }

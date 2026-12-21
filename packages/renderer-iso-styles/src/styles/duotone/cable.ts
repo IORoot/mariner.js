@@ -17,6 +17,8 @@ import {
 
 /** Half the belt's width, in units. */
 const HALF: Record<Thickness, number> = { thin: 0.5, normal: 0.8, thick: 1.25 };
+/** An arrowhead's length at medium, in units. It does not grow with the belt's width. */
+const HEAD = 1.55;
 /** How high the belt's top is over the path. */
 const LIFT = 0.45;
 const BEND = 2;
@@ -164,7 +166,7 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
   const arrow = (distance: number, forward: boolean) => {
     const { at, way, side } = locate(distance);
     if (!forward) way.negate();
-    const size = (half + 0.75) * ARROW_SIZE[look.arrowSize];
+    const size = HEAD * ARROW_SIZE[look.arrowSize];
     const p = (u: number, v: number, up: number) =>
       at.clone().addScaledVector(way, u).addScaledVector(side, v).addScaledVector(UP, up);
     const head = (tone: Color, scale: number, up: number) => {

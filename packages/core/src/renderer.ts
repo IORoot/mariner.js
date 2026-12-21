@@ -106,7 +106,17 @@ export interface NodeMove {
 }
 
 /** What can move along a line: the names the text's `traffic:` takes. */
-export const TRAFFIC = ["pulses", "comet", "gradient", "dashes", "packets", "chevrons", "dots", "none"] as const;
+export const TRAFFIC = [
+  "pulses",
+  "comet",
+  "gradient",
+  "dashes",
+  "packets",
+  "chevrons",
+  "dots",
+  "pixels",
+  "none",
+] as const;
 export type Traffic = (typeof TRAFFIC)[number];
 
 /** The per-line properties: which ends carry an arrowhead, and how big, how it is drawn and how thick. */

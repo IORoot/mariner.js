@@ -61,9 +61,9 @@ export const connectionBetween = (
   to: roundPoint(to),
 });
 
-/** A short line on the ground, centred under the drop. */
+/** An 8-unit line on the ground, centred under the drop. */
 export const connectionAt = ({ x, y }: Point, look: ConnectionLook): Edit =>
-  connectionBetween({ x: x - 2, y }, { x: x + 2, y }, look);
+  connectionBetween({ x: x - 4, y }, { x: x + 4, y }, look);
 
 export const createLibrary = ({ list, diagram, view, add, look, studio }: LibraryOptions) => {
   /** The diagram's view at a point on screen, if the point is on the drawing. */

@@ -1,4 +1,4 @@
-/** Draws a connection from a press on empty ground: two clicks by default, or press, drag and release when the setting is on. A press on an object or a platform keeps its usual editing. */
+/** Draws a connection from a press on empty ground: two clicks by default, or press, drag and release when the setting is on. A press on an object, a platform or a selected line's handle keeps its usual editing. While a click-to-start line waits for its end, a dot shows its start until the second click or Escape. */
 import { type Edit, type Point, roundPoint, type View } from "mariner-js";
 import { connectionBetween } from "./library.ts";
 
@@ -28,14 +28,30 @@ export const createDrawConnection = ({ diagram, dragToDraw, view, add }: DrawCon
   /** Where the first click of a line was, waiting for its end. */
   let pending: Point | undefined;
 
+  /** Marks the start of a waiting line, at the screen spot of its first click. */
+  const dot = document.createElement("div");
+  dot.style.cssText =
+    "position:fixed;z-index:4;pointer-events:none;display:none;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#29adff;border:2px solid #fff";
+  document.body.append(dot);
+  const hide = () => {
+    dot.style.display = "none";
+  };
+  const cancel = () => {
+    pending = undefined;
+    hide();
+  };
+  window.addEventListener("keydown", (key) => {
+    if (key.key === "Escape") cancel();
+  });
+
   diagram.addEventListener(
     "pointerdown",
     (down) => {
       if (down.button !== 0) return;
       const at = view()?.locate(down.clientX, down.clientY);
-      // Only empty ground: an object or a platform under the press keeps its usual editing, and drops a waiting start.
-      if (!at || at.node !== undefined) {
-        pending = undefined;
+      // Only empty ground: the canvas under the press, not an object, a platform or a line's handle on top of it. Any of those drops a waiting start.
+      if (!(down.target instanceof HTMLCanvasElement) || !at || at.node !== undefined) {
+        cancel();
         return;
       }
       // Taken before the renderer sees it, so the press doesn't pan or select.
@@ -43,13 +59,20 @@ export const createDrawConnection = ({ diagram, dragToDraw, view, add }: DrawCon
       down.stopPropagation();
 
       if (!dragToDraw()) {
+        const wasWaiting = pending !== undefined;
         const step = clickStep(pending, at);
         pending = step.pending;
+        if (!pending) hide();
+        else if (!wasWaiting) {
+          dot.style.left = `${down.clientX}px`;
+          dot.style.top = `${down.clientY}px`;
+          dot.style.display = "block";
+        }
         if (step.edit) add(step.edit);
         return;
       }
 
-      pending = undefined;
+      cancel();
       const gesture = new AbortController();
       const { signal } = gesture;
       window.addEventListener(

@@ -7,12 +7,12 @@ test("each Connections look is dropped as its operator on the ground, the red on
     CONNECTION_LOOKS.map(async (look) => editSource("", await parse(""), connectionAt({ x: 5, y: 7 }, look))),
   );
   expect(drawn).toEqual([
-    "3,7 --> 7,7 [id: connection1]\n",
-    "3,7 -.-> 7,7 [id: connection1]\n",
-    "3,7 ==> 7,7 [id: connection1]\n",
-    "3,7 <--> 7,7 [id: connection1]\n",
-    "3,7 --- 7,7 [id: connection1]\n",
-    "3,7 --> 7,7 [id: connection1, color: red]\n",
+    "1,7 --> 9,7 [id: connection1]\n",
+    "1,7 -.-> 9,7 [id: connection1]\n",
+    "1,7 ==> 9,7 [id: connection1]\n",
+    "1,7 <--> 9,7 [id: connection1]\n",
+    "1,7 --- 9,7 [id: connection1]\n",
+    "1,7 --> 9,7 [id: connection1, color: red]\n",
   ]);
   expect(
     editSource("", await parse(""), connectionBetween({ x: 1.4, y: 7 }, { x: 9.6, y: 2 }, { operator: "-->" })),

@@ -178,7 +178,7 @@ const draw = async (source: string, { fresh = false }) => {
     labelSettings.show(map.header?.look);
     if (view) showView();
     shownText = source;
-    // A line drawn with the tool is selected once the text has drawn it.
+    // A line drawn on the ground is selected once the text has drawn it.
     if (linksBeforeDrawn) {
       const before = linksBeforeDrawn;
       linksBeforeDrawn = undefined;
@@ -436,11 +436,11 @@ const library = createLibrary({
     else report(new Error(BEHIND));
   },
 });
-/** The links the Map had before a line drawn with the tool, which is selected once the text draws it. */
+/** The links the Map had before a line drawn on the ground, which is selected once the text draws it. */
 let linksBeforeDrawn: Set<string> | undefined;
 createDrawConnection({
-  button: element("draw-connection") as HTMLButtonElement,
   diagram: element("view"),
+  dragToDraw: toolbar.dragToDraw,
   view: () => view,
   add(edit) {
     if (editor.state.doc.toString() !== shownText) return report(new Error(BEHIND));

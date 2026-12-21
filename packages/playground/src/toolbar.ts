@@ -1,4 +1,4 @@
-/** The renderer picker, the animation and performance panel switches, and PNG export. */
+/** The renderer picker, the animation, performance panel and connection drawing switches, and PNG export. */
 import { type Backdrop, type BackdropGrid, rendererNames, type RenderOptions } from "mariner-js";
 
 const element = (id: string) => document.getElementById(id)!;
@@ -12,6 +12,9 @@ const picker = (id: string, names: string[], onPick: () => void) => {
 
 /** Where the choice of showing the performance panel is kept between visits. */
 const METER_KEY = "mariner.meter";
+
+/** Where the choice of press-drag-release for connections is kept between visits. */
+const DRAG_DRAW_KEY = "mariner.pressDragRelease";
 
 /** `P` types a letter here, so the diagram leaves the performance panel alone. */
 const isTyping = (target: EventTarget | null) => {
@@ -138,12 +141,17 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
     keepMeter();
     onPick();
   });
+  const dragDraw = element("press-drag") as HTMLInputElement;
+  dragDraw.checked = localStorage.getItem(DRAG_DRAW_KEY) === "on";
+  dragDraw.addEventListener("change", () => localStorage.setItem(DRAG_DRAW_KEY, dragDraw.checked ? "on" : "off"));
   element("export").addEventListener("click", () => {
     exportPng().then((blob) => download(blob, "diagram.png"), onError);
   });
 
   return {
     pick,
+    /** Whether a connection is drawn by press, drag and release rather than two clicks. */
+    dragToDraw: () => dragDraw.checked,
     /** What is picked, to override the text's header with. */
     settings: (): RenderOptions => {
       const chosen = background();

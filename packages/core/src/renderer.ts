@@ -4,6 +4,10 @@
  */
 import type { Picked } from "./highlight.ts";
 import type { MarinerMap } from "./map.ts";
+import type { Point } from "./lines.ts";
+
+/** Where a line's end is: a node's id, or a point on the ground. */
+export type Endpoint = string | Point;
 
 /** Plain numbers, so it can be saved and handed from one renderer to another. */
 export interface Camera {
@@ -131,18 +135,18 @@ export interface NodeScale {
 /** A new line, from the side of a node to another node or to a loose end. */
 export interface NewLink {
   /** A node's id, or a ground point, which draws a line between two ground points when `to` is one too. */
-  readonly from: string | { readonly x: number; readonly y: number };
+  readonly from: Endpoint;
   readonly fromSide?: NodeSide;
-  readonly to: string | { readonly x: number; readonly y: number };
+  readonly to: Endpoint;
   readonly toSide?: NodeSide;
 }
 
 /** A line with an end moved or its corners changed; no corners makes it route itself again. */
 export interface LinkShape {
   readonly id: string;
-  readonly from?: string | { readonly x: number; readonly y: number };
+  readonly from?: Endpoint;
   readonly fromSide?: NodeSide;
-  readonly to?: string | { readonly x: number; readonly y: number };
+  readonly to?: Endpoint;
   readonly toSide?: NodeSide;
   /** Where along each side; with a side and no offset, its middle. */
   readonly fromAt?: number;

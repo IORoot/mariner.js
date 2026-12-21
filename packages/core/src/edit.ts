@@ -601,7 +601,8 @@ const duplicate = (source: string, map: MarinerMap, { id }: Edit & { type: "dupl
 };
 
 const deleteNode = (source: string, map: MarinerMap, id: string): string => {
-  let items = itemsOf(map);
+  const before = itemsOf(map);
+  let items = before;
   if (!items.some((item) => item.id === id)) return source;
   const doomed = subtree(items, id);
   // What also stands on a platform that stays moves over to it.
@@ -613,19 +614,31 @@ const deleteNode = (source: string, map: MarinerMap, id: string): string => {
   });
   const staying = items.filter((item) => !doomed.has(item.id));
   source = write(source, staying);
+  // A link never goes with a node: each end on a node that goes becomes a ground point where it stood.
+  for (const link of map.links) {
+    const ends = [link.from, link.to].filter((end): end is string => end !== undefined && doomed.has(end));
+    if (!ends.length) continue;
+    const at = (end: string) => {
+      const item = before.find((one) => one.id === end)!;
+      return { x: item.x, y: item.y };
+    };
+    source = rewriteLink(source, map, link.id, (was) => ({
+      ...was,
+      ...(link.from &&
+        doomed.has(link.from) && { from: targetText(at(link.from)), fromSide: undefined, fromAt: undefined }),
+      ...(link.to && doomed.has(link.to) && { to: at(link.to), toSide: undefined, toAt: undefined }),
+    }));
+  }
 
   const { nodes, links } = documentOf(source);
   const node = nodes.find((n) => n.id.text === id)!;
   const [first, last] = [node.type.start, endOf(node)];
   const inBlock = (at: number) => at > first && at < last;
-  const dead = links.filter(({ from, to }) => doomed.has(from.text) || doomed.has(to?.text ?? ""));
-  // Links between other nodes may be written inside the block: they stay.
+  // Links written inside the block stay: they are moved out to where it was.
   const kept = links
-    .filter((link) => inBlock(link.from.start) && !dead.includes(link))
+    .filter((link) => inBlock(link.from.start))
     .map(({ from }) => indentOf(source, first) + source.slice(from.start, lineEnd(source, from.start)));
-  const changes = [cut(source, first, last, kept)];
-  for (const { from } of dead) if (!inBlock(from.start)) changes.push(cut(source, from.start, from.start));
-  return apply(source, changes);
+  return apply(source, [cut(source, first, last, kept)]);
 };
 
 /** One node at a time, each from the text and Map the one before it left. */

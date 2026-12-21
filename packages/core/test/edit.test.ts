@@ -520,13 +520,18 @@ b --> db : 1
 b --> db : 2   %% second
 `;
 
-  it("removes a node with its links, leaving the rest where they were", async () => {
+  it("removes a node but keeps its links, their ends on the ground where it stood", async () => {
     const next = await edited(source, { type: "delete", kind: "node", id: "a" });
     expect(next).toBe(
       source
         .replace("  server a [at: 2,2]   %% going\n", "")
         .replace("right-of: a", "at: 10,2")
-        .replace("a --> b\n", ""),
+        .replace("a --> b\n", "2,2 --> b\n"),
+    );
+    // An end attached to a side goes back to the ground, and keeps the rest of its line.
+    const attached = "server a [at: 0,0]\nserver b [at: 10,0]\na --> b [from: right, color: red]\n";
+    expect(await edited(attached, { type: "delete", kind: "node", id: "a" })).toBe(
+      "server b [at: 10,0]\n0,0 --> b [color: red]\n",
     );
   });
 
@@ -534,7 +539,7 @@ b --> db : 2   %% second
     const nested =
       "server x [at: 0,0]\nserver y [at: 8,0]\nvpc v [at: 0,8, size: 12x12] {\n  server a [at: 2,2]\n  x --> y\n  a --> x\n}\ny --> a\n";
     expect(await edited(nested, { type: "delete", kind: "node", id: "v" })).toBe(
-      "server x [at: 0,0]\nserver y [at: 8,0]\nx --> y\n",
+      "server x [at: 0,0]\nserver y [at: 8,0]\nx --> y\n2,10 --> x\ny --> 2,10\n",
     );
   });
 
@@ -543,7 +548,9 @@ b --> db : 2   %% second
     expect(await edited(source, { type: "move", id: "a", also: ["b"], dx: 0, dy: 10 })).toBe(
       "server a [at: 0,10]\nserver b [at: 8,10]\nserver c [at: 16,0]\na --> b\n",
     );
-    expect(await edited(source, { type: "delete", kind: "node", id: "a", also: ["b"] })).toBe("server c [at: 16,0]\n");
+    expect(await edited(source, { type: "delete", kind: "node", id: "a", also: ["b"] })).toBe(
+      "server c [at: 16,0]\n0,0 --> 8,0\n",
+    );
     // A platform and what stands on it, both selected.
     const nested = "vpc v [at: 0,0, size: 12x12] {\n  server a [at: 2,2]\n}\nserver x [at: 20,0]\n";
     expect(await edited(nested, { type: "delete", kind: "node", id: "v", also: ["a"] })).toBe("server x [at: 20,0]\n");
@@ -558,12 +565,13 @@ b --> db : 2   %% second
         .replace("right-of: a", "at: 10,2")
         .replace("a --> b\nb --> db : 1\nb --> db : 2   %% second\n", ""),
     );
-    // A link may come first, with nodes after it.
+    // A link may come first, with nodes after it. The unselected `b>db#2` stays, its end on the ground.
     expect(await edited(source, { type: "delete", kind: "link", id: "b>db", also: ["db"] })).toBe(
       source
         .replace("database db [at: 40,0]\n", "")
         .replace("right-of: a", "at: 10,2")
-        .replace("b --> db : 1\nb --> db : 2   %% second\n", ""),
+        .replace("b --> db : 1\n", "")
+        .replace("b --> db : 2", "b --> 40,0 : 2"),
     );
   });
 

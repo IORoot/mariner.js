@@ -134,8 +134,9 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
     // elk can't also honour model order then.
     layoutOptions: childrenOf.size > 1 ? { ...OPTIONS, "elk.hierarchyHandling": "INCLUDE_CHILDREN" } : FLAT_OPTIONS,
     children: (childrenOf.get(undefined) ?? []).map(elkNode),
-    edges: links.flatMap(({ from, to }, index) =>
-      to ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }] : [],
+    // A line that starts on the ground has no node for elk to join it to.
+    edges: links.flatMap(({ from, fromPoint, to }, index) =>
+      to && !fromPoint ? [{ id: `${index}`, sources: [from.text], targets: [to.text] }] : [],
     ),
   });
 

@@ -9,6 +9,7 @@ In the Top view an object is seen from above, so its roof is what shows and its 
 - Switching to Iso, or tilting or rolling the camera away from the top, puts every object back and hides the button. Flip is never on in Iso.
 - Switching to Top does not flip anything: the user asks for it.
 - Platforms are never flipped.
+- Some objects are never flipped, because their picture doesn't read correctly tipped. Each entity type says so with `flips: false`; the default is to flip. These types don't flip: load balancer, tube, torus, cylinder, wedge, pyramid, power strip, access point, desk phone, IoT hub, laser cutter. They stay as they are in the Top view when Flip is on.
 - Flip is for viewing only. It is not saved in the Source and is not kept between sessions.
 
 ## How it is drawn

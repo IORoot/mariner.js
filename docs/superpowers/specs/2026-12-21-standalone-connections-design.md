@@ -27,17 +27,21 @@ Connections are drawn the same ways objects are added: from the Library, or with
 - **Text.** A connection with both ends on the ground is written in the existing loose-end form: `x,y --> x,y`. No new syntax.
 - **Names.** A new connection is named `connectionN`, with N the next free number. The editor writes `[id: connectionN]` into the text whenever it draws a connection, so the name stays fixed when other lines change.
 - **Default look.** A new connection is an arrow, `-->`. Its style and label are changed in the properties panel.
-- **Creation.** Two ways: a Library item called Connection, dragged onto the ground; and a toolbar tool that draws a connection in one press-drag-release on empty ground.
+- **Creation.** Two ways, and no Connection button or mode:
+  - **Library panel.** Connections have their own panel in the Library, separate from the entity list, with an image per item. The panel holds six variations of the line: solid arrow `-->`, dashed `-.->`, thick `==>`, double-headed `<-->`, plain line `---`, and a red arrow (solid arrow with `color: red`).
+  - **Click the background.** Clicking empty global background draws a connection. By default it is click-to-start, then click-to-end. A setting in the settings panel switches it to press-drag-release (press on the start, drag, release on the end).
+- **Toolbar draw tool.** Removed. It is replaced by the background click above.
 - **Attachment.** An end dropped on a node side attaches to that side. Dragging an attached end off its node returns it to a ground point. An end never attaches to another connection.
-- **Deletion.** Deleting a node keeps every connection attached to it. Each affected end becomes a ground point where the node stood.
+- **Deletion.** Deleting a node keeps every connection attached to it. Each affected end becomes a ground point on the side of the node where the line met it.
 - **Editing.** Connections reuse the controls connections already have: ends can be dragged, corners added and moved, and the properties panel is the same.
-- **Copy and paste.** Cmd-C and Cmd-V work on a connection as on a node. The copy keeps its style and label, sits 2 units away from the original, and gets its own `connectionN` name.
+- **Copy and paste.** Cmd-C and Cmd-V work on a connection as on a node. The copy keeps its style and label, and gets its own `connectionN` name. It is offset 2 units from the original, even when its ends are attached to nodes, so it never sits exactly on top of the original.
 - **Live data.** Each connection takes live data by its name, as connections do now. Nothing changes.
 
 ## Testing Decisions
 
 - The text language and its edit: a line with both ends on the ground parses; drawing one writes its name; deleting a node leaves its connections in place with ground ends. Tested as text in, edit, text out.
 - The renderers are checked by the headless smoke run, not by screenshot tests.
+- Copy offset for attached connections: a test on the text edit (copy of a connection between two nodes lands 2 units away from the original).
 - Editor gestures are checked by hand in the playground.
 
 ## Out of Scope

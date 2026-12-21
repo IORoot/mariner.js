@@ -29,11 +29,12 @@ Connections are drawn the same ways objects are added: from the Library, or with
 - **Default look.** A new connection is an arrow, `-->`. Its style and label are changed in the properties panel.
 - **Creation.** Two ways, and no Connection button or mode:
   - **Library panel.** Connections have their own panel in the Library, separate from the entity list, with an image per item. The panel holds six variations of the line: solid arrow `-->`, dashed `-.->`, thick `==>`, double-headed `<-->`, plain line `---`, and a red arrow (solid arrow with `color: red`).
-  - **Click the background.** Clicking empty global background draws a connection. By default it is click-to-start, then click-to-end. A setting in the settings panel switches it to press-drag-release (press on the start, drag, release on the end).
+  - **Click the background.** Clicking empty global background draws a connection. By default it is click-to-start, then click-to-end. A setting in the settings panel switches it to press-drag-release (press on the start, drag, release on the end). After the first click, the start point is shown as a marker so the author sees a line is being drawn, and it stays until the second click or Escape.
+  - **Library length.** A connection dragged from the Library is at least 8 units long by default, centred under the drop.
 - **Toolbar draw tool.** Removed. It is replaced by the background click above.
 - **Attachment.** An end dropped on a node side attaches to that side. Dragging an attached end off its node returns it to a ground point. An end never attaches to another connection.
 - **Deletion.** Deleting a node keeps every connection attached to it. Each affected end becomes a ground point on the side of the node where the line met it.
-- **Editing.** Connections reuse the controls connections already have: ends can be dragged, corners added and moved, and the properties panel is the same.
+- **Editing.** Connections reuse the controls connections already have: ends can be dragged, corners added and moved, and the properties panel is the same. This holds for every connection, including ones made from the Library and ones with both ends on the ground: each end shows a handle when the connection is selected, and dragging it moves that end.
 - **Copy and paste.** Cmd-C and Cmd-V work on a connection as on a node. The copy keeps its style and label, and gets its own `connectionN` name. It is offset 2 units from the original, even when its ends are attached to nodes, so it never sits exactly on top of the original.
 - **Live data.** Each connection takes live data by its name, as connections do now. Nothing changes.
 

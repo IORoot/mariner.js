@@ -184,8 +184,8 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
   const paths = route(
     nodes,
-    document.links.map(({ from, to, point, fromSide, toSide, fromAt, toAt, via }) => ({
-      from: from.text,
+    document.links.map(({ from, fromPoint, to, point, fromSide, toSide, fromAt, toAt, via }) => ({
+      ...(fromPoint ? { fromPoint } : { from: from.text }),
       ...(to && { to: to.text }),
       ...(point && { toPoint: point }),
       ...(fromSide && { fromSide }),
@@ -197,11 +197,20 @@ export const layout = async (document: Document, registry: Registry, previous?: 
     (type) => registry.type(type)?.anchors,
   );
   const seen = new Map<string, number>();
+  // A line between two ground points is named by the next free `connectionN`, of ids not already taken.
+  const taken = new Set([...nodes.map(({ id }) => id), ...document.links.flatMap(({ id }) => (id ? [id] : []))]);
+  const connection = () => {
+    let n = 1;
+    while (taken.has(`connection${n}`)) n++;
+    taken.add(`connection${n}`);
+    return `connection${n}`;
+  };
   const links = document.links.map(
     (
       {
         id,
         from,
+        fromPoint,
         operator,
         to,
         point,
@@ -222,9 +231,10 @@ export const layout = async (document: Document, registry: Registry, previous?: 
       const pair = `${from.text}>${to?.text ?? ""}`;
       const count = (seen.get(pair) ?? 0) + 1;
       seen.set(pair, count);
+      const ground = fromPoint && point;
       return {
-        id: id ?? (count === 1 ? pair : `${pair}#${count}`),
-        from: from.text,
+        id: id ?? (ground ? connection() : count === 1 ? pair : `${pair}#${count}`),
+        ...(fromPoint ? { fromPoint } : { from: from.text }),
         ...(to && { to: to.text }),
         ...(point && { toPoint: point }),
         ...(fromSide && { fromSide }),

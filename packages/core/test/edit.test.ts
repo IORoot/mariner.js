@@ -318,6 +318,13 @@ describe("lines", () => {
 `;
   const pathOf = async (text: string) => (await parse(text)).links[0]!.path.map(({ x, y }) => [x, y]);
 
+  it("draws a line between two ground points, named by the next free connection number", async () => {
+    const drawn = { type: "link", from: { x: 1, y: 1 }, to: { x: 6, y: 4 }, operator: "-->" } as const;
+    expect(await edited("", drawn)).toBe("1,1 --> 6,4 [id: connection1]\n");
+    const taken = "1,2 --> 3,3 [id: connection1]\n";
+    expect(await edited(taken, drawn)).toBe(`${taken}1,1 --> 6,4 [id: connection2]\n`);
+  });
+
   it("draws from a side to another or to a loose end, and reshapes it", async () => {
     const drawn = await edited(source, {
       type: "link",

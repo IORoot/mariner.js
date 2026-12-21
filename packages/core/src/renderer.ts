@@ -130,7 +130,8 @@ export interface NodeScale {
 
 /** A new line, from the side of a node to another node or to a loose end. */
 export interface NewLink {
-  readonly from: string;
+  /** A node's id, or a ground point, which draws a line between two ground points when `to` is one too. */
+  readonly from: string | { readonly x: number; readonly y: number };
   readonly fromSide?: NodeSide;
   readonly to: string | { readonly x: number; readonly y: number };
   readonly toSide?: NodeSide;

@@ -78,11 +78,11 @@ export const infraRows = (
     });
 
   const links = map.links.map(
-    ({ id, from, to, toPoint, label, style, arrows, color }): LinkRow => ({
+    ({ id, from, fromPoint, to, toPoint, label, style, arrows, color }): LinkRow => ({
       ref: { kind: "link", id },
       id,
       depth: 0,
-      from,
+      from: from ?? `${fromPoint!.x},${fromPoint!.y}`,
       to: to ?? `${toPoint!.x},${toPoint!.y}`,
       sample: { style, arrows, ...(color !== undefined && { color }) },
       ...(label !== undefined && { label }),
@@ -126,7 +126,7 @@ export const platformsHiding = (
   const ends = refs.flatMap(({ kind, id }) => {
     if (kind === "node") return [id];
     const link = map.links.find((link) => link.id === id);
-    return link ? [link.from, ...(link.to === undefined ? [] : [link.to])] : [];
+    return link ? [...(link.from === undefined ? [] : [link.from]), ...(link.to === undefined ? [] : [link.to])] : [];
   });
   for (const end of ends) {
     for (let above = parents.get(end); above !== undefined; above = parents.get(above)) {

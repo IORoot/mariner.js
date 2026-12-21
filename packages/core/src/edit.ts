@@ -208,14 +208,31 @@ const rewriteLink = (source: string, map: MarinerMap, id: string, change: (was: 
 /** A line placed by hand is in the diagram's coordinates, so everything has to stay put around it. */
 const pinned = (source: string, map: MarinerMap) => write(source, itemsOf(map));
 
+/** The next `connectionN` that no node or line of the Map has. */
+const nextConnection = (map: MarinerMap) => {
+  const taken = new Set([...map.nodes.map(({ id }) => id), ...map.links.map(({ id }) => id)]);
+  let n = 1;
+  while (taken.has(`connection${n}`)) n++;
+  return `connection${n}`;
+};
+
 const connect = (
   source: string,
   map: MarinerMap,
   { from, fromSide, to, toSide, operator }: Edit & { type: "link" },
 ): string => {
-  if (fromSide || toSide || typeof to !== "string") source = pinned(source, map);
+  const ground = typeof from !== "string" && typeof to !== "string";
+  if (fromSide || toSide || typeof to !== "string" || typeof from !== "string") source = pinned(source, map);
   const { links } = documentOf(source);
-  const statement = writeLink({ from, operator, to, fromSide, toSide });
+  const id = ground ? nextConnection(map) : undefined;
+  const statement = writeLink({
+    from: typeof from === "string" ? from : `${from.x},${from.y}`,
+    operator,
+    to,
+    id,
+    fromSide,
+    toSide,
+  });
   const last = links.at(-1);
   if (!last) return apply(source, [lastLine(source, statement)]);
   const indent = indentOf(source, last.from.start);
@@ -294,7 +311,7 @@ const carry = (
   const turned = (side: NodeSide | undefined, travels: boolean) =>
     side && travels ? NODE_SIDES[(NODE_SIDES.indexOf(side) + turns + 4) % 4] : side;
   for (const link of map.links) {
-    const first = moving.has(link.from);
+    const first = link.from !== undefined && moving.has(link.from);
     const loose = link.toPoint && moving.has(under(link.toPoint) ?? "");
     const second = link.to === undefined ? Boolean(loose) : moving.has(link.to);
     const corners = Boolean(first && second && link.via);
@@ -793,7 +810,7 @@ export const previousFor = (map: MarinerMap, edit: Edit): MarinerMap => {
     })),
     links: map.links.map((link) => ({
       ...link,
-      from: renamed(link.from),
+      ...(link.from !== undefined && { from: renamed(link.from) }),
       ...(link.to !== undefined && { to: renamed(link.to) }),
     })),
   };

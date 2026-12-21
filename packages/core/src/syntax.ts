@@ -80,7 +80,9 @@ export interface Offset {
 export type Side = "right-of" | "left-of" | "above" | "below";
 
 export interface LinkStatement {
+  /** The node at the near end; for a ground point, the `x,y` as written, with `fromPoint` where it is. */
   readonly from: Token;
+  readonly fromPoint?: Offset;
   readonly operator: Token & { readonly text: LinkOperator };
   /** The node at the far end; absent for a loose end, which `point` places. */
   readonly to?: Token;

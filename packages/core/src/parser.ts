@@ -10,7 +10,7 @@ import type { Attribute, Document, Header, LinkOperator, LinkStatement, NodeStat
 const TOKEN =
   /(?<space>\s+)|(?<comment>%%.*)|(?<string>"[^"]*"?)|(?<operator><-->|-->|---|-\.->|==>)|(?<word>[A-Za-z_](?:\w|-(?![-.]))*)|(?<other>.)/y;
 
-type Kind = "string" | "operator" | "word" | "other";
+type Kind = "string" | "operator" | "word" | "other" | "point";
 
 interface Lexeme extends Token {
   readonly kind: Kind;
@@ -122,11 +122,14 @@ const checkPlatforms = (nodes: readonly NodeStatement[], registry: Registry, fai
 };
 
 const POINT = /^(-?\d+)\s*,\s*(-?\d+)$/;
+/** A ground point that starts a line, before its link operator. */
+const POINT_FROM = /^\s*(-?\d+)\s*,\s*(-?\d+)(?=\s*(?:<-->|-->|---|-\.->|==>))/;
 
 /** `<from> <operator> <to or x,y> [: label] [[color: value, from: side, to: side, via: x,y x,y]]` */
 const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): LinkStatement => {
   const [from, operator, ...rest] = lexemes as [Lexeme, Lexeme, ...Lexeme[]];
-  if (from.kind !== "word") fail(`Expected an id before "${operator.text}"`, from.start);
+  if (from.kind !== "word" && from.kind !== "point") fail(`Expected an id before "${operator.text}"`, from.start);
+  const fromPoint = from.kind === "point" ? POINT.exec(from.text) : null;
 
   let next = 1;
   let to: Lexeme | undefined;
@@ -175,6 +178,7 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
 
   return {
     from: token(from),
+    ...(fromPoint && { fromPoint: { x: Number(fromPoint[1]), y: Number(fromPoint[2]) } }),
     operator: token(operator) as LinkStatement["operator"] & { text: LinkOperator },
     ...(to && { to: token(to) }),
     ...(point && pointAt && { point, pointAt }),
@@ -245,7 +249,15 @@ const parseStatements = (source: string, registry: Registry): Document => {
     const fail = (message: string, at: number): never => {
       throw new ParseError(message, index + 1, at - start + 1);
     };
-    const lexemes = tokenizeLine(line, lineStart);
+    let lexemes = tokenizeLine(line, lineStart);
+    // `1,1 --> 6,4`: the ground point's own commas are merged into one lexeme.
+    const onGround = POINT_FROM.exec(line);
+    if (onGround) {
+      const text = onGround[0].trim();
+      const start = lineStart + line.indexOf(text);
+      const operator = lexemes.findIndex((lexeme) => lexeme.kind === "operator");
+      lexemes = [{ kind: "point", text, start, end: start + text.length }, ...lexemes.slice(operator)];
+    }
     const [type, id] = lexemes;
 
     if (line.trimStart().startsWith("%%{")) {
@@ -271,7 +283,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
         linkIds.add(link.id);
       }
       links.push(link);
-      targets.push({ id: link.from, fail });
+      if (!link.fromPoint) targets.push({ id: link.from, fail });
       if (link.to) targets.push({ id: link.to, fail });
     } else if (type) {
       if (type.kind !== "word") fail("Expected an entity type", type.start);

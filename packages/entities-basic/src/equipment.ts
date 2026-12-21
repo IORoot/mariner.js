@@ -150,7 +150,7 @@ export const gamesConsole = () => {
   // A disc tray and vents on top, and coloured buttons on the pad.
   v.paint("a", [6, 8], [0, 2], 3, (x, y) => !(x !== 7 && y !== 1)).paint("a", [1, 3], [0, 2], 3, (x) => x !== 2);
   v.paint("a", [0, 9], 3, 0).paint("l", 7, 5, 0);
-  return entity(v.skin(), [{ name: "top", face: "top", u: 0, v: 4, width: 10, height: 4 }]);
+  return entity(v.skin(), [{ name: "top", face: "top", u: 0, v: 4, width: 10, height: 4 }], { flips: false });
 };
 
 /** A 3D printer: a bed in a gantry frame, the print half grown under the head. */

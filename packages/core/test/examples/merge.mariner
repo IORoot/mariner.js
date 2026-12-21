@@ -1,7 +1,0 @@
-server a
-server b
-server c
-server d
-a --> c
-b --> c
-d --> 1@5

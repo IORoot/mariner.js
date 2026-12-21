@@ -708,8 +708,7 @@ const linkLooks: LinkAttribute[] = LOOKS.map(({ key, name, places, text, expect 
 export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
   defineLink("id", {
     check: ({ key, value }, reading) => {
-      // A generated id (`3`, `1.2`) is written when a connection would otherwise be renumbered, to keep the id it had.
-      if (!value || !/^(?:\d+(?:\.\d+)*|[A-Za-z_][\w-]*)$/.test(value.text))
+      if (!value || !/^[A-Za-z_][\w-]*$/.test(value.text))
         reading.fail(`Expected "${key.text}: <id>"`, value?.start ?? key.end);
       reading.id = value!.text;
     },

@@ -13,7 +13,6 @@ import {
   parse,
   ParseError,
   getEntityType,
-  pinConnectionIds,
   previousFor,
   render,
   sourceSpans,
@@ -172,9 +171,6 @@ const draw = async (source: string, { fresh = false }) => {
         showSelected();
         if (!fromRows) infra.reveal();
       });
-      // The panel grows and shrinks with its fields, and the Branch control sits under it.
-      const panel = element("view").querySelector<HTMLElement>('[data-mariner="properties"]');
-      if (panel) new ResizeObserver(showBranch).observe(panel);
     }
     shown = map;
     infra.show(map);
@@ -211,7 +207,6 @@ const showSelected = () => {
   // Text ahead of the diagram may not match it, so nothing is marked rather than the last thing.
   const current = shown && editor.state.doc.toString() === shownText;
   mark(editor, current ? selected.flatMap((ref) => sourceSpans(shownText!, shown!, ref)) : []);
-  showBranch();
 };
 
 /** Those the properties panel asks for, which shows why one can't be made. */
@@ -233,7 +228,7 @@ const apply = (edit: Edit) => {
   const text = editor.state.doc.toString();
   // Text that has moved on from what is on screen is left alone.
   const stale = !shown || text !== shownText;
-  const next = stale ? text : pinConnectionIds(editSource(text, shown!, edit));
+  const next = stale ? text : editSource(text, shown!, edit);
   if (next === text) {
     // An emptied route is the panel's "Reset route"; a dragged one just springs back.
     if (stale && (PROPERTY_EDITS.includes(edit.type) || (edit.type === "reshape" && edit.via?.length === 0))) {
@@ -248,9 +243,7 @@ const apply = (edit: Edit) => {
 };
 
 /** Changes the text as one step, and shows it at once. */
-const replaceText = (given: string, userEvent: string, annotations: Annotation<unknown>[] = []) => {
-  // Every way text comes in (history, the AI, a pause in typing) gets its connection ids written.
-  const next = pinConnectionIds(given);
+const replaceText = (next: string, userEvent: string, annotations: Annotation<unknown>[] = []) => {
   const text = editor.state.doc.toString();
   // Only the part that differs, so the cursor and the scroll position stay.
   let from = 0;
@@ -277,9 +270,7 @@ const unreadableLink = () => report(new Error("Couldn't read the shared link"));
 let linkIsBad = false;
 const shared = await sharedText(location.hash).catch(() => void (linkIsBad = true));
 
-// The text as it starts: connections typed in by hand get their ids written.
-const start = pinConnectionIds(shared ?? initial);
-const versions = createHistory(start);
+const versions = createHistory(shared ?? initial);
 let versionTimer: ReturnType<typeof setTimeout> | undefined;
 const historyList = element("history");
 const undoButton = element("undo") as HTMLButtonElement;
@@ -324,7 +315,7 @@ const goTo = (index: number) => {
 };
 
 const editor = new EditorView({
-  doc: start,
+  doc: shared ?? initial,
   parent: element("editor"),
   extensions: [
     basicSetup,
@@ -343,8 +334,6 @@ const editor = new EditorView({
       clearTimeout(timer);
       timer = setTimeout(() => {
         const text = update.state.doc.toString();
-        // Connections typed in since the last pause get their ids, as a step of their own.
-        if (pinConnectionIds(text) !== text) return replaceText(text, "pin-ids");
         void publish(text);
         void refresh(text);
       }, DELAY_MS);
@@ -470,31 +459,6 @@ element("view-rotate").addEventListener("click", () => {
   if (!view) return;
   const { camera } = view.getViewState();
   look({ ...camera, yaw: (((camera.yaw + 90) % 360) + 360) % 360 });
-});
-/** Branch mode: a line's units show, and a press on one starts a branch. Escape leaves it. */
-const setBranching = (on: boolean) => {
-  view?.setBranching(on);
-  element("branch").classList.toggle("btn-active", on);
-  element("branch").setAttribute("aria-pressed", `${on}`);
-};
-element("branch").addEventListener("click", () => setBranching(!view?.getBranching()));
-/**
- * The Branch control is offered only while a connection is selected, under the properties panel.
- * Losing that selection ends Branch mode, so the mode is never on where nothing shows it.
- */
-const showBranch = () => {
-  const branch = element("branch");
-  const connection = view?.getViewState().selection?.kind === "link";
-  branch.hidden = !connection;
-  if (!connection && view?.getBranching()) setBranching(false);
-  const panel = element("view").querySelector<HTMLElement>('[data-mariner="properties"]');
-  if (connection && panel) {
-    const bottom = panel.getBoundingClientRect().bottom - element("view").getBoundingClientRect().top;
-    branch.style.top = `${bottom + 8}px`;
-  }
-};
-window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && view?.getBranching()) setBranching(false);
 });
 element("reset").addEventListener("click", () => look(DEFAULT_CAMERA));
 for (const from of ["iso", "top"] as const) {

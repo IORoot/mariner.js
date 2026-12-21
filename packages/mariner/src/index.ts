@@ -39,7 +39,6 @@ export {
   type ElementRef,
   EditError,
   editSource,
-  pinConnectionIds,
   type EntityPack,
   type EntityType,
   extendTheme,

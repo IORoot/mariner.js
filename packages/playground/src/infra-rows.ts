@@ -78,11 +78,11 @@ export const infraRows = (
     });
 
   const links = map.links.map(
-    ({ id, from, fromPoint, to, toPoint, label, style, arrows, color }): LinkRow => ({
+    ({ id, from, to, toPoint, label, style, arrows, color }): LinkRow => ({
       ref: { kind: "link", id },
       id,
       depth: 0,
-      from: from ?? `${fromPoint!.x},${fromPoint!.y}`,
+      from,
       to: to ?? `${toPoint!.x},${toPoint!.y}`,
       sample: { style, arrows, ...(color !== undefined && { color }) },
       ...(label !== undefined && { label }),
@@ -126,7 +126,7 @@ export const platformsHiding = (
   const ends = refs.flatMap(({ kind, id }) => {
     if (kind === "node") return [id];
     const link = map.links.find((link) => link.id === id);
-    return link ? [link.from, link.to].filter((end) => end !== undefined) : [];
+    return link ? [link.from, ...(link.to === undefined ? [] : [link.to])] : [];
   });
   for (const end of ends) {
     for (let above = parents.get(end); above !== undefined; above = parents.get(above)) {
@@ -151,15 +151,8 @@ export const sameThing = (before: MarinerMap, after: MarinerMap, { kind, id }: E
     if (!link) return;
     const { path: _, ...written } = link;
     const pair = map.links.filter(({ from, to }) => from === link.from && to === link.to).length;
-    return { pair, ends: `${link.from}>${link.to}`, text: JSON.stringify(written) };
+    return { pair, text: JSON.stringify(written) };
   };
   const [was, is] = [read(before), read(after)];
-  // Ids no longer say where a link runs, so its ends are compared too.
-  return (
-    was !== undefined &&
-    is !== undefined &&
-    was.pair === is.pair &&
-    was.ends === is.ends &&
-    (is.pair === 1 || was.text === is.text)
-  );
+  return was !== undefined && is !== undefined && was.pair === is.pair && (is.pair === 1 || was.text === is.text);
 };

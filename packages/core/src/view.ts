@@ -1,8 +1,7 @@
 /**
  * The shared view layer. It owns view state (camera, collapsed containers, what
  * is selected) so that every renderer behaves the same and switching renderer
- * keeps it, and says when the selection changes. It also owns Branch mode, which
- * is switched on here and passed to the renderer.
+ * keeps it, and says when the selection changes.
  */
 import { DEFAULT_YAW, diagramMiddle, TILT, UNIT_PX } from "./camera.ts";
 import { collapse } from "./collapse.ts";
@@ -50,14 +49,6 @@ export interface View {
    * the flip is cleared when the camera leaves the top view.
    */
   setFlipped(flipped: boolean): void;
-  /**
-   * Branch mode, on or off, for an editable view: hovering a line shows its units,
-   * and a click on one starts a branch from the unit nearest the pointer. It stays
-   * on across Maps and renderers.
-   */
-  setBranching(branching: boolean): void;
-  /** Whether Branch mode is on. The view is the only place it is kept. */
-  getBranching(): boolean;
   /** Selects as a click would; an element that isn't there selects nothing. Fires no click. */
   setSelection(selection: ElementRef | null): void;
   /**
@@ -160,7 +151,6 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   /** The Map as drawn: `map` with the collapsed containers closed. */
   let visible = collapse(map, viewState.collapsed);
   let renderer: Renderer;
-  let branching = false;
   /** Each puts a caller's listener on a renderer; its value takes it off again. */
   const listeners = new Map<(to: Renderer) => () => void, () => void>();
 
@@ -281,7 +271,6 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     renderer = next;
     renderer.mount(element);
     renderer.setEditable(options.editable ?? false);
-    renderer.setBranching(branching);
     renderer.update(visible, viewState, currentTheme);
     // Ahead of the callers' listeners, so that they see the new selection.
     renderer.on("click", (selection) => {
@@ -327,11 +316,6 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       else viewState = { ...rest, flipped: true };
       redraw();
     },
-    setBranching(next) {
-      branching = next;
-      renderer.setBranching(next);
-    },
-    getBranching: () => branching,
     setBackdrop(backdrop) {
       const { backdrop: _, ...rest } = viewState;
       viewState = { ...rest, ...(backdrop && { backdrop }) };

@@ -55,6 +55,8 @@ export const createDrawConnection = ({ diagram, dragToDraw, view, add }: DrawCon
     "pointerdown",
     (down) => {
       if (down.button !== 0) return;
+      // Shift or Cmd is multi-select or camera rotation, so the press is left to them.
+      if (down.shiftKey || down.metaKey) return;
       const at = view()?.locate(down.clientX, down.clientY);
       // Only empty ground: the canvas under the press, not an object, a platform, a connection or a handle on top of it. Any of those drops a waiting start.
       if (!(down.target instanceof HTMLCanvasElement) || !at || at.node !== undefined || at.link !== undefined) {

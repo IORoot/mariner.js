@@ -23,6 +23,17 @@ export interface LibraryOptions {
   look(): RenderOptions;
 }
 
+/** The Library item that is a line, not an entity. */
+const CONNECTION = "Connection";
+
+/** A short arrow on the ground, centred under the drop. */
+export const connectionAt = ({ x, y }: { x: number; y: number }): Edit => ({
+  type: "link",
+  operator: "-->",
+  from: { x: Math.round(x - 2), y: Math.round(y) },
+  to: { x: Math.round(x + 2), y: Math.round(y) },
+});
+
 export const createLibrary = ({ list, diagram, view, add, look, studio }: LibraryOptions) => {
   const drop = (entity: string, x: number, y: number) => {
     // Only the drawing takes a drop, not the controls over it.
@@ -30,6 +41,7 @@ export const createLibrary = ({ list, diagram, view, add, look, studio }: Librar
     if (under?.tagName !== "CANVAS" || !diagram.contains(under)) return;
     const at = view()?.locate(x, y);
     if (!at) return;
+    if (entity === CONNECTION) return add(connectionAt(at));
     const { width, depth } = getEntityType(entity)!.size;
     add({
       type: "add",
@@ -51,15 +63,18 @@ export const createLibrary = ({ list, diagram, view, add, look, studio }: Librar
   shapes.append(heading, grid);
 
   const pictures = new Map<string, HTMLImageElement>();
-  for (const entity of entityTypeNames()) {
+  for (const entity of [...entityTypeNames(), CONNECTION]) {
     const item = document.createElement("button");
     item.type = "button";
     item.className = "tile";
-    const picture = document.createElement("img");
-    picture.alt = "";
-    picture.draggable = false;
-    pictures.set(entity, picture);
-    item.append(picture, entity);
+    item.append(entity);
+    if (entity !== CONNECTION) {
+      const picture = document.createElement("img");
+      picture.alt = "";
+      picture.draggable = false;
+      pictures.set(entity, picture);
+      item.prepend(picture);
+    }
     item.addEventListener("pointerdown", (down) => {
       if (down.button !== 0) return;
       down.preventDefault();
@@ -81,7 +96,7 @@ export const createLibrary = ({ list, diagram, view, add, look, studio }: Librar
       item.addEventListener("pointerup", (up) => (finish(), drop(entity, up.clientX, up.clientY)), { signal });
       item.addEventListener("pointercancel", finish, { signal });
     });
-    (primitiveNames.includes(entity) ? grid : list).append(item);
+    (primitiveNames.includes(entity) || entity === CONNECTION ? grid : list).append(item);
   }
   list.append(shapes);
 

@@ -140,7 +140,7 @@ export interface NewLink {
 /** A line with an end moved or its corners changed; no corners makes it route itself again. */
 export interface LinkShape {
   readonly id: string;
-  readonly from?: string;
+  readonly from?: string | { readonly x: number; readonly y: number };
   readonly fromSide?: NodeSide;
   readonly to?: string | { readonly x: number; readonly y: number };
   readonly toSide?: NodeSide;

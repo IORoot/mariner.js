@@ -1,4 +1,4 @@
-import { ARROW_SIZES, ARROWHEADS, LINE_STYLES, THICKNESSES, TRAFFIC } from "./renderer.ts";
+import { ARROWHEADS, LINE_STYLES, TRAFFIC } from "./renderer.ts";
 import { Schema } from "effect";
 import type { MarinerMap } from "./map.ts";
 
@@ -73,9 +73,9 @@ const MapLink = Schema.Struct({
   style: Schema.Literals(["solid", "dashed", "thick"]),
   arrows: Schema.Literals(["none", "forward", "both"]),
   arrowheads: Schema.optionalKey(Schema.Literals(ARROWHEADS)),
-  arrowSize: Schema.optionalKey(Schema.Literals(ARROW_SIZES)),
+  arrowSize: Schema.optionalKey(Schema.Number),
   line: Schema.optionalKey(Schema.Literals(LINE_STYLES)),
-  thickness: Schema.optionalKey(Schema.Literals(THICKNESSES)),
+  thickness: Schema.optionalKey(Schema.Number),
   label: Schema.optionalKey(Schema.String),
   look: Schema.optionalKey(Look),
   color: Schema.optionalKey(Schema.String),

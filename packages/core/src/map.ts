@@ -120,7 +120,7 @@ export interface MapLink {
   readonly style: "solid" | "dashed" | "thick";
   /** Which ends are directional and so carry an arrowhead: none, `to`, or both. */
   readonly arrows: "none" | "forward" | "both";
-  /** Written with `arrowheads:`, `arrowSize:`, `line:` or `thickness:`; each overrides `arrows` or `style` where set. See `linkLook`. */
+  /** Written with `arrowheads:`, `arrowSize:`, `line:` or `thickness:`; each overrides `arrows` or `style` where set. Sizes are in units. See `linkLook`. */
   readonly arrowheads?: ArrowHeads;
   readonly arrowSize?: ArrowSize;
   readonly line?: LineStyle;

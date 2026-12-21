@@ -2,8 +2,8 @@
  * A link as a pair of glass tubes, violet running into the link's colour, with
  * their glow on the board. The plain cable gives the ref and the label's place.
  */
-import { linkLook, type MapLink, type Thickness } from "@mariner/core";
-import { ARROW_SIZE, cable, drawnAs } from "@mariner/renderer-three-base";
+import { atThickness, linkLook, type MapLink } from "@mariner/core";
+import { arrowScale, cable, drawnAs } from "@mariner/renderer-three-base";
 import {
   BufferGeometry,
   Color,
@@ -17,11 +17,8 @@ import {
 import { violet } from "./parts.ts";
 
 /** Each tube's radius, and how far its middle is from the link's path. */
-const SIZES: Record<Thickness, readonly [number, number]> = {
-  thin: [0.18, 0.28],
-  normal: [0.25, 0.38],
-  thick: [0.4, 0.58],
-};
+/** A default tube's radius and how far its middle is from the path, in units: thin and thick scale from it. */
+const NORMAL_SIZE: readonly [number, number] = [0.25, 0.38];
 /** Radius of the bends, in units. */
 const BEND = 1.6;
 const DASH = 1.2;
@@ -116,7 +113,7 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
   for (const anchor of group.children) anchor.position.y += 0.5;
 
   const look = linkLook(link);
-  const [radius, apart] = SIZES[look.thickness].map((size) => size * scale) as [number, number];
+  const [radius, apart] = NORMAL_SIZE.map((size) => atThickness(size, look.thickness) * scale) as [number, number];
   // Map z is three y; the tubes rest on what the path lies on.
   const path = link.path.map(({ x, y, z }) => new Vector3(x, z + radius + 0.03, y));
   const main = new Color(colour);
@@ -204,7 +201,7 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
     if (side.lengthSq() < 0.1) side.set(1, 0, 0);
     side.normalize();
     // An arrowhead's length at medium, in units: the same for every thickness.
-    const size = 1.9 * ARROW_SIZE[look.arrowSize];
+    const size = 1.9 * arrowScale(look.arrowSize);
     const centre = a.clone().add(b).multiplyScalar(0.5);
     const shade = other.clone().lerp(main, distance / total);
     const top = shade.clone().lerp(WHITE, 0.12);

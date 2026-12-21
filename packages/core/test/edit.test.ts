@@ -398,6 +398,8 @@ describe("lines", () => {
     // The value changes in place.
     expect(await edited(text, { type: "restyle", id, color: "blue" })).toBe(text.replace("red", "blue"));
     expect(await edited(text, { type: "restyle", id, traffic: "pulses" })).toBe(text.replace("comet", "pulses"));
+    // A kind the text names is read into the Map: pixels is one of them.
+    expect((await parse(text.replace("comet", "pixels"))).links[0]!.traffic).toBe("pixels");
     expect(await edited(text, { type: "restyle", id, label: "up" })).toBe(text.replace("go", '"up"'));
     expect(await edited(text, { type: "restyle", id, operator: "==>" })).toBe(text.replace("-->", "==>"));
     expect(

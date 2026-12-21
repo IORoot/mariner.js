@@ -28,16 +28,23 @@ const KINDS: Readonly<Record<Exclude<Traffic, "none">, { width: number; speed: n
   packets: { width: 1.2, speed: 5, every: 7 },
   chevrons: { width: 1.3, speed: 4, every: 3 },
   dots: { width: 0.8, speed: 6, every: 2.5 },
+  // Pixels set their own repeat: the whole path, in a whole number of cells.
+  pixels: { width: 1.2, speed: 4, every: 0 },
 };
 const ORDER = Object.keys(KINDS);
 /** A comet's tail, in units. */
 const TAIL = 9;
+/** Pixels: a square is about this wide in units, but a band has at least MIN_LANES across. */
+const SQUARE = 0.12;
+const MIN_LANES = 8;
 
 const material = (
   kind: keyof typeof KINDS,
   { colour, second = "#ffffff" }: TrafficLook,
   half: number,
   repeat: number,
+  lanes: number,
+  cells: number,
 ) =>
   new ShaderMaterial({
     transparent: true,
@@ -54,6 +61,8 @@ const material = (
       speed: { value: KINDS[kind].speed },
       repeat: { value: repeat },
       reach: { value: half },
+      lanes: { value: lanes },
+      cells: { value: cells },
     },
     vertexShader: `
       attribute float flow;
@@ -67,13 +76,17 @@ const material = (
       }`,
     // `flow` grows the way the traffic goes.
     fragmentShader: `
-      uniform float time, speed, repeat, reach;
+      uniform float time, speed, repeat, reach, lanes, cells;
       uniform int kind;
       uniform vec3 colour, second;
       varying float vFlow;
       varying float vAcross;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
-        float x = mod(vFlow - time * speed, repeat);
+        // A pixel lane has its own speed, fixed by its index.
+        float lane = floor(clamp((vAcross * 0.5 + 0.5) * lanes, 0.0, lanes - 1.0));
+        float rate = kind == 7 ? speed * (0.5 + hash(vec2(lane, 0.0))) : speed;
+        float x = mod(vFlow - time * rate, repeat);
         float side = abs(vAcross);
         float alpha = 1.0;
         vec3 paint = colour;
@@ -91,7 +104,17 @@ const material = (
           if (side > 0.65 || x < 0.25 || x > 1.15) paint = mix(colour, vec3(0.0), 0.45);
         }
         else if (kind == 5) alpha = step(mod(vFlow - time * speed + side * reach, repeat), 0.8);
-        else alpha = 1.0 - smoothstep(0.85, 1.0, length(vec2(x - repeat * 0.5, vAcross * reach)) / reach);
+        else if (kind == 6) alpha = 1.0 - smoothstep(0.85, 1.0, length(vec2(x - repeat * 0.5, vAcross * reach)) / reach);
+        else {
+          // A square per cell, with a gap round it; each lane and square has its own opacity.
+          float cell = repeat / cells;
+          float along = fract(x / cell);
+          float across = fract((vAcross * 0.5 + 0.5) * lanes);
+          float square = step(0.15, along) * step(along, 0.85) * step(0.15, across) * step(across, 0.85);
+          float laneOpacity = mix(0.35, 1.0, hash(vec2(lane, 1.0)));
+          float squareOpacity = mix(0.6, 1.0, hash(vec2(lane, floor(x / cell))));
+          alpha = square * laneOpacity * squareOpacity;
+        }
         if (alpha < 0.02) discard;
         gl_FragColor = vec4(paint, alpha);
         #include <colorspace_fragment>
@@ -160,8 +183,11 @@ export const traffic = (link: MapLink, look: TrafficLook): Mesh | undefined => {
     .setAttribute("across", new Float32BufferAttribute(sides, 1));
   // A whole number of repeats, so that the pattern loops without a jump.
   const every = KINDS[kind].every;
-  const repeat = every === Infinity ? total + TAIL : total / Math.max(1, Math.round(total / every));
-  const shader = material(kind, look, half, repeat);
+  const pixels = kind === "pixels";
+  const lanes = pixels ? Math.max(MIN_LANES, Math.ceil(width / SQUARE)) : 1;
+  const cells = pixels ? Math.max(1, Math.round(total / (width / lanes))) : 1;
+  const repeat = pixels ? total : every === Infinity ? total + TAIL : total / Math.max(1, Math.round(total / every));
+  const shader = material(kind, look, half, repeat, lanes, cells);
   const mesh = new Mesh(geometry, shader);
   mesh.renderOrder = 2;
   mesh.visible = false;

@@ -5,7 +5,7 @@
 import { LOOK_ATTRIBUTES, lookProblem, type SharedLookKey, writeLabel } from "./look.ts";
 import type { Traffic } from "./renderer.ts";
 import { Effect } from "effect";
-import type { MapLink, MarinerMap } from "./map.ts";
+import type { MapLink, MapNode, MarinerMap } from "./map.ts";
 import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
@@ -555,18 +555,46 @@ const add = (source: string, map: MarinerMap, { entity, parent, at }: Edit & { t
 /** The gap, in units, between an object and its copy. */
 const COPY_GAP = 2;
 
-/** A copy of a connection, written after it with the same style and label, its ends two units to the right. Ends on nodes stay on those nodes. */
+/** A copy of a connection, written after it with the same style and label, offset two units from it. Ends on nodes stay on those nodes, moved two units along their side. */
 const duplicateLink = (source: string, map: MarinerMap, link: MapLink): string => {
   const statement = documentOf(source).links[map.links.indexOf(link)];
   if (!statement) return source;
   const offset = (point: Point): Point => ({ x: point.x + COPY_GAP, y: point.y });
+  const nodeNamed = (id: string | undefined) => map.nodes.find((node) => node.id === id);
+  const centre = ({ position, size }: MapNode): Point => ({
+    x: position.x + size.width / 2,
+    y: position.y + size.depth / 2,
+  });
+  /** The side of a node facing a point, as the line would leave it. */
+  const sideToward = (node: MapNode, point: Point): NodeSide => {
+    const c = centre(node);
+    const [dx, dy] = [point.x - c.x, point.y - c.y];
+    if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";
+    return dy >= 0 ? "bottom" : "top";
+  };
+  /** Where an attached end of the copy sits: two units along its side from the original, or back if that runs off it. */
+  const shifted = (node: MapNode, side: NodeSide, at: number | undefined) => {
+    const length = side === "left" || side === "right" ? node.size.depth : node.size.width;
+    const was = at ?? Math.floor(length / 2);
+    const next = was + COPY_GAP <= length ? was + COPY_GAP : was - COPY_GAP;
+    return { side, at: Math.max(0, next) };
+  };
   const was = writtenIn(source, statement);
+  const fromNode = nodeNamed(link.from);
+  const toNode = nodeNamed(link.to);
+  const fromEnd = fromNode && (toNode ? centre(toNode) : link.toPoint);
+  const toEnd = toNode && (fromNode ? centre(fromNode) : link.fromPoint);
+  const fromAttached =
+    fromNode && fromEnd ? shifted(fromNode, link.fromSide ?? sideToward(fromNode, fromEnd), link.fromAt) : undefined;
+  const toAttached = toNode && toEnd ? shifted(toNode, link.toSide ?? sideToward(toNode, toEnd), link.toAt) : undefined;
   const copy: Written = {
     ...was,
     id: nextConnection(map),
     from: link.fromPoint ? `${link.fromPoint.x + COPY_GAP},${link.fromPoint.y}` : was.from,
     to: link.toPoint ? offset(link.toPoint) : was.to,
     via: was.via?.map(offset),
+    ...(fromAttached && { fromSide: fromAttached.side, fromAt: fromAttached.at }),
+    ...(toAttached && { toSide: toAttached.side, toAt: toAttached.at }),
   };
   const indent = indentOf(source, statement.from.start);
   return apply(source, [lineAfter(source, statement.from.start, `${indent}${writeLink(copy)}`)]);

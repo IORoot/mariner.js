@@ -25,6 +25,7 @@ import { createHistory } from "./history.ts";
 import { createInfra } from "./infra.ts";
 import { platformsHiding } from "./infra-rows.ts";
 import { createLibrary } from "./library.ts";
+import { createDrawConnection } from "./draw-connection.ts";
 import { createStudio } from "./studio.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
@@ -177,6 +178,13 @@ const draw = async (source: string, { fresh = false }) => {
     labelSettings.show(map.header?.look);
     if (view) showView();
     shownText = source;
+    // A line drawn with the tool is selected once the text has drawn it.
+    if (linksBeforeDrawn) {
+      const before = linksBeforeDrawn;
+      linksBeforeDrawn = undefined;
+      const drawn = map.links.find(({ id }) => !before.has(id));
+      if (drawn) view?.pick([{ kind: "link", id: drawn.id }]);
+    }
     layouts.delete(source);
     layouts.set(source, map);
     if (layouts.size > REMEMBERED) layouts.delete(layouts.keys().next().value!);
@@ -426,6 +434,18 @@ const library = createLibrary({
   add(edit) {
     if (editor.state.doc.toString() === shownText) apply(edit);
     else report(new Error(BEHIND));
+  },
+});
+/** The links the Map had before a line drawn with the tool, which is selected once the text draws it. */
+let linksBeforeDrawn: Set<string> | undefined;
+createDrawConnection({
+  button: element("draw-connection") as HTMLButtonElement,
+  diagram: element("view"),
+  view: () => view,
+  add(edit) {
+    if (editor.state.doc.toString() !== shownText) return report(new Error(BEHIND));
+    linksBeforeDrawn = new Set(shown?.links.map(({ id }) => id));
+    apply(edit);
   },
 });
 const onLibrary = () => !element("library").hidden;

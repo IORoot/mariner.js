@@ -26,13 +26,17 @@ export interface LibraryOptions {
 /** The Library item that is a line, not an entity. */
 const CONNECTION = "Connection";
 
-/** A short arrow on the ground, centred under the drop. */
-export const connectionAt = ({ x, y }: { x: number; y: number }): Edit => ({
+/** An arrow with both ends on the ground, between two points. */
+export const connectionBetween = (from: { x: number; y: number }, to: { x: number; y: number }): Edit => ({
   type: "link",
   operator: "-->",
-  from: { x: Math.round(x - 2), y: Math.round(y) },
-  to: { x: Math.round(x + 2), y: Math.round(y) },
+  from: { x: Math.round(from.x), y: Math.round(from.y) },
+  to: { x: Math.round(to.x), y: Math.round(to.y) },
 });
+
+/** A short arrow on the ground, centred under the drop. */
+export const connectionAt = ({ x, y }: { x: number; y: number }): Edit =>
+  connectionBetween({ x: x - 2, y }, { x: x + 2, y });
 
 export const createLibrary = ({ list, diagram, view, add, look, studio }: LibraryOptions) => {
   const drop = (entity: string, x: number, y: number) => {

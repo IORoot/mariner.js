@@ -96,12 +96,16 @@ test("parses a small diagram into a laid-out Map", async () => {
   expect(parseTimings(structuredClone(map))).toBeUndefined();
 });
 
-test("a line with both ends on the ground runs between those points, named by the next free number", async () => {
-  const { links } = await parse("1,1 --> 6,4\n1,2 --> 3,3 [id: connection2]\n5,5 <--> 7,7\n");
-  expect(links.map((link) => link.id)).toEqual(["connection1", "connection2", "connection3"]);
+test("a line from the ground runs to its far end, named by the next free number", async () => {
+  const { links } = await parse(
+    "1,1 --> 6,4\n1,2 --> 3,3 [id: connection2]\n5,5 <--> 7,7\nserver b [at: 12,0]\n0,0 --> b\n",
+  );
+  expect(links.map((link) => link.id)).toEqual(["connection1", "connection2", "connection3", "0,0>b"]);
   const path = links[0]!.path;
   expect(path[0]).toMatchObject({ x: 1, y: 1 });
   expect(path.at(-1)).toMatchObject({ x: 6, y: 4 });
+  // From the ground into a node, which the layout has to place around the line.
+  expect(links[3]!.path[0]).toMatchObject({ x: 0, y: 0 });
 });
 
 test("a cable between sides that don't line up jogs on the way, not against either node", async () => {

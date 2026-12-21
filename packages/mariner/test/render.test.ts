@@ -75,6 +75,7 @@ registerRenderer("none", () => ({
   update() {},
   setEditable() {},
   locate: () => undefined,
+  project: () => undefined,
   setSelection() {},
   getCamera: () => ({ panX: 0, panY: 0, zoom: 1, yaw: 0 }),
   setCamera() {},

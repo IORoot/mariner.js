@@ -1,4 +1,4 @@
-/** Draws a connection from a press on empty ground: two clicks by default, or press, drag and release when the setting is on. A press on an object, a platform or a selected line's handle keeps its usual editing. While a click-to-start line waits for its end, a dot shows its start until the second click or Escape. */
+/** Draws a connection from a press on empty ground: two clicks by default, or press, drag and release when the setting is on. A press on an object, a platform, a connection's body or a selected line's handle keeps its usual editing. While a click-to-start line waits for its end, a dot shows its start until the second click or Escape; the dot is re-projected from the start's ground point whenever `refresh` is called. */
 import { type Edit, type Point, roundPoint, type View } from "mariner-js";
 import { connectionBetween } from "./library.ts";
 
@@ -25,16 +25,23 @@ export interface DrawConnectionOptions {
 }
 
 export const createDrawConnection = ({ diagram, dragToDraw, view, add }: DrawConnectionOptions) => {
-  /** Where the first click of a line was, waiting for its end. */
+  /** Where the first click of a line was, on the ground, waiting for its end. */
   let pending: Point | undefined;
 
-  /** Marks the start of a waiting line, at the screen spot of its first click. */
+  /** Marks the start of a waiting line: drawn where its ground point is on screen now. */
   const dot = document.createElement("div");
   dot.style.cssText =
     "position:fixed;z-index:4;pointer-events:none;display:none;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#29adff;border:2px solid #fff";
   document.body.append(dot);
   const hide = () => {
     dot.style.display = "none";
+  };
+  const place = () => {
+    const screen = pending && view()?.project(pending.x, pending.y);
+    if (!screen) return hide();
+    dot.style.left = `${screen.x}px`;
+    dot.style.top = `${screen.y}px`;
+    dot.style.display = "block";
   };
   const cancel = () => {
     pending = undefined;
@@ -49,8 +56,8 @@ export const createDrawConnection = ({ diagram, dragToDraw, view, add }: DrawCon
     (down) => {
       if (down.button !== 0) return;
       const at = view()?.locate(down.clientX, down.clientY);
-      // Only empty ground: the canvas under the press, not an object, a platform or a line's handle on top of it. Any of those drops a waiting start.
-      if (!(down.target instanceof HTMLCanvasElement) || !at || at.node !== undefined) {
+      // Only empty ground: the canvas under the press, not an object, a platform, a connection or a handle on top of it. Any of those drops a waiting start.
+      if (!(down.target instanceof HTMLCanvasElement) || !at || at.node !== undefined || at.link !== undefined) {
         cancel();
         return;
       }
@@ -59,16 +66,10 @@ export const createDrawConnection = ({ diagram, dragToDraw, view, add }: DrawCon
       down.stopPropagation();
 
       if (!dragToDraw()) {
-        const wasWaiting = pending !== undefined;
-        const step = clickStep(pending, at);
+        const step = clickStep(pending, { x: at.x, y: at.y });
         pending = step.pending;
-        if (!pending) hide();
-        else if (!wasWaiting) {
-          dot.style.left = `${down.clientX}px`;
-          dot.style.top = `${down.clientY}px`;
-          dot.style.display = "block";
-        }
         if (step.edit) add(step.edit);
+        place();
         return;
       }
 
@@ -90,4 +91,6 @@ export const createDrawConnection = ({ diagram, dragToDraw, view, add }: DrawCon
     },
     { capture: true },
   );
+
+  return { refresh: place };
 };

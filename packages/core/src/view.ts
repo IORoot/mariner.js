@@ -82,6 +82,8 @@ export interface View {
   exportPng(): Promise<Blob>;
   /** What is at these client px; see `Renderer.locate`. */
   locate(clientX: number, clientY: number): Location | undefined;
+  /** Where a ground point (map x, y) is at client px; see `Renderer.project`. */
+  project(x: number, y: number): { readonly x: number; readonly y: number } | undefined;
   on<E extends keyof CoreViewEvents>(event: E, listener: (payload: CoreViewEvents[E]) => void): () => void;
   dispose(): void;
 }
@@ -349,6 +351,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     },
     exportPng: () => renderer.exportPng(),
     locate: (clientX, clientY) => renderer.locate(clientX, clientY),
+    project: (x, y) => renderer.project(x, y),
     on(event, listener) {
       if (event === "select") {
         const added = listener as (refs: readonly ElementRef[]) => void;

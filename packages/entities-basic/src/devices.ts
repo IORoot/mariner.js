@@ -103,7 +103,7 @@ export const powerStrip = () => {
     .paint("a", 0, [0, 2], 1)
     .paint("a", [0, 9], 2, 0)
     .paint("l", 0, 1, 1);
-  return entity(v.skin(), [{ name: "top", face: "top", u: 0, v: 0, width: 10, height: 3 }]);
+  return entity(v.skin(), [{ name: "top", face: "top", u: 0, v: 0, width: 10, height: 3 }], { flips: false });
 };
 
 /** A tower speaker: a woofer in accent and a tweeter above it. */

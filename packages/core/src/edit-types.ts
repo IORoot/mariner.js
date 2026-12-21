@@ -56,6 +56,8 @@ export type Edit =
   | ({ readonly type: "rotate" } & NodeTurn)
   /** A new node of an entity type, inside `parent`. `at` is in the Map's coordinates, like a node's position. */
   | { readonly type: "add"; readonly entity: string; readonly parent?: string; readonly at?: Offset }
+  /** A copy of the object `id`, two units to its right, with the same text, look and colours. */
+  | { readonly type: "duplicate"; readonly id: string }
   | ({ readonly type: "link"; readonly operator: LinkOperator } & NewLink)
   | ({ readonly type: "reshape" } & LinkShape)
   /** A line's type, label and colour; an empty label or colour takes it away. */

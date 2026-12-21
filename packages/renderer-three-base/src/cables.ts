@@ -3,15 +3,17 @@
  * vertical legs as two crossed ribbons, so that they show from any side.
  * Unlit, so every renderer shows exactly the colour it asks for.
  */
-import type { MapLink, Position } from "@mariner/core";
+import { type ArrowSize, linkLook, type MapLink, type Position, type Thickness } from "@mariner/core";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Object3D } from "three";
 import { metricParts } from "./labels.ts";
 import { traffic } from "./traffic.ts";
 
 /** Ribbon widths, in units. Dashed matches solid; thick is twice solid. */
-const WIDTHS = { solid: 0.25, dashed: 0.25, thick: 0.5 };
+const WIDTHS: Record<Thickness, number> = { thin: 0.12, normal: 0.25, thick: 0.5 };
 /** Where a label anchor sits above its cable: where the top of the old voxel cable was. */
-const LABEL_LIFT = { solid: 0.5, dashed: 0.5, thick: 1.25 };
+const LABEL_LIFT: Record<Thickness, number> = { thin: 0.5, normal: 0.5, thick: 1.25 };
+/** How much an arrowhead's edge is scaled by the link's `arrowSize`. */
+export const ARROW_SIZE: Record<ArrowSize, number> = { small: 0.7, medium: 1, large: 1.4 };
 /** Dash and gap length, in units. */
 const DASH = 1;
 /** Edge of the arrowhead, as a multiple of the cable's width, and its floor. */
@@ -66,6 +68,37 @@ const locate = (path: Leg[], distance: number) => {
   return { leg, along: left };
 };
 
+/** A point on a path, with the unit direction and the across direction of the leg it is on. */
+export interface Spot {
+  readonly at: Position;
+  readonly dir: Position;
+  readonly across: Position;
+}
+
+/** The spot `distance` along a path. Past either end it runs on along the nearest leg. */
+export const spotAt = (path: readonly Position[], distance: number): Spot => {
+  const { leg, along } = locate(legs(path), distance);
+  return { at: plot(leg.from, leg.dir, along, leg.across, 0), dir: leg.dir, across: leg.across };
+};
+
+/** The point `side` units across a spot, on the side its across direction points to. */
+export const beside = ({ at, across }: Spot, side: number): Position => plot(at, across, 0, across, side);
+
+/**
+ * Where a link's arrowheads are centred, as distances along its path. An end on the
+ * ground puts its arrowhead `loose` units in, and an end on a node `attached` units in,
+ * clamped to a third of the path so a short link keeps both.
+ */
+export const headCentres = (link: MapLink, attached: number, loose: number) => {
+  const total = legs(link.path).reduce((sum, leg) => sum + leg.length, 0);
+  const gap = Math.min(attached, total / 3);
+  const near = Math.min(loose, gap);
+  return {
+    start: link.from === undefined ? near : gap,
+    end: total - (link.to === undefined ? near : gap),
+  };
+};
+
 /**
  * How a link's live bandwidth says to draw its line: in the colour of its band, or grey once stale,
  * and wider the busier way is, up to twice as wide at 100 %. `colour` is the line's own.
@@ -80,7 +113,8 @@ export const drawnAs = (
 
 /** `colour` is CSS hex. With a `pulse` colour, a link with arrows carries traffic. */
 export const cable = (link: MapLink, sourceColour: string, pulse?: string): Object3D => {
-  const { id, style, arrows, to, path } = link;
+  const { id, path } = link;
+  const look = linkLook(link);
   const { colour, scale } = drawnAs(link, sourceColour);
   const parts = metricParts(link.live);
   const group = new Group();
@@ -93,7 +127,7 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
     polygonOffsetUnits: -1,
     side: DoubleSide,
   });
-  const width = WIDTHS[style] * scale;
+  const width = WIDTHS[look.thickness] * scale;
   const half = width / 2;
   const route = legs(path);
   const total = route.reduce((sum, leg) => sum + leg.length, 0);
@@ -123,7 +157,7 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
   let travelled = 0;
   for (const leg of route) {
     // Ends widen by half a width so corners close; a vertical ribbon must not poke above its platform.
-    if (style !== "dashed") ribbon(leg, 0, leg.length, leg.vertical ? 0 : half);
+    if (look.line !== "dashed") ribbon(leg, 0, leg.length, leg.vertical ? 0 : half);
     else {
       // Dashes are measured along the whole path, so they carry round corners.
       for (let at = -(travelled % (2 * DASH)); at < leg.length; at += 2 * DASH) {
@@ -136,23 +170,16 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
 
   /** A flat arrowhead centred `distance` along the path, pointing forward or back along it. */
   const arrowAt = (distance: number, forward: boolean) => {
-    const { leg, along } = locate(route, distance);
-    const size = Math.max(ARROW.least, width * ARROW.scale);
-    const centre = plot(leg.from, leg.dir, along, leg.across, 0);
-    const u = forward ? leg.dir : { x: -leg.dir.x, y: -leg.dir.y, z: -leg.dir.z };
-    const tip = plot(centre, u, size / 2, leg.across, 0);
-    for (const p of [
-      tip,
-      plot(centre, u, -size / 2, leg.across, size / 2),
-      plot(centre, u, -size / 2, leg.across, -size / 2),
-    ])
-      vertex(p);
+    const size = Math.max(ARROW.least, width * ARROW.scale) * ARROW_SIZE[look.arrowSize];
+    const way = forward ? 1 : -1;
+    const base = spotAt(path, distance - (way * size) / 2);
+    vertex(spotAt(path, distance + (way * size) / 2).at);
+    vertex(beside(base, size / 2));
+    vertex(beside(base, -size / 2));
   };
-  // Nothing stands at a loose end to hide its arrowhead.
-  const setback = Math.min(ARROW_SETBACK, total / 3);
-  const atEnd = to === undefined ? Math.min(ARROW.least / 2, setback) : setback;
-  if (arrows !== "none") arrowAt(total - atEnd, true);
-  if (arrows === "both") arrowAt(setback, false);
+  const centres = headCentres(link, ARROW_SETBACK, ARROW.least / 2);
+  if (look.end) arrowAt(centres.end, true);
+  if (look.start) arrowAt(centres.start, false);
 
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(corners, 3));
@@ -166,7 +193,7 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
     const anchor = new Object3D();
     const { leg, along } = locate(route, total / 2);
     const { x, y, z } = plot(leg.from, leg.dir, along, leg.across, 0);
-    anchor.position.set(x, z + LABEL_LIFT[style], y);
+    anchor.position.set(x, z + LABEL_LIFT[look.thickness], y);
     if (link.label) anchor.userData.label = link.label;
     if (parts.length > 0) anchor.userData.parts = parts;
     group.add(anchor);

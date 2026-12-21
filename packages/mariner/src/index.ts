@@ -75,6 +75,14 @@ export {
   type Theme,
   TRAFFIC,
   UnknownEntityError,
+  ARROW_SIZES,
+  ARROWHEADS,
+  LINE_STYLES,
+  THICKNESSES,
+  type ArrowHeads,
+  type ArrowSize,
+  type LineStyle,
+  type Thickness,
 } from "@mariner/core";
 export { navy } from "@mariner/renderer-iso-lowpoly";
 export { gameboy, pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-pixel";

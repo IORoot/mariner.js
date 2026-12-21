@@ -1,8 +1,7 @@
 /** The pixel-style box beside the pointer that describes the hovered node. */
-import type { MarinerMap, MapLink } from "@mariner/core";
+import { linkLook, type MarinerMap, type MapLink } from "@mariner/core";
 import { TAGS } from "./rich-text.ts";
 
-const ARROWS = { forward: ["->", "<-"], both: ["<->", "<->"], none: ["--", "--"] } as const;
 /** Gap between the pointer and the box, in CSS px. */
 const OFFSET = 12;
 
@@ -11,9 +10,13 @@ const MARKUP = new RegExp(`</?(?:${TAGS.join("|")})(?=[\\s/>])[^>]*>|\\*\\*|\``,
 /** A label's words, without its HTML tags and the commoner Markdown marks. */
 const plain = (label: string) => label.replace(MARKUP, "");
 
-const linkLine = (id: string, { from, to, arrows, label }: MapLink) => {
+const linkLine = (id: string, link: MapLink) => {
+  const { from, to, label } = link;
   const out = from === id;
-  return `${ARROWS[arrows][out ? 0 : 1]} ${out ? (to ?? "(loose end)") : from}${label === undefined ? "" : ` : ${plain(label).replace(/\n/g, " ")}`}`;
+  const { start, end } = linkLook(link);
+  // Each arrowhead points toward its end; a line reads from this node's side.
+  const arrow = start && end ? "<->" : end ? (out ? "->" : "<-") : start ? (out ? "<-" : "->") : "--";
+  return `${arrow} ${out ? (to ?? "(loose end)") : from}${label === undefined ? "" : ` : ${plain(label).replace(/\n/g, " ")}`}`;
 };
 
 /** Type and id, then the label if there is one, then a line per link. Empty for an unknown id. */

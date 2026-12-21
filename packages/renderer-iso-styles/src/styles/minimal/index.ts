@@ -1,5 +1,5 @@
 /** Flat isometric vector illustration: few colours, three tones, thin dark outlines. */
-import type { Theme } from "@mariner/core";
+import { linkLook, type Theme } from "@mariner/core";
 import { cable } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import { inkLines, type Kit } from "../../kit.ts";
@@ -140,7 +140,7 @@ export const minimal: Style = {
     const group = cable(link, colour);
     const corners: number[] = [];
     const kerbs: number[] = [];
-    const half = link.style === "thick" ? 0.75 : 0.55;
+    const half = { thin: 0.35, normal: 0.55, thick: 0.75 }[linkLook(link).thickness];
     for (let i = 1; i < link.path.length; i++) {
       const [a, b] = [link.path[i - 1]!, link.path[i]!];
       if (a.z !== b.z) continue;

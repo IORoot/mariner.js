@@ -1,5 +1,5 @@
 /** A link as an armoured hose lying on the deck: inked down both sides, clamped at its corners and ends. */
-import type { MapLink } from "@mariner/core";
+import { linkLook, type MapLink } from "@mariner/core";
 import { cable } from "@mariner/renderer-three-base";
 import type { Object3D } from "three";
 import { build, type Finish, inkLines } from "../../kit.ts";
@@ -7,10 +7,10 @@ import { CREAM, INK, RED, STEEL } from "./parts.ts";
 
 export const hoses = (link: MapLink, colour: string, finish: Finish): Object3D => {
   const group = cable(link, colour);
-  const half = link.style === "thick" ? 0.32 : 0.18;
+  const half = { thin: 0.12, normal: 0.18, thick: 0.32 }[linkLook(link).thickness];
   const segments: number[] = [];
   const legs = link.path.slice(1).map((b, i) => [link.path[i]!, b] as const);
-  if (link.style !== "dashed") {
+  if (linkLook(link).line !== "dashed") {
     for (const [a, b] of legs) {
       const [dx, dy] = [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
       if (!dx && !dy) continue;

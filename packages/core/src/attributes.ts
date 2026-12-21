@@ -9,7 +9,21 @@ import { type EntityType, getEntityType, type Registry } from "./entities.ts";
 import { EditError } from "./errors.ts";
 import { COLOUR, LOOK_ATTRIBUTES, lookKey, lookOf, lookProblem, type LookKey, type SharedLookKey } from "./look.ts";
 import type { MapLink, MapNode } from "./map.ts";
-import { type Camera, NODE_SIDES, type NodeSide, TRAFFIC, type Traffic } from "./renderer.ts";
+import {
+  ARROW_SIZES,
+  type ArrowHeads,
+  type ArrowSize,
+  ARROWHEADS,
+  type Camera,
+  LINE_STYLES,
+  type LineStyle,
+  NODE_SIDES,
+  type NodeSide,
+  THICKNESSES,
+  type Thickness,
+  TRAFFIC,
+  type Traffic,
+} from "./renderer.ts";
 import type { Attribute, Icon, LinkStatement, NodeStatement, Placement, Side, Token } from "./syntax.ts";
 
 export type Fail = (message: string, at: number) => never;
@@ -607,6 +621,10 @@ interface LinkReading {
   traffic?: Traffic;
   trafficColor?: Token;
   trafficOpacity?: Token;
+  arrowheads?: ArrowHeads;
+  arrowSize?: ArrowSize;
+  line?: LineStyle;
+  thickness?: Thickness;
   readonly sides: { from?: NodeSide; to?: NodeSide };
   readonly offsets: { from?: number; to?: number };
   via?: { x: number; y: number }[];
@@ -620,6 +638,10 @@ export interface LinkValues {
   readonly traffic?: Traffic | undefined;
   readonly trafficColor?: string | undefined;
   readonly trafficOpacity?: string | undefined;
+  readonly arrowheads?: ArrowHeads | undefined;
+  readonly arrowSize?: ArrowSize | undefined;
+  readonly line?: LineStyle | undefined;
+  readonly thickness?: Thickness | undefined;
   readonly fromSide?: NodeSide | undefined;
   readonly toSide?: NodeSide | undefined;
   readonly fromAt?: number | undefined;
@@ -657,6 +679,23 @@ const defineLink = (
   name: string,
   rest: Omit<LinkAttribute, "name" | "places" | "claims"> & { places?: readonly Place[] },
 ): LinkAttribute => ({ name, places: ["link"], claims: (key) => key === name, ...rest });
+
+/** An attribute that takes one of `values`, which the reading keeps as `field`. */
+const choiceLink = <T extends string>(
+  name: string,
+  values: readonly T[],
+  field: "arrowheads" | "arrowSize" | "line" | "thickness",
+  example: LinkAttribute["example"],
+): LinkAttribute =>
+  defineLink(name, {
+    check: ({ key, value }, reading) => {
+      const one = values.find((candidate) => candidate === value?.text);
+      if (!one) reading.fail(`Expected "${name}: ${values.join(", ")}"`, value?.start ?? key.end);
+      Object.assign(reading, { [field]: one });
+    },
+    write: (written) => (written[field] ? [`${name}: ${written[field]}`] : []),
+    example,
+  });
 
 /** `reshape` rewrites a side from where the line runs: it never leaves the side unwritten. */
 const SIDES_STAY = "a side is rewritten by reshape, never removed";
@@ -745,6 +784,26 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
     expect: { trafficStyle: { opacity: 0.5 } },
     remove: { type: "restyle", trafficOpacity: "" },
   }),
+  choiceLink("arrowheads", ARROWHEADS, "arrowheads", {
+    text: "arrowheads: both",
+    expect: { arrowheads: "both" },
+    remove: { type: "restyle", arrowheads: "" },
+  }),
+  choiceLink("arrowSize", ARROW_SIZES, "arrowSize", {
+    text: "arrowSize: large",
+    expect: { arrowSize: "large" },
+    remove: { type: "restyle", arrowSize: "" },
+  }),
+  choiceLink("line", LINE_STYLES, "line", {
+    text: "line: dashed",
+    expect: { line: "dashed" },
+    remove: { type: "restyle", line: "" },
+  }),
+  choiceLink("thickness", THICKNESSES, "thickness", {
+    text: "thickness: thin",
+    expect: { thickness: "thin" },
+    remove: { type: "restyle", thickness: "" },
+  }),
   linkSide("from", { text: "from: top 2", expect: { fromSide: "top", fromAt: 2 }, noRemoval: SIDES_STAY }),
   linkSide("to", { text: "to: left", expect: { toSide: "left" }, noRemoval: SIDES_STAY }),
   defineLink("via", {
@@ -779,6 +838,10 @@ export const readLinkAttributes = (attributes: readonly Attribute[], loose: bool
   const { id, color, look, traffic, trafficColor, trafficOpacity, sides, offsets, via } = reading;
   return {
     ...(id && { id }),
+    ...(reading.arrowheads && { arrowheads: reading.arrowheads }),
+    ...(reading.arrowSize && { arrowSize: reading.arrowSize }),
+    ...(reading.line && { line: reading.line }),
+    ...(reading.thickness && { thickness: reading.thickness }),
     ...(Object.keys(look).length && { look }),
     ...(color && { color }),
     ...(traffic && { traffic }),

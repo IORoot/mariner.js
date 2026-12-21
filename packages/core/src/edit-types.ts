@@ -1,14 +1,18 @@
 /** The shapes of an Edit and of a Change to the Source: types only, so that definitions and the engine can both name them. */
 import type { LookKey, SharedLookKey } from "./look.ts";
 import type {
+  ArrowHeads,
+  ArrowSize,
   Camera,
   ElementRef,
+  LineStyle,
   LinkShape,
   NewLink,
   NodeMove,
   NodeResize,
   NodeScale,
   NodeTurn,
+  Thickness,
   Traffic,
 } from "./renderer.ts";
 import type { LinkOperator, Offset } from "./syntax.ts";
@@ -61,7 +65,7 @@ export type Edit =
   /** A new line; a colour, if given, is written as the line's colour. */
   | ({ readonly type: "link"; readonly operator: LinkOperator; readonly color?: string } & NewLink)
   | ({ readonly type: "reshape" } & LinkShape)
-  /** A line's type, label and colour; an empty label or colour takes it away. */
+  /** A line's type, label, colour and properties; an empty label, colour or property takes it away. */
   | {
       readonly type: "restyle";
       readonly id: string;
@@ -71,6 +75,10 @@ export type Edit =
       readonly traffic?: Traffic | "";
       readonly trafficColor?: string;
       readonly trafficOpacity?: number | "";
+      readonly arrowheads?: ArrowHeads | "";
+      readonly arrowSize?: ArrowSize | "";
+      readonly line?: LineStyle | "";
+      readonly thickness?: Thickness | "";
     }
   /** The colours of several nodes at once: each takes those its type has a role for. Without `colors`, all of theirs go. */
   | {

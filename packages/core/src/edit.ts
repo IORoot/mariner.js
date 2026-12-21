@@ -142,6 +142,10 @@ const writtenIn = (
     traffic,
     trafficColor,
     trafficOpacity,
+    arrowheads,
+    arrowSize,
+    line,
+    thickness,
     fromSide,
     toSide,
     fromAt,
@@ -159,6 +163,10 @@ const writtenIn = (
   traffic,
   trafficColor: trafficColor?.text,
   trafficOpacity: trafficOpacity?.text,
+  arrowheads,
+  arrowSize,
+  line,
+  thickness,
   fromSide,
   toSide,
   fromAt,
@@ -259,7 +267,21 @@ const reshape = (
 const restyle = (
   source: string,
   map: MarinerMap,
-  { id, operator, label, color, traffic, trafficColor, trafficOpacity }: Edit & { type: "restyle" },
+  {
+    id,
+    operator,
+    label,
+    color,
+    traffic,
+    trafficColor,
+    trafficOpacity,
+    arrowheads,
+    arrowSize,
+    line,
+    thickness,
+  }: Edit & {
+    type: "restyle";
+  },
 ): string => {
   if (label?.includes('"')) throw new EditError("A label can't hold double quotes: use single ones");
   return rewriteLink(source, map, id, (was) => {
@@ -276,6 +298,11 @@ const restyle = (
       ...(trafficOpacity !== undefined && {
         trafficOpacity: trafficOpacity === "" ? undefined : hundredths(trafficOpacity),
       }),
+      // Each property is its own: changing one leaves the others as they were.
+      ...(arrowheads !== undefined && { arrowheads: arrowheads || undefined }),
+      ...(arrowSize !== undefined && { arrowSize: arrowSize || undefined }),
+      ...(line !== undefined && { line: line || undefined }),
+      ...(thickness !== undefined && { thickness: thickness || undefined }),
     };
   });
 };

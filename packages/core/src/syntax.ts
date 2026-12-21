@@ -1,6 +1,5 @@
 /** What the parser produces: the Source's statements, before layout. */
-import type { Traffic } from "./renderer.ts";
-import type { Camera, NodeSide } from "./renderer.ts";
+import type { ArrowHeads, ArrowSize, Camera, LineStyle, NodeSide, Thickness, Traffic } from "./renderer.ts";
 
 export interface Document {
   readonly header?: Header;
@@ -111,6 +110,10 @@ export interface LinkStatement {
   readonly toAt?: number;
   /** The corners of a hand-shaped route. */
   readonly via?: readonly Offset[];
+  readonly arrowheads?: ArrowHeads;
+  readonly arrowSize?: ArrowSize;
+  readonly line?: LineStyle;
+  readonly thickness?: Thickness;
   /** Where the statement ends, ahead of any comment. */
   readonly end: number;
 }

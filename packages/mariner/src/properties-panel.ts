@@ -1,14 +1,19 @@
 /**
  * The side panel for the selected node's id, label, colours, icons and collapsed
- * state, or the selected line's type, label and colour. It only asks for edits: what it shows comes from the Map, so a field
+ * state, or the selected line's arrowheads, arrow size, line style, thickness, label
+ * and colour. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
 import {
   type Edit,
   type ElementRef,
+  ARROW_SIZES,
+  ARROWHEADS,
   entityTypeNames,
   fontChoices,
   getEntityType,
+  LINE_STYLES,
+  linkLook,
   moveOffset,
   POSITIONS,
   resolveIcon,
@@ -16,9 +21,9 @@ import {
   type LabelLook,
   type LookKey,
   type MarinerMap,
-  type LinkOperator,
   type MapLink,
   type MapNode,
+  THICKNESSES,
   type Theme,
   TRAFFIC,
   type Traffic,
@@ -28,25 +33,6 @@ import { openIconPicker, readSimpleIcon, simpleIconUrl } from "./icon-picker.ts"
 
 /** Faces that take an icon whether or not the entity type has slots. */
 const FACES = ["top", "front", "left", "right"];
-
-const LINK_TYPES: readonly (readonly [LinkOperator, string])[] = [
-  ["-->", "one way"],
-  ["<-->", "two way"],
-  ["---", "no direction"],
-  ["-.->", "dashed"],
-  ["==>", "thick"],
-];
-
-const operatorOf = ({ style, arrows }: MapLink): LinkOperator =>
-  style === "dashed"
-    ? "-.->"
-    : style === "thick"
-      ? "==>"
-      : arrows === "both"
-        ? "<-->"
-        : arrows === "none"
-          ? "---"
-          : "-->";
 
 export interface PropertiesPanel {
   /** Shows what is selected, or nothing. */
@@ -220,15 +206,20 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
 
     if (link) {
       const { id } = link;
-      const type = create("select", `${control};width:100%`, { name: "operator" });
-      type.append(
-        ...LINK_TYPES.map(([value, name]) => create("option", "", { value, textContent: `${value}  ${name}` })),
-      );
-      type.value = operatorOf(link);
-      type.addEventListener(
-        "change",
-        () => void attempt({ type: "restyle", id, operator: type.value as LinkOperator }),
-      );
+      const shown = linkLook(link);
+      const heads = shown.start ? (shown.end ? "both" : "start") : shown.end ? "end" : "none";
+      /** A select that writes its own property and no other. */
+      const choose = <T extends string>(
+        name: "arrowheads" | "arrowSize" | "line" | "thickness",
+        values: readonly T[],
+        current: T,
+      ) => {
+        const made = create("select", `${control};width:100%`, { name });
+        made.append(...values.map((value) => create("option", "", { value, textContent: value })));
+        made.value = current;
+        made.addEventListener("change", () => void attempt({ type: "restyle", id, [name]: made.value }));
+        return made;
+      };
       const colour = createColourPicker(document, {
         label: "Colour",
         name: "color",
@@ -272,7 +263,10 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       );
       const rows: HTMLElement[] = [
         create("strong", "", { textContent: "line" }),
-        field("Type", type),
+        field("Arrowheads", choose("arrowheads", ARROWHEADS, heads)),
+        field("Arrow size", choose("arrowSize", ARROW_SIZES, shown.arrowSize)),
+        field("Line", choose("line", LINE_STYLES, shown.line)),
+        field("Thickness", choose("thickness", THICKNESSES, shown.thickness)),
         field("Traffic", moving),
         movingColour,
         field("Traffic opacity", movingOpacity),
@@ -282,14 +276,29 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         ),
         lookFields("link", id, link.look),
         colour,
-        resetStyle(Boolean(link.color || link.traffic || link.trafficStyle), {
-          type: "restyle",
-          id,
-          color: "",
-          traffic: "",
-          trafficColor: "",
-          trafficOpacity: "",
-        }),
+        resetStyle(
+          Boolean(
+            link.color ||
+              link.traffic ||
+              link.trafficStyle ||
+              link.arrowheads ||
+              link.arrowSize ||
+              link.line ||
+              link.thickness,
+          ),
+          {
+            type: "restyle",
+            id,
+            color: "",
+            traffic: "",
+            trafficColor: "",
+            trafficOpacity: "",
+            arrowheads: "",
+            arrowSize: "",
+            line: "",
+            thickness: "",
+          },
+        ),
       ];
       if (link.via) rows.push(action("Reset route", () => void attempt({ type: "reshape", id, via: [] })));
       panel.replaceChildren(...rows, problem);

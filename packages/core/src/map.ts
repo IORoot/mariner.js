@@ -1,5 +1,5 @@
 import type { LabelLook } from "./look.ts";
-import type { Camera, NodeSide, Traffic } from "./renderer.ts";
+import type { ArrowHeads, ArrowSize, Camera, LineStyle, NodeSide, Thickness, Traffic } from "./renderer.ts";
 
 /**
  * The Map: the public, renderer-agnostic JSON model of a laid-out diagram.
@@ -120,6 +120,11 @@ export interface MapLink {
   readonly style: "solid" | "dashed" | "thick";
   /** Which ends are directional and so carry an arrowhead: none, `to`, or both. */
   readonly arrows: "none" | "forward" | "both";
+  /** Written with `arrowheads:`, `arrowSize:`, `line:` or `thickness:`; each overrides `arrows` or `style` where set. See `linkLook`. */
+  readonly arrowheads?: ArrowHeads;
+  readonly arrowSize?: ArrowSize;
+  readonly line?: LineStyle;
+  readonly thickness?: Thickness;
   readonly label?: string;
   readonly look?: LabelLook;
   /** A colour name or hex value, as written in the Source. */

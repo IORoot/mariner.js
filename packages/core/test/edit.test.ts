@@ -282,10 +282,14 @@ describe("adding", () => {
     );
   });
 
-  it("copies a connection two units to its right, keeping its style, label and look", async () => {
+  it("copies a connection two units away, attached ends too, keeping its style, label and look", async () => {
     const source = "1,1 ==> 6,4 : go [id: connection1, color: red]\n";
     expect(await edited(source, { type: "duplicate", id: "connection1" })).toBe(
       `${source}3,1 ==> 8,4 : go [id: connection2, color: red]\n`,
+    );
+    const attached = "server web [at: 1,1]\nserver db [at: 9,1]\nweb --> db : go [id: connection1]\n";
+    expect(await edited(attached, { type: "duplicate", id: "connection1" })).toBe(
+      `${attached.trimEnd()}\nweb --> db : go [id: connection2, from: right 4, to: left 4]\n`,
     );
   });
 

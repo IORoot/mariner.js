@@ -48,6 +48,8 @@ export {
   moveOffset,
   NODE_SIDES,
   POSITIONS,
+  type Point,
+  roundPoint,
   type LabelLook,
   type Band,
   type LiveBatch,

@@ -1,7 +1,7 @@
 /**
  * The keyboard controls of an editable view, whichever renderer draws it: Cmd or
- * Ctrl with A selects every node, Cmd or Ctrl with C and V copy the selected node and
- * paste a copy beside it, Delete removes what is selected, and the arrows
+ * Ctrl with A selects every node, Cmd or Ctrl with C and V copy the selected node or
+ * connection and paste a copy beside it, Delete removes what is selected, and the arrows
  * move the selected nodes, not links, a unit, or four with Shift. It only reports the `Edit`; whoever owns the Source
  * applies it, and offers adding and saving the view in its own interface.
  */
@@ -49,10 +49,10 @@ export const createEditUi = (element: HTMLElement, { view, emit, selectAll }: Ed
       const selected = view.selected();
       const nodes = selected.flatMap((ref) => (ref.kind === "node" ? [ref.id] : []));
       const [id, ...also] = nodes;
-      const [head] = selected;
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "c" && head !== undefined) {
+      const [first] = selected;
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "c" && first !== undefined) {
         event.preventDefault();
-        copied = head.id;
+        copied = first.id;
         return;
       }
       if (

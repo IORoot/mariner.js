@@ -530,7 +530,7 @@ b --> db : 2   %% second
       source
         .replace("  server a [at: 2,2]   %% going\n", "")
         .replace("right-of: a", "at: 10,2")
-        .replace("a --> b\n", "2,2 --> b\n"),
+        .replace("a --> b\n", "6,4 --> b\n"),
     );
     // An end attached to a side goes back to the ground on that side, and keeps the rest of its line.
     const attached = "server a [at: 0,0]\nserver b [at: 10,0]\na --> b [from: right, color: red]\n";
@@ -539,14 +539,15 @@ b --> db : 2   %% second
     );
   });
 
-  it("puts each kept end on the side of the node its line met, from or to", async () => {
+  it("puts each kept end on the side of the node its line met, from or to, or the side facing the other end", async () => {
     // A server is 4 by 4 here: a node at 10,10 has its sides at 10,12 / 12,10 / 14,12 / 12,14.
     const sides =
-      "server a [at: 10,10]\nserver w [at: 0,0]\nserver n [at: 20,0]\nserver e [at: 30,10]\nserver s [at: 10,20]\n" +
-      "a --> w [from: left]\na --> n [from: top]\na --> e [from: right]\ns --> a [to: bottom]\n";
+      "server a [at: 10,10]\nserver w [at: 0,0]\nserver n [at: 20,0]\nserver e [at: 30,10]\nserver s [at: 10,20]\nserver q [at: 0,14]\n" +
+      "a --> w [from: left]\na --> n [from: top]\na --> e [from: right]\ns --> a [to: bottom]\nq --> a\n";
+    // The last end has no side written: the line meets a from the left, as it is routed to q.
     expect(await edited(sides, { type: "delete", kind: "node", id: "a" })).toBe(
-      "server w [at: 0,0]\nserver n [at: 20,0]\nserver e [at: 30,10]\nserver s [at: 10,20]\n" +
-        "10,12 --> w\n12,10 --> n\n14,12 --> e\ns --> 12,14\n",
+      "server w [at: 0,0]\nserver n [at: 20,0]\nserver e [at: 30,10]\nserver s [at: 10,20]\nserver q [at: 0,14]\n" +
+        "10,12 --> w\n12,10 --> n\n14,12 --> e\ns --> 12,14\nq --> 10,12\n",
     );
   });
 
@@ -554,7 +555,7 @@ b --> db : 2   %% second
     const nested =
       "server x [at: 0,0]\nserver y [at: 8,0]\nvpc v [at: 0,8, size: 12x12] {\n  server a [at: 2,2]\n  x --> y\n  a --> x\n}\ny --> a\n";
     expect(await edited(nested, { type: "delete", kind: "node", id: "v" })).toBe(
-      "server x [at: 0,0]\nserver y [at: 8,0]\nx --> y\n2,10 --> x\ny --> 2,10\n",
+      "server x [at: 0,0]\nserver y [at: 8,0]\nx --> y\n4,10 --> x\ny --> 4,10\n",
     );
   });
 
@@ -564,7 +565,7 @@ b --> db : 2   %% second
       "server a [at: 0,10]\nserver b [at: 8,10]\nserver c [at: 16,0]\na --> b\n",
     );
     expect(await edited(source, { type: "delete", kind: "node", id: "a", also: ["b"] })).toBe(
-      "server c [at: 16,0]\n0,0 --> 8,0\n",
+      "server c [at: 16,0]\n4,2 --> 8,2\n",
     );
     // A platform and what stands on it, both selected.
     const nested = "vpc v [at: 0,0, size: 12x12] {\n  server a [at: 2,2]\n}\nserver x [at: 20,0]\n";
@@ -586,7 +587,7 @@ b --> db : 2   %% second
         .replace("database db [at: 40,0]\n", "")
         .replace("right-of: a", "at: 10,2")
         .replace("b --> db : 1\n", "")
-        .replace("b --> db : 2", "b --> 40,0 : 2"),
+        .replace("b --> db : 2", "b --> 40,2 : 2"),
     );
   });
 

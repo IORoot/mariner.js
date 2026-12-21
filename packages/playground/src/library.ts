@@ -9,7 +9,9 @@ import {
   type LinkOperator,
   type MapLink,
   parse,
+  type Point,
   primitiveNames,
+  roundPoint,
   type RenderOptions,
   type View,
 } from "mariner-js";
@@ -48,19 +50,19 @@ export const CONNECTION_LOOKS: readonly ConnectionLook[] = [
 
 /** An arrow with both ends on the ground, between two points, in the given look. */
 export const connectionBetween = (
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-  { operator, color }: Pick<ConnectionLook, "operator" | "color"> = CONNECTION_LOOKS[0]!,
+  from: Point,
+  to: Point,
+  { operator, color }: Pick<ConnectionLook, "operator" | "color">,
 ): Edit => ({
   type: "link",
   operator,
   ...(color && { color }),
-  from: { x: Math.round(from.x), y: Math.round(from.y) },
-  to: { x: Math.round(to.x), y: Math.round(to.y) },
+  from: roundPoint(from),
+  to: roundPoint(to),
 });
 
 /** A short line on the ground, centred under the drop. */
-export const connectionAt = ({ x, y }: { x: number; y: number }, look?: ConnectionLook): Edit =>
+export const connectionAt = ({ x, y }: Point, look: ConnectionLook): Edit =>
   connectionBetween({ x: x - 2, y }, { x: x + 2, y }, look);
 
 export const createLibrary = ({ list, diagram, view, add, look, studio }: LibraryOptions) => {

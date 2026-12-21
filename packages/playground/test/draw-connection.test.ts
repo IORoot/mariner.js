@@ -1,6 +1,6 @@
 import { editSource, parse } from "mariner-js";
 import { expect, test } from "vitest";
-import { clickStep, dragConnection } from "../src/draw-connection.ts";
+import { clickStep, lineBetween } from "../src/draw-connection.ts";
 
 test("the first click on ground starts a line, the next click ends it, and a click on the same spot draws nothing", async () => {
   const started = clickStep(undefined, { x: 1.4, y: 7 });
@@ -14,6 +14,6 @@ test("the first click on ground starts a line, the next click ends it, and a cli
 });
 
 test("a press and release on the same spot draws nothing", () => {
-  expect(dragConnection({ x: 5, y: 5 }, { x: 5.2, y: 4.8 })).toBeUndefined();
-  expect(dragConnection({ x: 5, y: 5 }, { x: 8, y: 5 })).toBeDefined();
+  expect(lineBetween({ x: 5, y: 5 }, { x: 5.2, y: 4.8 })).toBeUndefined();
+  expect(lineBetween({ x: 5, y: 5 }, { x: 8, y: 5 })).toBeDefined();
 });

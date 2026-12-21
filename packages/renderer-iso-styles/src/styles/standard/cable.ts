@@ -3,14 +3,15 @@
  * cable gives the ref and the label's place.
  */
 import { linkLook, type MapLink, type Position, type Thickness } from "@mariner/core";
-import { ARROW_SIZE, beside, cable, drawnAs, headCentres, spotAt } from "@mariner/renderer-three-base";
+import { ARROW_SIZE, cable, drawnAs, headCentres, headCorners } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D } from "three";
 
 const WIDTHS: Record<Thickness, number> = { thin: 0.25, normal: 0.4, thick: 1 };
 /** How far the white casing shows each side. */
 const CASING = 0.3;
 const DASH = [1.3, 1] as const;
-const HEAD: Record<Thickness, number> = { thin: 2.4, normal: 2.8, thick: 3.6 };
+/** An arrowhead's length at medium, in units. It does not grow with the line's thickness. */
+const HEAD = 2.8;
 /** Clear of the node an arrow arrives at. */
 const SETBACK = 4.2;
 
@@ -71,12 +72,10 @@ export const line = (link: MapLink, sourceColour: string, background: string): O
     }
 
     const arrow = (distance: number, forward: boolean) => {
-      const size = HEAD[look.thickness] * ARROW_SIZE[look.arrowSize];
-      const way = forward ? 1 : -1;
-      const base = spotAt(link.path, distance - way * (size / 2 + spread));
-      vertex(spotAt(link.path, distance + way * (size / 2 + spread * 1.8)).at);
-      vertex(beside(base, size * 0.55 + spread * 1.6));
-      vertex(beside(base, -size * 0.55 - spread * 1.6));
+      const size = HEAD * ARROW_SIZE[look.arrowSize];
+      for (const corner of headCorners(link.path, distance, forward, size + spread * 2, size * 1.1 + spread * 3.2)) {
+        vertex(corner);
+      }
     };
     const centres = headCentres(link, SETBACK, 1.2);
     if (look.end) arrow(centres.end, true);

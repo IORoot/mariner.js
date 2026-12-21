@@ -61,7 +61,7 @@ import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { primitive } from "./primitives.ts";
 export { richText } from "./rich-text.ts";
-export { ARROW_SIZE, beside, cable, drawnAs, headCentres, spotAt } from "./cables.ts";
+export { ARROW_SIZE, cable, drawnAs, headCentres, headCorners } from "./cables.ts";
 export { traffic, type TrafficLook } from "./traffic.ts";
 export type { Animate } from "./clock.ts";
 export type { LabelStyle } from "./labels.ts";

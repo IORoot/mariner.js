@@ -12,12 +12,12 @@ import { traffic } from "./traffic.ts";
 const WIDTHS: Record<Thickness, number> = { thin: 0.12, normal: 0.25, thick: 0.5 };
 /** Where a label anchor sits above its cable: where the top of the old voxel cable was. */
 const LABEL_LIFT: Record<Thickness, number> = { thin: 0.5, normal: 0.5, thick: 1.25 };
-/** How much an arrowhead's edge is scaled by the link's `arrowSize`. */
+/** How much an arrowhead's size is scaled by the link's `arrowSize`. */
 export const ARROW_SIZE: Record<ArrowSize, number> = { small: 0.7, medium: 1, large: 1.4 };
 /** Dash and gap length, in units. */
 const DASH = 1;
-/** Edge of the arrowhead, as a multiple of the cable's width, and its floor. */
-const ARROW = { scale: 1.6, least: 1.5 };
+/** An arrowhead's length at medium, in units. It does not grow with the cable's width. */
+const ARROW_LENGTH = 1.5;
 /**
  * Units from the path's end to the arrowhead's centre. Any closer and a node
  * hides an arrow arriving at whichever of its faces points away from the camera.
@@ -57,15 +57,18 @@ const plot = (origin: Position, u: Position, a: number, v: Position, b: number):
   z: origin.z + u.z * a + v.z * b,
 });
 
-/** The leg holding the point `distance` along the path, and how far into that leg it is. */
+/**
+ * The leg holding the point `distance` along the path, and how far into that leg it is.
+ * Past the last leg's end it stays on that leg, running on past its end.
+ */
 const locate = (path: Leg[], distance: number) => {
   let left = distance;
-  let leg = path[0]!;
-  for (leg of path) {
-    if (left <= leg.length) break;
+  for (const leg of path) {
+    if (left <= leg.length) return { leg, along: left };
     left -= leg.length;
   }
-  return { leg, along: left };
+  const last = path[path.length - 1]!;
+  return { leg: last, along: last.length + left };
 };
 
 /** A point on a path, with the unit direction and the across direction of the leg it is on. */
@@ -81,8 +84,29 @@ export const spotAt = (path: readonly Position[], distance: number): Spot => {
   return { at: plot(leg.from, leg.dir, along, leg.across, 0), dir: leg.dir, across: leg.across };
 };
 
-/** The point `side` units across a spot, on the side its across direction points to. */
-export const beside = ({ at, across }: Spot, side: number): Position => plot(at, across, 0, across, side);
+/**
+ * The three corners of an arrowhead, `size` long and `width` across, centred `distance`
+ * along the path. It points out of the line at the end it is for, along the leg the path
+ * ends on (or starts on), so a head near a corner keeps its direction.
+ */
+export const headCorners = (
+  path: readonly Position[],
+  distance: number,
+  forward: boolean,
+  size: number,
+  width: number,
+): [Position, Position, Position] => {
+  const route = legs(path);
+  const end = forward ? route[route.length - 1]! : route[0]!;
+  const way = forward ? 1 : -1;
+  const out = { x: way * end.dir.x, y: way * end.dir.y, z: way * end.dir.z };
+  const { at } = spotAt(path, distance);
+  return [
+    plot(at, out, size / 2, end.across, 0),
+    plot(at, out, -size / 2, end.across, width / 2),
+    plot(at, out, -size / 2, end.across, -width / 2),
+  ];
+};
 
 /**
  * Where a link's arrowheads are centred, as distances along its path. An end on the
@@ -168,16 +192,12 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
     travelled += leg.length;
   }
 
-  /** A flat arrowhead centred `distance` along the path, pointing forward or back along it. */
+  /** A flat arrowhead centred `distance` along the path, pointing out of the line at that end. */
   const arrowAt = (distance: number, forward: boolean) => {
-    const size = Math.max(ARROW.least, width * ARROW.scale) * ARROW_SIZE[look.arrowSize];
-    const way = forward ? 1 : -1;
-    const base = spotAt(path, distance - (way * size) / 2);
-    vertex(spotAt(path, distance + (way * size) / 2).at);
-    vertex(beside(base, size / 2));
-    vertex(beside(base, -size / 2));
+    const size = ARROW_LENGTH * ARROW_SIZE[look.arrowSize];
+    for (const corner of headCorners(path, distance, forward, size, size)) vertex(corner);
   };
-  const centres = headCentres(link, ARROW_SETBACK, ARROW.least / 2);
+  const centres = headCentres(link, ARROW_SETBACK, ARROW_LENGTH / 2);
   if (look.end) arrowAt(centres.end, true);
   if (look.start) arrowAt(centres.start, false);
 

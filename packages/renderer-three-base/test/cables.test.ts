@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { MapLink } from "@mariner/core";
 import type { Mesh, MeshBasicMaterial, Object3D } from "three";
-import { cable, headCentres } from "../src/cables.ts";
+import { cable, headCentres, headCorners, spotAt } from "../src/cables.ts";
 
 const link: MapLink = {
   id: "wan1",
@@ -44,7 +44,21 @@ test("a Link's line gets wider and takes its band's colour from the higher of it
   });
 });
 
-test("an arrowhead on a loose end sits at the end, and one on a node sits back from it, whichever end it is", () => {
+test("an arrowhead sits back from a node and at a loose end, and points out along the leg the line ends on", () => {
+  // Down then across: the last leg runs along +x from (0, -6).
+  const elbow = [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: -6, z: 0 },
+    { x: 10, y: -6, z: 0 },
+  ];
+  expect(spotAt(elbow, 17)).toMatchObject({ at: { x: 11, y: -6 }, dir: { x: 1, y: 0 } });
+  const xy = (corners: readonly { x: number; y: number }[]) => corners.map(({ x, y }) => [x, y]);
+  expect(xy(headCorners(elbow, 15.5, true, 1.5, 1.5))).toEqual([
+    [10.25, -6],
+    [8.75, -5.25],
+    [8.75, -6.75],
+  ]);
+
   const ground: MapLink = {
     id: "connection1",
     fromPoint: { x: 0, y: 0 },

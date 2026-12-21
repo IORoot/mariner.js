@@ -203,7 +203,8 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
     const side = new Vector3().crossVectors(UP, way);
     if (side.lengthSq() < 0.1) side.set(1, 0, 0);
     side.normalize();
-    const size = (look.thickness === "thick" ? 2.5 : 1.9) * ARROW_SIZE[look.arrowSize];
+    // An arrowhead's length at medium, in units: the same for every thickness.
+    const size = 1.9 * ARROW_SIZE[look.arrowSize];
     const centre = a.clone().add(b).multiplyScalar(0.5);
     const shade = other.clone().lerp(main, distance / total);
     const top = shade.clone().lerp(WHITE, 0.12);

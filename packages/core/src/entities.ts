@@ -43,6 +43,8 @@ export interface EntityType {
   readonly size: Size;
   /** Other nodes stand on it: it takes `size`, and what is dropped on it goes inside. */
   readonly platform?: boolean;
+  /** Default: true. Set to false so the Top view's Flip leaves objects of this type as they are. */
+  readonly flips?: boolean;
   /** Names of the colours skins and themes deal in; the first is the primary one. */
   readonly colourRoles: readonly string[];
   /** Default: the middle of each side. */

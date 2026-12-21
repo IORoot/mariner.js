@@ -11,7 +11,7 @@ export const accessPoint = () => {
   // A lit ring on the dome, over a dark base.
   v.paint("l", [2, 5], [2, 5], 2, (x, y) => round(x, y, 2, 2, 4, 4)).paint("a", [3, 4], [3, 4], 2);
   v.paint("a", [0, 7], [0, 7], 0, (x, y) => round(x, y, 0, 0, 8, 8));
-  return entity(v.skin(), [{ name: "top", face: "top", u: 2, v: 2, width: 4, height: 4 }]);
+  return entity(v.skin(), [{ name: "top", face: "top", u: 2, v: 2, width: 4, height: 4 }], { flips: false });
 };
 
 /** A patch panel: a row of ports with a lamp above each. */
@@ -124,7 +124,7 @@ export const deskPhone = () => {
     .paint("a", [3, 7], [3, 5], 1, (x, y) => x % 2 === 1 && y % 2 === 1);
   // A second lamp, a lit key and a dark skirt.
   v.paint("l", 7, 1, 1).paint("l", 7, 5, 1).paint("a", [2, 7], 6, 0).paint("a", 7, [0, 6], 0);
-  return entity(v.skin(), [{ name: "front", face: "front", u: 2, v: 0, width: 4, height: 2 }]);
+  return entity(v.skin(), [{ name: "front", face: "front", u: 2, v: 0, width: 4, height: 2 }], { flips: false });
 };
 
 /** A smart-home hub: a small block with a lit ring on top. */
@@ -135,7 +135,7 @@ export const iotHub = () => {
     .paint("a", [2, 3], [2, 3], 3);
   // A band round the middle with a lamp facing front.
   v.paint("a", [0, 5], [0, 5], 1, (x, y) => (x === 5 || y === 5) && !(x === 5 && y === 5)).paint("l", [2, 3], 5, 1);
-  return entity(v.skin(), [{ name: "front", face: "front", u: 1, v: 0, width: 4, height: 3 }]);
+  return entity(v.skin(), [{ name: "front", face: "front", u: 1, v: 0, width: 4, height: 3 }], { flips: false });
 };
 
 /** A games console with its pad lying in front. */
@@ -191,7 +191,7 @@ export const laserCutter = () => {
     .paint("a", [0, 11], 8, 0)
     .paint("a", 11, [0, 8], 0)
     .paint("a", 11, [2, 6], 2, (_, y) => y % 2 === 0);
-  return entity(v.skin(), [{ name: "front", face: "front", u: 1, v: 0, width: 8, height: 3 }]);
+  return entity(v.skin(), [{ name: "front", face: "front", u: 1, v: 0, width: 8, height: 3 }], { flips: false });
 };
 
 /** A VPN: a padlock. */

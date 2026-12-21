@@ -12,10 +12,14 @@ export const loadBalancer = () => {
     .paint("l", [8, 10], 9, 0);
   v.paint("b", [0, 2], [4, 6], [0, 3]);
   for (const y of [0, 4, 8]) v.paint("b", [11, 13], [y, y + 2], [0, 1]);
-  return entity(v.skin(), [
-    { name: "front", face: "front", u: 0, v: 1, width: 3, height: 3, inset: 4 },
-    { name: "top", face: "top", u: 0, v: 4, width: 3, height: 3 },
-  ]);
+  return entity(
+    v.skin(),
+    [
+      { name: "front", face: "front", u: 0, v: 1, width: 3, height: 3, inset: 4 },
+      { name: "top", face: "top", u: 0, v: 4, width: 3, height: 3 },
+    ],
+    { flips: false },
+  );
 };
 
 /** A brick wall with battlements. */

@@ -40,9 +40,9 @@ Connections are drawn the same ways objects are added: from the Library, or with
 - **Library panel removed.** The Connections panel in the Library is removed. Connections are drawn by clicking the background (or the press-drag-release setting); the Library no longer offers them. This supersedes the six-variation panel decision above.
 - **Connection properties.** The properties panel gets separate controls for each property below. Today one dropdown mixes direction with style (one way, two way, no direction, dashed, thick); those stay as the operator spelling, but the panel shows the properties separately:
   - **Arrowheads.** Which ends have an arrowhead: none, start, end, or both. Both ends always show their arrowhead at the actual end point of the line, wherever the route turns or the ends attach.
-  - **Arrowhead size.** Small, medium or large. Default medium.
+  - **Arrowhead size.** A number of units, the same scale as node sizes and positions, so it grows and shrinks with the diagram when zoomed. Default: today's medium head. Written as `arrowSize: 1.5`. The old words small, medium and large still parse and map to fixed unit sizes, so existing diagrams keep their look.
   - **Line style.** Solid or dashed. Default solid.
-  - **Thickness.** Thin, normal or thick. Default normal. `==>` writes thick; the other operators write normal.
+  - **Thickness.** A number of units, the same scale as node sizes and positions. Default: today's normal line. Written as `thickness: 0.4`. The old words thin, normal and thick still parse and map to fixed unit widths. `==>` writes thick; the other operators write normal.
   - Each property is written into the text as an attribute in the existing `[name: value]` list: `arrowheads: none|start|end|both`, `arrowSize: small|medium|large`, `line: solid|dashed`, `thickness: thin|normal|thick`. A diagram keeps its look without the panel.
   - Values not chosen stay as the operator sets them. Changing one property never changes another.
 

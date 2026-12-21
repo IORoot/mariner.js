@@ -3,6 +3,30 @@
   themes: light --default;
 }
 
+/* D01 Pilot ink & signal, applied on top of daisyUI's light theme. */
+html[data-theme="light"] {
+  --color-base-100: #f6f7f2;
+  --color-base-200: #e6eae4;
+  --color-base-300: #d5dbd4;
+  --color-base-content: #16303c;
+  --color-primary: #16303c;
+  --color-primary-content: #f6f7f2;
+  --color-secondary: #e03a2f;
+  --color-secondary-content: #f6f7f2;
+  --color-accent: #e03a2f;
+  --color-accent-content: #f6f7f2;
+  --color-neutral: #16303c;
+  --color-neutral-content: #f6f7f2;
+  --color-info: #5e9aa3;
+  --color-info-content: #16303c;
+  --color-success: #3f7d62;
+  --color-success-content: #f6f7f2;
+  --color-warning: #c9842a;
+  --color-warning-content: #16303c;
+  --color-error: #e03a2f;
+  --color-error-content: #f6f7f2;
+}
+
 /* Layout */
 main { display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; }
 /* Collapsed: the sidebar takes no width at all, and only the toggle is left, floating over the diagram's top left. */

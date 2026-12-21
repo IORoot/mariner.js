@@ -1,6 +1,7 @@
 /**
  * The keyboard controls of an editable view, whichever renderer draws it: Cmd or
- * Ctrl with A selects every node, Delete removes what is selected, and the arrows
+ * Ctrl with A selects every node, Cmd or Ctrl with C and V copy the selected node and
+ * paste a copy beside it, Delete removes what is selected, and the arrows
  * move the selected nodes, not links, a unit, or four with Shift. It only reports the `Edit`; whoever owns the Source
  * applies it, and offers adding and saving the view in its own interface.
  */
@@ -32,6 +33,8 @@ export interface EditUiOptions {
 
 export const createEditUi = (element: HTMLElement, { view, emit, selectAll }: EditUiOptions) => {
   const listening = new AbortController();
+  /** The node Cmd-C copied, which Cmd-V pastes a copy of. */
+  let copied: string | undefined;
 
   element.addEventListener(
     "keydown",
@@ -43,10 +46,25 @@ export const createEditUi = (element: HTMLElement, { view, emit, selectAll }: Ed
         selectAll();
         return;
       }
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
       const selected = view.selected();
       const nodes = selected.flatMap((ref) => (ref.kind === "node" ? [ref.id] : []));
       const [id, ...also] = nodes;
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "c" && id !== undefined) {
+        event.preventDefault();
+        copied = id;
+        return;
+      }
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        event.key.toLowerCase() === "v" &&
+        copied !== undefined
+      ) {
+        event.preventDefault();
+        emit({ type: "duplicate", id: copied });
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       const arrow = ARROWS[event.key];
       if (event.key === "Delete" || event.key === "Backspace") {
         const [first, ...rest] = selected;

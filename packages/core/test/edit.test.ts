@@ -283,6 +283,13 @@ api --> db
 const edited = async (source: string, edit: Edit) => editSource(source, await parse(source), edit);
 
 describe("adding", () => {
+  it("copies an object two units to its right, with its label and look", async () => {
+    const source = 'server web "Web" [at: 1,1, color: red]\nserver db [right-of: web, gap: 6]\n';
+    expect(await edited(source, { type: "duplicate", id: "web" })).toBe(
+      'server web "Web" [at: 1,1, color: red]\nserver server1 "Web" [at: 7,1, color: red]\nserver db [at: 11,1]\n',
+    );
+  });
+
   it("adds a statement with an unused id to the platform it lands on", async () => {
     const source = `vpc v [at: 0,0, size: 20x12] {
     server server1 [at: 2,2]   %% first

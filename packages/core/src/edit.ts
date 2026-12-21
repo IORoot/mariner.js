@@ -567,6 +567,36 @@ const add = (source: string, map: MarinerMap, { entity, parent, at }: Edit & { t
   return write(apply(source, insert(source, documentOf(source), home, [`${entity} ${id}`])), next);
 };
 
+/** The gap, in units, between an object and its copy. */
+const COPY_GAP = 2;
+
+/** A copy of an object, written after it with the same statement, two units to its right. Platforms and nodes with contents aren't copied. */
+const duplicate = (source: string, map: MarinerMap, { id }: Edit & { type: "duplicate" }): string => {
+  const items = itemsOf(map);
+  const item = items.find((one) => one.id === id);
+  const { nodes } = documentOf(source);
+  const node = nodes.find((one) => one.id.text === id);
+  if (!item || !node || item.platform || node.braces) return source;
+  const taken = new Set(nodes.map(({ id: one }) => one.text));
+  let n = 1;
+  while (taken.has(`${node.type.text}${n}`)) n++;
+  const copyId = `${node.type.text}${n}`;
+  const statement = source.slice(node.type.start, node.id.start) + copyId + source.slice(node.id.end, endOf(node));
+  const copy: Item = { ...item, id: copyId, x: item.x + item.width + COPY_GAP, alsoIn: [...item.alsoIn] };
+  // Exactly where it is asked for, unless another object is already there.
+  const overlaps = items.some(
+    (one) =>
+      !one.platform &&
+      copy.x < one.x + one.width &&
+      one.x < copy.x + copy.width &&
+      copy.y < one.y + one.depth &&
+      one.y < copy.y + copy.depth,
+  );
+  const next = overlaps ? drop([...items, copy], new Set([copyId])) : settle([...items, copy]);
+  const indent = indentOf(source, node.type.start);
+  return write(apply(source, [lineAfter(source, endOf(node), `${indent}${statement}`)]), next);
+};
+
 const deleteNode = (source: string, map: MarinerMap, id: string): string => {
   let items = itemsOf(map);
   if (!items.some((item) => item.id === id)) return source;
@@ -846,6 +876,8 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
       return rotate(source, map, edit);
     case "add":
       return add(source, map, edit);
+    case "duplicate":
+      return duplicate(source, map, edit);
     case "link":
       return connect(source, map, edit);
     case "reshape":

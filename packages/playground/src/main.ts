@@ -447,10 +447,13 @@ const showView = () => {
   if (!state) return;
   showCamera(state.camera);
   const top = state.camera.pitch === 90 && !state.camera.roll;
+  const iso = state.camera.pitch === undefined && !state.camera.roll;
   const flip = element("view-flip");
   flip.hidden = !top;
   flip.classList.toggle("btn-active", Boolean(state.flipped));
   flip.setAttribute("aria-pressed", `${Boolean(state.flipped)}`);
+  // In iso the same place holds the rotate button instead of Flip.
+  element("view-rotate").hidden = !iso;
 };
 /** Moves the camera, which the view doesn't announce, so the buttons are told. */
 const look = (camera: Camera) => {
@@ -461,6 +464,12 @@ element("view-flip").addEventListener("click", () => {
   if (!view) return;
   view.setFlipped(!view.getViewState().flipped);
   showView();
+});
+/** Orbits the iso camera a quarter turn about the diagram, from where it is now. */
+element("view-rotate").addEventListener("click", () => {
+  if (!view) return;
+  const { camera } = view.getViewState();
+  look({ ...camera, yaw: (((camera.yaw + 90) % 360) + 360) % 360 });
 });
 /** Branch mode: a line's units show, and a press on one starts a branch. Escape leaves it. */
 const setBranching = (on: boolean) => {

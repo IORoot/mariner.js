@@ -700,7 +700,24 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       point();
     },
 
-    locate: (x, y) => (gl && shown ? locatePoint(content, camera, toDevice(x, y)) : undefined),
+    locate(x, y) {
+      if (!gl || !shown) return undefined;
+      const at = locatePoint(content, camera, toDevice(x, y));
+      // A connection under the press counts as the press's target, as a click on it does.
+      const near = pick(x, y);
+      return at && near?.kind === "link" ? { ...at, link: near.id } : at;
+    },
+
+    project(x, y) {
+      if (!gl || !shown) return undefined;
+      // The inverse of `toDevice`: map x, y lie on the ground, three x, 0, z.
+      const point = new Vector3(x, 0, y).project(camera);
+      const bounds = gl.domElement.getBoundingClientRect();
+      return {
+        x: bounds.left + ((point.x + 1) / 2) * bounds.width,
+        y: bounds.top + ((1 - point.y) / 2) * bounds.height,
+      };
+    },
 
     setSelection(next, together, how) {
       selection = next;

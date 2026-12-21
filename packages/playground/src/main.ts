@@ -440,7 +440,7 @@ const library = createLibrary({
 });
 /** The links the Map had before a line drawn on the ground, which is selected once the text draws it. */
 let linksBeforeDrawn: Set<string> | undefined;
-createDrawConnection({
+const drawConnection = createDrawConnection({
   diagram: element("view"),
   dragToDraw: toolbar.dragToDraw,
   view: () => view,
@@ -452,8 +452,9 @@ createDrawConnection({
 });
 const onLibrary = () => !element("library").hidden;
 element("tab-library").addEventListener("click", () => library.refresh());
-/** Shows the camera buttons and the Flip button as the view has them now. */
+/** Shows the camera buttons and the Flip button as the view has them now, and moves a drawn line's start dot with the camera. */
 const showView = () => {
+  drawConnection.refresh();
   const state = view?.getViewState();
   if (!state) return;
   showCamera(state.camera);

@@ -158,6 +158,8 @@ export interface LinkShape {
 export interface Location {
   /** The topmost node there; absent over the background. */
   readonly node?: string;
+  /** The connection a press there would pick, as a click does; absent when there is none. */
+  readonly link?: string;
   /** Where that is on the ground plane, in units. Fractional. */
   readonly x: number;
   readonly y: number;
@@ -204,6 +206,8 @@ export interface Renderer {
   setCamera(camera: Camera): void;
   /** What is at these client px, e.g. where something is being dropped. `undefined` if nothing is on screen. */
   locate(clientX: number, clientY: number): Location | undefined;
+  /** Where a ground point (map x, y) is at client px, or `undefined` if nothing is on screen. */
+  project(x: number, y: number): { readonly x: number; readonly y: number } | undefined;
   /** Shows the selection, along with everything `highlighted` says goes with it. */
   setSelection(selection: ElementRef | null, group?: readonly string[], picked?: Picked): void;
   /** The current view as a PNG, labels included, at device resolution. */

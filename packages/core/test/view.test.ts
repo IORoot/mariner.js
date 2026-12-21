@@ -35,6 +35,7 @@ const fakeRenderer = () => {
     },
     setEditable() {},
     locate: () => undefined,
+    project: () => undefined,
     setSelection: (selection: ElementRef | null) => void renderer.shown.push(selection),
     getCamera: () => renderer.drawn!.camera,
     setCamera() {},

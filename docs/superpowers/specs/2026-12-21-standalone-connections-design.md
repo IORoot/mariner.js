@@ -37,6 +37,14 @@ Connections are drawn the same ways objects are added: from the Library, or with
 - **Editing.** Connections reuse the controls connections already have: ends can be dragged, corners added and moved, and the properties panel is the same. This holds for every connection, including ones made from the Library and ones with both ends on the ground: each end shows a handle when the connection is selected, and dragging it moves that end.
 - **Copy and paste.** Cmd-C and Cmd-V work on a connection as on a node. The copy keeps its style and label, and gets its own `connectionN` name. It is offset 2 units from the original, even when its ends are attached to nodes, so it never sits exactly on top of the original.
 - **Live data.** Each connection takes live data by its name, as connections do now. Nothing changes.
+- **Library panel removed.** The Connections panel in the Library is removed. Connections are drawn by clicking the background (or the press-drag-release setting); the Library no longer offers them. This supersedes the six-variation panel decision above.
+- **Connection properties.** The properties panel gets separate controls for each property below. Today one dropdown mixes direction with style (one way, two way, no direction, dashed, thick); those stay as the operator spelling, but the panel shows the properties separately:
+  - **Arrowheads.** Which ends have an arrowhead: none, start, end, or both. Both ends always show their arrowhead at the actual end point of the line, wherever the route turns or the ends attach.
+  - **Arrowhead size.** Small, medium or large. Default medium.
+  - **Line style.** Solid or dashed. Default solid.
+  - **Thickness.** Thin, normal or thick. Default normal. `==>` writes thick; the other operators write normal.
+  - Each property is written into the text as an attribute in the existing `[name: value]` list: `arrowheads: none|start|end|both`, `arrowSize: small|medium|large`, `line: solid|dashed`, `thickness: thin|normal|thick`. A diagram keeps its look without the panel.
+  - Values not chosen stay as the operator sets them. Changing one property never changes another.
 
 ## Testing Decisions
 

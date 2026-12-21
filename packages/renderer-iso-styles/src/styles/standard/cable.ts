@@ -2,21 +2,22 @@
  * A link as a bold flat line with a white casing and large arrowheads. The plain
  * cable gives the ref and the label's place.
  */
-import type { MapLink, Position } from "@mariner/core";
-import { cable, drawnAs } from "@mariner/renderer-three-base";
+import { linkLook, type MapLink, type Position, type Thickness } from "@mariner/core";
+import { ARROW_SIZE, beside, cable, drawnAs, headCentres, spotAt } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D } from "three";
 
-const WIDTHS = { solid: 0.4, dashed: 0.4, thick: 1 } as const;
+const WIDTHS: Record<Thickness, number> = { thin: 0.25, normal: 0.4, thick: 1 };
 /** How far the white casing shows each side. */
 const CASING = 0.3;
 const DASH = [1.3, 1] as const;
-const HEAD = { solid: 2.8, dashed: 2.8, thick: 3.6 } as const;
+const HEAD: Record<Thickness, number> = { thin: 2.4, normal: 2.8, thick: 3.6 };
 /** Clear of the node an arrow arrives at. */
 const SETBACK = 4.2;
 
 export const line = (link: MapLink, sourceColour: string, background: string): Object3D => {
   const group = cable(link, sourceColour);
   const { colour, scale } = drawnAs(link, sourceColour);
+  const look = linkLook(link);
   for (const mesh of group.children.filter((child): child is Mesh => (child as Mesh).isMesh)) {
     mesh.geometry.dispose();
     (mesh.material as MeshBasicMaterial).dispose();
@@ -34,15 +35,6 @@ export const line = (link: MapLink, sourceColour: string, background: string): O
   const total = legs.reduce((sum, leg) => sum + leg.length, 0);
   if (total <= 0) return group;
 
-  const locate = (distance: number) => {
-    let left = distance;
-    let leg = legs[0]!;
-    for (leg of legs) {
-      if (left <= leg.length) break;
-      left -= leg.length;
-    }
-    return { leg, along: left };
-  };
   const plot = ({ from, dir, across }: (typeof legs)[number], along: number, side: number): Position => ({
     x: from.x + dir.x * along + across.x * side,
     y: from.y + dir.y * along + across.y * side,
@@ -55,7 +47,7 @@ export const line = (link: MapLink, sourceColour: string, background: string): O
     // Map y is three z, and map z is up.
     const vertex = ({ x, y, z }: Position) => corners.push(x, z + lift, y);
     const quad = (a: Position, b: Position, c: Position, d: Position) => [a, b, c, a, c, d].forEach(vertex);
-    const half = (WIDTHS[link.style] * scale) / 2 + spread;
+    const half = (WIDTHS[look.thickness] * scale) / 2 + spread;
 
     let travelled = 0;
     for (const leg of legs) {
@@ -65,7 +57,7 @@ export const line = (link: MapLink, sourceColour: string, background: string): O
         const other = (along: number, side: number) => ({ ...plot(leg, along, 0), y: plot(leg, along, 0).y + side });
         quad(other(start, half), other(end, half), other(end, -half), other(start, -half));
       };
-      if (link.style !== "dashed") {
+      if (look.line !== "dashed") {
         const overlap = leg.vertical ? 0 : half;
         ribbon(-overlap, leg.length + overlap);
       } else {
@@ -79,16 +71,16 @@ export const line = (link: MapLink, sourceColour: string, background: string): O
     }
 
     const arrow = (distance: number, forward: boolean) => {
-      const { leg, along } = locate(distance);
-      const size = HEAD[link.style];
+      const size = HEAD[look.thickness] * ARROW_SIZE[look.arrowSize];
       const way = forward ? 1 : -1;
-      vertex(plot(leg, along + way * (size / 2 + spread * 1.8), 0));
-      vertex(plot(leg, along - way * (size / 2 + spread), size * 0.55 + spread * 1.6));
-      vertex(plot(leg, along - way * (size / 2 + spread), -size * 0.55 - spread * 1.6));
+      const base = spotAt(link.path, distance - way * (size / 2 + spread));
+      vertex(spotAt(link.path, distance + way * (size / 2 + spread * 1.8)).at);
+      vertex(beside(base, size * 0.55 + spread * 1.6));
+      vertex(beside(base, -size * 0.55 - spread * 1.6));
     };
-    const setback = Math.min(SETBACK, total / 3);
-    if (link.arrows !== "none") arrow(total - (link.to === undefined ? Math.min(1.2, setback) : setback), true);
-    if (link.arrows === "both") arrow(setback, false);
+    const centres = headCentres(link, SETBACK, 1.2);
+    if (look.end) arrow(centres.end, true);
+    if (look.start) arrow(centres.start, false);
 
     const geometry = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(corners, 3));
     const material = new MeshBasicMaterial({

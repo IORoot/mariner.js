@@ -50,7 +50,9 @@ export { BW_DOWN, BW_UP, DEFAULT_POLL_INTERVAL, TOKEN_HEADER, UP } from "./proto
 export { parse, type ParseOptions, type ParseTimings, parseTimings } from "./parse.ts";
 export type { LinkOperator } from "./syntax.ts";
 export type { Location } from "./renderer.ts";
-export { NODE_SIDES, TRAFFIC } from "./renderer.ts";
+export { ARROW_SIZES, ARROWHEADS, LINE_STYLES, NODE_SIDES, THICKNESSES, TRAFFIC } from "./renderer.ts";
+export type { ArrowHeads, ArrowSize, LineStyle, Thickness } from "./renderer.ts";
+export { type LinkLook, linkLook } from "./link-look.ts";
 export type {
   Backdrop,
   BackdropGrid,

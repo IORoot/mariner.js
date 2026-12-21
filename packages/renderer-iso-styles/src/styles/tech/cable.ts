@@ -2,8 +2,8 @@
  * A link as a pair of glass tubes, violet running into the link's colour, with
  * their glow on the board. The plain cable gives the ref and the label's place.
  */
-import type { MapLink } from "@mariner/core";
-import { cable, drawnAs } from "@mariner/renderer-three-base";
+import { linkLook, type MapLink, type Thickness } from "@mariner/core";
+import { ARROW_SIZE, cable, drawnAs } from "@mariner/renderer-three-base";
 import {
   BufferGeometry,
   Color,
@@ -17,7 +17,11 @@ import {
 import { violet } from "./parts.ts";
 
 /** Each tube's radius, and how far its middle is from the link's path. */
-const SIZES = { solid: [0.25, 0.38], dashed: [0.25, 0.38], thick: [0.4, 0.58] } as const;
+const SIZES: Record<Thickness, readonly [number, number]> = {
+  thin: [0.18, 0.28],
+  normal: [0.25, 0.38],
+  thick: [0.4, 0.58],
+};
 /** Radius of the bends, in units. */
 const BEND = 1.6;
 const DASH = 1.2;
@@ -111,7 +115,8 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
   }
   for (const anchor of group.children) anchor.position.y += 0.5;
 
-  const [radius, apart] = SIZES[link.style].map((size) => size * scale) as [number, number];
+  const look = linkLook(link);
+  const [radius, apart] = SIZES[look.thickness].map((size) => size * scale) as [number, number];
   // Map z is three y; the tubes rest on what the path lies on.
   const path = link.path.map(({ x, y, z }) => new Vector3(x, z + radius + 0.03, y));
   const main = new Color(colour);
@@ -181,7 +186,7 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
     const points = run(path, side * apart);
     const whole = length(points);
     const shade = (t: number) => from.clone().lerp(to, Math.min(1, t));
-    if (link.style !== "dashed") sweep(points, shade, 0, whole);
+    if (look.line !== "dashed") sweep(points, shade, 0, whole);
     else
       for (let at = 0; at < whole; at += 2 * DASH) sweep(cut(points, at, Math.min(at + DASH, whole)), shade, at, whole);
   }
@@ -198,7 +203,7 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
     const side = new Vector3().crossVectors(UP, way);
     if (side.lengthSq() < 0.1) side.set(1, 0, 0);
     side.normalize();
-    const size = link.style === "thick" ? 2.5 : 1.9;
+    const size = (look.thickness === "thick" ? 2.5 : 1.9) * ARROW_SIZE[look.arrowSize];
     const centre = a.clone().add(b).multiplyScalar(0.5);
     const shade = other.clone().lerp(main, distance / total);
     const top = shade.clone().lerp(WHITE, 0.12);
@@ -235,8 +240,9 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
   };
   // As the plain cable places them: clear of the node they arrive at.
   const setback = Math.min(2.5, total / 3);
-  if (link.arrows !== "none") arrow(total - (link.to === undefined ? Math.min(0.75, setback) : setback), true);
-  if (link.arrows === "both") arrow(setback, false);
+  const near = Math.min(0.75, setback);
+  if (look.end) arrow(link.to === undefined ? total - near : total - setback, true);
+  if (look.start) arrow(link.from === undefined ? near : setback, false);
 
   // The glow: a ribbon under the pair, clear at its edges.
   const wide = apart + radius + 1;

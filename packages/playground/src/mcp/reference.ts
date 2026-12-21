@@ -1,5 +1,9 @@
 /** What an AI is told so that what it writes is valid. The lists are what the library has registered when asked. */
 import {
+  ARROWHEADS,
+  ARROW_SIZES,
+  LINE_STYLES,
+  THICKNESSES,
   entityTypeNames,
   FONTS,
   getEntityType,
@@ -68,6 +72,7 @@ Operators: ${operators}. \`x,y\` leaves a loose end at that spot.
 - \`id: name\`: unique across the diagram
 - \`color: <name or #hex>\`
 - \`traffic: ${TRAFFIC.join("|")}\`, \`traffic-color\`, \`traffic-opacity\`
+- \`arrowheads: ${ARROWHEADS.join("|")}\`, \`arrowSize: ${ARROW_SIZES.join("|")}\`, \`line: ${LINE_STYLES.join("|")}\`, \`thickness: ${THICKNESSES.join("|")}\`
 - \`from: <${NODE_SIDES.join("|")}> [units along]\`, \`to: ...\`: the sides the route leaves and arrives by
 - \`via: x,y x,y\`: the route's corners
 

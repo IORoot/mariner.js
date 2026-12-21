@@ -1,4 +1,5 @@
 /** Fine pencil on white: each thing a specimen under glass, on a shaded plinth. */
+import { linkLook } from "@mariner/core";
 import { cable } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import { inkLines } from "../../kit.ts";
@@ -86,7 +87,7 @@ export const cabinet = theme({
 
 /** Narrow glass tubing under the flat runs of a line: a white bore with pencilled sides. */
 const tubing = (link: Parameters<typeof cable>[0]) => {
-  const half = link.style === "thick" ? 0.6 : 0.42;
+  const half = { thin: 0.3, normal: 0.42, thick: 0.6 }[linkLook(link).thickness];
   const corners: number[] = [];
   const sides: number[] = [];
   for (let i = 1; i < link.path.length; i++) {

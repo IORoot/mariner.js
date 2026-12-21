@@ -1,5 +1,5 @@
 /** Ink line art with hatched shade, in black and white or coloured pencil. */
-import type { Theme } from "@mariner/core";
+import { linkLook, type Theme } from "@mariner/core";
 import { cable } from "@mariner/renderer-three-base";
 import { inkLines, type Ink } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
@@ -165,7 +165,7 @@ const drawnIn = (name: string, colours: Theme): Style => ({
     for (let i = 1; i < link.path.length; i++) {
       const [a, b] = [link.path[i - 1]!, link.path[i]!];
       // Dashed cables keep their gaps.
-      if (link.style !== "dashed") segments.push(a.x, a.z + 0.08, a.y, b.x, b.z + 0.08, b.y);
+      if (linkLook(link).line !== "dashed") segments.push(a.x, a.z + 0.08, a.y, b.x, b.z + 0.08, b.y);
     }
     if (segments.length) {
       const over = inkLines(segments, { colour, width: 1.4, wobble: 0.12, passes: 2 });

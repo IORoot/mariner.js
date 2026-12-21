@@ -2,8 +2,8 @@
  * A link as a roller conveyor: a dark bed with raised rails, slats across it,
  * round bends and the odd carton. The plain cable gives the ref and the label's place.
  */
-import type { MapLink } from "@mariner/core";
-import { cable, drawnAs } from "@mariner/renderer-three-base";
+import { type Thickness, linkLook, type MapLink } from "@mariner/core";
+import { ARROW_SIZE, cable, drawnAs } from "@mariner/renderer-three-base";
 import {
   BufferGeometry,
   Color,
@@ -16,7 +16,7 @@ import {
 } from "three";
 
 /** Half the belt's width, in units. */
-const HALF = { solid: 0.8, dashed: 0.8, thick: 1.25 } as const;
+const HALF: Record<Thickness, number> = { thin: 0.5, normal: 0.8, thick: 1.25 };
 /** How high the belt's top is over the path. */
 const LIFT = 0.45;
 const BEND = 2;
@@ -61,7 +61,8 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
   }
   for (const anchor of group.children) anchor.position.y += 0.6;
 
-  const half = HALF[link.style] * scale;
+  const look = linkLook(link);
+  const half = HALF[look.thickness] * scale;
   const points = rounded(link.path.map(({ x, y, z }) => new Vector3(x, z, y)));
   const starts = [0];
   for (let i = 1; i < points.length; i++) starts.push(starts[i - 1]! + points[i]!.distanceTo(points[i - 1]!));
@@ -151,7 +152,7 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
   };
 
   const stretches: [number, number][] = [];
-  if (link.style !== "dashed") stretches.push([0, total]);
+  if (look.line !== "dashed") stretches.push([0, total]);
   else
     for (let at = 0; at < total; at += DASH.length + DASH.gap) stretches.push([at, Math.min(total, at + DASH.length)]);
   for (const [from, to] of stretches) {
@@ -163,7 +164,7 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
   const arrow = (distance: number, forward: boolean) => {
     const { at, way, side } = locate(distance);
     if (!forward) way.negate();
-    const size = half + 0.75;
+    const size = (half + 0.75) * ARROW_SIZE[look.arrowSize];
     const p = (u: number, v: number, up: number) =>
       at.clone().addScaledVector(way, u).addScaledVector(side, v).addScaledVector(UP, up);
     const head = (tone: Color, scale: number, up: number) => {
@@ -176,8 +177,9 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
   };
   // Clear of the node it arrives at.
   const setback = Math.min(2.6, total / 3);
-  if (link.arrows !== "none") arrow(total - (link.to === undefined ? Math.min(1.2, setback) : setback), true);
-  if (link.arrows === "both") arrow(setback, false);
+  const near = Math.min(1.2, setback);
+  if (look.end) arrow(link.to === undefined ? total - near : total - setback, true);
+  if (look.start) arrow(link.from === undefined ? near : setback, false);
 
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
@@ -187,7 +189,7 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
   group.add(mesh);
 
   // A carton riding on a long enough link, clear of its label and arrows.
-  if (total > 18 && link.style !== "dashed") {
+  if (total > 18 && look.line !== "dashed") {
     const { at, way } = locate(total * 0.28);
     if (Math.abs(way.y) < 0.5) {
       const load = new Mesh(cartonGeometry(colour, mark), new MeshBasicMaterial({ vertexColors: true }));

@@ -424,6 +424,20 @@ describe("lines", () => {
     );
   });
 
+  it("writes each line property as its own attribute, and changing one leaves the others", async () => {
+    const id = "a>b";
+    let text = await edited(`${source}a --> b\n`, { type: "restyle", id, arrowheads: "both" });
+    expect(text).toContain("a --> b [arrowheads: both]");
+    text = await edited(text, { type: "restyle", id, arrowSize: "large", line: "dashed" });
+    expect(text).toContain("a --> b [arrowheads: both, arrowSize: large, line: dashed]");
+    expect(await edited(text, { type: "restyle", id, thickness: "thin" })).toContain(
+      "a --> b [arrowheads: both, arrowSize: large, line: dashed, thickness: thin]",
+    );
+    expect(await edited(text, { type: "restyle", id, arrowheads: "" })).toContain(
+      "a --> b [arrowSize: large, line: dashed]",
+    );
+  });
+
   it("keeps corners where they are unless both ends travel", async () => {
     const shaped = `${source}a --> b [from: bottom, to: bottom, via: 6,16 26,16]\nb --> 30,20 [from: bottom]\n`;
     const one = await drag(shaped, "a", 2, 0);

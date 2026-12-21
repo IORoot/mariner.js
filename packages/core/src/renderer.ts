@@ -109,6 +109,16 @@ export interface NodeMove {
 export const TRAFFIC = ["pulses", "comet", "gradient", "dashes", "packets", "chevrons", "dots", "none"] as const;
 export type Traffic = (typeof TRAFFIC)[number];
 
+/** The per-line properties: which ends carry an arrowhead, and how big, how it is drawn and how thick. */
+export const ARROWHEADS = ["none", "start", "end", "both"] as const;
+export type ArrowHeads = (typeof ARROWHEADS)[number];
+export const ARROW_SIZES = ["small", "medium", "large"] as const;
+export type ArrowSize = (typeof ARROW_SIZES)[number];
+export const LINE_STYLES = ["solid", "dashed"] as const;
+export type LineStyle = (typeof LINE_STYLES)[number];
+export const THICKNESSES = ["thin", "normal", "thick"] as const;
+export type Thickness = (typeof THICKNESSES)[number];
+
 /** A platform's sides as seen in the default view, clockwise: -x, -y, +x, +y. */
 export const NODE_SIDES = ["left", "top", "right", "bottom"] as const;
 export type NodeSide = (typeof NODE_SIDES)[number];

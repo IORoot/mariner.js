@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { MapLink } from "@mariner/core";
 import type { Mesh, MeshBasicMaterial, Object3D } from "three";
-import { cable } from "../src/cables.ts";
+import { cable, headCentres } from "../src/cables.ts";
 
 const link: MapLink = {
   id: "wan1",
@@ -42,4 +42,17 @@ test("a Link's line gets wider and takes its band's colour from the higher of it
     label: "WAN",
     parts: [{ text: "up 30 %" }, { text: "down 80 %", colour: "#f59f00" }, { text: "note *ok*" }],
   });
+});
+
+test("an arrowhead on a loose end sits at the end, and one on a node sits back from it, whichever end it is", () => {
+  const ground: MapLink = {
+    id: "connection1",
+    fromPoint: { x: 0, y: 0 },
+    toPoint: { x: 10, y: 0 },
+    style: "solid",
+    arrows: "both",
+    path: link.path,
+  };
+  expect(headCentres(ground, 2.5, 0.75)).toEqual({ start: 0.75, end: 9.25 });
+  expect(headCentres(link, 2.5, 0.75)).toEqual({ start: 2.5, end: 7.5 });
 });

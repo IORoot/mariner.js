@@ -169,17 +169,20 @@ const drape = (points: readonly Point[], platforms: readonly MapNode[]): Positio
 };
 
 /** A node raised above what the cable lies on is reached by climbing at its edge. */
-const reach = (path: Position[], from: MapNode, to: MapNode | undefined): Position[] => {
+const reach = (path: Position[], from: MapNode | undefined, to: MapNode | undefined): Position[] => {
   const [first, last] = [path[0]!, path.at(-1)!];
   return corners([
-    ...(from.position.z > first.z ? [{ ...first, z: from.position.z }] : []),
+    ...(from && from.position.z > first.z ? [{ ...first, z: from.position.z }] : []),
     ...path,
     ...(to && to.position.z > last.z ? [{ ...last, z: to.position.z }] : []),
   ]);
 };
 
 /** What of a link decides where it runs. */
-export type Routed = Pick<MapLink, "from" | "to" | "toPoint" | "fromSide" | "toSide" | "fromAt" | "toAt" | "via">;
+export type Routed = Pick<
+  MapLink,
+  "from" | "fromPoint" | "to" | "toPoint" | "fromSide" | "toSide" | "fromAt" | "toAt" | "via"
+>;
 
 /** One path per link, in order. */
 export const route = (
@@ -213,7 +216,8 @@ export const route = (
     });
     return scaled;
   };
-  const isInside = (id: string, container: string) => {
+  const isInside = (id: string | undefined, container: string | undefined) => {
+    if (id === undefined) return false;
     for (let at = byId.get(id)!.parent; at !== undefined; at = byId.get(at)!.parent) if (at === container) return true;
     return false;
   };
@@ -262,30 +266,39 @@ export const route = (
 
   /** Right angles through the corners as written, from the side of one node to the other end. */
   const shaped = (
-    { fromSide, toSide, fromAt, toAt, toPoint, via = [] }: Routed,
-    source: MapNode,
+    { fromSide, toSide, fromAt, toAt, fromPoint, toPoint, via = [] }: Routed,
+    source: MapNode | undefined,
     target: MapNode | undefined,
   ) => {
-    const leaving = fromSide ?? sideOf(rectOf(source), via[0]!);
+    const leaving = fromSide ?? sideOf(source ? rectOf(source) : { ...fromPoint!, width: 0, depth: 0 }, via[0]!);
     const arriving = target && (toSide ?? sideOf(rectOf(target), via.at(-1)!));
-    const start = endsOf(source, leaving, false, fromAt)[0] ?? sidePoint(rectOf(source), leaving);
+    const start = source
+      ? (endsOf(source, leaving, false, fromAt)[0] ?? sidePoint(rectOf(source), leaving))
+      : fromPoint!;
     const goal = target ? (endsOf(target, arriving, false, toAt)[0] ?? sidePoint(rectOf(target), arriving!)) : toPoint!;
     const corners = squared([start, ...via, goal], axisOf(leaving), arriving && axisOf(arriving));
     return reach(drape(corners, containers), source, target);
   };
 
   return links.map((link) => {
-    const { from, to, toPoint, fromSide, toSide, fromAt, toAt } = link;
-    const [source, target] = [byId.get(from)!, to === undefined ? undefined : byId.get(to)!];
+    const { from, fromPoint, to, toPoint, fromSide, toSide, fromAt, toAt } = link;
+    const [source, target] = [
+      from === undefined ? undefined : byId.get(from)!,
+      to === undefined ? undefined : byId.get(to)!,
+    ];
     if (link.via?.length) return shaped(link, source, target);
     // A self link leaves by one side and comes back by another.
-    const sourceEnds = endsOf(source, fromSide, to !== undefined && isInside(to, from), fromAt);
+    // A line from a ground point may leave in any direction.
+    const sourceEnds = source
+      ? endsOf(source, fromSide, to !== undefined && isInside(to, from), fromAt)
+      : [0, 1, 2, 3].map((out) => ({ x: fromPoint!.x, y: fromPoint!.y, out, lead: 0 }) as End);
     // A loose end is a spot to arrive at from anywhere.
     const targetEnds: End[] = target
       ? endsOf(target, toSide, isInside(from, target.id), toAt)
       : [{ x: toPoint!.x, y: toPoint!.y, out: -1, lead: 0 }];
-    const starts = from === to ? [sourceEnds[0]!] : sourceEnds;
-    const goals = from === to ? [targetEnds[1] ?? targetEnds[0]!] : targetEnds;
+    const selfLink = from !== undefined && from === to;
+    const starts = selfLink ? [sourceEnds[0]!] : sourceEnds;
+    const goals = selfLink ? [targetEnds[1] ?? targetEnds[0]!] : targetEnds;
     const goalAt = new Map(goals.map((end) => [cellAt(...beyond(end)), end]));
 
     // A container this link meets from outside is solid to it, and no platform to climb.

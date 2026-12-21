@@ -48,13 +48,14 @@ export const collapse = (map: MarinerMap, collapsed: readonly string[]): Mariner
     .filter(({ id }) => (standIn.get(id) ?? id) === id)
     .map((node) => (standIn.has(node.id) ? block(node, childCounts.get(node.id)!) : node));
   const links = map.links.flatMap((link) => {
-    const from = standIn.get(link.from) ?? link.from;
+    const from = link.from === undefined ? undefined : (standIn.get(link.from) ?? link.from);
     const to = link.to === undefined ? undefined : (standIn.get(link.to) ?? link.to);
     if (from === link.from && to === link.to) return [link];
     // A route shaped for what is now hidden no longer fits: it finds its own.
     const { fromSide, toSide, fromAt, toAt, via, ...rest } = link;
     // Both ends inside one block: nothing to see.
-    return from === to ? [] : [{ ...rest, from, ...(to !== undefined && { to }) }];
+    if (from !== undefined && from === to) return [];
+    return [{ ...rest, ...(from !== undefined && { from }), ...(to !== undefined && { to }) }];
   });
   const paths = route(nodes, links, (type) => getEntityType(type)?.anchors);
 

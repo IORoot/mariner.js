@@ -96,6 +96,14 @@ test("parses a small diagram into a laid-out Map", async () => {
   expect(parseTimings(structuredClone(map))).toBeUndefined();
 });
 
+test("a line with both ends on the ground runs between those points, named by the next free number", async () => {
+  const { links } = await parse("1,1 --> 6,4\n1,2 --> 3,3 [id: connection2]\n5,5 <--> 7,7\n");
+  expect(links.map((link) => link.id)).toEqual(["connection1", "connection2", "connection3"]);
+  const path = links[0]!.path;
+  expect(path[0]).toMatchObject({ x: 1, y: 1 });
+  expect(path.at(-1)).toMatchObject({ x: 6, y: 4 });
+});
+
 test("a cable between sides that don't line up jogs on the way, not against either node", async () => {
   registerEntities({ types: { hub: entity(4, 4, 3), slim: entity(4, 2, 3) } });
   // Placed by hand: the two anchors are a unit out of line.

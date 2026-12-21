@@ -36,13 +36,13 @@ export const highlighted = (
   }
   for (const { id, from, to } of map.links) {
     const lit = group
-      ? group.includes(from) && to !== undefined && group.includes(to)
+      ? from !== undefined && group.includes(from) && to !== undefined && group.includes(to)
       : selection?.kind === "node"
         ? from === selection.id || to === selection.id
         : selection?.id === id;
     if (!lit) continue;
     links.add(id);
-    nodes.add(from);
+    if (from !== undefined) nodes.add(from);
     if (to !== undefined) nodes.add(to);
   }
   return { nodes, links };

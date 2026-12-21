@@ -57,7 +57,8 @@ export const unfit = (shape: LinkShape, map: MarinerMap, fitted: MarinerMap): Li
     const [axis, length] = side === "left" || side === "right" ? (["y", "depth"] as const) : (["x", "width"] as const);
     return Math.max(0, Math.min(was.size[length], at + now.position[axis] - was.position[axis]));
   };
-  const fromAt = offset(shape.from ?? link.from, shape.fromSide, shape.fromAt);
+  const fromEnd = shape.from === undefined ? link.from : typeof shape.from === "string" ? shape.from : undefined;
+  const fromAt = offset(fromEnd, shape.fromSide, shape.fromAt);
   const toAt = offset(typeof shape.to === "string" ? shape.to : link.to, shape.toSide, shape.toAt);
   return { ...shape, ...(fromAt !== undefined && { fromAt }), ...(toAt !== undefined && { toAt }) };
 };

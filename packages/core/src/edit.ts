@@ -246,7 +246,7 @@ const reshape = (
 ): string =>
   rewriteLink(pinned(source, map), map, id, (was) => ({
     ...was,
-    ...(from !== undefined && { from }),
+    ...(from !== undefined && { from: targetText(from) }),
     ...((from !== undefined || fromSide) && { fromSide, fromAt }),
     ...(to !== undefined && { to }),
     ...((to !== undefined || toSide) && { toSide, toAt }),

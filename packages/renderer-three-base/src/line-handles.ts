@@ -215,8 +215,9 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     if (!link) return;
     const corners = simplify(link.path);
     const [from, to] = [nodeOf(link.from), nodeOf(link.to)];
-    if (corners.length < 2 || !from) return;
-    const fromSide = link.fromSide ?? sideOf(rectOf(from), corners[0]!);
+    // A line may start on the ground, which has no node or side to show.
+    if (corners.length < 2 || (!from && !link.fromPoint)) return;
+    const fromSide = from && (link.fromSide ?? sideOf(rectOf(from), corners[0]!));
     const toSide = to && (link.toSide ?? sideOf(rectOf(to), corners.at(-1)!));
     return { link, corners, fromSide, toSide };
   };
@@ -249,7 +250,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       const length = axis === "x" ? node.size.width : node.size.depth;
       return Math.max(0, Math.min(length, end[axis] - node.position[axis]));
     };
-    const [from, to] = [nodeOf(link.from)!, nodeOf(link.to)];
+    const [from, to] = [nodeOf(link.from), nodeOf(link.to)];
     // A straight line still needs a corner written, or it would be routed afresh.
     const via =
       whole.length > 2
@@ -258,8 +259,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     reshape({
       id: link.id,
       // The sides are written too, or a new corner could make the line pick others.
-      fromSide,
-      fromAt: offset(from, fromSide, first),
+      ...(from && fromSide ? { fromSide, fromAt: offset(from, fromSide, first) } : { from: first }),
       ...(to && toSide ? { toSide, toAt: offset(to, toSide, last) } : { to: last }),
       via,
     });
@@ -337,9 +337,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     track(
       down,
       ({ clientX, clientY }) => {
-        const found = endAt(clientX, clientY);
-        // A line starts from a node: only its far end can be left loose.
-        target = which === "from" && typeof found?.to !== "string" ? undefined : found;
+        target = endAt(clientX, clientY);
         if (!target) return;
         const over = typeof target.to === "string" ? target.to : undefined;
         const [start, goal] = which === "from" ? [target.at, corners.at(-1)!] : [corners[0]!, target.at];

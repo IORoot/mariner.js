@@ -332,6 +332,23 @@ describe("lines", () => {
     expect(await edited(taken, drawn)).toBe(`${taken}1,1 --> 6,4 [id: connection2]\n`);
   });
 
+  it("moves a ground end, attaches it to a node side, and takes it back to the ground", async () => {
+    const grounded = "1,1 --> 6,4 [id: connection1]\n";
+    expect(await edited(grounded, { type: "reshape", id: "connection1", from: { x: 2, y: 2 } })).toBe(
+      "2,2 --> 6,4 [id: connection1]\n",
+    );
+    const attached = await edited("server b\n" + grounded, {
+      type: "reshape",
+      id: "connection1",
+      from: "b",
+      fromSide: "left",
+    });
+    expect(attached).toBe("server b [at: 2,2]\nb --> 6,4 [id: connection1, from: left]\n");
+    expect(await edited(attached, { type: "reshape", id: "connection1", from: { x: 3, y: 5 } })).toBe(
+      "server b [at: 2,2]\n3,5 --> 6,4 [id: connection1]\n",
+    );
+  });
+
   it("draws from a side to another or to a loose end, and reshapes it", async () => {
     const drawn = await edited(source, {
       type: "link",

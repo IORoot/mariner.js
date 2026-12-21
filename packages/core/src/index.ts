@@ -11,7 +11,7 @@ export {
   registerEntities,
   type Side,
 } from "./entities.ts";
-export { type Edit, editSource, pinConnectionIds, previousFor, sourceSpans } from "./edit.ts";
+export { type Edit, editSource, previousFor, sourceSpans } from "./edit.ts";
 export { resizeLimit } from "./world.ts";
 export * from "./lines.ts";
 export { type Footprint, refit, type StyleSize, unfit } from "./refit.ts";
@@ -51,7 +51,6 @@ export { parse, type ParseOptions, type ParseTimings, parseTimings } from "./par
 export type { LinkOperator } from "./syntax.ts";
 export type { Location } from "./renderer.ts";
 export { NODE_SIDES, TRAFFIC } from "./renderer.ts";
-export { unitNearest, unitPointsIn } from "./route.ts";
 export type {
   Backdrop,
   BackdropGrid,

@@ -103,9 +103,7 @@ export interface MapBandwidth {
 
 export interface MapLink {
   readonly id: string;
-  /** Absent for a loose start, which `fromPoint` places. */
-  readonly from?: string;
-  readonly fromPoint?: { readonly x: number; readonly y: number };
+  readonly from: string;
   /** Absent for a loose end, which `toPoint` places. */
   readonly to?: string;
   readonly toPoint?: { readonly x: number; readonly y: number };
@@ -115,12 +113,6 @@ export interface MapLink {
   /** Units along that side from its minimum corner; the middle if absent. */
   readonly fromAt?: number;
   readonly toAt?: number;
-  /**
-   * Set when `from` or `to` names a connection rather than a node: the point
-   * this many grid steps along that connection's routed path.
-   */
-  readonly fromUnits?: number;
-  readonly toUnits?: number;
   /** The corners of a hand-shaped route. */
   readonly via?: readonly { readonly x: number; readonly y: number }[];
   readonly style: "solid" | "dashed" | "thick";

@@ -1,5 +1,7 @@
 # Fan-out connections
 
+> **Superseded.** Fan-out branching was reverted. See [docs/superpowers/specs/2026-12-21-standalone-connections-design.md](2026-12-21-standalone-connections-design.md).
+
 ## Problem Statement
 
 In large diagrams, the connections are the hard part to read. Today every connection joins exactly one source to exactly one destination, so a router feeding three machines needs three separate lines that each start from the router. The diagram fills up with parallel lines, and the user cannot see that they all come from one trunk.

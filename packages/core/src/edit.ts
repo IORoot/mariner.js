@@ -6,7 +6,7 @@ import { LOOK_ATTRIBUTES, lookProblem, type SharedLookKey, writeLabel } from "./
 import type { Traffic } from "./renderer.ts";
 import { Effect } from "effect";
 import type { MarinerMap } from "./map.ts";
-import { EditError, ParseError } from "./errors.ts";
+import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
 import type { Change, Edit } from "./edit-types.ts";
@@ -46,8 +46,7 @@ import {
 import type { Point } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
 import { getEntityType } from "./entities.ts";
-import { connectionsOf } from "./syntax.ts";
-import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Offset, Token } from "./syntax.ts";
+import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Offset } from "./syntax.ts";
 import { clearShift, type Item, itemsOf, resized, settle, shifted, subtree, turnedBy } from "./world.ts";
 
 /** Changes mustn't overlap. Insertions at one spot go in the order given. */
@@ -176,19 +175,12 @@ const writeLink = ({ from, operator, to, label, ...values }: Written): string =>
 /** What a link statement says of itself, to compare with what an Edit makes of it. */
 const targetText = (to: string | Point) => (typeof to === "string" ? to : `${to.x},${to.y}`);
 
-/** A connection's name in text runs on through its `@units`, which the name's token leaves out. */
-const withUnits = (source: string, { start, end }: Token): Token => ({
-  start,
-  end: end + (/^@\d+/.exec(source.slice(end))?.[0].length ?? 0),
-  text: source.slice(start, end),
-});
-
 /** The changes that take a link statement from `was` to `next`, each touching only its own part. */
 const linkChanges = (source: string, statement: LinkStatement, was: Written, next: Written): Change[] => {
   const changes: Change[] = [];
-  if (next.from !== was.from) changes.push(replace(withUnits(source, statement.from), next.from));
+  if (next.from !== was.from) changes.push(replace(statement.from, next.from));
   if (next.operator !== was.operator) changes.push(replace(statement.operator, next.operator));
-  const target = withUnits(source, statement.to ?? statement.pointAt!);
+  const target = statement.to ?? statement.pointAt!;
   if (targetText(next.to) !== targetText(was.to)) changes.push(replace(target, targetText(next.to)));
   if (next.label !== was.label) {
     const { label } = statement;
@@ -216,19 +208,6 @@ const rewriteLink = (source: string, map: MarinerMap, id: string, change: (was: 
 /** A line placed by hand is in the diagram's coordinates, so everything has to stay put around it. */
 const pinned = (source: string, map: MarinerMap) => write(source, itemsOf(map));
 
-/**
- * A branch starts on a `line@units`, and takes its parent's type, colour and look when it is made; after
- * that the two are independent. Anything else keeps the style it was given.
- */
-const styleFrom = (source: string, map: MarinerMap, from: string, operator: LinkOperator) => {
-  const parent = /^(.+)@\d+$/.exec(from)?.[1];
-  const index = map.links.findIndex((link) => link.id === parent);
-  const statement = index < 0 ? undefined : documentOf(source).links[index];
-  if (!statement) return { operator };
-  const { operator: parentOperator, color, look } = writtenIn(source, statement);
-  return { operator: parentOperator, color, look };
-};
-
 const connect = (
   source: string,
   map: MarinerMap,
@@ -236,23 +215,11 @@ const connect = (
 ): string => {
   if (fromSide || toSide || typeof to !== "string") source = pinned(source, map);
   const { links } = documentOf(source);
-  const statement = writeLink({ from, to, fromSide, toSide, ...styleFrom(source, map, from, operator) });
+  const statement = writeLink({ from, operator, to, fromSide, toSide });
   const last = links.at(-1);
-  const added = last
-    ? apply(source, [lineAfter(source, last.from.start, `${indentOf(source, last.from.start)}${statement}`)])
-    : apply(source, [lastLine(source, statement)]);
-  return pinLast(added);
-};
-
-/**
- * Writes the id the text gives the last connection, which is the one just made, so that a connection
- * typed in ahead of it later can't renumber it.
- */
-const pinLast = (text: string): string => {
-  const { links } = documentOf(text);
-  const created = links.at(-1)!;
-  const was = writtenIn(text, created);
-  return apply(text, linkChanges(text, created, was, { ...was, id: connectionsOf(links).ids.at(-1)! }));
+  if (!last) return apply(source, [lastLine(source, statement)]);
+  const indent = indentOf(source, last.from.start);
+  return apply(source, [lineAfter(source, last.from.start, `${indent}${statement}`)]);
 };
 
 const reshape = (
@@ -327,7 +294,7 @@ const carry = (
   const turned = (side: NodeSide | undefined, travels: boolean) =>
     side && travels ? NODE_SIDES[(NODE_SIDES.indexOf(side) + turns + 4) % 4] : side;
   for (const link of map.links) {
-    const first = link.from !== undefined && moving.has(link.from);
+    const first = moving.has(link.from);
     const loose = link.toPoint && moving.has(under(link.toPoint) ?? "");
     const second = link.to === undefined ? Boolean(loose) : moving.has(link.to);
     const corners = Boolean(first && second && link.via);
@@ -644,134 +611,20 @@ const deleteNodes = (source: string, map: MarinerMap, ids: readonly string[]): s
   return source;
 };
 
-/** The indices in the Map of the links a delete leaves: not removed, and not on a removed node. */
-const survivorsOf = (map: MarinerMap, ids: ReadonlySet<string>, doomed: ReadonlySet<string>): number[] =>
-  map.links.flatMap((link, index) =>
-    ids.has(link.id) ||
-    (link.from !== undefined && doomed.has(link.from)) ||
-    (link.to !== undefined && doomed.has(link.to))
-      ? []
-      : [index],
-  );
-
-/**
- * Writes `[id: ...]` on each surviving link whose id the text would now give it differently, so that
- * a delete renumbers nothing. Run after `referencesHold`, which has checked the text parses.
- */
-const keepIds = (text: string, map: MarinerMap, survivors: readonly number[]): string => {
-  const { links } = documentOf(text);
-  const now = connectionsOf(links).ids;
-  return writeIds(
-    text,
-    links.map((_, at) => {
-      const id = map.links[survivors[at]!]!.id;
-      return now[at] === id ? undefined : id;
-    }),
-  );
-};
-
-/** Writes `[id: ...]` on each link of `text` that `ids` gives one for, one entry per link, leaving the rest of its line as typed. */
-const writeIds = (text: string, ids: readonly (string | undefined)[]): string => {
-  const { links } = documentOf(text);
-  return apply(
-    text,
-    links.flatMap((statement, at) => {
-      const id = ids[at];
-      if (id === undefined) return [];
-      const was = writtenIn(text, statement);
-      return linkChanges(text, statement, was, { ...was, id });
-    }),
-  );
-};
-
-/**
- * Writes `[id: ...]` on each connection that has none, numbered as `connectionsOf` gives it, so the id it
- * has now is the one it keeps when a connection is typed in above it later. Text that doesn't parse is
- * returned as it is.
- */
-export const pinConnectionIds = (text: string): string => {
-  let links: Document["links"];
-  try {
-    ({ links } = documentOf(text));
-  } catch (thrown) {
-    if (thrown instanceof ParseError) return text;
-    throw thrown;
-  }
-  const { ids } = connectionsOf(links);
-  return writeIds(
-    text,
-    links.map((statement, at) => (statement.id === undefined ? ids[at] : undefined)),
-  );
-};
-
-/**
- * Throws if a connection that survives a delete would be named by a different connection than before: a
- * reference like `2@1` counts the roots, so removing root 1 would otherwise silently move it. Ends that
- * named a removed connection are exempt, since those are the loose ends the delete leaves behind.
- */
-const referencesHold = (
-  before: string,
-  after: string,
-  map: MarinerMap,
-  ids: ReadonlySet<string>,
-  doomed: ReadonlySet<string>,
-) => {
-  const survivors = survivorsOf(map, ids, doomed);
-  const was = connectionsOf(documentOf(before).links);
-  let now: ReturnType<typeof connectionsOf>;
-  try {
-    now = connectionsOf(documentOf(after).links);
-  } catch (thrown) {
-    // A reference to a connection that is no longer there: the parser names it.
-    if (thrown instanceof ParseError) throw new EditError(`The delete would break a reference: ${thrown.message}`);
-    throw thrown;
-  }
-  if (now.from.length !== survivors.length) throw new EditError("The delete would leave a reference unclear");
-  survivors.forEach((index, at) => {
-    const link = map.links[index]!;
-    for (const [end, named, wasAt, nowAt] of [
-      ["from", link.from, was.from[index], now.from[at]],
-      ["to", link.to, was.to[index], now.to[at]],
-    ] as const) {
-      if (named === undefined || ids.has(named) || wasAt === undefined) continue;
-      if (nowAt === undefined || survivors[nowAt] !== wasAt)
-        throw new EditError(`The delete would change what "${named}" refers to in "${link.id}" (${end})`);
-    }
-  });
-};
-
 /**
  * Removes Nodes and Links by id, which no two of them share. A Map link's id counts the statements
  * between the same pair, so every Link goes first, found against the Map as it was.
  */
-const deleteElements = (source: string, map: MarinerMap, ids: ReadonlySet<string>): string => {
-  const before = source;
-  const linkIds = new Set(map.links.map((link) => link.id));
-  const gone = (id: string | undefined) => id !== undefined && linkIds.has(id) && ids.has(id);
-  // A branch whose parent goes keeps its route from the point it left the parent, and a merge keeps
-  // its route to the point it reached the line: each becomes a loose end there, under the id it had.
-  source = map.links
-    .filter((link) => !ids.has(link.id) && (gone(link.from) || gone(link.to)))
-    .reduce(
-      (text, link) =>
-        rewriteLink(text, map, link.id, (was) => ({
-          ...was,
-          // A branch's id is its parent's, so it is written to keep the id it had.
-          ...(gone(link.from) && { id: link.id, from: `${link.path[0]!.x},${link.path[0]!.y}` }),
-          ...(gone(link.to) && { to: link.path.at(-1)! }),
-        })),
-      source,
-    );
-  const { links } = documentOf(source);
+const deleteElements = (source: string, { links }: Document, map: MarinerMap, ids: ReadonlySet<string>): string => {
   const cuts = links
     .filter((_, index) => ids.has(map.links[index]?.id ?? ""))
     .map(({ from }) => cut(source, from.start, from.start));
-  const nodeIds = [...ids].filter((id) => !linkIds.has(id));
-  const items = itemsOf(map);
-  const doomed = new Set(nodeIds.flatMap((id) => [...subtree(items, id)]));
-  const next = deleteNodes(apply(source, cuts), map, nodeIds);
-  referencesHold(before, next, map, ids, doomed);
-  return keepIds(next, map, survivorsOf(map, ids, doomed));
+  const linkIds = new Set(map.links.map((link) => link.id));
+  return deleteNodes(
+    apply(source, cuts),
+    map,
+    [...ids].filter((id) => !linkIds.has(id)),
+  );
 };
 
 const saveCamera = (source: string, { header }: Document, camera: Camera): Change => {
@@ -904,7 +757,7 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
     case "save-view":
       return apply(source, saveView(source, document, edit));
     case "delete":
-      return deleteElements(source, map, new Set([edit.id, ...(edit.also ?? [])]));
+      return deleteElements(source, document, map, new Set([edit.id, ...(edit.also ?? [])]));
   }
   const node = document.nodes.find(({ id }) => id.text === edit.id);
   return node ? apply(source, propertyChanges(source, document, node, edit)) : source;
@@ -940,7 +793,7 @@ export const previousFor = (map: MarinerMap, edit: Edit): MarinerMap => {
     })),
     links: map.links.map((link) => ({
       ...link,
-      ...(link.from !== undefined && { from: renamed(link.from) }),
+      from: renamed(link.from),
       ...(link.to !== undefined && { to: renamed(link.to) }),
     })),
   };

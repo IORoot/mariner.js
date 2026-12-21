@@ -19,6 +19,10 @@ export interface TrafficLook {
   readonly lift?: number;
 }
 
+/** Pixels: a square is this many units along and across, and the band has this many lanes of them. */
+const PIXEL_SQUARE = 2;
+const PIXEL_LANES = 4;
+
 /** By kind: the ribbon's width in units, units per second, and the pattern's length in units. */
 const KINDS: Readonly<Record<Exclude<Traffic, "none">, { width: number; speed: number; every: number }>> = {
   pulses: { width: 0.6, speed: 8, every: 4 },
@@ -28,15 +32,12 @@ const KINDS: Readonly<Record<Exclude<Traffic, "none">, { width: number; speed: n
   packets: { width: 1.2, speed: 5, every: 7 },
   chevrons: { width: 1.3, speed: 4, every: 3 },
   dots: { width: 0.8, speed: 6, every: 2.5 },
-  // Pixels set their own repeat: the whole path, in a whole number of cells.
-  pixels: { width: 1.2, speed: 4, every: 0 },
+  // Pixels set their own repeat (the whole path, in whole squares) and their own width (see PIXEL_*).
+  pixels: { width: PIXEL_SQUARE * PIXEL_LANES, speed: 4, every: 0 },
 };
 const ORDER = Object.keys(KINDS);
 /** A comet's tail, in units. */
 const TAIL = 9;
-/** Pixels: a square is about this wide in units, but a band has at least MIN_LANES across. */
-const SQUARE = 0.12;
-const MIN_LANES = 8;
 
 const material = (
   kind: keyof typeof KINDS,
@@ -139,7 +140,11 @@ export const traffic = (link: MapLink, look: TrafficLook): Mesh | undefined => {
 
   // Two-way lines carry a narrower stream each way, side by side.
   const both = shape.start && shape.end;
-  const width = KINDS[kind].width * (look.width ?? 1) * thicknessWidth(shape.thickness) * (both ? 0.6 : 1);
+  // A pixel band is always the same width: lanes of squares, whatever the connection's thickness.
+  const pixels = kind === "pixels";
+  const width = pixels
+    ? KINDS.pixels.width
+    : KINDS[kind].width * (look.width ?? 1) * thicknessWidth(shape.thickness) * (both ? 0.6 : 1);
   const half = width / 2;
   const lift = look.lift ?? 0.05;
   const corners: number[] = [];
@@ -183,9 +188,8 @@ export const traffic = (link: MapLink, look: TrafficLook): Mesh | undefined => {
     .setAttribute("across", new Float32BufferAttribute(sides, 1));
   // A whole number of repeats, so that the pattern loops without a jump.
   const every = KINDS[kind].every;
-  const pixels = kind === "pixels";
-  const lanes = pixels ? Math.max(MIN_LANES, Math.ceil(width / SQUARE)) : 1;
-  const cells = pixels ? Math.max(1, Math.round(total / (width / lanes))) : 1;
+  const lanes = pixels ? PIXEL_LANES : 1;
+  const cells = pixels ? Math.max(1, Math.round(total / PIXEL_SQUARE)) : 1;
   const repeat = pixels ? total : every === Infinity ? total + TAIL : total / Math.max(1, Math.round(total / every));
   const shader = material(kind, look, half, repeat, lanes, cells);
   const mesh = new Mesh(geometry, shader);

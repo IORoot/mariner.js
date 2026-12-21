@@ -528,10 +528,21 @@ b --> db : 2   %% second
         .replace("right-of: a", "at: 10,2")
         .replace("a --> b\n", "2,2 --> b\n"),
     );
-    // An end attached to a side goes back to the ground, and keeps the rest of its line.
+    // An end attached to a side goes back to the ground on that side, and keeps the rest of its line.
     const attached = "server a [at: 0,0]\nserver b [at: 10,0]\na --> b [from: right, color: red]\n";
     expect(await edited(attached, { type: "delete", kind: "node", id: "a" })).toBe(
-      "server b [at: 10,0]\n0,0 --> b [color: red]\n",
+      "server b [at: 10,0]\n4,2 --> b [color: red]\n",
+    );
+  });
+
+  it("puts each kept end on the side of the node its line met, from or to", async () => {
+    // A server is 4 by 4 here: a node at 10,10 has its sides at 10,12 / 12,10 / 14,12 / 12,14.
+    const sides =
+      "server a [at: 10,10]\nserver w [at: 0,0]\nserver n [at: 20,0]\nserver e [at: 30,10]\nserver s [at: 10,20]\n" +
+      "a --> w [from: left]\na --> n [from: top]\na --> e [from: right]\ns --> a [to: bottom]\n";
+    expect(await edited(sides, { type: "delete", kind: "node", id: "a" })).toBe(
+      "server w [at: 0,0]\nserver n [at: 20,0]\nserver e [at: 30,10]\nserver s [at: 10,20]\n" +
+        "10,12 --> w\n12,10 --> n\n14,12 --> e\ns --> 12,14\n",
     );
   });
 

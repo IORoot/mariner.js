@@ -1,6 +1,6 @@
 {
   "name": "mariner-js",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Draw infrastructure diagrams from plain text: a Mermaid-style language rendered with Three.js, with live values.",
   "keywords": [
     "diagram",

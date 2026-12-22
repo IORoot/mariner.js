@@ -1,6 +1,7 @@
 /**
  * Every entity type, pictured, to drag onto the diagram as a new node, then the six
  * Connections looks, drawn as lines, to drag onto the ground. Complete pictured templates follow Shapes.
+ * Items carry `data-lesson="library-item:<name>"`, so a lesson can point at and drag from them.
  */
 import {
   type Edit,
@@ -91,15 +92,19 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
   };
 
   /** Makes a tile that is dragged from the list and released over the diagram. */
-  const tile = (label: string, release: (x: number, y: number) => void) => {
+  const tile = (label: string, lessonName: string | undefined, release: (x: number, y: number) => void) => {
     const item = document.createElement("button");
     item.type = "button";
     item.className = "tile";
+    if (lessonName) item.dataset["lesson"] = `library-item:${lessonName}`;
     item.append(label);
     item.addEventListener("pointerdown", (down) => {
       if (down.button !== 0) return;
       down.preventDefault();
-      item.setPointerCapture(down.pointerId);
+      // A lesson's pointer is made up, so there is nothing to capture.
+      try {
+        item.setPointerCapture(down.pointerId);
+      } catch {}
       const ghost = document.createElement("div");
       ghost.className = "ghost badge badge-outline bg-base-100 font-mono shadow-md";
       ghost.textContent = label;
@@ -137,7 +142,7 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
   /** The plain shapes, apart and below, since they stand for nothing in particular. */
   const shapes = group("Shapes");
   for (const entity of entityTypeNames()) {
-    const item = tile(entity, (x, y) => drop(entity, x, y));
+    const item = tile(entity, entity, (x, y) => drop(entity, x, y));
     const picture = document.createElement("img");
     picture.alt = "";
     picture.draggable = false;
@@ -149,7 +154,7 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
 
   const connections = group("Connections");
   for (const look of CONNECTION_LOOKS) {
-    const item = tile(look.name, (x, y) => {
+    const item = tile(look.name, undefined, (x, y) => {
       const at = locate(x, y);
       if (at) add(connectionAt(at, look));
     });

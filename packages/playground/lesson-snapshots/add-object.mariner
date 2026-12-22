@@ -1,0 +1,2 @@
+load-balancer load-balancer1 [at: -7,-6]
+server server1 [at: 1,6]

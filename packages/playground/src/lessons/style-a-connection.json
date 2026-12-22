@@ -1,0 +1,31 @@
+{
+  "id": "style-a-connection",
+  "title": "Style a connection",
+  "icon": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"4\" y=\"16\" width=\"11\" height=\"13\" rx=\"2\"/><rect x=\"33\" y=\"16\" width=\"11\" height=\"13\" rx=\"2\"/><path d=\"M15 22h18\" stroke-dasharray=\"4 3\"/><circle cx=\"24\" cy=\"22\" r=\"2.5\" fill=\"currentColor\"/></svg>",
+  "steps": [
+    { "type": "clear" },
+    { "type": "caption", "text": "You can change how a connection looks, and what travels along it. First, make one." },
+    { "type": "openTab", "tab": "library" },
+    { "type": "drag", "from": "library-item:load-balancer", "to": "canvas:left" },
+    { "type": "drag", "from": "library-item:server", "to": "canvas:right" },
+    { "type": "hover", "target": "node:load-balancer1" },
+    { "type": "drag", "from": "side-dot:right", "to": "node:server1" },
+    { "type": "caption", "text": "Select the connection in the Infra tab. Its properties appear on the diagram." },
+    { "type": "openTab", "tab": "infra" },
+    { "type": "click", "target": "infra-link:load-balancer1>server1" },
+    { "type": "caption", "text": "The Line section sets the type of line." },
+    { "type": "click", "target": "properties-section:line" },
+    { "type": "choose", "target": "properties:line", "value": "dashed" },
+    { "type": "caption", "text": "The Traffic section sets what moves along it." },
+    { "type": "click", "target": "properties-section:traffic" },
+    { "type": "choose", "target": "properties:traffic", "value": "comet" },
+    { "type": "caption", "text": "Both are written into your text, as attributes on the connection." },
+    {
+      "type": "waitForUser",
+      "target": "properties:traffic",
+      "until": "edit",
+      "text": "Your turn: pick a different Traffic type from the list."
+    },
+    { "type": "caption", "text": "Well done. You've restyled a connection." }
+  ]
+}

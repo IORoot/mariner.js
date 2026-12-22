@@ -2,6 +2,11 @@
  * A developer tool, not a test: drives the playground in headless Chrome.
  *
  *   pnpm drive smoke        every renderer in turn; fails on any console error or warning
+ *   pnpm drive lessons      plays every Learn lesson; fails on console errors, a missing data-lesson
+ *                           target, or final source text that differs from packages/playground/lesson-snapshots
+ *                           (add --update to write the snapshots). A waitForUser step is met with real
+ *                           input: a click on its target, or for "edit" a drag from it to the canvas
+ *                           (typing, when the target is the editor).
  *   pnpm drive steps.json   runs the steps, printing what `eval` returns
  *
  * Steps, each an object with one of:
@@ -19,7 +24,7 @@
  * to use a particular browser.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -187,6 +192,60 @@ try {
       const status = await evaluate("document.querySelector('#status').textContent");
       if (status) problems.push(status);
       console.log(`${problems.length === before ? "ok  " : "FAIL"} ${name}`);
+    }
+  } else if (task === "lessons") {
+    const update = process.argv.includes("--update");
+    const snapshots = fileURLToPath(new URL("../packages/playground/lesson-snapshots", import.meta.url));
+    mkdirSync(snapshots, { recursive: true });
+    const click = (target) => evaluate(`document.querySelector('[data-lesson="${target}"]').click()`);
+    const ids = await evaluate(
+      "[...document.querySelectorAll('[data-lesson^=\"lesson:\"]')].map(t=>t.dataset.lesson.slice(7))",
+    );
+    if (!ids.length) problems.push("No lesson tiles on the Learn tab");
+    for (const lessonId of ids) {
+      const before = problems.length;
+      const hashBefore = await evaluate("location.hash");
+      await click("tab:learn");
+      await click(`lesson:${lessonId}`);
+      const done =
+        "[...document.querySelectorAll('.lesson-buttons button')].some(b=>b.textContent==='Restore my diagram')";
+      let finished = false;
+      for (let i = 0; i < 1200 && !finished; i++) {
+        await sleep(100);
+        finished = await evaluate(done);
+        if (finished) break;
+        // A waitForUser step: do what the caption asks, with real input, on the highlighted target.
+        const wait = await evaluate(`(()=>{
+          const t=document.querySelector('[data-lesson-wait]');
+          if(!t) return null;
+          t.scrollIntoView({block:'nearest'});
+          if(t.dataset.lesson==='editor') return {act:'type'};
+          if(t.tagName==='SELECT'){ const o=[...t.options].find(o=>o.value&&o.value!==t.value); t.value=o.value; t.dispatchEvent(new Event('change',{bubbles:true})); return null; }
+          const r=t.getBoundingClientRect(), c=document.querySelector('[data-lesson="canvas"]').getBoundingClientRect();
+          return {act:t.dataset.lessonWait,from:[r.x+r.width/2,r.y+r.height/2],to:[c.x+c.width/2,c.y+c.height/2]};
+        })()`);
+        if (!wait) continue;
+        if (wait.act === "type")
+          await run({
+            source: `${await evaluate("document.querySelector('.cm-content').innerText.trimEnd()")}\nserver server2`,
+          });
+        else if (wait.act === "click") await run({ click: wait.from });
+        else await run({ drag: [...wait.from, ...wait.to] });
+      }
+      if (!finished) problems.push(`Lesson "${lessonId}" did not finish in 2 minutes`);
+      if ((await evaluate("location.hash")) !== hashBefore)
+        problems.push(`Lesson "${lessonId}" changed the share link`);
+      const text = await evaluate(
+        "[...document.querySelectorAll('.cm-content .cm-line')].map(l=>l.textContent).join('\\n').trimEnd()",
+      );
+      const file = join(snapshots, `${lessonId}.mariner`);
+      const expected = existsSync(file) ? readFileSync(file, "utf8") : undefined;
+      if (update) writeFileSync(file, `${text}\n`);
+      else if (expected === undefined)
+        problems.push(`Lesson "${lessonId}" has no snapshot: run pnpm drive lessons --update`);
+      else if (expected !== `${text}\n`)
+        problems.push(`Lesson "${lessonId}" ended with different text than its snapshot`);
+      console.log(`${problems.length === before ? "ok  " : "FAIL"} ${lessonId}`);
     }
   } else {
     for (const step of JSON.parse(readFileSync(task, "utf8"))) await run(step);

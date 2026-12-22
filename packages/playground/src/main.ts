@@ -24,7 +24,10 @@ import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createInfra } from "./infra.ts";
 import { platformsHiding } from "./infra-rows.ts";
+import { onCaptions, readCaptions, writeCaptions } from "./learn/captions.ts";
+import { createLearn } from "./learn/learn.ts";
 import { createLibrary } from "./library.ts";
+import { lessons } from "./lessons.ts";
 import { createDrawConnection } from "./draw-connection.ts";
 import { createStudio, frameMap } from "./studio.ts";
 import { mark, marked } from "./marked.ts";
@@ -278,6 +281,7 @@ const replaceText = (
 /** Keeps the address a share link to the text. */
 let published = 0;
 const publish = async (text: string) => {
+  if (versions.held()) return;
   const run = ++published;
   const hash = await shareHash(text);
   if (run === published) history.replaceState(history.state, "", hash);
@@ -472,6 +476,54 @@ const drawConnection = createDrawConnection({
     if (editor.state.doc.toString() !== shownText) return report(new Error(BEHIND));
     linksBeforeDrawn = new Set(shown?.links.map(({ id }) => id));
     apply(edit);
+  },
+});
+const captionsToggle = element("captions") as HTMLInputElement;
+captionsToggle.checked = readCaptions();
+captionsToggle.addEventListener("change", () => writeCaptions(captionsToggle.checked));
+onCaptions((on) => (captionsToggle.checked = on));
+/** A marker over an object, which lessons point at: the canvas has no element for it. */
+const nodeSpot = (id: string) => {
+  const node = shown?.nodes.find((n) => n.id === id);
+  const at = node && view?.project(node.position.x + node.size.width / 2, node.position.y + node.size.depth / 2);
+  if (!at) return null;
+  const spot =
+    document.querySelector<HTMLElement>(`.lesson-node-spot`) ??
+    document.body.appendChild(document.createElement("span"));
+  spot.className = "lesson-spot lesson-node-spot";
+  // Lifted from the ground, to where the object stands.
+  Object.assign(spot.style, { position: "fixed", left: `${at.x}px`, top: `${at.y - 24}px` });
+  return spot;
+};
+createLearn({
+  panel: element("learn"),
+  lessons,
+  spot: nodeSpot,
+  host: {
+    text: () => editor.state.doc.toString(),
+    type(character) {
+      const end = editor.state.doc.length;
+      editor.dispatch({
+        changes: { from: end, insert: character },
+        selection: { anchor: end + character.length },
+        scrollIntoView: true,
+        userEvent: "input.type",
+      });
+    },
+    hold(on) {
+      versions.hold(on);
+      if (on) return;
+      // Out of the lesson: whatever is in the editor now is the user's again.
+      remember();
+      const text = editor.state.doc.toString();
+      void publish(text);
+    },
+    async replace(text) {
+      view?.pick([]);
+      layouts.clear();
+      replaceText(text, "lesson", [isolateHistory.of("full")], { fresh: true, frame: true });
+      await drawing;
+    },
   },
 });
 const onLibrary = () => !element("library").hidden;

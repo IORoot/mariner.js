@@ -36,6 +36,17 @@ zone security "Security" {
   aws-cognito aws-cognito
   aws-secrets-manager aws-secrets-manager
 }
+zone integration "Integration" {
+  aws-sqs aws-sqs
+  aws-sns aws-sns
+  aws-eventbridge aws-eventbridge
+  aws-step-functions aws-step-functions
+  aws-kinesis aws-kinesis
+}
+zone monitoring-and-ai "Monitoring and AI" {
+  aws-cloudwatch aws-cloudwatch
+  aws-bedrock aws-bedrock
+}
 zone platforms "Platforms" {
   aws-account aws-account {
     aws-region aws-region {

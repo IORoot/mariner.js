@@ -79,7 +79,7 @@ const AWS_CATEGORIES = {
   security: "#dd344c",
   integration: "#ee3d94",
   monitoring: "#ee3d94",
-  ai: "#01a88d",
+  ai: "#01c396",
 };
 
 const AWS: Omit<Stand, "colours"> = {

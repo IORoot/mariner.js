@@ -3,6 +3,17 @@ zone apple "Apple" {
   iphone iphone
   mac-mini mac-mini
 }
+zone computers "Computers" {
+  windows-pc windows-pc
+  alienware-laptop alienware-laptop
+  dell-xps dell-xps
+  framework-laptop framework-laptop
+  thinkpad thinkpad
+  surface surface
+  chromebook chromebook
+  raspberry-pi raspberry-pi
+  intel-nuc intel-nuc
+}
 zone servers "Servers and network" {
   dell-poweredge dell-poweredge
   hpe-proliant hpe-proliant

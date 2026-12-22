@@ -28,7 +28,7 @@ export interface Change {
 }
 
 export type PropertyEdit =
-  /** Gives the node a new id, everywhere it is referred to. */
+  /** Gives a node a new id, everywhere it is referred to, or writes a link's `[id: …]`. */
   | { readonly type: "rename"; readonly id: string; readonly to: string }
   /** Changes a node's entity type. */
   | { readonly type: "entity-type"; readonly id: string; readonly entity: string }

@@ -10,7 +10,7 @@ import { EditError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
 import type { Change, Edit } from "./edit-types.ts";
-import { propertyChanges } from "./properties.ts";
+import { checkId, propertyChanges } from "./properties.ts";
 
 export type { Change, Edit };
 import {
@@ -919,6 +919,14 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
     case "look":
       if (edit.kind === "link") return relook(source, map, edit);
       break;
+    case "rename": {
+      if (edit.to === edit.id || !map.links.some((link) => link.id === edit.id)) break;
+      checkId(edit.to);
+      if (map.nodes.some((node) => node.id === edit.to)) throw new EditError(`There is already a node "${edit.to}"`);
+      if (map.links.some((link) => link.id === edit.to))
+        throw new EditError(`There is already a connection "${edit.to}"`);
+      return rewriteLink(source, map, edit.id, (was) => ({ ...was, id: edit.to }));
+    }
     case "label-defaults":
       return apply(source, labelDefaults(source, document, edit));
     case "clear-label-styles":

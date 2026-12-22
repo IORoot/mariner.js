@@ -66,19 +66,19 @@ export const createStudio = () => {
     return view.exportPng();
   };
 
+  /** Takes a picture after those already asked for. None if it is no longer `wanted` when its turn comes. */
+  const inTurn = (wanted: () => boolean, take: () => Promise<Blob>): Promise<Blob | undefined> => {
+    const shot = queue.then(() => (wanted() ? take() : undefined));
+    queue = shot.catch(() => {});
+    return shot;
+  };
+
   return {
-    /** A PNG of a complete template, using the same queued View as individual Nodes. */
-    takeMap(map: MarinerMap, options: RenderOptions): Promise<Blob> {
-      const shot = queue.then(() => shootMap(map, options));
-      queue = shot.catch(() => {});
-      return shot;
-    },
-    /** A PNG of `node` alone, drawn as `options` say. None if it is no longer `wanted` when its turn comes. */
-    take(node: MapNode, options: RenderOptions, wanted: () => boolean = () => true): Promise<Blob | undefined> {
-      const shot = queue.then(() => (wanted() ? shoot(node, options) : undefined));
-      queue = shot.catch(() => {});
-      return shot;
-    },
+    /** A PNG of a complete template, drawn as `options` say, if still `wanted` in its turn. */
+    takeMap: (map: MarinerMap, options: RenderOptions, wanted: () => boolean) =>
+      inTurn(wanted, () => shootMap(map, options)),
+    /** A PNG of `node` alone, drawn as `options` say, if still `wanted` in its turn. */
+    take: (node: MapNode, options: RenderOptions, wanted: () => boolean) => inTurn(wanted, () => shoot(node, options)),
   };
 };
 

@@ -61,7 +61,6 @@
           <button id="tab-infra" data-lesson="tab:infra" type="button" role="tab" class="tab flex-1" aria-controls="infra" aria-selected="false">Infra</button>
           <button id="tab-history" data-lesson="tab:history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false">History</button>
           <button id="tab-settings" data-lesson="tab:settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false">Settings</button>
-          <button id="tab-learn" type="button" role="tab" class="tab flex-1" aria-controls="learn" aria-selected="false" data-lesson="tab:learn">Learn</button>
         </div>
         <div id="editor" data-lesson="editor" role="tabpanel" class="panel"></div>
         <div id="library" role="tabpanel" class="panel p-3" hidden>
@@ -70,19 +69,21 @@
         <div id="infra" role="tabpanel" class="panel" hidden>
           <div class="infra-search flex items-center gap-2">
             <input id="infra-search" type="search" class="input input-sm min-w-0 flex-1" placeholder="Search id, type or label" aria-label="Search the diagram" />
-            <button id="infra-fold" type="button" class="btn btn-sm btn-ghost shrink-0">Collapse all</button>
+            <details id="infra-columns" class="dropdown dropdown-end">
+              <summary class="btn btn-sm btn-ghost shrink-0">Columns</summary>
+              <ul class="dropdown-content menu menu-xs z-20 mt-1 max-h-72 w-48 flex-nowrap overflow-auto rounded-box border border-base-300 bg-base-100 shadow-lg"></ul>
+            </details>
           </div>
-          <ul id="infra-nodes" class="list"></ul>
-          <div id="infra-connections" class="divider divider-start my-1 text-xs font-semibold uppercase opacity-60" hidden>Connections</div>
-          <ul id="infra-links" class="list"></ul>
+          <table id="infra-nodes" class="infra-table"></table>
+          <div id="infra-connections" class="infra-heading divider divider-start my-1 text-xs font-semibold uppercase opacity-60" hidden>Connections</div>
+          <table id="infra-links" class="infra-table"></table>
         </div>
-        <div id="learn" role="tabpanel" class="panel p-3" hidden></div>
         <ol id="history" role="tabpanel" class="panel menu menu-sm w-auto flex-nowrap" hidden></ol>
         <div id="settings" role="tabpanel" class="panel p-3" hidden>
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="diagram" open>
             <summary class="collapse-title">
               <span class="block text-sm font-semibold">Diagram</span>
-              <span class="block text-xs opacity-60">Performance, animation and layout</span>
+              <span class="block text-xs opacity-60">Performance, animation, layout and connections</span>
             </summary>
             <div class="collapse-content">
               <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
@@ -111,6 +112,19 @@
                     <option value="60">every 1m</option>
                   </select>
                 </div>
+              </div>
+              <h3 class="mt-4 border-t border-base-300 pt-3 text-sm font-semibold">Connections</h3>
+              <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+                Draw on the background
+                <input id="draw-background" type="checkbox" class="toggle toggle-sm toggle-primary" />
+              </label>
+              <p class="text-xs opacity-60">Off: drag a connection from the Library, or from an object. On: a click on empty ground also draws one.</p>
+              <div id="press-drag-options" class="grid gap-2">
+                <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+                  Press-drag-release
+                  <input id="press-drag" type="checkbox" class="toggle toggle-sm toggle-primary" />
+                </label>
+                <p class="text-xs opacity-60">Off: click empty ground to start, and click again to end. On: press on empty ground, drag and release.</p>
               </div>
             </div>
           </details>
@@ -167,26 +181,6 @@
               <p class="text-xs opacity-60">Units are map units, so the grid zooms with the diagram. Px stays the same size on screen.</p>
             </div>
           </details>
-          <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="connections">
-            <summary class="collapse-title">
-              <span class="block text-sm font-semibold">Connections</span>
-              <span class="block text-xs opacity-60">Drawing a line on empty ground</span>
-            </summary>
-            <div class="collapse-content">
-              <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
-                Draw on the background
-                <input id="draw-background" type="checkbox" class="toggle toggle-sm toggle-primary" />
-              </label>
-              <p class="text-xs opacity-60">Off: drag a connection from the Library, or from an object. On: a click on empty ground also draws one.</p>
-              <div id="press-drag-options" class="grid gap-2">
-                <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
-                  Press-drag-release
-                  <input id="press-drag" type="checkbox" class="toggle toggle-sm toggle-primary" />
-                </label>
-                <p class="text-xs opacity-60">Off: click empty ground to start, and click again to end. On: press on empty ground, drag and release.</p>
-              </div>
-            </div>
-          </details>
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="labels">
             <summary class="collapse-title">
               <span class="block text-sm font-semibold">All labels</span>
@@ -212,7 +206,7 @@
           <details id="live-data" class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="live-data" hidden>
             <summary class="collapse-title">
               <span class="block text-sm font-semibold">Live data</span>
-              <span class="block text-xs opacity-60">The update server a poller sends to</span>
+              <span class="block text-xs opacity-60">The update server receives a poller's readings and passes them to the open diagram</span>
             </summary>
             <div class="collapse-content">
               <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
@@ -231,6 +225,32 @@
               <p class="mt-2 text-xs opacity-60">The poller needs the same port and token. Switch off to change them.</p>
             </div>
           </details>
+          <details id="mcp-section" hidden class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="mcp">
+            <summary class="collapse-title">
+              <span class="block text-sm font-semibold">MCP</span>
+              <span class="block text-xs opacity-60">Let an AI connect to this playground</span>
+            </summary>
+            <div class="collapse-content flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <p id="mcp-status" class="min-w-0 flex-1 break-all text-sm"></p>
+                <input id="mcp-toggle" type="checkbox" class="toggle toggle-sm toggle-primary flex-none" aria-label="MCP server" />
+              </div>
+              <label class="flex items-center justify-between gap-2 text-sm">
+                Port
+                <input id="mcp-port" type="number" min="1" max="65535" class="input input-sm w-28" />
+              </label>
+              <div class="flex items-center gap-2 text-sm">
+                <span class="flex-none">Token</span>
+                <code id="mcp-token" class="min-w-0 flex-1 break-all text-xs">••••••••</code>
+                <div class="flex flex-none gap-1">
+                  <button id="mcp-show" type="button" class="btn btn-sm btn-square flex-none" aria-label="Show token" title="Show token"><svg id="mcp-icon-show" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><svg id="mcp-icon-hide" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M9.9 5.2A10 10 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-2.2 3.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M3 3l18 18"/></svg></button>
+                  <button id="mcp-copy" type="button" class="btn btn-sm btn-square flex-none" aria-label="Copy Claude Code command" title="Copy Claude Code command"><svg id="mcp-icon-copy" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>
+                  <button id="mcp-regenerate" type="button" class="btn btn-sm btn-square flex-none" aria-label="Regenerate token" title="Regenerate token"><svg id="mcp-icon-new" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+                </div>
+              </div>
+              <p id="mcp-note" class="text-xs opacity-60"></p>
+            </div>
+          </details>
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="keyboard">
             <summary class="collapse-title">
               <span class="block text-sm font-semibold">Keyboard</span>
@@ -245,23 +265,6 @@
                 <dt><kbd class="kbd kbd-xs">Delete</kbd></dt><dd>Remove what is selected</dd>
                 <dt><kbd class="kbd kbd-xs">⌘Z</kbd></dt><dd>Undo (with Shift, redo)</dd>
               </dl>
-            </div>
-          </details>
-          <details id="mcp-section" hidden class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="mcp">
-            <summary class="collapse-title">
-              <span class="block text-sm font-semibold">MCP</span>
-              <span class="block text-xs opacity-60">Let an AI connect to this playground</span>
-            </summary>
-            <div class="collapse-content flex flex-col gap-2">
-              <p id="mcp-status" class="text-sm"></p>
-              <button id="mcp-toggle" type="button" class="btn btn-sm btn-block">Stop</button>
-              <p class="text-sm">Token: <code id="mcp-token" class="break-all">hidden</code></p>
-              <div class="flex gap-2">
-                <button id="mcp-show" type="button" class="btn btn-sm flex-1">Show token</button>
-                <button id="mcp-copy" type="button" class="btn btn-sm flex-1">Copy command</button>
-              </div>
-              <button id="mcp-regenerate" type="button" class="btn btn-sm btn-block">Regenerate token</button>
-              <p id="mcp-note" class="text-xs opacity-60"></p>
             </div>
           </details>
         </div>

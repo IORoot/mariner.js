@@ -89,7 +89,7 @@ server b</pre>`;
   view!.setMetricShown("a", "cpu", true);
   view!.setSelection({ kind: "node", id: "a" });
   const list = () => document.querySelector<HTMLElement>('[data-mariner="metrics"]')!;
-  expect(list().textContent).toContain("cpu (%)");
+  expect(list().textContent).toMatch(/cpu\d+ %/);
   list().querySelector<HTMLButtonElement>('button[aria-label="Remove cpu"]')!.click();
   expect(node().live).toBeUndefined();
   expect(list().querySelectorAll("input")).toHaveLength(0);
@@ -356,7 +356,7 @@ test("a Link's bandwidth carries its bw-up and bw-down percentages, coloured by 
   view!.setSelection({ kind: "link", id: "wan1" });
   const list = () => document.querySelector<HTMLElement>('[data-mariner="metrics"]')!;
   const red = () => list().querySelector<HTMLInputElement>('input[aria-label="bw-down band 2 from"]')!;
-  expect(list().textContent).toMatch(/bw-down \(%\).*\d:\d\d/);
+  expect(list().textContent).toMatch(/bw-down\d+ %.*\d:\d\d/);
   red().value = "75";
   red().dispatchEvent(new Event("change"));
   expect(link().bandwidth).toMatchObject({ colour: DOWN_COLOUR });
@@ -400,20 +400,37 @@ test("the properties panel reports a down Object's own colour, not the red it is
   expect(panel).not.toContain(DOWN_COLOUR);
 });
 
-test("changes an object's type in the properties panel without moving it", async () => {
-  document.body.innerHTML = `<pre class="mariner">server a [at: 10,12]</pre>`;
+test("changes an object's type in the properties panel, from a menu grouped by section, without moving it", async () => {
+  document.body.innerHTML = `<pre class="mariner">server a [at: 10,12]
+vpc b</pre>`;
   drawn.length = 0;
   const changes: string[] = [];
   const [view] = await run({ renderer: "fake", editable: true, onChange: (source) => changes.push(source) });
   const before = drawn[0]!.map!.nodes[0]!;
+  const menu = () => document.querySelector<HTMLSelectElement>('select[data-mariner="entity-type"]')!;
+  const groups = () =>
+    Object.fromEntries(
+      [...menu().querySelectorAll("optgroup")].map((group) => [
+        group.label,
+        [...group.querySelectorAll("option")].map((option) => option.value),
+      ]),
+    );
+  view!.setSelection({ kind: "node", id: "b" });
+  expect(menu().value).toBe("vpc");
+  expect(groups()["Standard"]).toContain("subnet");
+  expect(groups()["Standard"]).not.toContain("laptop");
+  // Every shape is an object, so a platform has no such group.
+  expect(groups()).not.toHaveProperty("Shapes");
   view!.setSelection({ kind: "node", id: "a" });
-  const type = document.querySelector<HTMLSelectElement>('select[data-mariner="entity-type"]')!;
-  expect([...type.options].map((option) => option.value)).toContain("laptop");
-  expect([...type.options].map((option) => option.value)).not.toContain("vpc");
+  expect(groups()["Standard"]).toContain("laptop");
+  expect(groups()["Standard"]).not.toContain("vpc");
+  expect(groups()["Shapes"]).toContain("cylinder");
+  expect(groups()).not.toHaveProperty("Templates");
+  const type = menu();
   type.value = "laptop";
   type.dispatchEvent(new Event("change"));
   await expect.poll(() => changes).toHaveLength(1);
-  expect(changes[0]).toBe("laptop a [at: 10,12]");
+  expect(changes[0]).toBe("laptop a [at: 10,12]\nvpc b");
   expect(drawn[0]!.map!.nodes[0]).toMatchObject({ type: "laptop", position: before.position });
 });
 

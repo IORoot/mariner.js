@@ -3,6 +3,8 @@
  * pictured, are dragged onto the diagram as new nodes; the six Connections looks, drawn as
  * lines, are dragged onto the ground; a pictured template replaces the diagram when clicked.
  * Which sections are open is kept in localStorage.
+ * Only open sections are pictured, the tiles in sight first. That starts in idle time, before the
+ * Library is on show, one picture at a time, and holds off while the author is busy.
  * Items carry `data-lesson="library-item:<name>"`, so a lesson can point at and drag from them.
  */
 import {
@@ -44,8 +46,27 @@ const OPEN_AT_FIRST: ReadonlySet<SectionName> = new Set(["Standard", "Shapes", "
 
 const CHEVRON = `<svg viewBox="0 0 12 12" aria-hidden="true" width="10" height="10"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-/** A titled card of tiles that its heading opens and closes. */
-const createSection = (name: SectionName) => {
+/** How often to look again whether the author is still busy. */
+const BUSY_MS = 100;
+
+/** Calls back once the browser has nothing better to do. Not every browser can say. */
+const whenIdle = (done: () => void) => {
+  if ("requestIdleCallback" in window) requestIdleCallback(done);
+  else setTimeout(done, 50);
+};
+
+/** A tile's picture, and how to take it. */
+interface TilePicture {
+  readonly image: HTMLImageElement;
+  /** None if it is no longer `wanted` when its turn comes. */
+  take(options: RenderOptions, wanted: () => boolean): Promise<Blob | undefined>;
+  /** The look it was last taken with, or failed to be. */
+  taken?: string;
+  failed?: boolean;
+}
+
+/** A titled card of tiles that its heading opens and closes. `opened` is told when it opens later. */
+const createSection = (name: SectionName, opened: () => void) => {
   const id = name.toLowerCase().replaceAll(" ", "-");
   const key = `mariner.library.${id}`;
   const card = document.createElement("section");
@@ -62,13 +83,17 @@ const createSection = (name: SectionName) => {
   grid.id = `library-${id}`;
   toggle.setAttribute("aria-controls", grid.id);
   card.append(heading, grid);
-  /** Shows or hides the tiles, without remembering it. */
-  const setOpen = (open: boolean) => {
+  const show = (open: boolean) => {
     grid.hidden = !open;
     toggle.setAttribute("aria-expanded", `${open}`);
   };
+  /** Shows or hides the tiles, without remembering it. */
+  const setOpen = (open: boolean) => {
+    show(open);
+    if (open) opened();
+  };
   const kept = localStorage.getItem(key);
-  setOpen(kept === null ? OPEN_AT_FIRST.has(name) : kept === "open");
+  show(kept === null ? OPEN_AT_FIRST.has(name) : kept === "open");
   toggle.addEventListener("click", () => {
     const open = Boolean(grid.hidden);
     setOpen(open);
@@ -90,6 +115,8 @@ export interface LibraryOptions {
   readonly studio: Studio;
   /** What the diagram is drawn with, which the pictures follow. */
   look(): RenderOptions;
+  /** Whether the author is in the middle of something that taking a picture would interrupt. */
+  busy(): boolean;
 }
 
 /** A straight connection with both ends on the ground, between two points, in the given look. */
@@ -109,7 +136,7 @@ export const connectionBetween = (
 export const connectionAt = ({ x, y }: Point, look: ConnectionLook): Edit =>
   connectionBetween({ x: x - 4, y }, { x: x + 4, y }, look);
 
-export const createLibrary = ({ list, diagram, view, add, load, look, studio }: LibraryOptions) => {
+export const createLibrary = ({ list, diagram, view, add, load, look, busy, studio }: LibraryOptions) => {
   /** The diagram's view at a point on screen, if the point is on the drawing. */
   const locate = (x: number, y: number) => {
     // Only the drawing takes a drop, not the controls over it.
@@ -131,6 +158,9 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
     });
   };
 
+  /** A tile is being dragged. */
+  let carrying = false;
+
   /** Makes a tile that is dragged from the list and released over the diagram. */
   const tile = (label: string, lessonName: string | undefined, release: (x: number, y: number) => void) => {
     const item = document.createElement("button");
@@ -145,6 +175,7 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
       try {
         item.setPointerCapture(down.pointerId);
       } catch {}
+      carrying = true;
       const ghost = document.createElement("div");
       ghost.className = "ghost badge badge-outline bg-base-100 font-mono shadow-md";
       ghost.textContent = label;
@@ -156,6 +187,7 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
       const { signal } = gesture;
       const finish = () => {
         gesture.abort();
+        carrying = false;
         ghost.remove();
       };
       item.addEventListener("pointermove", follow, { signal });
@@ -172,15 +204,22 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
     return picture;
   };
 
-  const pictures = new Map<string, HTMLImageElement>();
+  /** Every tile's picture, in the order listed. */
+  const pictures: TilePicture[] = [];
   const entityTile = (entity: string) => {
     const item = tile(entity, entity, (x, y) => drop(entity, x, y));
     // The tile shows what is typed in the Source; a product's own name is its tooltip.
     const { name } = getEntityType(entity)!;
     if (name) item.title = name;
-    const picture = blankPicture();
-    pictures.set(entity, picture);
-    item.prepend(picture);
+    const image = blankPicture();
+    pictures.push({
+      image,
+      async take(options, wanted) {
+        const [node] = (await parse(`${entity} picture`)).nodes;
+        return studio.take(node!, options, wanted);
+      },
+    });
+    item.prepend(image);
     return item;
   };
 
@@ -193,16 +232,18 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
     return item;
   };
 
-  const templatePictures = new Map<string, HTMLImageElement>();
   const templateTile = (template: (typeof templates)[number]) => {
     const item = document.createElement("button");
     item.type = "button";
     item.className = "tile template-tile";
     item.dataset["template"] = template.id;
     item.title = `Load ${template.name}`;
-    const picture = blankPicture();
-    templatePictures.set(template.id, picture);
-    item.append(picture, template.name);
+    const image = blankPicture();
+    pictures.push({
+      image,
+      take: async (options, wanted) => studio.takeMap(await parse(template.source), options, wanted),
+    });
+    item.append(image, template.name);
     item.addEventListener("click", () => load(template.source));
     return item;
   };
@@ -215,33 +256,81 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
   const sections = librarySections().flatMap(({ name, types }) => {
     const tiles = [...types.map(entityTile), ...(others[name]?.() ?? [])];
     if (!tiles.length) return [];
-    const section = createSection(name);
+    const section = createSection(name, () => start());
     section.grid.append(...tiles);
     list.append(section.card);
     return [section];
   });
 
-  /** The look the pictures were last taken with. */
-  let taken: string | undefined;
-  let queue = Promise.resolve();
+  /** The look the pictures are to have, once there is a diagram to follow, and its options. */
+  let wanted: string | undefined;
+  let options: RenderOptions = {};
 
-  const photograph = async (options: RenderOptions) => {
-    // Templates are first so their larger pictures do not wait for every entity.
-    for (const template of templates) {
-      const picture = templatePictures.get(template.id)!;
-      const shot = await studio.takeMap(await parse(template.source), options);
-      const old = picture.src;
-      picture.src = URL.createObjectURL(shot);
-      if (old) URL.revokeObjectURL(old);
+  /** Whether a picture's tile is one the Library lists now, on show or not. */
+  const listed = ({ image }: TilePicture) => !sections.find(({ grid }) => grid.contains(image))!.grid.hidden;
+
+  const inSight = ({ image }: TilePicture) => {
+    if (list.hidden) return false;
+    const { top, bottom } = list.getBoundingClientRect();
+    const box = image.getBoundingClientRect();
+    return box.bottom > top && box.top < bottom;
+  };
+
+  const photograph = async (picture: TilePicture) => {
+    const { image } = picture;
+    const look = wanted!;
+    const current = () => look === wanted && listed(picture);
+    try {
+      const shot = await picture.take(options, current);
+      // Of a look since dropped, or of a section since closed.
+      if (!shot || look !== wanted) return;
+      if (image.src) URL.revokeObjectURL(image.src);
+      image.src = URL.createObjectURL(shot);
+      picture.failed = false;
+    } catch (error) {
+      picture.failed = true;
+      console.warn("Couldn't picture a Library tile", error);
     }
-    for (const [entity, picture] of pictures) {
-      const [node] = (await parse(`${entity} picture`)).nodes;
-      const shot = await studio.take(node!, options);
-      if (!shot) continue;
-      const old = picture.src;
-      picture.src = URL.createObjectURL(shot);
-      if (old) URL.revokeObjectURL(old);
+    picture.taken = look;
+  };
+
+  let running = false;
+  /** Ends the wait there is, if there is one. */
+  let wake = () => {};
+  /** Waits for `until` to call back, and says whether it did: `wake` may come first. */
+  const wait = (until: (done: () => void) => void) =>
+    new Promise<boolean>((resolve) => {
+      wake = () => resolve(false);
+      until(() => resolve(true));
+    });
+
+  /** Takes the pictures wanting, one at a time, choosing afresh after every wait. */
+  const run = async () => {
+    let idle = false;
+    for (;;) {
+      const wanting = pictures.filter((picture) => picture.taken !== wanted && listed(picture));
+      const seen = wanting.find(inSight);
+      const next = seen ?? wanting[0];
+      if (!next) break;
+      if (busy() || carrying) {
+        idle = false;
+        await wait((done) => setTimeout(done, BUSY_MS));
+      } else if (!seen && !idle) idle = await wait(whenIdle);
+      else {
+        idle = false;
+        await photograph(next);
+      }
     }
+    running = false;
+  };
+
+  /** Call when there may be more to picture, or it may be more urgent. */
+  const start = () => {
+    if (wanted === undefined) return;
+    wake();
+    if (running) return;
+    running = true;
+    void run();
   };
 
   return {
@@ -249,18 +338,16 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
     reveal(element: HTMLElement) {
       sections.find(({ grid }) => grid.contains(element))?.setOpen(true);
     },
-    /** Takes the pictures again if the diagram's look has changed. Call when the list is on show. */
+    /**
+     * Takes the pictures wanting, all of them again if the diagram's look has changed.
+     * Call when it may have, and when the list comes on show.
+     */
     refresh() {
-      const options = look();
-      const wanted = JSON.stringify(options);
-      if (wanted === taken) return;
-      taken = wanted;
-      queue = queue
-        .then(() => photograph(options))
-        .catch((error: unknown) => {
-          taken = undefined;
-          console.warn("Couldn't picture the library", error);
-        });
+      options = look();
+      wanted = JSON.stringify(options);
+      // One that failed is tried again only for someone looking.
+      if (!list.hidden) for (const picture of pictures) if (picture.failed) delete picture.taken;
+      start();
     },
   };
 };

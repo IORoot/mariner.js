@@ -1,5 +1,6 @@
 import { parse } from "mariner-js";
 import { expect, test } from "vitest";
+import { columnsOf, isOn, nextSort, sorted } from "../src/infra-columns.ts";
 import { clickedRows, infraRows, type InfraRow, platformsHiding, sameThing } from "../src/infra-rows.ts";
 
 const map = () =>
@@ -15,15 +16,14 @@ a --> db : "SQL"
 lone --- 30,4
 a --> db`);
 
-/** Each row as one line, indented as deep as it sits. */
-const listed = (rows: readonly InfraRow[]) =>
-  rows.filter((row) => row.shown).map((row) => `${"  ".repeat(row.depth)}${row.id}`);
+/** The ids of the rows the search leaves. */
+const listed = (rows: readonly InfraRow[]) => rows.filter((row) => row.shown).map((row) => row.id);
 
-test("nodes are a tree under their homes in source order, then links in source order", async () => {
-  const drawn = await map();
-  const { nodes, links } = infraRows(drawn);
+test("nodes and then links are flat lists in source order, a node saying which platform it is on", async () => {
+  const { nodes, links } = infraRows(await map());
 
-  expect(listed(nodes)).toEqual(["lone", "eu", "  web", "    a", "  db", "other"]);
+  expect(listed(nodes)).toEqual(["lone", "eu", "web", "a", "db", "other"]);
+  expect(nodes.map((row) => row.inside)).toEqual([undefined, undefined, "eu", "web", "eu", undefined]);
   expect(nodes[0]).toMatchObject({ ref: { kind: "node", id: "lone" }, type: "server", label: "Front **door**" });
   expect(nodes[1]!.label).toBeUndefined();
   expect(links).toMatchObject([
@@ -33,26 +33,38 @@ test("nodes are a tree under their homes in source order, then links in source o
   ]);
   expect(links[0]!.sample).toMatchObject({ style: "solid", arrows: "forward" });
   expect(links[1]!.sample).toMatchObject({ style: "solid", arrows: "none" });
-
-  // Folding a Platform hides every row under it, at any depth, but a search shows its matches anyway.
-  const folded = (query: string, collapsed: string[]) => listed(infraRows(drawn, query, new Set(collapsed)).nodes);
-  expect(folded("", ["web"])).toEqual(["lone", "eu", "  web", "  db", "other"]);
-  expect(folded("", ["eu"])).toEqual(["lone", "eu", "other"]);
-  expect(folded("A", ["eu"])).toEqual(["eu", "  web", "    a", "  db"]);
-  expect(infraRows(drawn, "", new Set(["eu"])).nodes.find((row) => row.id === "eu")).toMatchObject({ holds: 3 });
 });
 
-test("search ignores case, and keeps the platforms of a node it finds", async () => {
+test("a table has a column per metric, the usual ones first, and a header click cycles the sort", () => {
+  expect(columnsOf("nodes", ["disk.data", "cpu", "up", "cpu"]).map((column) => column.title)).toEqual([
+    "ID",
+    "Label",
+    "Inside",
+    "up",
+    "cpu",
+    "disk.data",
+  ]);
+  expect(["id", "metric:cpu", "metric:bw-up"].map((key) => isOn(key, { id: false }))).toEqual([true, true, false]);
+  const up = nextSort(undefined, "id");
+  const down = nextSort(up, "id");
+  expect([up, down, nextSort(down, "id")]).toEqual([{ key: "id", down: false }, { key: "id", down: true }, undefined]);
+  // Numbers by value, numbers inside text as numbers, and blanks last whichever way.
+  const cells = [9, undefined, 80, 9.5];
+  expect(sorted(cells, (cell) => cell, false)).toEqual([9, 9.5, 80, undefined]);
+  expect(sorted(cells, (cell) => cell, true)).toEqual([80, 9.5, 9, undefined]);
+  expect(sorted(["10d 1h", "2d 3h"], (cell) => cell, false)).toEqual(["2d 3h", "10d 1h"]);
+});
+
+test("search ignores case, and keeps only what it matches", async () => {
   const drawn = await map();
   const found = (query: string) => {
     const { nodes, links } = infraRows(drawn, query);
     return [listed(nodes), listed(links)];
   };
 
-  // By id, under platforms that don't match themselves.
-  expect(found("A")[0]).toEqual(["eu", "  web", "    a", "  db"]);
-  expect(found("orders")).toEqual([["eu", "  db"], []]);
-  expect(found("SUBNET")[0]).toEqual(["eu", "  web", "other"]);
+  expect(found("A")[0]).toEqual(["a", "db"]);
+  expect(found("orders")).toEqual([["db"], []]);
+  expect(found("SUBNET")[0]).toEqual(["web", "other"]);
   expect(found("sql")).toEqual([[], ["a>db"]]);
   expect(found("lone>")).toEqual([[], ["lone>"]]);
   // Rows filtered out are still there to be hidden, not dropped.

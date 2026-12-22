@@ -9,11 +9,17 @@ import type { Document, NodeStatement } from "./syntax.ts";
 /** What an id can be: a word that a link can be written against with no space. */
 const ID = /^[A-Za-z_](?:\w|-(?![-.]))*$/;
 
+/** Turns down an id that can't be written. */
+export const checkId = (id: string): void => {
+  if (!ID.test(id) || id.endsWith("-")) throw new EditError(`Invalid id "${id}"`);
+};
+
 const rename = ({ nodes, links }: Document, node: NodeStatement, to: string): Change[] => {
   const from = node.id.text;
   if (to === from) return [];
-  if (!ID.test(to) || to.endsWith("-")) throw new EditError(`Invalid id "${to}"`);
+  checkId(to);
   if (nodes.some(({ id }) => id.text === to)) throw new EditError(`There is already a node "${to}"`);
+  if (links.some(({ id }) => id === to)) throw new EditError(`There is already a connection "${to}"`);
   const references = [
     node.id,
     ...nodes.flatMap(({ placement: { beside } }) => (beside ? [beside.target] : [])),

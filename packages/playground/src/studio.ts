@@ -63,7 +63,11 @@ export const createStudio = () => {
     }
     view.setMap(map, settings);
     view.setCamera(camera ?? frameMap(map, stage));
-    return view.exportPng();
+    const picture = await view.exportPng();
+    // It would be blank, and might be saved.
+    if (stage.querySelector("canvas")?.getContext("webgl2")?.isContextLost())
+      throw new Error("The browser took back the canvas pictures are drawn on");
+    return picture;
   };
 
   /** Takes a picture after those already asked for. None if it is no longer `wanted` when its turn comes. */

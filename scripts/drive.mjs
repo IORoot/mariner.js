@@ -7,7 +7,8 @@
  *                           (add --update to write the snapshots, --closed to close every Library
  *                           section before each lesson)
  *   pnpm drive library      times the Library's pictures in a production build, opened as soon as the
- *                           diagram appears and again 3 seconds later, each on a first visit
+ *                           diagram appears and again 3 seconds later, each on a first visit, and
+ *                           on later visits, with the pictures saved
  *                           (add --built=<folder> to time a build made earlier, say of another commit)
  *   pnpm drive sheet        pictures every type in the catalogue in every renderer, for checking models by
  *                           eye: see `scripts/sheet.mjs`, which takes types and renderers to keep to
@@ -271,19 +272,32 @@ try {
       };
       return { count: inSight.length, inSight: await shown(inSight), all: await shown(open), open: open.length };
     })()`;
-    for (const wait of [0, 3000]) {
+    const visit = async (wait) => {
+      await send("Page.navigate", { url });
+      return evaluate(timed(wait));
+    };
+    const leave = () => send("Page.navigate", { url: "about:blank" });
+    const forget = () => send("Storage.clearDataForOrigin", { origin: new URL(url).origin, storageTypes: "all" });
+    for (const { wait, saved } of [{ wait: 0 }, { wait: 3000 }, { wait: 0, saved: true }]) {
       const runs = [];
+      if (saved) {
+        await leave();
+        await forget();
+        await visit(0);
+        // Time for the last of them to be saved.
+        await sleep(1000);
+      }
       for (let i = 0; i < RUNS; i++) {
-        await send("Page.navigate", { url: "about:blank" });
-        await send("Storage.clearDataForOrigin", { origin: new URL(url).origin, storageTypes: "all" });
-        await send("Page.navigate", { url });
-        runs.push(await evaluate(timed(wait)));
+        await leave();
+        if (!saved) await forget();
+        runs.push(await visit(wait));
       }
       const spread = (key) => {
         const times = runs.map((run) => run[key]).sort((a, b) => a - b);
         return `${times[RUNS >> 1]} ms (${times[0]} to ${times.at(-1)})`;
       };
-      console.log(`Opened ${wait} ms after the diagram, median of ${RUNS} (spread):`);
+      const visits = saved ? "a later visit" : "a first visit";
+      console.log(`Opened ${wait} ms after the diagram on ${visits}, median of ${RUNS} (spread):`);
       console.log(`  ${runs[0].count} pictures in sight: ${spread("inSight")}`);
       console.log(`  all ${runs[0].open} in open sections: ${spread("all")}`);
     }

@@ -6,7 +6,8 @@
  * the tiles it finds are listed, those in closed sections too, and nothing is kept.
  * Only the tiles listed, by an open section or a search, are pictured, those in sight first. That
  * starts in idle time, before the Library is on show, one picture at a time, and holds off while the
- * author is busy.
+ * author is busy. Those saved on an earlier visit, or when the look was last used, are put on their
+ * tiles first, without waiting.
  * Items carry `data-lesson="library-item:<name>"`, so a lesson can point at and drag from them.
  */
 import {
@@ -23,6 +24,7 @@ import {
   type View,
 } from "mariner-js";
 import { lineSample } from "./line-sample.ts";
+import type { SavedPictures } from "./saved-pictures.ts";
 import type { Studio } from "./studio.ts";
 import { templates } from "./templates.ts";
 
@@ -60,10 +62,14 @@ const whenIdle = (done: () => void) => {
 /** A tile's picture, and how to take it. */
 interface TilePicture {
   readonly image: HTMLImageElement;
+  /** The Source it is a picture of. */
+  readonly source: string;
   /** None if it is no longer `wanted` when its turn comes. */
   take(options: RenderOptions, wanted: () => boolean): Promise<Blob | undefined>;
   /** The look it was last taken with, or failed to be. */
   taken?: string;
+  /** The look it was last looked for with, among those saved. */
+  sought?: string;
   failed?: boolean;
 }
 
@@ -143,6 +149,8 @@ export interface LibraryOptions {
   load(source: string): void;
   /** Takes the pictures. */
   readonly studio: Studio;
+  /** Keeps them for later. */
+  readonly saved: SavedPictures;
   /** What the diagram is drawn with, which the pictures follow. */
   look(): RenderOptions;
   /** Whether the author is in the middle of something that taking a picture would interrupt. */
@@ -166,7 +174,19 @@ export const connectionBetween = (
 export const connectionAt = ({ x, y }: Point, look: ConnectionLook): Edit =>
   connectionBetween({ x: x - 4, y }, { x: x + 4, y }, look);
 
-export const createLibrary = ({ list, search, hint, diagram, view, add, load, look, busy, studio }: LibraryOptions) => {
+export const createLibrary = ({
+  list,
+  search,
+  hint,
+  diagram,
+  view,
+  add,
+  load,
+  look,
+  busy,
+  studio,
+  saved,
+}: LibraryOptions) => {
   /** The diagram's view at a point on screen, if the point is on the drawing. */
   const locate = (x: number, y: number) => {
     // Only the drawing takes a drop, not the controls over it.
@@ -242,10 +262,12 @@ export const createLibrary = ({ list, search, hint, diagram, view, add, load, lo
     const { name } = getEntityType(entity)!;
     if (name) item.title = name;
     const image = blankPicture();
+    const source = `${entity} picture`;
     pictures.push({
       image,
+      source,
       async take(options, wanted) {
-        const [node] = (await parse(`${entity} picture`)).nodes;
+        const [node] = (await parse(source)).nodes;
         return studio.take(node!, options, wanted);
       },
     });
@@ -271,6 +293,7 @@ export const createLibrary = ({ list, search, hint, diagram, view, add, load, lo
     const image = blankPicture();
     pictures.push({
       image,
+      source: template.source,
       take: async (options, wanted) => studio.takeMap(await parse(template.source), options, wanted),
     });
     item.append(image, template.name);
@@ -309,22 +332,44 @@ export const createLibrary = ({ list, search, hint, diagram, view, add, load, lo
     return box.bottom > top && box.top < bottom;
   };
 
-  const photograph = async (picture: TilePicture) => {
+  const put = (picture: TilePicture, shot: Blob, look: string) => {
     const { image } = picture;
+    if (image.src) URL.revokeObjectURL(image.src);
+    image.src = URL.createObjectURL(shot);
+    picture.failed = false;
+    picture.taken = look;
+  };
+
+  /** What a picture is saved under. It is as sharp as the screen it was taken on. */
+  const savedName = ({ source }: TilePicture, look: string) => JSON.stringify([look, window.devicePixelRatio, source]);
+
+  /** Puts those already saved on their tiles. */
+  const putSaved = async (sought: readonly TilePicture[]) => {
     const look = wanted!;
+    for (const picture of sought) picture.sought = look;
+    const shots = await saved.find(sought.map((picture) => savedName(picture, look)));
+    if (look !== wanted) return;
+    sought.forEach((picture, i) => {
+      const shot = shots[i];
+      if (shot) put(picture, shot, look);
+    });
+  };
+
+  const photograph = async (picture: TilePicture) => {
+    const look = wanted!;
+    const name = savedName(picture, look);
     const current = () => look === wanted && listed(picture);
     try {
       const shot = await picture.take(options, current);
       // Of a look since dropped, or of a section since closed.
       if (!shot || look !== wanted) return;
-      if (image.src) URL.revokeObjectURL(image.src);
-      image.src = URL.createObjectURL(shot);
-      picture.failed = false;
+      put(picture, shot, look);
+      void saved.save(name, shot);
     } catch (error) {
       picture.failed = true;
+      picture.taken = look;
       console.warn("Couldn't picture a Library tile", error);
     }
-    picture.taken = look;
   };
 
   let running = false;
@@ -337,11 +382,16 @@ export const createLibrary = ({ list, search, hint, diagram, view, add, load, lo
       until(() => resolve(true));
     });
 
-  /** Takes the pictures wanting, one at a time, choosing afresh after every wait. */
+  /** Puts on the pictures saved, then takes those still wanting, one at a time, choosing afresh after every wait. */
   const run = async () => {
     let idle = false;
     for (;;) {
       const wanting = pictures.filter((picture) => picture.taken !== wanted && listed(picture));
+      const unsought = wanting.filter((picture) => picture.sought !== wanted);
+      if (unsought.length) {
+        await putSaved(unsought);
+        continue;
+      }
       const seen = wanting.find(inSight);
       const next = seen ?? wanting[0];
       if (!next) break;

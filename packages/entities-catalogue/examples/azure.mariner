@@ -16,8 +16,22 @@ zone data "Data" {
   azure-cosmos-db azure-cosmos-db
   azure-redis azure-redis
 }
+zone network "Network" {
+  azure-app-gateway azure-app-gateway
+  azure-load-balancer azure-load-balancer
+  azure-front-door azure-front-door
+  azure-vpn-gateway azure-vpn-gateway
+  azure-expressroute azure-expressroute
+  azure-dns azure-dns
+  azure-bastion azure-bastion
+  azure-nat-gateway azure-nat-gateway
+  azure-private-endpoint azure-private-endpoint
+}
 zone security "Security and identity" {
   azure-firewall azure-firewall
+  azure-nsg azure-nsg
+  azure-key-vault azure-key-vault
+  azure-entra-id azure-entra-id
 }
 zone platforms "Platforms" {
   azure-subscription azure-subscription {

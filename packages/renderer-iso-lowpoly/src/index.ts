@@ -3,6 +3,8 @@ import { getEntityType, getSkin, type MapNode, type Renderer, type Theme } from 
 import {
   boxName,
   cable,
+  edgeRibbon,
+  outerLook,
   createThreeRenderer,
   isPlatform,
   platformOverlaps,
@@ -46,6 +48,9 @@ const CURVE_SEGMENTS = 3;
 const HIGHLIGHT_WIDTH = 4;
 /** Space left on each side of a box, so that neighbours never fuse. */
 const INSET = 0.1;
+/** How far a line's edge and the line itself sit above the floor, in units. */
+const EDGE_LIFT = 0.01;
+const LINE_LIFT = 0.03;
 /** Floor tiles: their rough edge length, the grout between them and their thickness. */
 // A diagram has thousands of tiles, so their corners are cut coarsely.
 const TILE = { size: 3, gap: 0.15, height: 0.3, radius: 0.15, segments: 1 };
@@ -214,7 +219,17 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
       }
       for (const link of map.links) {
         const colour = hexFor(theme, link.color, theme.roles.link!);
-        group.add(cable(link, colour, pulseOn(theme, colour)));
+        const line = cable(link, colour, pulseOn(theme, colour));
+        // The edge is the line's own outer part, in the theme's outline unless the Source sets one.
+        const outer = outerLook(link, theme, { colour: theme.outline, opacity: 1 });
+        if (outer) {
+          // The line sits a little above its edge, and the edge a little above the floor, so that they stack.
+          for (const part of line.children) part.position.y += LINE_LIFT;
+          const edge = edgeRibbon(link, outer);
+          edge.position.y = EDGE_LIFT;
+          line.add(edge);
+        }
+        group.add(line);
       }
       group.add(...lighting(map));
       return group;

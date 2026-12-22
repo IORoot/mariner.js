@@ -1,6 +1,6 @@
 /** A hand-inked picture book: cottages on square tiles of land, between pale paths. */
 import { atThickness, linkLook, type MapLink, type Theme } from "@mariner/core";
-import { cable } from "@mariner/renderer-three-base";
+import { cable, outerLook } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
@@ -85,7 +85,7 @@ const meadow: Theme = theme({
 });
 
 /** A cream path with inked edges under the flat runs of a link. */
-const road = (link: MapLink) => {
+const road = (link: MapLink, shown: Theme) => {
   const half = atThickness(0.42, linkLook(link).thickness);
   const corners: number[] = [];
   const kerbs: number[] = [];
@@ -108,12 +108,20 @@ const road = (link: MapLink) => {
     );
     for (const side of [1, -1]) kerbs.push(...at(a, half, side), ...at(b, -half, side));
   }
-  if (!corners.length) return [];
+  // The bed and its inked edges are the outer part: each keeps its own colour unless the Source sets one.
+  const surface = outerLook(link, shown, { colour: CREAM, opacity: 1 });
+  const kerb = outerLook(link, shown, { colour: INK, opacity: 1 });
+  if (!corners.length || !surface || !kerb) return [];
   const bed = new Mesh(
     new BufferGeometry().setAttribute("position", new Float32BufferAttribute(corners, 3)),
-    new MeshBasicMaterial({ color: CREAM, side: DoubleSide }),
+    new MeshBasicMaterial({
+      color: surface.colour,
+      opacity: surface.opacity,
+      transparent: surface.opacity < 1,
+      side: DoubleSide,
+    }),
   );
-  const edges = inkLines(kerbs, { colour: INK, width: 1, wobble: 0.04 });
+  const edges = inkLines(kerbs, { colour: kerb.colour, opacity: kerb.opacity, width: 1, wobble: 0.04 });
   // Not faces for a selection to repaint.
   bed.userData.pulse = edges.userData.pulse = true;
   return [bed, edges];
@@ -150,9 +158,9 @@ export const storybook: Style = {
     platform(kit, width, depth, height, colour, node.type);
   },
   scenery,
-  cable(link, colour) {
+  cable(link, colour, shown) {
     const group = cable(link, colour);
-    const under = road(link);
+    const under = road(link, shown);
     if (under.length) for (const child of group.children) child.position.y += 0.035;
     group.add(...under);
     return group;

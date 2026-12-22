@@ -18,7 +18,7 @@ const MIN_PITCH = 10;
 const MAX_PITCH = 90;
 
 const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 16;
+const MAX_ZOOM = 64;
 /** Zoom factor for one mouse wheel step. */
 const WHEEL_STEP = 1.2;
 const SPIN_DEGREES_PER_PX = 0.5;

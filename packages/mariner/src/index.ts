@@ -118,7 +118,7 @@ interface Registered {
 }
 
 /** What draws a Source whose header names no renderer. */
-const DEFAULT_RENDERER = "iso-lowpoly";
+const DEFAULT_RENDERER = "standard";
 
 const renderers = new Map<string, Registered>([
   ["iso-pixel", { create: createIsoPixelRenderer, theme: pico8, paint: paintOf }],

@@ -99,6 +99,13 @@ export interface TrafficStyle {
   readonly opacity?: number;
 }
 
+export interface OutlineStyle {
+  /** The border's colour; absent is the renderer's own. */
+  readonly color?: string;
+  /** From 0 to 1; absent follows the colour's, or else is solid. */
+  readonly opacity?: number;
+}
+
 /** A Link's bandwidth: the percentages in use each way, from its `bw-up` and `bw-down` metrics. Absent until one arrives. */
 export interface MapBandwidth {
   /** The `bw-up` percentage, if it has arrived and is not stale. */
@@ -151,6 +158,8 @@ export interface MapLink {
   readonly trafficWidth?: TrafficWidth;
   /** How what moves along it looks, where the Source says. */
   readonly trafficStyle?: TrafficStyle;
+  /** The border round the line, where the renderer draws one. `outline: none` is the connection's own opt-out. */
+  readonly outlineStyle?: OutlineStyle;
   /**
    * The cable's end points and corners, from `from`'s edge to `to`'s edge.
    * Consecutive points differ in exactly one of x, y or z; a z leg is the

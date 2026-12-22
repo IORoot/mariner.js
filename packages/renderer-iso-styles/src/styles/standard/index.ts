@@ -2,6 +2,7 @@
  * A technical diagram for real use: conventional symbols and true equipment
  * shapes, light grey cases with one accent per category, thin dark outlines.
  */
+import { outerLook } from "@mariner/renderer-three-base";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
 import { theme, type PaletteName } from "../../themes.ts";
@@ -113,6 +114,6 @@ export const standard: Style = {
     platform(kit, width, depth, height, colour, node.type);
   },
   cable(link, colour, shown) {
-    return line(link, colour, shown.background);
+    return line(link, colour, outerLook(link, shown, { colour: shown.background, opacity: 1 }));
   },
 };

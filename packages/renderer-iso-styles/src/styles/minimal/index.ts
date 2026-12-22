@@ -1,6 +1,6 @@
 /** Flat isometric vector illustration: few colours, three tones, thin dark outlines. */
 import { atThickness, linkLook, type Theme } from "@mariner/core";
-import { cable } from "@mariner/renderer-three-base";
+import { cable, outerLook } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import { inkLines, type Kit } from "../../kit.ts";
 import { cel } from "../../shaders.ts";
@@ -136,8 +136,11 @@ export const minimal: Style = {
     platform(kit, width, depth, height, colour);
   },
   /** The plain cable, laid along a narrow white road. */
-  cable(link, colour) {
+  cable(link, colour, shown) {
     const group = cable(link, colour);
+    // The road and its kerbs are the outer part: each keeps its own colour unless the Source sets one.
+    const surface = outerLook(link, shown, { colour: "#ffffff", opacity: 1 });
+    const kerb = outerLook(link, shown, { colour: KERB, opacity: 1 });
     const corners: number[] = [];
     const kerbs: number[] = [];
     const half = atThickness(0.55, linkLook(link).thickness);
@@ -162,14 +165,19 @@ export const minimal: Style = {
           ...at({ x: b.x - dx * half, y: b.y - dy * half }, side),
         );
     }
-    if (corners.length) {
+    if (corners.length && surface && kerb) {
       // The cable and its traffic sit just above the road.
       for (const child of group.children) child.position.y += 0.03;
       const road = new Mesh(
         new BufferGeometry().setAttribute("position", new Float32BufferAttribute(corners, 3)),
-        new MeshBasicMaterial({ color: "#ffffff", side: DoubleSide }),
+        new MeshBasicMaterial({
+          color: surface.colour,
+          opacity: surface.opacity,
+          transparent: surface.opacity < 1,
+          side: DoubleSide,
+        }),
       );
-      const edges = inkLines(kerbs, { colour: KERB, width: 1 });
+      const edges = inkLines(kerbs, { colour: kerb.colour, opacity: kerb.opacity, width: 1 });
       // Not faces for a selection to repaint.
       road.userData.pulse = edges.userData.pulse = true;
       group.add(road, edges);

@@ -77,6 +77,9 @@ export type Edit =
       readonly traffic?: Traffic | "";
       readonly trafficColor?: string;
       readonly trafficOpacity?: number | "";
+      /** The border round the line: its colour, and how solid it is from 0 to 1. Blank takes it away. */
+      readonly outlineColor?: string;
+      readonly outlineOpacity?: number | "";
       /** Full width of moving traffic, in units, independent of line thickness. */
       readonly trafficWidth?: TrafficWidth | "";
       readonly arrowheads?: ArrowHeads | "";

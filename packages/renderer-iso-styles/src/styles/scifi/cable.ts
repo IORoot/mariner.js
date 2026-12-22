@@ -1,11 +1,12 @@
 /** A link as an armoured hose lying on the deck: inked down both sides, clamped at its corners and ends. */
 import { atThickness, linkLook, type MapLink } from "@mariner/core";
-import { cable } from "@mariner/renderer-three-base";
+import { cable, type OuterLook } from "@mariner/renderer-three-base";
 import type { Object3D } from "three";
 import { build, type Finish, inkLines } from "../../kit.ts";
 import { CREAM, INK, RED, STEEL } from "./parts.ts";
 
-export const hoses = (link: MapLink, colour: string, finish: Finish): Object3D => {
+/** The inked sides are the outer part, in `outer`; the clamps keep their own look. */
+export const hoses = (link: MapLink, colour: string, finish: Finish, outer: OuterLook | undefined): Object3D => {
   const group = cable(link, colour);
   const half = atThickness(0.18, linkLook(link).thickness);
   const segments: number[] = [];
@@ -36,7 +37,8 @@ export const hoses = (link: MapLink, colour: string, finish: Finish): Object3D =
     });
   });
   const extras: Object3D[] = [clamps];
-  if (segments.length) extras.push(inkLines(segments, { colour: INK, width: 1.1 }));
+  if (outer && segments.length)
+    extras.push(inkLines(segments, { colour: outer.colour, opacity: outer.opacity, width: 1.1 }));
   // Not faces for a selection to repaint.
   for (const extra of extras) extra.traverse((part) => (part.userData.pulse = true));
   group.add(...extras);

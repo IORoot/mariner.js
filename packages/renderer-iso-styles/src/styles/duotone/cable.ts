@@ -2,8 +2,8 @@
  * A link as a roller conveyor: a dark bed with raised rails, slats across it,
  * round bends and the odd carton. The plain cable gives the ref and the label's place.
  */
-import { atThickness, linkLook, type MapLink } from "@mariner/core";
-import { arrowScale, cable, drawnAs } from "@mariner/renderer-three-base";
+import { atThickness, linkLook, type MapLink, type Theme } from "@mariner/core";
+import { arrowScale, cable, drawnAs, outerLook } from "@mariner/renderer-three-base";
 import {
   BufferGeometry,
   Color,
@@ -54,7 +54,7 @@ const rounded = (path: readonly Vector3[]) => {
   return out.filter((point, i) => i === 0 || point.distanceToSquared(out[i - 1]!) > 1e-6);
 };
 
-export const conveyor = (link: MapLink, sourceColour: string, mark: string): Object3D => {
+export const conveyor = (link: MapLink, sourceColour: string, mark: string, shown: Theme): Object3D => {
   const group = cable(link, sourceColour);
   const { colour, scale } = drawnAs(link, sourceColour);
   for (const mesh of group.children.filter((child): child is Mesh => (child as Mesh).isMesh)) {
@@ -83,17 +83,29 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
     return { at: a.clone().addScaledVector(way, distance - starts[i - 1]!), way, side: side.normalize() };
   };
 
-  const positions: number[] = [];
-  const colours: number[] = [];
-  const quad = (tone: Color, a: Vector3, b: Vector3, c: Vector3, d: Vector3) => {
-    for (const p of [a, b, c, a, c, d]) positions.push(p.x, p.y, p.z), colours.push(tone.r, tone.g, tone.b);
+  /** Triangles painted in their own colours, for one mesh. */
+  const triangles = () => {
+    const positions: number[] = [];
+    const colours: number[] = [];
+    const quad = (tone: Color, a: Vector3, b: Vector3, c: Vector3, d: Vector3) => {
+      for (const p of [a, b, c, a, c, d]) positions.push(p.x, p.y, p.z), colours.push(tone.r, tone.g, tone.b);
+    };
+    return { positions, colours, quad };
   };
+  const belt = triangles();
+  const rails = triangles();
+  const quad = belt.quad;
 
   const bed = new Color(colour);
   const marked = new Color(mark);
   const slat = bed.clone().lerp(marked, 0.16);
-  const edge = bed.clone().lerp(marked, 0.34);
-  const wall = bed.clone().multiplyScalar(0.55);
+  // The rails are the outer part: their top and wall take the connection's outer colour and opacity, if it sets one.
+  const outer = outerLook(link, shown, { colour: `#${bed.clone().lerp(marked, 0.34).getHexString()}`, opacity: 1 });
+  const railTop =
+    outer && (link.outlineStyle?.color === undefined ? bed.clone().lerp(marked, 0.34) : new Color(outer.colour));
+  const rail = railTop ?? bed;
+  const wall =
+    link.outlineStyle?.color === undefined ? bed.clone().multiplyScalar(0.55) : rail.clone().multiplyScalar(0.55);
 
   /** The belt between two distances along the link. */
   const run = (from: number, to: number) => {
@@ -108,8 +120,8 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
     };
     for (let i = 1; i < stops.length; i++) {
       const leg = (stops[i - 1]! + stops[i]!) / 2;
-      const strip = (tone: Color, a: number, ay: number, b: number, by: number) =>
-        quad(tone, corner(i - 1, a, ay, leg), corner(i, a, ay, leg), corner(i, b, by, leg), corner(i - 1, b, by, leg));
+      const strip = (tone: Color, a: number, ay: number, b: number, by: number, paint = quad) =>
+        paint(tone, corner(i - 1, a, ay, leg), corner(i, a, ay, leg), corner(i, b, by, leg), corner(i - 1, b, by, leg));
       const { way, side } = locate(leg);
       if (Math.abs(way.y) > 0.9) {
         // Up the face of a platform.
@@ -129,15 +141,15 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
       }
       strip(bed, -half, LIFT, half, LIFT);
       for (const s of [-1, 1]) {
-        strip(edge, s * half, LIFT + 0.14, s * (half - 0.24), LIFT + 0.14);
-        strip(wall, s * half, 0.02, s * half, LIFT + 0.14);
+        strip(rail, s * half, LIFT + 0.14, s * (half - 0.24), LIFT + 0.14, rails.quad);
+        strip(wall, s * half, 0.02, s * half, LIFT + 0.14, rails.quad);
       }
     }
     // Both ends closed.
     for (const [distance] of [[from], [to]] as const) {
       const { at, side } = locate(distance);
       const p = (across: number, up: number) => at.clone().addScaledVector(side, across).addScaledVector(UP, up);
-      quad(wall, p(-half, 0.02), p(half, 0.02), p(half, LIFT), p(-half, LIFT));
+      rails.quad(wall, p(-half, 0.02), p(half, 0.02), p(half, LIFT), p(-half, LIFT));
     }
   };
 
@@ -185,11 +197,27 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string): Obj
   if (look.start) arrow(link.from === undefined ? near : setback, false);
 
   const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new Float32BufferAttribute(colours, 3));
+  geometry.setAttribute("position", new Float32BufferAttribute(belt.positions, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(belt.colours, 3));
   const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
   mesh.castShadow = true;
   group.add(mesh);
+  if (outer && rails.positions.length) {
+    const edging = new BufferGeometry();
+    edging.setAttribute("position", new Float32BufferAttribute(rails.positions, 3));
+    edging.setAttribute("color", new Float32BufferAttribute(rails.colours, 3));
+    group.add(
+      new Mesh(
+        edging,
+        new MeshBasicMaterial({
+          vertexColors: true,
+          side: DoubleSide,
+          opacity: outer.opacity,
+          transparent: outer.opacity < 1,
+        }),
+      ),
+    );
+  }
 
   // A carton riding on a long enough link, clear of its label and arrows.
   if (total > 18 && look.line !== "dashed") {

@@ -1,6 +1,6 @@
 /** Fine pencil on white: each thing a specimen under glass, on a shaded plinth. */
 import { atThickness, linkLook } from "@mariner/core";
-import { cable } from "@mariner/renderer-three-base";
+import { cable, type OuterLook, outerLook } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import { inkLines } from "../../kit.ts";
 import { shell } from "../../shaders.ts";
@@ -86,7 +86,7 @@ export const cabinet = theme({
 });
 
 /** Narrow glass tubing under the flat runs of a line: a white bore with pencilled sides. */
-const tubing = (link: Parameters<typeof cable>[0]) => {
+const tubing = (link: Parameters<typeof cable>[0], outer: OuterLook | undefined) => {
   const half = atThickness(0.42, linkLook(link).thickness);
   const corners: number[] = [];
   const sides: number[] = [];
@@ -114,9 +114,11 @@ const tubing = (link: Parameters<typeof cable>[0]) => {
     new BufferGeometry().setAttribute("position", new Float32BufferAttribute(corners, 3)),
     new MeshBasicMaterial({ color: "#ffffff", side: DoubleSide }),
   );
-  const edges = inkLines(sides, { colour: INK, width: 1, wobble: 0.02 });
+  bore.userData.pulse = true;
+  if (!outer) return [bore];
+  const edges = inkLines(sides, { colour: outer.colour, opacity: outer.opacity, width: 1, wobble: 0.02 });
   // Not faces for a selection to repaint.
-  bore.userData.pulse = edges.userData.pulse = true;
+  edges.userData.pulse = true;
   return [bore, edges];
 };
 
@@ -198,9 +200,9 @@ export const specimen: Style = {
       ]);
     hexagon(kit, width - 2, (height - 0.15) / 2, depth + 0.03, Math.min(0.42, height * 0.36));
   },
-  cable(link, colour) {
+  cable(link, colour, shown) {
     const group = cable(link, colour);
-    const under = tubing(link);
+    const under = tubing(link, outerLook(link, shown, { colour: INK, opacity: 1 }));
     if (under.length) for (const child of group.children) child.position.y += 0.06;
     group.add(...under);
     return group;

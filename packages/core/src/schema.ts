@@ -11,6 +11,11 @@ const TrafficStyle = Schema.Struct({
   opacity: Schema.optionalKey(Schema.Number),
 });
 
+const OutlineStyle = Schema.Struct({
+  color: Schema.optionalKey(Schema.String),
+  opacity: Schema.optionalKey(Schema.Number),
+});
+
 const Look = Schema.Struct({
   size: Schema.optionalKey(Schema.Number),
   color: Schema.optionalKey(Schema.String),
@@ -92,6 +97,7 @@ const MapLink = Schema.Struct({
   traffic: Schema.optionalKey(Schema.Literals(TRAFFIC)),
   trafficWidth: Schema.optionalKey(Schema.Number),
   trafficStyle: Schema.optionalKey(TrafficStyle),
+  outlineStyle: Schema.optionalKey(OutlineStyle),
   path: Schema.Array(Position),
 });
 

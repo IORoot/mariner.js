@@ -73,7 +73,7 @@ Operators: ${operators}. \`x,y\` leaves a loose end at that spot.
 - \`color: <name or #hex>\`
 - \`traffic: ${TRAFFIC.join("|")}\`, \`traffic-color\`, \`traffic-opacity\`, \`traffic-width: <units>\` (optional, greater than 0 and up to 5)
 - \`arrowheads: ${ARROWHEADS.join("|")}\`, \`arrowSize: <units>\` (default 0.5), \`line: ${LINE_STYLES.join("|")}\`, \`thickness: <units>\` (default 0.1): from 0 to 5 units; the old words ${Object.keys(ARROW_SIZE_WORDS).join("|")} and ${Object.keys(THICKNESS_WORDS).join("|")} still work
-- \`outline: none\`: leaves this connection without the outline that renderers like iso-pixel draw round it
+- \`outline: none\`: leaves this connection without the border that renderers like iso-pixel draw round it; \`outline-color: <name or #hex>\` and \`outline-opacity: <0 to 1>\` set that border's colour and how solid it is
 - \`from: <${NODE_SIDES.join("|")}> [units along]\`, \`to: ...\`: the sides the route leaves and arrives by
 - \`via: x,y x,y\`: the route's corners
 
@@ -92,5 +92,5 @@ export const reference = (): string =>
     SYNTAX,
     `## Entity types\n\n${entityTypeNames().map(entityLine).join("\n")}`,
     `## Icons\n\nRegistered names: ${iconNames().join(", ") || "none"}. A path or URL of an image works too.`,
-    `## Renderers\n\nFor the Header's \`renderer\`; iso-lowpoly without one. ${rendererNames().join(", ")}`,
+    `## Renderers\n\nFor the Header's \`renderer\`; standard without one. ${rendererNames().join(", ")}`,
   ].join("\n\n");

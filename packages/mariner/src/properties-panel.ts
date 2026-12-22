@@ -283,6 +283,29 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         "change",
         () => void attempt({ type: "restyle", id, trafficOpacity: Number(movingOpacity.value) / 100 }),
       );
+      const borderColour = createColourPicker(document, {
+        label: "Border colour",
+        name: "outlineColor",
+        value: link.outlineStyle?.color ?? "",
+        swatches: Object.entries(theme.palette),
+        clearable: true,
+        alpha: true,
+        fallback: theme.outline,
+        onPick: (outlineColor) => void attempt({ type: "restyle", id, outlineColor }),
+      });
+      const borderOpacity = create("input", "width:100%", {
+        type: "range",
+        name: "outlineOpacity",
+        min: "0",
+        max: "100",
+      });
+      borderOpacity.value = String(
+        Math.round((link.outlineStyle?.opacity ?? splitAlpha(link.outlineStyle?.color ?? "")[1]) * 100),
+      );
+      borderOpacity.addEventListener(
+        "change",
+        () => void attempt({ type: "restyle", id, outlineOpacity: Number(borderOpacity.value) / 100 }),
+      );
       const rows: HTMLElement[] = [
         section(
           "Label",
@@ -297,6 +320,8 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           field("Type", choose("line", LINE_STYLES, shown.line)),
           field("Thickness (units)", units("thickness", shown.thickness, DEFAULT_THICKNESS)),
           linkColour("color"),
+          borderColour,
+          field("Border opacity", borderOpacity),
         ),
         section(
           "Arrow heads",
@@ -320,7 +345,8 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
               link.arrowheads ||
               link.arrowSize ||
               link.line ||
-              link.thickness,
+              link.thickness ||
+              link.outlineStyle,
           ),
           {
             type: "restyle",
@@ -329,6 +355,8 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
             traffic: "",
             trafficColor: "",
             trafficOpacity: "",
+            outlineColor: "",
+            outlineOpacity: "",
             trafficWidth: "",
             arrowheads: "",
             arrowSize: "",

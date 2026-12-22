@@ -52,6 +52,8 @@ export interface Ink {
   readonly wobble?: number;
   /** Times each line is drawn over. Default 1. */
   readonly passes?: number;
+  /** How solid the line is, from 0 to 1. Default 1. */
+  readonly opacity?: number;
   /** For `line`'s detail, if it is to be thinner or paler than the edges. */
   readonly fine?: { readonly colour: string; readonly width: number };
 }
@@ -161,7 +163,9 @@ export const inkLines = (
   { colour, width } = ink as { colour: string; width: number },
 ) => {
   const geometry = new LineSegmentsGeometry().setPositions(strokes(segments, ink));
-  const lines = new LineSegments2(geometry, new LineMaterial({ color: colour, linewidth: width }));
+  const opacity = ink.opacity ?? 1;
+  const material = new LineMaterial({ color: colour, linewidth: width, opacity, transparent: opacity < 1 });
+  const lines = new LineSegments2(geometry, material);
   // Picking is by the surfaces; a line would take what is behind it.
   lines.raycast = () => {};
   return lines;

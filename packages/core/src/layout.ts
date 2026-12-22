@@ -231,6 +231,8 @@ export const layout = async (document: Document, registry: Registry, previous?: 
         arrowSize,
         line,
         outline,
+        outlineColor,
+        outlineOpacity,
         thickness,
       },
       index,
@@ -264,6 +266,12 @@ export const layout = async (document: Document, registry: Registry, previous?: 
           trafficStyle: {
             ...(trafficColor && { color: trafficColor.text }),
             ...(trafficOpacity && { opacity: Number(trafficOpacity.text) }),
+          },
+        }),
+        ...((outlineColor || outlineOpacity) && {
+          outlineStyle: {
+            ...(outlineColor && { color: outlineColor.text }),
+            ...(outlineOpacity && { opacity: Number(outlineOpacity.text) }),
           },
         }),
         path: paths[index]!,

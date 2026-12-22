@@ -1,5 +1,5 @@
 /** The `iso-pixel` renderer: voxel models, palette colours, big outlined pixels, and cables. */
-import { getSkin, type MapNode, type Renderer, type Theme } from "@mariner/core";
+import { getSkin, type MapLink, type MapNode, type Renderer, splitAlpha, type Theme } from "@mariner/core";
 import {
   boxName,
   cable,
@@ -14,7 +14,7 @@ import {
   turned,
   unturned,
 } from "@mariner/renderer-three-base";
-import { Color, Group, Mesh, MeshBasicMaterial } from "three";
+import { Color, Group, Mesh, MeshBasicMaterial, Vector4 } from "three";
 import { createPixelIcons } from "./icons.ts";
 import { createOutlinePass } from "./outline.ts";
 import { contrasting, darker, hexOf, pick } from "./themes.ts";
@@ -24,6 +24,18 @@ export { gameboy, pico8 } from "./themes.ts";
 /** The CSS hex a colour written in the Source is drawn in, else that of the palette's `fallback`. */
 export const paintOf = (theme: Theme, written: string | undefined, fallback: string): string =>
   hexOf(theme, pick(theme, written, fallback));
+/**
+ * A connection's border for the outline pass: its colour in linear RGB, and how solid it is.
+ * Absent when the Source sets neither, so the theme's own outline is drawn, solid.
+ */
+const borderOf = (link: MapLink, theme: Theme): Vector4 | undefined => {
+  if (link.outline === "none") return new Vector4(0, 0, 0, 0);
+  const { color, opacity } = link.outlineStyle ?? {};
+  if (color === undefined && opacity === undefined) return undefined;
+  const [written, own] = color === undefined ? [undefined, 1] : splitAlpha(color);
+  const drawn = new Color(paintOf(theme, written, theme.outline));
+  return new Vector4(drawn.r, drawn.g, drawn.b, opacity ?? own);
+};
 export { voxSkin } from "./vox.ts";
 export type { Skin, VoxelSkin } from "./voxels.ts";
 
@@ -119,9 +131,14 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
       for (const patch of patches) group.add(patch);
       for (const link of map.links) {
         const colour = hexOf(theme, pick(theme, link.color, theme.roles.link!));
-        group.add(
-          cable(link, colour, hexOf(theme, pick(theme, undefined, colour === hexOf(theme, "blue") ? "white" : "blue"))),
+        const object = cable(
+          link,
+          colour,
+          hexOf(theme, pick(theme, undefined, colour === hexOf(theme, "blue") ? "white" : "blue")),
         );
+        const border = borderOf(link, theme);
+        if (border) object.traverse((part) => void (part.userData.border = border));
+        group.add(object);
       }
       return group;
     },

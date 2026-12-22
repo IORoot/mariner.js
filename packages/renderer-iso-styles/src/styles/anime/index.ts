@@ -1,6 +1,6 @@
 /** Hand-inked prop design: chunky little machines in flat cel colour, with lilac shadows. */
 import { atThickness, linkLook } from "@mariner/core";
-import { cable } from "@mariner/renderer-three-base";
+import { cable, outerLook } from "@mariner/renderer-three-base";
 import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
@@ -125,9 +125,10 @@ export const anime: Style = {
     for (let i = 0; i < 5; i++) code(kit, face, "1", width - 3.4 + i * 0.4, height * 0.22, height * 0.5, 0.03);
   },
   /** The plain cable as an insulated lead, inked down both sides. */
-  cable(link, colour) {
+  cable(link, colour, shown) {
     const group = cable(link, colour);
     if (linkLook(link).line === "dashed") return group;
+    const outer = outerLook(link, shown, { colour: INK, opacity: 1 });
     const half = atThickness(0.16, linkLook(link).thickness);
     const segments: number[] = [];
     for (let i = 1; i < link.path.length; i++) {
@@ -139,8 +140,14 @@ export const anime: Style = {
         segments.push(a.x - dy * s, a.z + 0.03, a.y + dx * s, b.x - dy * s, b.z + 0.03, b.y + dx * s);
       }
     }
-    if (segments.length) {
-      const edges = inkLines(segments, { colour: INK, width: 1.2, wobble: 0.04, passes: 2 });
+    if (outer && segments.length) {
+      const edges = inkLines(segments, {
+        colour: outer.colour,
+        opacity: outer.opacity,
+        width: 1.2,
+        wobble: 0.04,
+        passes: 2,
+      });
       // Not a face for a selection to repaint.
       edges.userData.pulse = true;
       group.add(edges);

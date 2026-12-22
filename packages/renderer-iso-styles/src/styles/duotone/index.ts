@@ -153,7 +153,7 @@ const paintedIn = (name: string, colours: Theme): Style => ({
     platform(kit, width, depth, height, colour, hexFor(current, undefined, current.roles.accent!));
   },
   lights: (map) => lights(map, SHADES[shown.name] ?? SHADES.hazard!),
-  cable: (link, colour) => conveyor(link, colour, shown.background),
+  cable: (link, colour, painted) => conveyor(link, colour, shown.background, painted),
 });
 
 export const duotone = paintedIn("duotone", hazard);

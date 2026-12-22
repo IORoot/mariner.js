@@ -28,6 +28,7 @@ export type {
   MapNode,
   Position,
   Size,
+  OutlineStyle,
   TrafficStyle,
 } from "./map.ts";
 export {

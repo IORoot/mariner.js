@@ -60,7 +60,7 @@ a --> b [color: red]
 a --> b [color: #12345680]`);
   const colours = (renderer: string) => map.links.map((link) => linkColours(map, link, { renderer }).line);
 
-  expect(linkColours(map, map.links[0]!).background).toBe(navy.background);
+  expect(linkColours(map, map.links[0]!, { renderer: "iso-lowpoly" }).background).toBe(navy.background);
   const [plain, red, faint] = colours("iso-lowpoly");
   expect(plain).toBe(navy.palette[navy.roles.link!]);
   expect(red).toBe(navy.palette["red"]);

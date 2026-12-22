@@ -113,6 +113,9 @@ export interface LinkStatement {
   /** The colour and opacity of what moves. */
   readonly trafficColor?: Token;
   readonly trafficOpacity?: Token;
+  /** The colour and opacity of the border round the line. */
+  readonly outlineColor?: Token;
+  readonly outlineOpacity?: Token;
   /** Width of moving traffic, in units. */
   readonly trafficWidth?: TrafficWidth;
   readonly fromSide?: NodeSide;

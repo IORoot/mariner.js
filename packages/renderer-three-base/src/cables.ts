@@ -10,6 +10,8 @@ import {
   linkLook,
   type MapLink,
   type Position,
+  splitAlpha,
+  type Theme,
 } from "@mariner/core";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Object3D } from "three";
 import { metricParts } from "./labels.ts";
@@ -139,6 +141,53 @@ export const drawnAs = (
   colour: bandwidth?.colour ?? colour,
   scale: 1 + Math.min(Math.max(bandwidth?.up ?? 0, bandwidth?.down ?? 0, 0), 100) / 100,
 });
+
+/** A renderer's outer part of a line: its colour as CSS hex, and how solid it is. */
+export interface OuterLook {
+  readonly colour: string;
+  readonly opacity: number;
+}
+
+/**
+ * A link's outer part, as the renderer draws it: the Source's `outline-color` and `outline-opacity`, else the
+ * renderer's own `fallback`. Absent for `outline: none`, which leaves the outer part out.
+ */
+export const outerLook = (link: MapLink, theme: Theme, fallback: OuterLook): OuterLook | undefined => {
+  if (link.outline === "none") return undefined;
+  const { color, opacity } = link.outlineStyle ?? {};
+  if (color === undefined) return { colour: fallback.colour, opacity: opacity ?? fallback.opacity };
+  const [named, own] = splitAlpha(color);
+  return { colour: named === undefined ? fallback.colour : (theme.palette[named] ?? named), opacity: opacity ?? own };
+};
+
+/** How far a line's edge reaches past each side of its line, in units. */
+const EDGE_UNITS = 0.1;
+
+/**
+ * A flat edge along a line, just wider than it and under it, in the outer part's look. For a renderer whose
+ * line is a plain flat cable: the edge is part of the line, not a separate border drawn over it.
+ */
+export const edgeRibbon = (link: MapLink, outer: OuterLook): Object3D => {
+  // Only the line's shape is copied: no label, live metrics or outline of its own.
+  const { label: _label, live: _live, outlineStyle: _style, ...line } = link;
+  const ribbon = cable({ ...line, thickness: linkLook(link).thickness + 2 * EDGE_UNITS }, outer.colour);
+  const material = new MeshBasicMaterial({
+    color: outer.colour,
+    opacity: outer.opacity,
+    transparent: outer.opacity < 1,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+    side: DoubleSide,
+  });
+  ribbon.traverse((part) => {
+    if (part instanceof Mesh) {
+      (part.material as MeshBasicMaterial).dispose();
+      part.material = material;
+    }
+  });
+  return ribbon;
+};
 
 /** `colour` is CSS hex. With a `pulse` colour, a link with arrows carries traffic. */
 export const cable = (link: MapLink, sourceColour: string, pulse?: string): Object3D => {

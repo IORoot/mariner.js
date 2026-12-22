@@ -625,6 +625,8 @@ interface LinkReading {
   trafficColor?: Token;
   trafficOpacity?: Token;
   trafficWidth?: TrafficWidth;
+  outlineColor?: Token;
+  outlineOpacity?: Token;
   arrowheads?: ArrowHeads;
   arrowSize?: ArrowSize;
   line?: LineStyle;
@@ -644,6 +646,8 @@ export interface LinkValues {
   readonly trafficColor?: string | undefined;
   readonly trafficOpacity?: string | undefined;
   readonly trafficWidth?: TrafficWidth | undefined;
+  readonly outlineColor?: string | undefined;
+  readonly outlineOpacity?: string | undefined;
   readonly arrowheads?: ArrowHeads | undefined;
   /** In units. */
   readonly arrowSize?: ArrowSize | undefined;
@@ -753,15 +757,16 @@ const linkSide = (name: "from" | "to", example: LinkAttribute["example"]): LinkA
   });
 
 const linkColour = (
-  name: "traffic-color" | "traffic-opacity",
-  field: "trafficColor" | "trafficOpacity",
+  name: "traffic-color" | "traffic-opacity" | "outline-color" | "outline-opacity",
+  field: "trafficColor" | "trafficOpacity" | "outlineColor" | "outlineOpacity",
   example: LinkAttribute["example"],
 ): LinkAttribute =>
   defineLink(name, {
     // Only a line may have opacity in its colour: a Node has its own attribute for it.
     check: (attribute, reading) => {
-      reading[field] =
-        name === "traffic-color" ? colourValue(attribute, reading.fail, COLOUR) : opacityValue(attribute, reading.fail);
+      reading[field] = name.endsWith("-color")
+        ? colourValue(attribute, reading.fail, COLOUR)
+        : opacityValue(attribute, reading.fail);
     },
     write: (values) => (values[field] ? [`${name}: ${values[field]}`] : []),
     example,
@@ -817,6 +822,16 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
     text: "traffic-opacity: 0.5",
     expect: { trafficStyle: { opacity: 0.5 } },
     remove: { type: "restyle", trafficOpacity: "" },
+  }),
+  linkColour("outline-color", "outlineColor", {
+    text: "outline-color: red",
+    expect: { outlineStyle: { color: "red" } },
+    remove: { type: "restyle", outlineColor: "" },
+  }),
+  linkColour("outline-opacity", "outlineOpacity", {
+    text: "outline-opacity: 0.5",
+    expect: { outlineStyle: { opacity: 0.5 } },
+    remove: { type: "restyle", outlineOpacity: "" },
   }),
   choiceLink("arrowheads", ARROWHEADS, "arrowheads", {
     text: "arrowheads: both",
@@ -894,8 +909,21 @@ export const readLinkAttributes = (attributes: readonly Attribute[], loose: bool
   for (const attribute of attributes) {
     claimedBy(LINK_ATTRIBUTES, attribute, "link", fail).check(attribute, reading);
   }
-  const { id, color, look, traffic, trafficColor, trafficOpacity, trafficWidth, outline, sides, offsets, via } =
-    reading;
+  const {
+    id,
+    color,
+    look,
+    traffic,
+    trafficColor,
+    trafficOpacity,
+    trafficWidth,
+    outline,
+    outlineColor,
+    outlineOpacity,
+    sides,
+    offsets,
+    via,
+  } = reading;
   return {
     ...(id && { id }),
     ...(reading.arrowheads && { arrowheads: reading.arrowheads }),
@@ -909,6 +937,8 @@ export const readLinkAttributes = (attributes: readonly Attribute[], loose: bool
     ...(trafficWidth && { trafficWidth }),
     ...(trafficColor && { trafficColor }),
     ...(trafficOpacity && { trafficOpacity }),
+    ...(outlineColor && { outlineColor }),
+    ...(outlineOpacity && { outlineOpacity }),
     ...(sides.from && { fromSide: sides.from }),
     ...(sides.to && { toSide: sides.to }),
     ...(offsets.from !== undefined && { fromAt: offsets.from }),

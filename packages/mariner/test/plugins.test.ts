@@ -38,6 +38,6 @@ test("every diagram on the example pages parses, and names a renderer there is",
   expect(sources.length).toBeGreaterThan(2);
   for (const source of sources) {
     const { header } = await parse(source);
-    expect(rendererNames()).toContain(header?.renderer ?? "iso-lowpoly");
+    expect(rendererNames()).toContain(header?.renderer ?? "standard");
   }
 });

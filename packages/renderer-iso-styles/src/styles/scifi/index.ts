@@ -2,6 +2,7 @@
  * Crowded sci-fi machinery drawn like an anime background: teal and seafoam
  * plating, cream casings, dark works, screens and lamps, finely inked over slate.
  */
+import { outerLook } from "@mariner/renderer-three-base";
 import { cel } from "../../shaders.ts";
 import type { Finish } from "../../kit.ts";
 import type { Style } from "../../style.ts";
@@ -109,5 +110,5 @@ export const scifi: Style = {
   },
   finish,
   platform,
-  cable: (link, colour) => hoses(link, colour, finish()),
+  cable: (link, colour, shown) => hoses(link, colour, finish(), outerLook(link, shown, { colour: INK, opacity: 1 })),
 };

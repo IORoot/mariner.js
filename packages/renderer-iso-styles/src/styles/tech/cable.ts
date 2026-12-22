@@ -2,8 +2,8 @@
  * A link as a pair of glass tubes, violet running into the link's colour, with
  * their glow on the board. The plain cable gives the ref and the label's place.
  */
-import { atThickness, linkLook, type MapLink } from "@mariner/core";
-import { arrowScale, cable, drawnAs } from "@mariner/renderer-three-base";
+import { atThickness, linkLook, type MapLink, type Theme } from "@mariner/core";
+import { arrowScale, cable, drawnAs, outerLook } from "@mariner/renderer-three-base";
 import {
   BufferGeometry,
   Color,
@@ -102,7 +102,7 @@ const triangles = () => {
   };
 };
 
-export const tubes = (link: MapLink, sourceColour: string): Object3D => {
+export const tubes = (link: MapLink, sourceColour: string, shown: Theme): Object3D => {
   const group = cable(link, sourceColour);
   const { colour, scale } = drawnAs(link, sourceColour);
   for (const mesh of group.children.filter((child): child is Mesh => (child as Mesh).isMesh)) {
@@ -117,8 +117,13 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
   // Map z is three y; the tubes rest on what the path lies on.
   const path = link.path.map(({ x, y, z }) => new Vector3(x, z + radius + 0.03, y));
   const main = new Color(colour);
-  // A band colour says how busy the line is, so violet must not dilute it.
-  const other = new Color(link.bandwidth?.colour ?? violet(colour));
+  // A band colour says how busy the line is, so violet must not dilute it. The violet
+  // end is the tubes' outer part, so an outline colour recolours it.
+  const busy = link.bandwidth?.colour ?? violet(colour);
+  const outer = outerLook(link, shown, { colour: busy, opacity: 1 });
+  const other = new Color(outer?.colour ?? busy);
+  // Shading darkens a colour toward purple, so a chosen outline colour is shown flat.
+  const flat = link.outlineStyle?.color !== undefined && outer !== undefined;
   const solid = triangles();
   const glow = triangles();
   const middle = run(path, 0);
@@ -143,7 +148,7 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
       const ring = Array.from({ length: SIDES + 1 }, (_, k) => {
         const a = (k / SIDES) * Math.PI * 2;
         const normal = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(other2, Math.sin(a));
-        const lit = base.clone().multiplyScalar(0.72 + 0.34 * Math.max(0, normal.y));
+        const lit = base.clone().multiplyScalar(flat ? 0.97 : 0.72 + 0.34 * Math.max(0, normal.y));
         lit.lerp(WHITE, 0.85 * Math.max(0, normal.dot(GLINT)) ** 14);
         return [point.clone().addScaledVector(normal, radius), lit] as const;
       });
@@ -176,9 +181,10 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
     }
   };
 
+  // With an outline colour the tubes are that colour all along; the default runs from violet into the link colour.
   for (const [side, from, to] of [
-    [1, other, main],
-    [-1, other.clone().lerp(main, 0.35), main.clone().lerp(other, 0.15)],
+    [1, other, flat ? other : main],
+    [-1, flat ? other : other.clone().lerp(main, 0.35), flat ? other : main.clone().lerp(other, 0.15)],
   ] as const) {
     const points = run(path, side * apart);
     const whole = length(points);
@@ -242,10 +248,13 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
   if (look.end) arrow(link.to === undefined ? total - near : total - setback, true);
   if (look.start) arrow(link.from === undefined ? near : setback, false);
 
+  // The glow is the outer part: in the outer colour and opacity, if the Source sets them.
+  const outerGlow = outerLook(link, shown, { colour: `#${other.clone().lerp(main, 0.5).getHexString()}`, opacity: 1 });
   // The glow: a ribbon under the pair, clear at its edges.
   const wide = apart + radius + 1;
   const [left, centre, right] = [run(path, wide), middle, run(path, -wide)];
-  if (left.length === centre.length && right.length === centre.length) {
+  if (outerGlow && left.length === centre.length && right.length === centre.length) {
+    const glowTone = new Color(outerGlow.colour);
     const clear: number[] = [];
     const corner = (points: Vector3[], i: number) => points[i]!.clone().setY(points[i]!.y - radius + 0.02);
     for (let i = 1; i < centre.length; i++) {
@@ -263,8 +272,7 @@ export const tubes = (link: MapLink, sourceColour: string): Object3D => {
         for (const [points, k, strength] of corners) {
           const point = corner(points, k);
           glow.positions.push(point.x, point.y, point.z);
-          const shade = other.clone().lerp(main, 0.5);
-          clear.push(shade.r, shade.g, shade.b, strength * 0.42);
+          clear.push(glowTone.r, glowTone.g, glowTone.b, strength * 0.42 * outerGlow.opacity);
         }
       }
     }

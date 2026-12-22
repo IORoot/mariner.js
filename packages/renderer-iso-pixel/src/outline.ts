@@ -4,19 +4,26 @@
  * neighbours, by more than the slope on its other side accounts for: a floor
  * seen at a low angle is steep, not edged. Outlines so fall just outside each silhouette, exactly one
  * rendered pixel wide at any zoom.
+ *
+ * A connection can have a border of its own. Where any does, the scene is drawn a second time into a
+ * target that holds each pixel's border, and an outline pixel takes the border of the neighbour nearest
+ * the camera: the one the edge belongs to.
  */
 import type { Frame } from "@mariner/renderer-three-base";
 import {
   Color,
   DepthTexture,
+  DoubleSide,
   Mesh,
   NearestFilter,
+  type Object3D,
   type OrthographicCamera,
   PlaneGeometry,
   type Scene,
   ShaderMaterial,
   SRGBColorSpace,
   Vector2,
+  Vector4,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
@@ -39,6 +46,8 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform sampler2D colourMap;
   uniform sampler2D depthMap;
+  uniform sampler2D borderMap;
+  uniform bool bordered;
   uniform vec2 texel;
   uniform vec3 outline;
   uniform float step_;
@@ -55,12 +64,34 @@ const fragmentShader = /* glsl */ `
 
   void main() {
     float here = depthAt(vec2(0.0));
-    float most = max(
-      max(stepTo(here, vec2(1.0, 0.0)), stepTo(here, vec2(-1.0, 0.0))),
-      max(stepTo(here, vec2(0.0, 1.0)), stepTo(here, vec2(0.0, -1.0)))
-    );
+    vec2 right = vec2(1.0, 0.0);
+    vec2 up = vec2(0.0, 1.0);
+    float stepRight = stepTo(here, right);
+    float stepLeft = stepTo(here, -right);
+    float stepUp = stepTo(here, up);
+    float stepDown = stepTo(here, -up);
+    float most = max(max(stepRight, stepLeft), max(stepUp, stepDown));
+    // The edge belongs to the neighbour it is the biggest step from.
+    vec2 nearest = stepRight == most ? right : stepLeft == most ? -right : stepUp == most ? up : -up;
     bool edge = most > step_;
-    gl_FragColor = vec4(edge ? outline : texture2D(colourMap, vUv).rgb, 1.0);
+    vec4 border = bordered ? texture2D(borderMap, vUv + nearest * texel) : vec4(outline, 1.0);
+    vec3 colour = texture2D(colourMap, vUv).rgb;
+    gl_FragColor = vec4(edge ? mix(colour, border.rgb, border.a) : colour, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+/** Draws each object as its border, in the same place as the scene draws it. */
+const borderVertexShader = /* glsl */ `
+  void main() {
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const borderFragmentShader = /* glsl */ `
+  uniform vec4 border;
+  void main() {
+    gl_FragColor = border;
     #include <colorspace_fragment>
   }
 `;
@@ -73,31 +104,71 @@ export const createOutlinePass = () => {
     magFilter: NearestFilter,
     depthTexture: new DepthTexture(1, 1),
   });
+  const borders = new WebGLRenderTarget(1, 1, {
+    colorSpace: SRGBColorSpace,
+    minFilter: NearestFilter,
+    magFilter: NearestFilter,
+  });
   const material = new ShaderMaterial({
     vertexShader,
     fragmentShader,
     uniforms: {
       colourMap: { value: target.texture },
       depthMap: { value: target.depthTexture },
+      borderMap: { value: borders.texture },
+      bordered: { value: false },
       texel: { value: new Vector2() },
       outline: { value: new Color() },
       step_: { value: 0 },
     },
+  });
+  // Polygon offset as the cables have, so that a border lying on a floor is not lost to it.
+  const borderMaterial = new ShaderMaterial({
+    vertexShader: borderVertexShader,
+    fragmentShader: borderFragmentShader,
+    uniforms: { border: { value: new Vector4(0, 0, 0, 1) } },
+    side: DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   const screen = new Mesh(new PlaneGeometry(2, 2), material);
   // The shader ignores the camera, so the quad must not be culled by it.
   screen.frustumCulled = false;
   const size = new Vector2();
 
+  /** Each object's border as the border pass draws it: its own, else the theme's outline, solid. */
+  const paint = (object: Object3D) => {
+    const own = object.userData.border as Vector4 | undefined;
+    const outline = material.uniforms.outline!.value as Color;
+    if (own) borderMaterial.uniforms.border!.value.copy(own);
+    else borderMaterial.uniforms.border!.value.set(outline.r, outline.g, outline.b, 1);
+  };
+
   return {
     render(gl: WebGLRenderer, scene: Scene, camera: OrthographicCamera, { theme, unitsPerPixel }: Frame) {
       gl.getDrawingBufferSize(size);
       target.setSize(size.x, size.y);
+      borders.setSize(size.x, size.y);
       material.uniforms.texel!.value.set(1 / size.x, 1 / size.y);
       material.uniforms.outline!.value.set(theme.outline);
       material.uniforms.step_!.value = Math.max(MIN_STEP, MIN_STEP_PIXELS * unitsPerPixel) / (camera.far - camera.near);
+
+      let bordered = false;
+      scene.traverse((object) => {
+        if (object.userData.border) bordered = true;
+        if ((object as Mesh).material) object.onBeforeRender = () => paint(object);
+      });
+      material.uniforms.bordered!.value = bordered;
+
       gl.setRenderTarget(target);
       gl.render(scene, camera);
+      if (bordered) {
+        scene.overrideMaterial = borderMaterial;
+        gl.setRenderTarget(borders);
+        gl.render(scene, camera);
+        scene.overrideMaterial = null;
+      }
       gl.setRenderTarget(null);
       gl.render(screen, camera);
     },
@@ -105,7 +176,9 @@ export const createOutlinePass = () => {
     dispose() {
       // Freed on the GPU only; three re-allocates them if rendered again.
       target.dispose();
+      borders.dispose();
       material.dispose();
+      borderMaterial.dispose();
       screen.geometry.dispose();
     },
   };

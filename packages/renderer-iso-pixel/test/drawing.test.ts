@@ -98,7 +98,9 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
   expect([floor, top]).toEqual([0, 2]);
   expect(Math.min(left!, back!)).toBeGreaterThanOrEqual(0);
   expect(Math.max(right!, front!)).toBeLessThanOrEqual(2);
-  expect([bounds(link!)[1], bounds(link!)[4]]).toEqual([0, 0]);
+  // Cables lie flat on the floor: the outer edge and centre line sit a few hundredths up.
+  expect(bounds(link!)[1]).toBeGreaterThanOrEqual(0);
+  expect(bounds(link!)[4]).toBeLessThanOrEqual(0.05);
   // A platform, open or collapsed, fills its own footprint and height; edging may stand a little proud of it.
   for (const shown of [platform, block]) {
     const [drawnPlatform] = lowpoly({ ...nested, nodes: [shown] });

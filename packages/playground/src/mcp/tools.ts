@@ -155,7 +155,7 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
         angle: z.enum(["iso", "top"]).describe("The isometric or the top one").optional(),
         panX: z.number().describe("Units right (Map x) of the diagram's centre that the view is centred on").optional(),
         panY: z.number().describe("The same, along Map y").optional(),
-        zoom: z.number().min(0.1).max(16).describe("1 is the normal size").optional(),
+        zoom: z.number().min(0.1).max(64).describe("1 is the normal size").optional(),
         yaw: z
           .number()
           .describe("Degrees of turn. The isometric angle is 0; the top one is square-on at -45")

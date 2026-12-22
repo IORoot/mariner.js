@@ -1,6 +1,6 @@
 /** A greenhouse habitat painted on white: rounded pods, portholes, turquoise water and soft leaves. */
 import { atThickness, linkLook, type Theme } from "@mariner/core";
-import { cable } from "@mariner/renderer-three-base";
+import { cable, outerLook } from "@mariner/renderer-three-base";
 import { BufferGeometry, CircleGeometry, Mesh, MeshBasicMaterial } from "three";
 import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
@@ -112,8 +112,9 @@ export const biodome: Style = {
   platform,
   scenery,
   /** A water pipe: inked down both sides, with a pale collar at every bend. */
-  cable(link, colour) {
+  cable(link, colour, shown) {
     const group = cable(link, colour);
+    const outer = outerLook(link, shown, { colour: INK, opacity: 1 });
     const half = atThickness(0.2, linkLook(link).thickness);
     const segments: number[] = [];
     const collars: BufferGeometry[] = [];
@@ -143,8 +144,8 @@ export const biodome: Style = {
       for (let k = 1; k < ring.count - 1; k++)
         segments.push(ring.getX(k), ring.getY(k), ring.getZ(k), ring.getX(k + 1), ring.getY(k + 1), ring.getZ(k + 1));
     });
-    if (segments.length) {
-      const edges = inkLines(segments, { colour: INK, width: 1 });
+    if (outer && segments.length) {
+      const edges = inkLines(segments, { colour: outer.colour, opacity: outer.opacity, width: 1 });
       edges.userData.pulse = true;
       group.add(edges);
     }

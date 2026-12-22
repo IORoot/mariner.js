@@ -2,6 +2,7 @@ import type { LabelLook } from "./look.ts";
 import type {
   ArrowHeads,
   ArrowSize,
+  HeadShape,
   Camera,
   LinkOutline,
   LineStyle,
@@ -140,6 +141,15 @@ export interface MapLink {
   /** Written with `arrowheads:`, `arrowSize:`, `line:` or `thickness:`; each overrides `arrows` or `style` where set. Sizes are in units. See `linkLook`. */
   readonly arrowheads?: ArrowHeads;
   readonly arrowSize?: ArrowSize;
+  /** The size of one end's head, in units, in place of `arrowSize` for that end. */
+  readonly startHeadSize?: ArrowSize;
+  readonly endHeadSize?: ArrowSize;
+  /** The shape of each end, written or from a relationship operator; a plain arrow where `arrows` has a head. */
+  readonly startHead?: HeadShape;
+  readonly endHead?: HeadShape;
+  /** A colour name or hex value; the line's colour if absent. */
+  readonly startHeadColor?: string;
+  readonly endHeadColor?: string;
   readonly line?: LineStyle;
   /** `none` disables this connection's outline where the renderer uses one. */
   readonly outline?: LinkOutline;

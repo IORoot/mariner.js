@@ -465,6 +465,7 @@ const library = createLibrary({
 let linksBeforeDrawn: Set<string> | undefined;
 const drawConnection = createDrawConnection({
   diagram: element("view"),
+  enabled: toolbar.drawOnBackground,
   dragToDraw: toolbar.dragToDraw,
   view: () => view,
   add(edit) {

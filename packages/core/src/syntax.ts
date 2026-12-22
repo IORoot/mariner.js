@@ -1,6 +1,7 @@
 /** What the parser produces: the Source's statements, before layout. */
 import type {
   ArrowHeads,
+  HeadShape,
   ArrowSize,
   Camera,
   LinkOutline,
@@ -126,8 +127,14 @@ export interface LinkStatement {
   /** The corners of a hand-shaped route. */
   readonly via?: readonly Offset[];
   readonly arrowheads?: ArrowHeads;
+  readonly startHead?: HeadShape;
+  readonly endHead?: HeadShape;
+  readonly startHeadColor?: Token;
+  readonly endHeadColor?: Token;
   /** In units. */
   readonly arrowSize?: ArrowSize;
+  readonly startHeadSize?: ArrowSize;
+  readonly endHeadSize?: ArrowSize;
   readonly line?: LineStyle;
   readonly outline?: LinkOutline;
   /** In units. */
@@ -136,7 +143,22 @@ export interface LinkStatement {
   readonly end: number;
 }
 
-export type LinkOperator = "-->" | "<-->" | "---" | "-.->" | "==>";
+/** Mermaid's relationship markers, as written at each end, and the head each one draws. */
+export const RELATION_STARTS = {
+  "|o": "zero-or-one",
+  "||": "only-one",
+  "}o": "zero-or-many",
+  "}|": "one-or-many",
+} as const;
+export const RELATION_ENDS = {
+  "o|": "zero-or-one",
+  "||": "only-one",
+  "o{": "zero-or-many",
+  "|{": "one-or-many",
+} as const;
+/** `||--o{` and the like: a start marker, a solid or dashed line, an end marker. */
+export type RelationOperator = `${keyof typeof RELATION_STARTS}${"--" | ".."}${keyof typeof RELATION_ENDS}`;
+export type LinkOperator = "-->" | "<-->" | "---" | "-.->" | "==>" | RelationOperator;
 
 export interface Token {
   readonly text: string;

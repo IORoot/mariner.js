@@ -1,6 +1,6 @@
 /** A hand-inked picture book: cottages on square tiles of land, between pale paths. */
 import { atThickness, linkLook, type MapLink, type Theme } from "@mariner/core";
-import { cable, outerLook } from "@mariner/renderer-three-base";
+import { cable, outerLook, bodyPath } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
@@ -86,11 +86,12 @@ const meadow: Theme = theme({
 
 /** A cream path with inked edges under the flat runs of a link. */
 const road = (link: MapLink, shown: Theme) => {
+  const path = bodyPath(link);
   const half = atThickness(0.42, linkLook(link).thickness);
   const corners: number[] = [];
   const kerbs: number[] = [];
-  for (let i = 1; i < link.path.length; i++) {
-    const [a, b] = [link.path[i - 1]!, link.path[i]!];
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1]!, path[i]!];
     if (a.z !== b.z) continue;
     const [dx, dy] = [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
     const at = (end: { x: number; y: number }, reach: number, side: number) => [

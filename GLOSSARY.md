@@ -45,11 +45,15 @@ Said of a **Platform** shown closed, as a single block with a count of what it h
 _Avoid_: folded, minimised
 
 **Connection**:
-The name shown in the Library panel and the toolbar for a **Link** the author draws.
+The name shown in the Library panel, and in the settings, for a **Link** the author draws.
 
 **Link**:
 A joining of one **Node** to another, or to a **Loose end**, with a direction or none.
 _Avoid_: line, edge, cable
+
+**Head**:
+The shape drawn on an end of a **Link**: an arrow, a diamond, a circle, an entity relationship marker, or none. Each end has its own shape, colour and size, and its point is on the end of the line.
+_Avoid_: arrowhead (it is not always an arrow), terminator
 
 **Loose end**:
 The end of a **Link** that is left at a spot on the ground, joined to nothing.

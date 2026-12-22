@@ -304,6 +304,32 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
     );
   };
 
+  /** Drags a whole line anywhere on the ground: every point moves by the same amount, so it keeps its shape. */
+  const dragWhole = (line: Line, down: PointerEvent) => {
+    const origin = line.corners[0]!;
+    const unit = unitsAt(origin);
+    const area = unit.x.x * unit.y.y - unit.x.y * unit.y.x;
+    let next: Point[] | undefined;
+    track(
+      down,
+      ({ clientX, clientY }) => {
+        // Seen edge on, the ground can't be dragged over.
+        if (Math.abs(area) < 1) return;
+        const [dx, dy] = [clientX - down.clientX, clientY - down.clientY];
+        const by = {
+          x: Math.round((dx * unit.y.y - dy * unit.y.x) / area),
+          y: Math.round((dy * unit.x.x - dx * unit.x.y) / area),
+        };
+        next = by.x || by.y ? line.corners.map((p) => ({ x: p.x + by.x, y: p.y + by.y })) : undefined;
+        preview = { points: next ?? line.corners };
+      },
+      () => {
+        // Both ends are on the ground, so no corner is needed to keep the line straight: the route is found afresh.
+        if (next) reshape({ id: line.link.id, from: next[0]!, to: next.at(-1)!, via: [] });
+      },
+    );
+  };
+
   /** Drags a corner anywhere on the ground; a click that goes nowhere picks it. */
   const dragCorner = (line: Line, k: number, down: PointerEvent) => {
     const corner = line.corners[k]!;
@@ -376,7 +402,10 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
           stroke: "transparent",
           "stroke-width": 12,
         });
-        grip(stretch, "Drag to move this stretch", "move", (down) => dragStretch(line, i, moveStretch, down));
+        // A straight line with both ends on the ground moves as a whole, in any direction. Anything else moves the stretch.
+        if (points.length === 2 && !line.link.from && !line.link.to)
+          grip(stretch, "Drag to move this connection", "move", (down) => dragWhole(line, down));
+        else grip(stretch, "Drag to move this stretch", "move", (down) => dragStretch(line, i, moveStretch, down));
       }
       // Off centre, so that the middle of a stretch is free to drag it by.
       for (let i = 0; i + 1 < points.length; i++) {

@@ -14,6 +14,8 @@ import {
   type ArrowHeads,
   type ArrowSize,
   ARROWHEADS,
+  HEAD_SHAPES,
+  type HeadShape,
   type Camera,
   LINE_STYLES,
   type LineStyle,
@@ -615,6 +617,10 @@ const POINTS = /^-?\d+\s*,\s*-?\d+(\s+-?\d+\s*,\s*-?\d+)*$/;
 
 /** What reading a link's attributes collects. */
 interface LinkReading {
+  startHead?: HeadShape;
+  endHead?: HeadShape;
+  startHeadColor?: Token;
+  endHeadColor?: Token;
   readonly fail: Fail;
   /** Where a loose end is: it has no side. */
   readonly loose: boolean;
@@ -629,6 +635,8 @@ interface LinkReading {
   outlineOpacity?: Token;
   arrowheads?: ArrowHeads;
   arrowSize?: ArrowSize;
+  startHeadSize?: ArrowSize;
+  endHeadSize?: ArrowSize;
   line?: LineStyle;
   outline?: LinkOutline;
   thickness?: Thickness;
@@ -649,8 +657,14 @@ export interface LinkValues {
   readonly outlineColor?: string | undefined;
   readonly outlineOpacity?: string | undefined;
   readonly arrowheads?: ArrowHeads | undefined;
+  readonly startHead?: HeadShape | undefined;
+  readonly endHead?: HeadShape | undefined;
+  readonly startHeadColor?: string | undefined;
+  readonly endHeadColor?: string | undefined;
   /** In units. */
   readonly arrowSize?: ArrowSize | undefined;
+  readonly startHeadSize?: ArrowSize | undefined;
+  readonly endHeadSize?: ArrowSize | undefined;
   readonly line?: LineStyle | undefined;
   readonly outline?: LinkOutline | undefined;
   /** In units. */
@@ -715,9 +729,9 @@ const choiceLink = <T extends string>(
  * Written back as a number, so an Edit that rewrites the link drops the old word.
  */
 const unitsLink = (
-  name: "arrowSize" | "thickness",
+  name: "arrowSize" | "thickness" | "start-head-size" | "end-head-size",
   words: Readonly<Record<string, number>>,
-  field: "arrowSize" | "thickness",
+  field: "arrowSize" | "thickness" | "startHeadSize" | "endHeadSize",
   example: LinkAttribute["example"],
 ): LinkAttribute =>
   defineLink(name, {
@@ -770,6 +784,28 @@ const linkColour = (
     },
     write: (values) => (values[field] ? [`${name}: ${values[field]}`] : []),
     example,
+  });
+
+const linkHead = (name: "start-head" | "end-head", field: "startHead" | "endHead", shape: HeadShape) =>
+  defineLink(name, {
+    check: ({ key, value }, reading) => {
+      const one = HEAD_SHAPES.find((candidate) => candidate === value?.text);
+      if (!one) reading.fail(`Expected "${name}: ${HEAD_SHAPES.join(", ")}"`, value?.start ?? key.end);
+      reading[field] = one!;
+    },
+    write: (written) => (written[field] ? [`${name}: ${written[field]}`] : []),
+    example: {
+      text: `${name}: ${shape}`,
+      expect: { [field]: shape },
+      remove: { type: "restyle", [field]: "" },
+    },
+  });
+
+const linkHeadColour = (name: "start-head-color" | "end-head-color", field: "startHeadColor" | "endHeadColor") =>
+  defineLink(name, {
+    check: (attribute, reading) => void (reading[field] = colourValue(attribute, reading.fail, COLOUR)),
+    write: (written) => (written[field] ? [`${name}: ${written[field]}`] : []),
+    example: { text: `${name}: red`, expect: { [field]: "red" }, remove: { type: "restyle", [field]: "" } },
   });
 
 const linkLooks: LinkAttribute[] = LOOKS.map(({ key, name, places, text, expect }) =>
@@ -838,10 +874,24 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
     expect: { arrowheads: "both" },
     remove: { type: "restyle", arrowheads: "" },
   }),
+  linkHead("start-head", "startHead", "diamond"),
+  linkHead("end-head", "endHead", "circle-open"),
+  linkHeadColour("start-head-color", "startHeadColor"),
+  linkHeadColour("end-head-color", "endHeadColor"),
   unitsLink("arrowSize", ARROW_SIZE_WORDS, "arrowSize", {
     text: "arrowSize: 0.5",
     expect: { arrowSize: 0.5 },
     remove: { type: "restyle", arrowSize: "" },
+  }),
+  unitsLink("start-head-size", ARROW_SIZE_WORDS, "startHeadSize", {
+    text: "start-head-size: 0.8",
+    expect: { startHeadSize: 0.8 },
+    remove: { type: "restyle", startHeadSize: "" },
+  }),
+  unitsLink("end-head-size", ARROW_SIZE_WORDS, "endHeadSize", {
+    text: "end-head-size: 0.8",
+    expect: { endHeadSize: 0.8 },
+    remove: { type: "restyle", endHeadSize: "" },
   }),
   choiceLink("line", LINE_STYLES, "line", {
     text: "line: dashed",
@@ -927,7 +977,13 @@ export const readLinkAttributes = (attributes: readonly Attribute[], loose: bool
   return {
     ...(id && { id }),
     ...(reading.arrowheads && { arrowheads: reading.arrowheads }),
+    ...(reading.startHead && { startHead: reading.startHead }),
+    ...(reading.endHead && { endHead: reading.endHead }),
+    ...(reading.startHeadColor && { startHeadColor: reading.startHeadColor }),
+    ...(reading.endHeadColor && { endHeadColor: reading.endHeadColor }),
     ...(reading.arrowSize !== undefined && { arrowSize: reading.arrowSize }),
+    ...(reading.startHeadSize !== undefined && { startHeadSize: reading.startHeadSize }),
+    ...(reading.endHeadSize !== undefined && { endHeadSize: reading.endHeadSize }),
     ...(reading.line && { line: reading.line }),
     ...(outline && { outline }),
     ...(reading.thickness && { thickness: reading.thickness }),

@@ -6,14 +6,37 @@ import type { MarinerMap, MapHeader, MapLink, MapNode } from "./map.ts";
 import { place, type Resting } from "./place.ts";
 import { route } from "./route.ts";
 import { turnRect, turnSize, turnsOf } from "./turn.ts";
-import type { Document, LinkOperator, NodeStatement, Offset, Token } from "./syntax.ts";
+import {
+  type Document,
+  type LinkOperator,
+  type NodeStatement,
+  type Offset,
+  RELATION_ENDS,
+  RELATION_STARTS,
+  type RelationOperator,
+  type Token,
+} from "./syntax.ts";
+import type { HeadShape } from "./renderer.ts";
 
-const LINK_KINDS: Record<LinkOperator, Pick<MapLink, "style" | "arrows">> = {
+const LINK_KINDS: Record<Exclude<LinkOperator, RelationOperator>, Pick<MapLink, "style" | "arrows">> = {
   "-->": { style: "solid", arrows: "forward" },
   "<-->": { style: "solid", arrows: "both" },
   "---": { style: "solid", arrows: "none" },
   "-.->": { style: "dashed", arrows: "forward" },
   "==>": { style: "thick", arrows: "forward" },
+};
+
+/** How an operator draws its line, and the heads a relationship operator puts on its ends. */
+const kindOf = (
+  operator: LinkOperator,
+): Pick<MapLink, "style" | "arrows"> & { readonly startHead?: HeadShape; readonly endHead?: HeadShape } => {
+  if (Object.hasOwn(LINK_KINDS, operator)) return LINK_KINDS[operator as keyof typeof LINK_KINDS];
+  return {
+    style: operator.slice(2, 4) === ".." ? "dashed" : "solid",
+    arrows: "both",
+    startHead: RELATION_STARTS[operator.slice(0, 2) as keyof typeof RELATION_STARTS],
+    endHead: RELATION_ENDS[operator.slice(4) as keyof typeof RELATION_ENDS],
+  };
 };
 
 const OPTIONS = {
@@ -179,6 +202,22 @@ const looked = (written: readonly (readonly [string, string])[]) => {
 };
 
 /** Places the nodes, then routes the links between them. */
+/**
+ * The heads a link's Map records: those written, else its relationship operator's, which
+ * `arrowheads` takes off an end it leaves out.
+ */
+const headsOf = (
+  kind: { readonly startHead?: HeadShape; readonly endHead?: HeadShape },
+  arrowheads: MapLink["arrowheads"],
+  startHead: HeadShape | undefined,
+  endHead: HeadShape | undefined,
+) => {
+  const kept = (end: "start" | "end") => !arrowheads || arrowheads === end || arrowheads === "both";
+  const start = startHead ?? (kept("start") ? kind.startHead : undefined);
+  const far = endHead ?? (kept("end") ? kind.endHead : undefined);
+  return { ...(start && { startHead: start }), ...(far && { endHead: far }) };
+};
+
 export const layout = async (document: Document, registry: Registry, previous?: Previous) => {
   const { nodes, shifts, anchors } = await placeNodes(document, registry, previous);
 
@@ -228,7 +267,13 @@ export const layout = async (document: Document, registry: Registry, previous?: 
         trafficOpacity,
         trafficWidth,
         arrowheads,
+        startHead,
+        endHead,
+        startHeadColor,
+        endHeadColor,
         arrowSize,
+        startHeadSize,
+        endHeadSize,
         line,
         outline,
         outlineColor,
@@ -237,6 +282,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
       },
       index,
     ): MapLink => {
+      const kind = kindOf(operator.text);
       const pair = `${from.text}>${to?.text ?? ""}`;
       const count = (seen.get(pair) ?? 0) + 1;
       seen.set(pair, count);
@@ -251,9 +297,15 @@ export const layout = async (document: Document, registry: Registry, previous?: 
         ...(fromAt !== undefined && { fromAt }),
         ...(toAt !== undefined && { toAt }),
         ...(via && { via }),
-        ...LINK_KINDS[operator.text],
+        style: kind.style,
+        arrows: kind.arrows,
+        ...headsOf(kind, arrowheads, startHead, endHead),
+        ...(startHeadColor && { startHeadColor: startHeadColor.text }),
+        ...(endHeadColor && { endHeadColor: endHeadColor.text }),
         ...(arrowheads && { arrowheads }),
         ...(arrowSize && { arrowSize }),
+        ...(startHeadSize && { startHeadSize }),
+        ...(endHeadSize && { endHeadSize }),
         ...(line && { line }),
         ...(outline && { outline }),
         ...(thickness && { thickness }),

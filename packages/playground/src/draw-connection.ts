@@ -1,4 +1,4 @@
-/** Draws a connection from a press on empty ground: two clicks by default, or press, drag and release when the setting is on. A press on an object, a platform, a connection's body or a selected line's handle keeps its usual editing. While a click-to-start line waits for its end, a dot shows its start until the second click or Escape; the dot is re-projected from the start's ground point whenever `refresh` is called. */
+/** Draws a connection from a press on empty ground, when the background setting is on: two clicks by default, or press, drag and release when that setting is on. A press on an object, a platform, a connection's body or a selected line's handle keeps its usual editing. While a click-to-start line waits for its end, a dot shows its start until the second click or Escape; the dot is re-projected from the start's ground point whenever `refresh` is called. */
 import { type Edit, type Point, roundPoint, type View } from "mariner-js";
 import { connectionBetween } from "./library.ts";
 
@@ -18,13 +18,15 @@ export const clickStep = (pending: Point | undefined, at: Point): { pending?: Po
 export interface DrawConnectionOptions {
   /** Where the press is taken: the diagram. */
   readonly diagram: HTMLElement;
+  /** Whether a press on empty ground draws at all. Off by default. */
+  enabled(): boolean;
   /** Press, drag and release draws, rather than two clicks. */
   dragToDraw(): boolean;
   view(): View | undefined;
   add(edit: Edit): void;
 }
 
-export const createDrawConnection = ({ diagram, dragToDraw, view, add }: DrawConnectionOptions) => {
+export const createDrawConnection = ({ diagram, enabled, dragToDraw, view, add }: DrawConnectionOptions) => {
   /** Where the first click of a line was, on the ground, waiting for its end. */
   let pending: Point | undefined;
 
@@ -37,6 +39,8 @@ export const createDrawConnection = ({ diagram, dragToDraw, view, add }: DrawCon
     dot.style.display = "none";
   };
   const place = () => {
+    // Turning the setting off drops a waiting start.
+    if (!enabled()) pending = undefined;
     const screen = pending && view()?.project(pending.x, pending.y);
     if (!screen) return hide();
     dot.style.left = `${screen.x}px`;
@@ -58,8 +62,14 @@ export const createDrawConnection = ({ diagram, dragToDraw, view, add }: DrawCon
       // Shift or Cmd is multi-select or camera rotation, so the press is left to them.
       if (down.shiftKey || down.metaKey) return;
       const at = view()?.locate(down.clientX, down.clientY);
-      // Only empty ground: the canvas under the press, not an object, a platform, a connection or a handle on top of it. Any of those drops a waiting start.
-      if (!(down.target instanceof HTMLCanvasElement) || !at || at.node !== undefined || at.link !== undefined) {
+      // Only empty ground, and only while the setting is on. Any other press drops a waiting start.
+      if (
+        !enabled() ||
+        !(down.target instanceof HTMLCanvasElement) ||
+        !at ||
+        at.node !== undefined ||
+        at.link !== undefined
+      ) {
         cancel();
         return;
       }

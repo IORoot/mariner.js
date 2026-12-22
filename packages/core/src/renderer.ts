@@ -125,6 +125,27 @@ export type Traffic = (typeof TRAFFIC)[number];
  */
 export const ARROWHEADS = ["none", "start", "end", "both"] as const;
 export type ArrowHeads = (typeof ARROWHEADS)[number];
+/** What an end of a line can be drawn as, written `start-head:` and `end-head:`. */
+export const HEAD_SHAPES = [
+  "none",
+  "arrow",
+  "open",
+  "triangle",
+  "diamond",
+  "diamond-open",
+  "circle",
+  "circle-open",
+  "square",
+  "square-open",
+  "cross",
+  "one",
+  "only-one",
+  "zero-or-one",
+  "many",
+  "one-or-many",
+  "zero-or-many",
+] as const;
+export type HeadShape = (typeof HEAD_SHAPES)[number];
 /** A number of units, from 0 up to `MAX_LINK_UNITS`; default 0.5. */
 export type ArrowSize = number;
 /** Legacy words for arrow size, as units. */

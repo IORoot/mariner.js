@@ -77,11 +77,13 @@ export {
   UnknownEntityError,
   ARROW_SIZE_WORDS,
   ARROWHEADS,
+  HEAD_SHAPES,
   DEFAULT_ARROW_SIZE,
   DEFAULT_THICKNESS,
   LINE_STYLES,
   THICKNESS_WORDS,
   type ArrowHeads,
+  type HeadShape,
   type ArrowSize,
   type LineStyle,
   type Thickness,
@@ -93,6 +95,7 @@ export { gameboy, pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-p
 export { primitiveNames } from "@mariner/entities-basic";
 /** A Label's Markdown or HTML, made safe to show outside the diagram. */
 export { richText } from "@mariner/renderer-three-base";
+export { canListFonts, fontMenu, installedFonts, loadInstalledFonts } from "./system-fonts.ts";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
 export { connectUpdates } from "./update-stream.ts";

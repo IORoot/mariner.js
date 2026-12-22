@@ -7,6 +7,7 @@ import {
   type ArrowSize,
   DEFAULT_ARROW_SIZE,
   DEFAULT_THICKNESS,
+  type HeadShape,
   type LineStyle,
   THICKNESS_WORDS,
   type Thickness,
@@ -18,8 +19,13 @@ export interface LinkLook {
   readonly start: boolean;
   /** Whether the end at the far end of the line carries an arrowhead. */
   readonly end: boolean;
-  /** Arrowhead size, in units. */
+  /** The shape of each end; `none` where it has no head. */
+  readonly startHead: HeadShape;
+  readonly endHead: HeadShape;
+  /** Arrowhead size, in units: the one for both ends, and each end's own. */
   readonly arrowSize: ArrowSize;
+  readonly startSize: ArrowSize;
+  readonly endSize: ArrowSize;
   readonly line: LineStyle;
   /** Line width, in units. */
   readonly thickness: Thickness;
@@ -27,10 +33,16 @@ export interface LinkLook {
 
 export const linkLook = (link: MapLink): LinkLook => {
   const heads = link.arrowheads ?? (link.arrows === "both" ? "both" : link.arrows === "forward" ? "end" : "none");
+  const startHead = link.startHead ?? (heads === "start" || heads === "both" ? "arrow" : "none");
+  const endHead = link.endHead ?? (heads === "end" || heads === "both" ? "arrow" : "none");
   return {
-    start: heads === "start" || heads === "both",
-    end: heads === "end" || heads === "both",
+    start: startHead !== "none",
+    end: endHead !== "none",
+    startHead,
+    endHead,
     arrowSize: link.arrowSize ?? DEFAULT_ARROW_SIZE,
+    startSize: link.startHeadSize ?? link.arrowSize ?? DEFAULT_ARROW_SIZE,
+    endSize: link.endHeadSize ?? link.arrowSize ?? DEFAULT_ARROW_SIZE,
     line: link.line ?? (link.style === "dashed" ? "dashed" : "solid"),
     thickness: link.thickness ?? (link.style === "thick" ? THICKNESS_WORDS.thick : DEFAULT_THICKNESS),
   };

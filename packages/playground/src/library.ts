@@ -1,12 +1,13 @@
 /**
- * Every entity type, pictured, to drag onto the diagram as a new node. Connections
- * are drawn on the ground. Complete pictured templates follow Shapes.
+ * Every entity type, pictured, to drag onto the diagram as a new node, then the six
+ * Connections looks, drawn as lines, to drag onto the ground. Complete pictured templates follow Shapes.
  */
 import {
   type Edit,
   entityTypeNames,
   getEntityType,
   type LinkOperator,
+  type MapLink,
   parse,
   type Point,
   primitiveNames,
@@ -14,8 +15,26 @@ import {
   type RenderOptions,
   type View,
 } from "mariner-js";
+import { lineSample } from "./line-sample.ts";
 import type { Studio } from "./studio.ts";
 import { templates } from "./templates.ts";
+
+/** One line in the Connections panel: its operator, and how its picture is drawn. */
+export interface ConnectionLook extends Pick<MapLink, "style" | "arrows"> {
+  readonly name: string;
+  readonly operator: LinkOperator;
+  readonly color?: string;
+}
+
+/** The six variations of a connection, in the order the panel lists them. */
+export const CONNECTION_LOOKS: readonly ConnectionLook[] = [
+  { name: "Solid arrow", operator: "-->", style: "solid", arrows: "forward" },
+  { name: "Dashed arrow", operator: "-.->", style: "dashed", arrows: "forward" },
+  { name: "Thick arrow", operator: "==>", style: "thick", arrows: "forward" },
+  { name: "Double-headed", operator: "<-->", style: "solid", arrows: "both" },
+  { name: "Plain line", operator: "---", style: "solid", arrows: "none" },
+  { name: "Red arrow", operator: "-->", style: "solid", arrows: "forward", color: "red" },
+];
 
 export interface LibraryOptions {
   /** Where the types are listed. */
@@ -32,13 +51,22 @@ export interface LibraryOptions {
   look(): RenderOptions;
 }
 
-/** A straight connection with both ends on the ground, between two points, written as `operator`. */
-export const connectionBetween = (from: Point, to: Point, { operator }: { readonly operator: LinkOperator }): Edit => ({
+/** A straight connection with both ends on the ground, between two points, in the given look. */
+export const connectionBetween = (
+  from: Point,
+  to: Point,
+  { operator, color }: Pick<ConnectionLook, "operator" | "color">,
+): Edit => ({
   type: "link",
   operator,
+  ...(color && { color }),
   from: roundPoint(from),
   to: roundPoint(to),
 });
+
+/** An 8-unit line on the ground, centred under the drop, in the given look. */
+export const connectionAt = ({ x, y }: Point, look: ConnectionLook): Edit =>
+  connectionBetween({ x: x - 4, y }, { x: x + 4, y }, look);
 
 export const createLibrary = ({ list, diagram, view, add, load, look, studio }: LibraryOptions) => {
   /** The diagram's view at a point on screen, if the point is on the drawing. */
@@ -118,6 +146,18 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
     (primitiveNames.includes(entity) ? shapes.grid : list).append(item);
   }
   list.append(shapes.section);
+
+  const connections = group("Connections");
+  for (const look of CONNECTION_LOOKS) {
+    const item = tile(look.name, (x, y) => {
+      const at = locate(x, y);
+      if (at) add(connectionAt(at, look));
+    });
+    item.prepend(lineSample(look, look.color ?? "currentColor"));
+    connections.grid.append(item);
+  }
+  list.append(connections.section);
+
   const demos = group("Templates");
   demos.section.classList.add("templates");
   const templatePictures = new Map<string, HTMLImageElement>();

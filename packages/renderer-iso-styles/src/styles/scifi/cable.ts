@@ -1,6 +1,6 @@
 /** A link as an armoured hose lying on the deck: inked down both sides, clamped at its corners and ends. */
 import { atThickness, linkLook, type MapLink } from "@mariner/core";
-import { cable, type OuterLook } from "@mariner/renderer-three-base";
+import { cable, type OuterLook, bodyPath } from "@mariner/renderer-three-base";
 import type { Object3D } from "three";
 import { build, type Finish, inkLines } from "../../kit.ts";
 import { CREAM, INK, RED, STEEL } from "./parts.ts";
@@ -8,9 +8,11 @@ import { CREAM, INK, RED, STEEL } from "./parts.ts";
 /** The inked sides are the outer part, in `outer`; the clamps keep their own look. */
 export const hoses = (link: MapLink, colour: string, finish: Finish, outer: OuterLook | undefined): Object3D => {
   const group = cable(link, colour);
+  const path = bodyPath(link);
+  const { start: headAtStart, end: headAtEnd } = linkLook(link);
   const half = atThickness(0.18, linkLook(link).thickness);
   const segments: number[] = [];
-  const legs = link.path.slice(1).map((b, i) => [link.path[i]!, b] as const);
+  const legs = path.slice(1).map((b, i) => [path[i]!, b] as const);
   if (linkLook(link).line !== "dashed") {
     for (const [a, b] of legs) {
       const [dx, dy] = [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
@@ -24,6 +26,8 @@ export const hoses = (link: MapLink, colour: string, finish: Finish, outer: Oute
     link.path.forEach(({ x, y, z }, i) => {
       const [before, after] = [link.path[i - 1], link.path[i + 1]];
       const end = !before || !after;
+      // An arrowed end has its head instead of a clamp.
+      if ((!before && headAtStart) || (!after && headAtEnd)) return;
       // Clamps only where the hose ends or turns.
       if (!end && ((before.x === x && after.x === x) || (before.y === y && after.y === y))) return;
       const size = end ? half + 0.45 : half + 0.14;

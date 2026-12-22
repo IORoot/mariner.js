@@ -7,9 +7,8 @@
 import {
   type Edit,
   type ElementRef,
-  ARROWHEADS,
+  HEAD_SHAPES,
   entityTypeNames,
-  fontChoices,
   getEntityType,
   LINE_STYLES,
   linkLook,
@@ -28,6 +27,7 @@ import {
   TRAFFIC,
   type Traffic,
 } from "@mariner/core";
+import { fontMenu } from "./system-fonts.ts";
 import { createColourPicker } from "./colour-picker.ts";
 import { openIconPicker, readSimpleIcon, simpleIconUrl } from "./icon-picker.ts";
 
@@ -161,12 +161,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       const text = (key: LookKey, placeholder: string) =>
         input(`look.${key}`, written(key), (value) => set(key, value.trim()), placeholder);
       const family = create("select", `${control};width:100%`, { name: "look.font" });
-      family.append(
-        create("option", "", { value: "", textContent: "the style's own" }),
-        ...fontChoices(look).map((value) => create("option", "", { value, textContent: value })),
-      );
-      family.value = written("font");
-      family.addEventListener("change", () => set("font", family.value));
+      fontMenu(family, look, "the style's own", (font) => set("font", font));
       const colour = (key: "color" | "background", label: string) =>
         createColourPicker(document, {
           label,
@@ -212,9 +207,8 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     if (link) {
       const { id } = link;
       const shown = linkLook(link);
-      const heads = shown.start ? (shown.end ? "both" : "start") : shown.end ? "end" : "none";
       /** A select that writes its own property and no other. */
-      const choose = <T extends string>(name: "arrowheads" | "line", values: readonly T[], current: T) => {
+      const choose = <T extends string>(name: "line" | "startHead" | "endHead", values: readonly T[], current: T) => {
         const made = create("select", `${control};width:100%`, { name });
         made.append(...values.map((value) => create("option", "", { value, textContent: value })));
         made.value = current;
@@ -223,7 +217,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       };
       /** A number of units, written to its own property. Blank puts the default back. */
       const units = (
-        name: "arrowSize" | "thickness" | "trafficWidth",
+        name: "arrowSize" | "startHeadSize" | "endHeadSize" | "thickness" | "trafficWidth",
         current: number | undefined,
         fallback: number | string,
       ) => {
@@ -240,7 +234,18 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         });
         return made;
       };
-      /** The connection's own colour. Its arrowheads have none of their own, so both sections show this one. */
+      /** A head's own colour; cleared, it takes the line's. */
+      const headColour = (label: string, name: "startHeadColor" | "endHeadColor") =>
+        createColourPicker(document, {
+          label,
+          name,
+          value: link[name] ?? "",
+          swatches: Object.entries(theme.palette),
+          clearable: true,
+          fallback: theme.palette[link.color ?? theme.roles.link!] ?? link.color ?? theme.palette[theme.roles.link!],
+          onPick: (colour) => void attempt({ type: "restyle", id, [name]: colour }),
+        });
+      /** The connection's own colour. */
       const linkColour = (name: string) =>
         createColourPicker(document, {
           label: "Colour",
@@ -325,9 +330,13 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         ),
         section(
           "Arrow heads",
-          field("Ends", choose("arrowheads", ARROWHEADS, heads)),
-          field("Size (units)", units("arrowSize", shown.arrowSize, DEFAULT_ARROW_SIZE)),
-          linkColour("arrowColor"),
+          field("Start shape", choose("startHead", HEAD_SHAPES, shown.startHead)),
+          field("Start size (units)", units("startHeadSize", link.startHeadSize, shown.arrowSize)),
+          headColour("Start colour", "startHeadColor"),
+          field("End shape", choose("endHead", HEAD_SHAPES, shown.endHead)),
+          field("End size (units)", units("endHeadSize", link.endHeadSize, shown.arrowSize)),
+          headColour("End colour", "endHeadColor"),
+          field("Size, both ends (units)", units("arrowSize", shown.arrowSize, DEFAULT_ARROW_SIZE)),
         ),
         section(
           "Traffic",
@@ -344,6 +353,12 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
               link.trafficWidth ||
               link.arrowheads ||
               link.arrowSize ||
+              link.startHeadSize ||
+              link.endHeadSize ||
+              link.startHead ||
+              link.endHead ||
+              link.startHeadColor ||
+              link.endHeadColor ||
               link.line ||
               link.thickness ||
               link.outlineStyle,
@@ -360,6 +375,12 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
             trafficWidth: "",
             arrowheads: "",
             arrowSize: "",
+            startHeadSize: "",
+            endHeadSize: "",
+            startHead: "",
+            endHead: "",
+            startHeadColor: "",
+            endHeadColor: "",
             line: "",
             thickness: "",
           },

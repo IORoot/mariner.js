@@ -5,10 +5,19 @@ import { ParseError, UnknownEntityError } from "./errors.ts";
 import type { Camera } from "./renderer.ts";
 import type { Attribute, Document, Header, LinkOperator, LinkStatement, NodeStatement, Token } from "./syntax.ts";
 
+/** Relationship operators, such as `}o..o{`. */
+const RELATION = String.raw`(?:\|o|\|\||\}o|\}\|)(?:--|\.\.)(?:o\||\|\||o\{|\|\{)`;
+const OPERATOR = `${RELATION}|<-->|-->|---|-\\.->|==>`;
+
 // One token at the cursor: space, comment, string, link operator, word, or anything else.
 // A word stops before `--` and `-.`, so that `a-->b` needs no spaces.
-const TOKEN =
-  /(?<space>\s+)|(?<comment>%%.*)|(?<string>"[^"]*"?)|(?<operator><-->|-->|---|-\.->|==>)|(?<word>[A-Za-z_](?:\w|-(?![-.]))*)|(?<other>.)/y;
+const TOKEN = new RegExp(
+  String.raw`(?<space>\s+)|(?<comment>%%.*)|(?<string>"[^"]*"?)|(?<operator>__OP__)|(?<word>[A-Za-z_](?:\w|-(?![-.]))*)|(?<other>.)`.replace(
+    "__OP__",
+    OPERATOR,
+  ),
+  "y",
+);
 
 type Kind = "string" | "operator" | "word" | "other" | "point";
 
@@ -123,7 +132,7 @@ const checkPlatforms = (nodes: readonly NodeStatement[], registry: Registry, fai
 
 const POINT = /^(-?\d+)\s*,\s*(-?\d+)$/;
 /** A ground point that starts a line, before its link operator. */
-const POINT_FROM = /^\s*(-?\d+)\s*,\s*(-?\d+)(?=\s*(?:<-->|-->|---|-\.->|==>))/;
+const POINT_FROM = new RegExp(String.raw`^\s*(-?\d+)\s*,\s*(-?\d+)(?=\s*(?:__OP__))`.replace("__OP__", OPERATOR));
 
 /** `<from> <operator> <to or x,y> [: label] [[color: value, from: side, to: side, via: x,y x,y]]` */
 const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): LinkStatement => {

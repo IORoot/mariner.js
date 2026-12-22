@@ -3,6 +3,7 @@ import { getSkin, type MapLink, type MapNode, type Renderer, splitAlpha, type Th
 import {
   boxName,
   cable,
+  paintedHeads,
   createThreeRenderer,
   isPlatform,
   platformOverlaps,
@@ -132,7 +133,7 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
       for (const link of map.links) {
         const colour = hexOf(theme, pick(theme, link.color, theme.roles.link!));
         const object = cable(
-          link,
+          paintedHeads(link, theme),
           colour,
           hexOf(theme, pick(theme, undefined, colour === hexOf(theme, "blue") ? "white" : "blue")),
         );

@@ -6,7 +6,7 @@ import { outerLook } from "@mariner/renderer-three-base";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
 import { theme, type PaletteName } from "../../themes.ts";
-import { line } from "./cable.ts";
+import { line, headOf } from "./cable.ts";
 import { roomy } from "../design.ts";
 import { models } from "./models.ts";
 import { platform } from "./platform.ts";
@@ -113,6 +113,7 @@ export const standard: Style = {
   platform(kit, { width, depth, height }, colour, _theme, node) {
     platform(kit, width, depth, height, colour, node.type);
   },
+  head: headOf,
   cable(link, colour, shown) {
     return line(link, colour, outerLook(link, shown, { colour: shown.background, opacity: 1 }));
   },

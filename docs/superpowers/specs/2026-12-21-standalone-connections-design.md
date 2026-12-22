@@ -1,5 +1,7 @@
 # Standalone connections
 
+> Superseded in part by `2026-12-22-background-draw-setting-design.md`: a click on the background draws only when a setting is on (off by default), and the Library has a Connections panel again.
+
 ## Problem Statement
 
 The fan-out branching work made connections hard to use. Branch points, unit positions and a two-click Branch mode were fiddly, and they didn't always work. A connection should be a simple thing: a line you can draw anywhere, joined to objects or not.

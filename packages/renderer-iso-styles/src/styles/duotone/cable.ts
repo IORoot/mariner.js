@@ -3,7 +3,7 @@
  * round bends and the odd carton. The plain cable gives the ref and the label's place.
  */
 import { atThickness, linkLook, type MapLink, type Theme } from "@mariner/core";
-import { arrowScale, cable, drawnAs, outerLook } from "@mariner/renderer-three-base";
+import { cable, drawnAs, outerLook, bodyPath, headOn, headLength } from "@mariner/renderer-three-base";
 import {
   BufferGeometry,
   Color,
@@ -20,6 +20,16 @@ import {
 const NORMAL_HALF = 0.8;
 /** An arrowhead's length at medium, in units. It does not grow with the belt's width. */
 const HEAD = 1.55;
+/** A head's base is this many times its tip's distance behind the tip. */
+const BASE = 1.7;
+/** From an arrowhead's tip to its base: the head is wider than the belt, so that its point shows. */
+export const headOf = (link: MapLink, forward: boolean) =>
+  headLength(
+    link,
+    HEAD * BASE,
+    atThickness(NORMAL_HALF, linkLook(link).thickness) * drawnAs(link, "").scale * 1.0625,
+    forward,
+  );
 /** How high the belt's top is over the path. */
 const LIFT = 0.45;
 const BEND = 2;
@@ -66,7 +76,9 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string, show
 
   const look = linkLook(link);
   const half = atThickness(NORMAL_HALF, look.thickness) * scale;
-  const points = rounded(link.path.map(({ x, y, z }) => new Vector3(x, z, y)));
+  const points = rounded(
+    bodyPath(link, (forward) => headOf(link, forward), 0).map(({ x, y, z }) => new Vector3(x, z, y)),
+  );
   const starts = [0];
   for (let i = 1; i < points.length; i++) starts.push(starts[i - 1]! + points[i]!.distanceTo(points[i - 1]!));
   const total = starts.at(-1)!;
@@ -175,26 +187,23 @@ export const conveyor = (link: MapLink, sourceColour: string, mark: string, show
     for (let at = from + SLAT / 2; at < to - 0.2; at += SLAT) across(slat, at, 0.3, half - 0.3);
   }
 
-  /** A wide dark arrowhead with a bright one painted on it. */
-  const arrow = (distance: number, forward: boolean) => {
-    const { at, way, side } = locate(distance);
-    if (!forward) way.negate();
-    const size = HEAD * arrowScale(look.arrowSize);
-    const p = (u: number, v: number, up: number) =>
-      at.clone().addScaledVector(way, u).addScaledVector(side, v).addScaledVector(UP, up);
-    const head = (tone: Color, scale: number, up: number) => {
-      const s = size * scale;
-      const tip = p(s, 0, up);
-      quad(tone, tip, p(-s * 0.7, s, up), p(-s * 0.7, -s, up), tip);
+  /** A wide dark head; a plain arrow of the belt's own colour has a bright one painted on it. */
+  const arrow = (forward: boolean) => {
+    const size = headOf(link, forward);
+    const shape = forward ? look.endHead : look.startHead;
+    const own = forward ? link.endHeadColor : link.startHeadColor;
+    const paint = (tone: Color, length: number, past: number, up: number) => {
+      const head = { shape, length, width: (length * 2) / BASE, stem: half, past };
+      for (const points of headOn(link.path, forward, head)) {
+        const [a, b, c] = points.map(({ x, y, z }) => new Vector3(x, z + up, y));
+        quad(tone, a!, b!, c!, a!);
+      }
     };
-    head(bed, 1, LIFT + 0.2);
-    head(marked, 0.5, LIFT + 0.24);
+    paint(own === undefined ? bed : new Color(own), size, 0, LIFT + 0.2);
+    if (own === undefined && shape === "arrow") paint(marked, size / 2, -size / (2 * BASE), LIFT + 0.24);
   };
-  // Clear of the node it arrives at.
-  const setback = Math.min(2.6, total / 3);
-  const near = Math.min(1.2, setback);
-  if (look.end) arrow(link.to === undefined ? total - near : total - setback, true);
-  if (look.start) arrow(link.from === undefined ? near : setback, false);
+  if (look.end) arrow(true);
+  if (look.start) arrow(false);
 
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(belt.positions, 3));

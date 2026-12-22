@@ -1,6 +1,6 @@
 /** Hand-inked prop design: chunky little machines in flat cel colour, with lilac shadows. */
 import { atThickness, linkLook } from "@mariner/core";
-import { cable, outerLook } from "@mariner/renderer-three-base";
+import { cable, outerLook, bodyPath } from "@mariner/renderer-three-base";
 import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
@@ -127,12 +127,13 @@ export const anime: Style = {
   /** The plain cable as an insulated lead, inked down both sides. */
   cable(link, colour, shown) {
     const group = cable(link, colour);
+    const path = bodyPath(link);
     if (linkLook(link).line === "dashed") return group;
     const outer = outerLook(link, shown, { colour: INK, opacity: 1 });
     const half = atThickness(0.16, linkLook(link).thickness);
     const segments: number[] = [];
-    for (let i = 1; i < link.path.length; i++) {
-      const [a, b] = [link.path[i - 1]!, link.path[i]!];
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = [path[i - 1]!, path[i]!];
       const [dx, dy] = [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
       for (const s of [half, -half]) {
         if (!dx && !dy) continue;

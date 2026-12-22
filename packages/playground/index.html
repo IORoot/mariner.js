@@ -168,10 +168,17 @@
             </summary>
             <div class="collapse-content">
               <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
-                Press-drag-release
-                <input id="press-drag" type="checkbox" class="toggle toggle-sm toggle-primary" />
+                Draw on the background
+                <input id="draw-background" type="checkbox" class="toggle toggle-sm toggle-primary" />
               </label>
-              <p class="text-xs opacity-60">Off: click empty ground to start, and click again to end. On: press on empty ground, drag and release.</p>
+              <p class="text-xs opacity-60">Off: drag a connection from the Library, or from an object. On: a click on empty ground also draws one.</p>
+              <div id="press-drag-options" class="grid gap-2">
+                <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+                  Press-drag-release
+                  <input id="press-drag" type="checkbox" class="toggle toggle-sm toggle-primary" />
+                </label>
+                <p class="text-xs opacity-60">Off: click empty ground to start, and click again to end. On: press on empty ground, drag and release.</p>
+              </div>
             </div>
           </details>
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="labels">

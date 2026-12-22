@@ -2,6 +2,7 @@
 import type { LookKey, SharedLookKey } from "./look.ts";
 import type {
   ArrowHeads,
+  HeadShape,
   ArrowSize,
   Camera,
   ElementRef,
@@ -83,7 +84,13 @@ export type Edit =
       /** Full width of moving traffic, in units, independent of line thickness. */
       readonly trafficWidth?: TrafficWidth | "";
       readonly arrowheads?: ArrowHeads | "";
+      readonly startHead?: HeadShape | "";
+      readonly endHead?: HeadShape | "";
+      readonly startHeadColor?: string;
+      readonly endHeadColor?: string;
       readonly arrowSize?: ArrowSize | "";
+      readonly startHeadSize?: ArrowSize | "";
+      readonly endHeadSize?: ArrowSize | "";
       readonly line?: LineStyle | "";
       /** `none` disables this connection's renderer outline; blank restores it. */
       readonly outline?: LinkOutline | "";

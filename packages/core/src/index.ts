@@ -54,6 +54,7 @@ export type { Location } from "./renderer.ts";
 export {
   ARROW_SIZE_WORDS,
   ARROWHEADS,
+  HEAD_SHAPES,
   DEFAULT_ARROW_SIZE,
   DEFAULT_THICKNESS,
   LINE_STYLES,
@@ -62,7 +63,7 @@ export {
   THICKNESS_WORDS,
   TRAFFIC,
 } from "./renderer.ts";
-export type { ArrowHeads, ArrowSize, LineStyle, LinkOutline, Thickness, TrafficWidth } from "./renderer.ts";
+export type { ArrowHeads, HeadShape, ArrowSize, LineStyle, LinkOutline, Thickness, TrafficWidth } from "./renderer.ts";
 export { atThickness, type LinkLook, linkLook } from "./link-look.ts";
 export type {
   Backdrop,
@@ -87,6 +88,7 @@ export { joinAlpha, splitAlpha } from "./colour.ts";
 export {
   FONTS,
   fontChoices,
+  isFontName,
   isSafeAddress,
   moveOffset,
   POSITIONS,

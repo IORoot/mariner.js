@@ -1,6 +1,6 @@
 /** Ink line art with hatched shade, in black and white or coloured pencil. */
 import { linkLook, type Theme } from "@mariner/core";
-import { cable } from "@mariner/renderer-three-base";
+import { cable, bodyPath } from "@mariner/renderer-three-base";
 import { inkLines, type Ink } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
@@ -161,9 +161,10 @@ const drawnIn = (name: string, colours: Theme): Style => ({
   /** The plain cable with the pen gone over it. */
   cable(link, colour) {
     const group = cable(link, colour);
+    const path = bodyPath(link);
     const segments: number[] = [];
-    for (let i = 1; i < link.path.length; i++) {
-      const [a, b] = [link.path[i - 1]!, link.path[i]!];
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = [path[i - 1]!, path[i]!];
       // Dashed cables keep their gaps.
       if (linkLook(link).line !== "dashed") segments.push(a.x, a.z + 0.08, a.y, b.x, b.z + 0.08, b.y);
     }

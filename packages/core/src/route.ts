@@ -193,7 +193,8 @@ export const route = (
   if (links.length === 0) return [];
 
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const loose = links.flatMap(({ toPoint }) => (toPoint ? [toPoint] : []));
+  // Every ground point of a link is in the grid, a start as much as an end, or the search starts outside it.
+  const loose = links.flatMap(({ fromPoint, toPoint }) => [fromPoint, toPoint].flatMap((p) => (p ? [p] : [])));
   const left = Math.min(...nodes.map((n) => n.position.x), ...loose.map((p) => p.x)) - MARGIN;
   const top = Math.min(...nodes.map((n) => n.position.y), ...loose.map((p) => p.y)) - MARGIN;
   const columns =

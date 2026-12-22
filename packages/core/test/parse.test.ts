@@ -106,6 +106,14 @@ test("a line from the ground runs to its far end, named by the next free number"
   expect(path.at(-1)).toMatchObject({ x: 6, y: 4 });
   // From the ground into a node, which the layout has to place around the line.
   expect(links[3]!.path[0]).toMatchObject({ x: 0, y: 0 });
+  // Its start is left of the far end, so the route grid must reach back to it: the line still runs straight.
+  const {
+    links: [straight],
+  } = await parse("16,15 --> 24,15");
+  expect(straight!.path.map(({ x, y }) => [x, y])).toEqual([
+    [16, 15],
+    [24, 15],
+  ]);
 });
 
 test("a cable between sides that don't line up jogs on the way, not against either node", async () => {
@@ -350,4 +358,16 @@ test.each([
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);
   expect(error).toMatchObject({ line, column, message: `${line}:${column}: ${message}` });
+});
+
+test("a relationship operator puts a marker on each end, which the head attributes and arrowheads override", async () => {
+  const { links } = await parse(
+    "server a\nserver b\na ||--o{ b : places\na }|..o| b [end-head: diamond, start-head-color: red]\na ||--|| b [arrowheads: end]\n",
+  );
+  expect(links.map(({ style, startHead, endHead }) => [style, startHead, endHead])).toEqual([
+    ["solid", "only-one", "zero-or-many"],
+    ["dashed", "one-or-many", "diamond"],
+    ["solid", undefined, "only-one"],
+  ]);
+  expect(links[1]!.startHeadColor).toBe("red");
 });

@@ -3,10 +3,12 @@
  * vertical legs as two crossed ribbons, so that they show from any side.
  * Unlit, so every renderer shows exactly the colour it asks for.
  */
+import { HEAD_FACTORS, headFlat } from "./heads.ts";
 import {
   ARROW_SIZE_WORDS,
   type ArrowSize,
   DEFAULT_THICKNESS,
+  type HeadShape,
   linkLook,
   type MapLink,
   type Position,
@@ -24,16 +26,11 @@ export const arrowScale = (size: ArrowSize): number => size / ARROW_SIZE_WORDS.m
 /** Dash and gap length, in units. */
 const DASH = 1;
 /** An arrowhead's length at medium, in units. It does not grow with the cable's width. */
-const ARROW_LENGTH = 1.5;
-/**
- * Units from the path's end to the arrowhead's centre. Any closer and a node
- * hides an arrow arriving at whichever of its faces points away from the camera.
- */
-const ARROW_SETBACK = 2.5;
+export const ARROW_LENGTH = 1.5;
 
 interface Leg {
   readonly from: Position;
-  /** Unit direction along the leg: one of these is non-zero. */
+  /** Unit direction along the leg. */
   readonly dir: Position;
   /** Unit direction across the leg, in the plane the cable is drawn in. */
   readonly across: Position;
@@ -41,19 +38,23 @@ interface Leg {
   readonly length: number;
 }
 
+/**
+ * Each leg of a path, with a unit direction and its true length. A leg may run diagonally
+ * on the ground, so its length is the straight distance, not the steps along each axis.
+ */
 const legs = (path: readonly Position[]): Leg[] =>
   path.slice(1).map((to, index) => {
     const from = path[index]!;
-    const dx = Math.sign(to.x - from.x);
-    const dy = Math.sign(to.y - from.y);
-    const dz = Math.sign(to.z - from.z);
+    const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
+    const length = Math.hypot(dx, dy, dz);
+    const [ux, uy, uz] = length > 0 ? [dx / length, dy / length, dz / length] : [0, 0, 0];
     const vertical = dz !== 0;
     return {
       from,
-      dir: { x: dx, y: dy, z: dz },
-      across: vertical ? { x: 1, y: 0, z: 0 } : { x: -dy, y: dx, z: 0 },
+      dir: { x: ux, y: uy, z: uz },
+      across: vertical ? { x: 1, y: 0, z: 0 } : { x: -uy, y: ux, z: 0 },
       vertical,
-      length: Math.abs(to.x - from.x) + Math.abs(to.y - from.y) + Math.abs(to.z - from.z),
+      length,
     };
   });
 
@@ -78,56 +79,112 @@ const locate = (path: Leg[], distance: number) => {
   return { leg: last, along: last.length + left };
 };
 
-/** A point on a path, with the unit direction and the across direction of the leg it is on. */
+/** A point on a path, with the unit direction and the across direction there. */
 export interface Spot {
   readonly at: Position;
   readonly dir: Position;
   readonly across: Position;
 }
 
-/** The spot `distance` along a path. Past either end it runs on along the nearest leg. */
-export const spotAt = (path: readonly Position[], distance: number): Spot => {
-  const { leg, along } = locate(legs(path), distance);
-  return { at: plot(leg.from, leg.dir, along, leg.across, 0), dir: leg.dir, across: leg.across };
-};
-
 /**
- * The three corners of an arrowhead, `size` long and `width` across, centred `distance`
- * along the path. It points out of the line at the end it is for, along the leg the path
- * ends on (or starts on), so a head near a corner keeps its direction.
+ * An end of a path, pointing out of the line: the far end if `forward`, else the start. The
+ * direction is that of the nearest flat leg, so a step up to a platform does not tip a head over.
  */
-export const headCorners = (
-  path: readonly Position[],
-  distance: number,
-  forward: boolean,
-  size: number,
-  width: number,
-): [Position, Position, Position] => {
-  const route = legs(path);
-  const end = forward ? route[route.length - 1]! : route[0]!;
+const pathEnd = (path: readonly Position[], forward: boolean): Spot => {
+  const route = legs(path).filter(({ length }) => length > 0);
+  if (forward) route.reverse();
+  const leg = route.find(({ vertical }) => !vertical) ?? route[0];
   const way = forward ? 1 : -1;
-  const out = { x: way * end.dir.x, y: way * end.dir.y, z: way * end.dir.z };
-  const { at } = spotAt(path, distance);
-  return [
-    plot(at, out, size / 2, end.across, 0),
-    plot(at, out, -size / 2, end.across, width / 2),
-    plot(at, out, -size / 2, end.across, -width / 2),
-  ];
+  const dir = leg?.dir ?? { x: 1, y: 0, z: 0 };
+  return {
+    at: forward ? path[path.length - 1]! : path[0]!,
+    dir: { x: way * dir.x, y: way * dir.y, z: way * dir.z },
+    across: leg?.across ?? { x: 0, y: 1, z: 0 },
+  };
+};
+
+/** How the triangles of a head lie on the map: one end of a path, a shape and its sizes. */
+export interface Head {
+  readonly shape: HeadShape;
+  /** A plain arrow's length and width, in units, which the shape scales. */
+  readonly length: number;
+  readonly width: number;
+  /** The line's width, which a head's stem takes. */
+  readonly stem: number;
+  /** How thick outlines and bars are; if absent, near the line's own weight, in proportion to `length`. */
+  readonly stroke?: number;
+  /** Units the tip reaches beyond the end, for an outline round the head. */
+  readonly past?: number;
+}
+
+/**
+ * The triangles of the head on one end of a path, on the map: the far end if `forward`, else the
+ * start. Its tip is on the end.
+ */
+export const headOn = (
+  path: readonly Position[],
+  forward: boolean,
+  { shape, length, width, stem, stroke = Math.max(length * 0.16, Math.min(stem, length * 0.26)), past = 0 }: Head,
+): Position[][] => {
+  const { at, dir, across } = pathEnd(path, forward);
+  return headFlat(shape, length, width, stroke, stem).map((triangle) =>
+    triangle.map(([u, v]) => plot(at, dir, past - u, across, v)),
+  );
+};
+
+/** `link` with its head colours as hex, for renderers to draw with: a name takes the theme's colour. */
+export const paintedHeads = (link: MapLink, theme: Theme): MapLink => {
+  const hex = (colour: string) => {
+    const [named] = splitAlpha(colour);
+    return named === undefined ? colour : (theme.palette[named] ?? named);
+  };
+  return {
+    ...link,
+    ...(link.startHeadColor && { startHeadColor: hex(link.startHeadColor) }),
+    ...(link.endHeadColor && { endHeadColor: hex(link.endHeadColor) }),
+  };
+};
+
+/** `path` with up to `by` units taken off its far end, never more than its last leg. */
+const trimmed = (path: readonly Position[], by: number): Position[] => {
+  const leg = legs(path).at(-1)!;
+  const kept = path.slice(0, -1);
+  if (by >= leg.length && kept.length > 1) return kept;
+  return [...kept, plot(leg.from, leg.dir, Math.max(0, leg.length - by), leg.across, 0)];
+};
+
+/** A link's line width, in units, as the plain cable draws it. */
+const widthOf = (link: MapLink) => linkLook(link).thickness * drawnAs(link, "").scale;
+
+/**
+ * An arrowhead's length from tip to base, in units, for the far end if `forward`, else the start: `head` at the medium arrow size, and never
+ * less than twice the `width` of the line, or the line's blunt end would hide the point.
+ */
+export const headLength = (link: MapLink, head = ARROW_LENGTH, width = widthOf(link), forward = true): number => {
+  const look = linkLook(link);
+  return Math.max(head * arrowScale(forward ? look.endSize : look.startSize), width * 2);
 };
 
 /**
- * Where a link's arrowheads are centred, as distances along its path. An end on the
- * ground puts its arrowhead `loose` units in, and an end on a node `attached` units in,
- * clamped to a third of the path so a short link keeps both.
+ * A link's path as far as its line is drawn: short of each end with an arrowhead, so that nothing
+ * pokes past the point. `back` is from the tip to the head's base, for each end. `overhang` is how far the line's
+ * own end cap reaches past its path. Whatever is drawn along a line, traffic too, follows this.
  */
-export const headCentres = (link: MapLink, attached: number, loose: number) => {
+export const bodyPath = (
+  link: MapLink,
+  back: (forward: boolean) => number = (forward) => headLength(link, ARROW_LENGTH, undefined, forward),
+  overhang = widthOf(link) / 2,
+): readonly Position[] => {
+  const look = linkLook(link);
   const total = legs(link.path).reduce((sum, leg) => sum + leg.length, 0);
-  const gap = Math.min(attached, total / 3);
-  const near = Math.min(loose, gap);
-  return {
-    start: link.from === undefined ? near : gap,
-    end: total - (link.to === undefined ? near : gap),
-  };
+  // Never the whole line, however short it is.
+  const by = (shape: HeadShape, forward: boolean) =>
+    Math.min(back(forward) * HEAD_FACTORS[shape].length + overhang, total / 2 - 0.01);
+  if (total <= 0.02) return link.path;
+  let path = link.path;
+  if (look.end) path = trimmed(path, by(look.endHead, true));
+  if (look.start) path = trimmed([...path].reverse(), by(look.startHead, false)).reverse();
+  return path;
 };
 
 /**
@@ -169,7 +226,14 @@ const EDGE_UNITS = 0.1;
  */
 export const edgeRibbon = (link: MapLink, outer: OuterLook): Object3D => {
   // Only the line's shape is copied: no label, live metrics or outline of its own.
-  const { label: _label, live: _live, outlineStyle: _style, ...line } = link;
+  const {
+    label: _label,
+    live: _live,
+    outlineStyle: _style,
+    startHeadColor: _start,
+    endHeadColor: _end,
+    ...line
+  } = link;
   const ribbon = cable({ ...line, thickness: linkLook(link).thickness + 2 * EDGE_UNITS }, outer.colour);
   const material = new MeshBasicMaterial({
     color: outer.colour,
@@ -234,7 +298,8 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
   };
 
   let travelled = 0;
-  for (const leg of route) {
+  const body = bodyPath(link);
+  for (const leg of legs(body)) {
     // Ends widen by half a width so corners close; a vertical ribbon must not poke above its platform.
     if (look.line !== "dashed") ribbon(leg, 0, leg.length, leg.vertical ? 0 : half);
     else {
@@ -247,20 +312,33 @@ export const cable = (link: MapLink, sourceColour: string, pulse?: string): Obje
     travelled += leg.length;
   }
 
-  /** A flat arrowhead centred `distance` along the path, pointing out of the line at that end. */
-  const arrowAt = (distance: number, forward: boolean) => {
-    const size = ARROW_LENGTH * arrowScale(look.arrowSize);
-    for (const corner of headCorners(path, distance, forward, size, size)) vertex(corner);
+  /** Heads of the line's own colour join its mesh; one with a colour of its own is a mesh apart. */
+  const painted: Mesh[] = [];
+  const headAt = (forward: boolean) => {
+    const size = headLength(link, ARROW_LENGTH, undefined, forward);
+    const own = forward ? link.endHeadColor : link.startHeadColor;
+    const shape = forward ? look.endHead : look.startHead;
+    const points = headOn(path, forward, { shape, length: size, width: size, stem: width }).flat();
+    if (own === undefined) return void points.forEach(vertex);
+    const tinted = material.clone();
+    tinted.color.set(own);
+    const shaped = new BufferGeometry().setAttribute(
+      "position",
+      new Float32BufferAttribute(
+        points.flatMap(({ x, y, z }) => [x, z, y]),
+        3,
+      ),
+    );
+    painted.push(new Mesh(shaped, tinted));
   };
-  const centres = headCentres(link, ARROW_SETBACK, ARROW_LENGTH / 2);
-  if (look.end) arrowAt(centres.end, true);
-  if (look.start) arrowAt(centres.start, false);
+  if (look.end) headAt(true);
+  if (look.start) headAt(false);
 
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(corners, 3));
-  group.add(new Mesh(geometry, material));
+  group.add(new Mesh(geometry, material), ...painted);
 
-  const moving = pulse !== undefined && traffic(link, { kind: "pulses", colour: pulse });
+  const moving = pulse !== undefined && traffic({ ...link, path: body }, { kind: "pulses", colour: pulse });
   if (moving) group.add(moving);
 
   if (link.label || parts.length > 0) {

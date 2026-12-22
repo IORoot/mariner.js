@@ -1,6 +1,6 @@
 /** A greenhouse habitat painted on white: rounded pods, portholes, turquoise water and soft leaves. */
 import { atThickness, linkLook, type Theme } from "@mariner/core";
-import { cable, outerLook } from "@mariner/renderer-three-base";
+import { cable, outerLook, bodyPath } from "@mariner/renderer-three-base";
 import { BufferGeometry, CircleGeometry, Mesh, MeshBasicMaterial } from "three";
 import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
@@ -114,19 +114,20 @@ export const biodome: Style = {
   /** A water pipe: inked down both sides, with a pale collar at every bend. */
   cable(link, colour, shown) {
     const group = cable(link, colour);
+    const path = bodyPath(link);
     const outer = outerLook(link, shown, { colour: INK, opacity: 1 });
     const half = atThickness(0.2, linkLook(link).thickness);
     const segments: number[] = [];
     const collars: BufferGeometry[] = [];
-    link.path.forEach((b, i) => {
-      const a = link.path[i - 1];
+    path.forEach((b, i) => {
+      const a = path[i - 1];
       if (!a) return;
       const [dx, dy] = [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
       if (linkLook(link).line !== "dashed" && (dx || dy)) {
         for (const s of [half, -half])
           segments.push(a.x - dy * s, a.z + 0.03, a.y + dx * s, b.x - dy * s, b.z + 0.03, b.y + dx * s);
       }
-      if (i === link.path.length - 1 || a.z !== b.z) return;
+      if (i === path.length - 1 || a.z !== b.z) return;
       for (const [r, lift] of [
         [half + 0.24, 0.05],
         [half * 0.7, 0.07],

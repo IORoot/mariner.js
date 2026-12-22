@@ -23,6 +23,8 @@ export interface Style {
   finish(theme: Theme): Finish;
   /** How traffic looks on its lines; a line's own `traffic:` overrides the kind. */
   traffic(theme: Theme, lineColour: string): TrafficLook;
+  /** From an arrowhead's tip to its base on this link, if the style's `cable` draws its own heads. */
+  head?(link: MapLink, forward: boolean): number;
   /** Names set otherwise than in the usual pixel font above each object. */
   readonly labels?: LabelStyle;
   /** A platform filling `size`; `colour` is its own. Its top face is at `size.height`. */

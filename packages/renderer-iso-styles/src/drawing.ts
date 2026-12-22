@@ -3,6 +3,8 @@ import { getEntityType, type MapNode, type Renderer, type StyleSize, type Theme 
 import { createLowpolyIcons } from "@mariner/renderer-iso-lowpoly";
 import {
   boxName,
+  bodyPath,
+  paintedHeads,
   cable,
   drawnAs,
   createThreeRenderer,
@@ -116,10 +118,18 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
         group.add(patch);
       }
       for (const link of map.links) {
+        const headed = paintedHeads(link, theme);
         // A line with bandwidth takes its band's colour, and so does whatever a style draws along it.
         const { colour } = drawnAs(link, hexFor(theme, link.color, theme.roles.link!));
-        const line = style.cable?.(link, colour, theme) ?? cable(link, colour);
-        const moving = traffic(link, style.traffic(theme, colour));
+        const line = style.cable?.(headed, colour, theme) ?? cable(headed, colour);
+        // Traffic stops short of the arrowheads, further for riding higher, so that they stay clear.
+        const flow = style.traffic(theme, colour);
+        const clear = bodyPath(
+          link,
+          style.head && ((forward) => style.head!(link, forward)),
+          0.2 + (flow.lift ?? 0) * 2,
+        );
+        const moving = traffic({ ...link, path: clear }, flow);
         if (moving) line.add(moving);
         group.add(line);
       }

@@ -3,7 +3,7 @@ import type { Theme } from "@mariner/core";
 import { MeshBasicMaterial, MeshLambertMaterial } from "three";
 import type { Style } from "../../style.ts";
 import { hexFor, theme, type PaletteName } from "../../themes.ts";
-import { conveyor } from "./cable.ts";
+import { conveyor, headOf } from "./cable.ts";
 import { lights, type Shade } from "./light.ts";
 import { roomy } from "../design.ts";
 import { models } from "./models.ts";
@@ -153,6 +153,7 @@ const paintedIn = (name: string, colours: Theme): Style => ({
     platform(kit, width, depth, height, colour, hexFor(current, undefined, current.roles.accent!));
   },
   lights: (map) => lights(map, SHADES[shown.name] ?? SHADES.hazard!),
+  head: headOf,
   cable: (link, colour, painted) => conveyor(link, colour, shown.background, painted),
 });
 

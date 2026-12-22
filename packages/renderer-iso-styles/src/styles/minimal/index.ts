@@ -1,6 +1,6 @@
 /** Flat isometric vector illustration: few colours, three tones, thin dark outlines. */
 import { atThickness, linkLook, type Theme } from "@mariner/core";
-import { cable, outerLook } from "@mariner/renderer-three-base";
+import { cable, outerLook, bodyPath } from "@mariner/renderer-three-base";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import { inkLines, type Kit } from "../../kit.ts";
 import { cel } from "../../shaders.ts";
@@ -138,14 +138,15 @@ export const minimal: Style = {
   /** The plain cable, laid along a narrow white road. */
   cable(link, colour, shown) {
     const group = cable(link, colour);
+    const path = bodyPath(link);
     // The road and its kerbs are the outer part: each keeps its own colour unless the Source sets one.
     const surface = outerLook(link, shown, { colour: "#ffffff", opacity: 1 });
     const kerb = outerLook(link, shown, { colour: KERB, opacity: 1 });
     const corners: number[] = [];
     const kerbs: number[] = [];
     const half = atThickness(0.55, linkLook(link).thickness);
-    for (let i = 1; i < link.path.length; i++) {
-      const [a, b] = [link.path[i - 1]!, link.path[i]!];
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = [path[i - 1]!, path[i]!];
       if (a.z !== b.z) continue;
       const [dx, dy] = [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
       // Ends reach past the corners so that they close.

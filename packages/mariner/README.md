@@ -38,6 +38,18 @@ web ==> db [id: wan1]
 
 `mariner-js/update-server` provides a reference update server. It accepts batches of values at `/update` and streams each accepted one to open pages with `connectUpdates()`. A page applies the updates it receives, so a diagram shows what the most recent batch said.
 
+## Connections
+
+`a --> b`, `a <--> b`, `a --- b`, `a -.-> b` and `a ==> b` draw a connection, and either end may be a ground point, `x,y`. Each end takes its own shape, colour and size, so one end can differ from the other:
+
+```mariner
+server web
+database db
+web --> db [start-head: circle, start-head-color: red, end-head: diamond-open, end-head-size: 1.2]
+```
+
+Shapes are `none`, `arrow`, `open`, `triangle`, `diamond`, `diamond-open`, `circle`, `circle-open`, `square`, `square-open`, `cross`, and the entity relationship markers `one`, `only-one`, `zero-or-one`, `many`, `one-or-many` and `zero-or-many`. Mermaid's relationship operators, such as `customer ||--o{ order : places`, draw the same markers. The repository README lists every attribute.
+
 ## Links
 
 - Source and issues: https://github.com/IORoot/mariner.js

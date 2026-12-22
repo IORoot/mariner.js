@@ -60,9 +60,67 @@ The header sets the same for every label (`%%{ text-size: 14, text-bg: #00000080
 
 `text-padding` takes one to four numbers in CSS's order: `4`, `4,8` or `8,3,6,1`.
 
-`text-font` is `pixel`, `sans`, `serif`, `mono` or a font the page has loaded. Lines take the same attributes: `a --> b : label [text-size: 14]`.
+`text-font` is `pixel`, `sans`, `serif`, `mono` or a font the page has loaded. Nothing is bundled: a font shows only where it is installed or loaded, and falls back to sans-serif elsewhere. In Chromium the font menus can list the fonts installed on your machine: choose "Load installed fonts…" and allow it once. Lines take the same attributes: `a --> b : label [text-size: 14]`.
 
 A `%%{ renderer: sketch }%%` header picks how a diagram looks; the playground lists the renderers.
+
+## Connections
+
+A connection is `from operator to`, with an optional `: label` and `[attributes]`. Either end may be a ground point, `x,y`, which joins to nothing.
+
+| Operator | Draws |
+| --- | --- |
+| `-->` | a solid line with an arrow at the end |
+| `<-->` | an arrow at both ends |
+| `---` | a plain line |
+| `-.->` | dashed, with an arrow |
+| `==>` | thick, with an arrow |
+
+```mariner
+server web
+database db
+web --> db : queries [color: blue, thickness: 0.2]
+db -.-> 20,10 : "spare uplink"
+```
+
+`color`, `line: solid|dashed`, `thickness: <units>` and `arrowheads: none|start|end|both` set how a line looks, and each wins over its operator. `traffic: pulses|comet|gradient|dashes|packets|chevrons|dots|pixels|none` sets what moves along it, with `traffic-color`, `traffic-opacity` and `traffic-width`. `outline: none` turns off the border some renderers draw round a line, and `outline-color` and `outline-opacity` set that border's colour and how solid it is, in whichever renderer is drawing.
+
+### Ends
+
+Each end of a connection has its own shape, colour and size, so one end can differ from the other:
+
+```mariner
+server web
+database db
+web --> db [start-head: circle, start-head-color: red, start-head-size: 0.6, end-head: diamond-open, end-head-color: blue, end-head-size: 1.2]
+```
+
+`start-head` and `end-head` take `none`, `arrow`, `open`, `triangle` (hollow, for inheritance), `diamond`, `diamond-open`, `circle`, `circle-open`, `square`, `square-open`, `cross`, or one of the entity relationship markers `one`, `only-one`, `zero-or-one`, `many`, `one-or-many` and `zero-or-many`. `start-head-color` and `end-head-color` take a colour name or hex, and without one a head takes the line's colour. `start-head-size` and `end-head-size` are in units; `arrowSize` sets both ends at once, and an end's own size wins. A shape written on an end wins over `arrowheads` and over the operator. The point of a head is always exactly on the end of the line, and a head is never less than twice as long as its line is wide.
+
+### Entity relationships
+
+Mermaid's [entity relationship operators](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) draw the same markers: a left marker, `--` for a solid line or `..` for a dashed one, and a right marker.
+
+```mariner
+database customer
+database order
+database item
+customer ||--o{ order : places
+order ||--|{ item : contains
+```
+
+| Left | Right | Means |
+| --- | --- | --- |
+| `\|o` | `o\|` | zero or one |
+| `\|\|` | `\|\|` | exactly one |
+| `}o` | `o{` | zero or more |
+| `}\|` | `\|{` | one or more |
+
+Mermaid's entity boxes with attribute tables, and its word forms such as `one or more`, are not supported: use a node for the entity and these operators for the lines.
+
+### Drawing and moving connections in the playground
+
+Drag a connection from the Connections panel in the Library, which is under Shapes, onto the ground: it lands 8 units long, centred under the drop. Drag from an object to draw one from it. The setting "Draw on the background" in the Connections section of the settings is off until you turn it on; with it on, clicking empty ground starts a line and a second click ends it, or press, drag and release if you switch on "Press-drag-release". Select a connection to change its label, line, heads and traffic in the properties panel. A straight connection with both ends on the ground moves as a whole when you drag its middle; its ends, and the corners of any other connection, are dragged by their handles.
 
 ## Live values
 

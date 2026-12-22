@@ -3,7 +3,7 @@ import { MeshBasicMaterial, MeshStandardMaterial } from "three";
 import type { Style } from "../../style.ts";
 import { theme } from "../../themes.ts";
 import { board } from "./board.ts";
-import { tubes } from "./cable.ts";
+import { tubes, headOf } from "./cable.ts";
 import { lights, sky } from "./light.ts";
 import { roomy } from "../design.ts";
 import { models } from "./models.ts";
@@ -119,5 +119,6 @@ export const tech: Style = {
     board(kit, width, depth, height, colour);
   },
   lights,
+  head: headOf,
   cable: tubes,
 };

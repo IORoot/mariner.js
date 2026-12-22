@@ -8,6 +8,7 @@ import {
   FONTS,
   getEntityType,
   iconNames,
+  HEAD_SHAPES,
   type LinkOperator,
   NODE_SIDES,
   POSITIONS,
@@ -16,7 +17,7 @@ import {
 } from "mariner-js";
 
 /** By operator, so that the type checker asks for a new one. */
-const OPERATORS: Record<LinkOperator, string> = {
+const OPERATORS: Record<Extract<LinkOperator, `${string}-->` | `${string}---` | "-.->" | "==>">, string> = {
   "-->": "",
   "<-->": "",
   "---": "no direction",
@@ -68,11 +69,14 @@ Nodes are placed automatically. Only say where one goes when it matters.
 
 \`<id> <operator> <id or x,y> [: label] [[attribute, ...]]\`
 Operators: ${operators}. \`x,y\` leaves a loose end at that spot.
+Mermaid's relationship operators work too, as in \`customer ||--o{ order : places\`: a left marker (\`|o\`, \`||\`, \`}o\`, \`}|\`: zero or one, exactly one, zero or more, one or more), \`--\` (solid) or \`..\` (dashed), and a right marker (\`o|\`, \`||\`, \`o{\`, \`|{\`).
 
 - \`id: name\`: unique across the diagram
 - \`color: <name or #hex>\`
 - \`traffic: ${TRAFFIC.join("|")}\`, \`traffic-color\`, \`traffic-opacity\`, \`traffic-width: <units>\` (optional, greater than 0 and up to 5)
 - \`arrowheads: ${ARROWHEADS.join("|")}\`, \`arrowSize: <units>\` (default 0.5), \`line: ${LINE_STYLES.join("|")}\`, \`thickness: <units>\` (default 0.1): from 0 to 5 units; the old words ${Object.keys(ARROW_SIZE_WORDS).join("|")} and ${Object.keys(THICKNESS_WORDS).join("|")} still work
+- \`start-head-size\`, \`end-head-size: <units>\`: one end's head size, in place of \`arrowSize\` for that end
+- \`start-head\`, \`end-head\`: the shape of each end, one of ${HEAD_SHAPES.join(", ")} (\`triangle\` is hollow); \`start-head-color\`, \`end-head-color: <name or #hex>\`, else the line's colour
 - \`outline: none\`: leaves this connection without the border that renderers like iso-pixel draw round it; \`outline-color: <name or #hex>\` and \`outline-opacity: <0 to 1>\` set that border's colour and how solid it is
 - \`from: <${NODE_SIDES.join("|")}> [units along]\`, \`to: ...\`: the sides the route leaves and arrives by
 - \`via: x,y x,y\`: the route's corners

@@ -1,9 +1,10 @@
+import type { Position } from "@mariner/core";
 /**
  * A link as a pair of glass tubes, violet running into the link's colour, with
  * their glow on the board. The plain cable gives the ref and the label's place.
  */
 import { atThickness, linkLook, type MapLink, type Theme } from "@mariner/core";
-import { arrowScale, cable, drawnAs, outerLook } from "@mariner/renderer-three-base";
+import { cable, drawnAs, outerLook, bodyPath, headOn, headLength } from "@mariner/renderer-three-base";
 import {
   BufferGeometry,
   Color,
@@ -102,6 +103,14 @@ const triangles = () => {
   };
 };
 
+/** An arrowhead's length at medium, in units. */
+const HEAD = 1.9;
+/** From an arrowhead's tip to its base: wide enough for its point to show past the pair of tubes. */
+export const headOf = (link: MapLink, forward: boolean) => {
+  const [radius, apart] = NORMAL_SIZE.map((size) => atThickness(size, linkLook(link).thickness)) as [number, number];
+  return headLength(link, HEAD, 1.25 * (radius + apart) * drawnAs(link, "").scale, forward);
+};
+
 export const tubes = (link: MapLink, sourceColour: string, shown: Theme): Object3D => {
   const group = cable(link, sourceColour);
   const { colour, scale } = drawnAs(link, sourceColour);
@@ -115,7 +124,10 @@ export const tubes = (link: MapLink, sourceColour: string, shown: Theme): Object
   const look = linkLook(link);
   const [radius, apart] = NORMAL_SIZE.map((size) => atThickness(size, look.thickness) * scale) as [number, number];
   // Map z is three y; the tubes rest on what the path lies on.
-  const path = link.path.map(({ x, y, z }) => new Vector3(x, z + radius + 0.03, y));
+  const raised = ({ x, y, z }: Position) => new Vector3(x, z + radius + 0.03, y);
+  const path = link.path.map(raised);
+  // The tubes stop at the arrowheads' bases.
+  const tubed = bodyPath(link, (forward) => headOf(link, forward), 0).map(raised);
   const main = new Color(colour);
   // A band colour says how busy the line is, so violet must not dilute it. The violet
   // end is the tubes' outer part, so an outline colour recolours it.
@@ -186,7 +198,7 @@ export const tubes = (link: MapLink, sourceColour: string, shown: Theme): Object
     [1, other, flat ? other : main],
     [-1, flat ? other : other.clone().lerp(main, 0.35), flat ? other : main.clone().lerp(other, 0.15)],
   ] as const) {
-    const points = run(path, side * apart);
+    const points = run(tubed, side * apart);
     const whole = length(points);
     const shade = (t: number) => from.clone().lerp(to, Math.min(1, t));
     if (look.line !== "dashed") sweep(points, shade, 0, whole);
@@ -194,59 +206,44 @@ export const tubes = (link: MapLink, sourceColour: string, shown: Theme): Object
       for (let at = 0; at < whole; at += 2 * DASH) sweep(cut(points, at, Math.min(at + DASH, whole)), shade, at, whole);
   }
 
-  /** A chunky arrowhead `distance` along the link. */
-  const arrow = (distance: number, forward: boolean) => {
-    const [a, b] = cut(middle, Math.max(0, distance - 0.05), Math.min(total, distance + 0.05));
-    if (!a || !b) return;
-    const way = b
-      .clone()
-      .sub(a)
-      .normalize()
-      .multiplyScalar(forward ? 1 : -1);
-    const side = new Vector3().crossVectors(UP, way);
-    if (side.lengthSq() < 0.1) side.set(1, 0, 0);
-    side.normalize();
-    // An arrowhead's length at medium, in units: the same for every thickness.
-    const size = 1.9 * arrowScale(look.arrowSize);
-    const centre = a.clone().add(b).multiplyScalar(0.5);
-    const shade = other.clone().lerp(main, distance / total);
+  /** A chunky head with its tip on that end of the link: its shape's triangles, each given depth. */
+  const arrow = (forward: boolean) => {
+    // A head's length at medium, in units: the same for every thickness.
+    const size = headOf(link, forward);
+    const shape = forward ? look.endHead : look.startHead;
+    const own = forward ? link.endHeadColor : link.startHeadColor;
+    const shade = own === undefined ? other.clone().lerp(main, forward ? 1 : 0) : new Color(own);
     const top = shade.clone().lerp(WHITE, 0.12);
     const wall = shade.clone().multiplyScalar(0.62);
-    const outline = [
-      [size / 2, 0],
-      [-size / 2, size / 2],
-      [-size / 4, 0],
-      [-size / 2, -size / 2],
-    ] as const;
-    const corner = (k: number, lift: number) => {
-      const [along, across] = outline[k % 4]!;
-      return centre.clone().addScaledVector(way, along).addScaledVector(side, across).addScaledVector(UP, lift);
-    };
     const [low, high] = [-radius, radius + 0.25];
-    solid.add(
-      [corner(0, high), top],
-      [corner(1, high), top],
-      [corner(2, high), top],
-      [corner(0, high), top],
-      [corner(2, high), top],
-      [corner(3, high), top],
-    );
-    for (let k = 0; k < 4; k++) {
-      solid.add(
-        [corner(k, low), wall],
-        [corner(k + 1, low), wall],
-        [corner(k + 1, high), shade],
-        [corner(k, low), wall],
-        [corner(k + 1, high), shade],
-        [corner(k, high), shade],
-      );
+    const head = { shape, length: size, width: size, stem: radius * 2 };
+    let triangles = headOn(link.path, forward, head).map((points) => points.map(raised));
+    // The plain arrow has a notch in its back.
+    if (shape === "arrow") {
+      const [tip, left, right] = triangles[0]!;
+      const notch = left!.clone().add(right!).multiplyScalar(0.5).lerp(tip!, 0.25);
+      triangles = [
+        [tip!, left!, notch],
+        [tip!, notch, right!],
+      ];
+    }
+    for (const points of triangles) {
+      const at = (k: number, lift: number) => points[k % 3]!.clone().addScaledVector(UP, lift);
+      solid.add([at(0, high), top], [at(1, high), top], [at(2, high), top]);
+      for (let k = 0; k < 3; k++) {
+        solid.add(
+          [at(k, low), wall],
+          [at(k + 1, low), wall],
+          [at(k + 1, high), shade],
+          [at(k, low), wall],
+          [at(k + 1, high), shade],
+          [at(k, high), shade],
+        );
+      }
     }
   };
-  // As the plain cable places them: clear of the node they arrive at.
-  const setback = Math.min(2.5, total / 3);
-  const near = Math.min(0.75, setback);
-  if (look.end) arrow(link.to === undefined ? total - near : total - setback, true);
-  if (look.start) arrow(link.from === undefined ? near : setback, false);
+  if (look.end) arrow(true);
+  if (look.start) arrow(false);
 
   // The glow is the outer part: in the outer colour and opacity, if the Source sets them.
   const outerGlow = outerLook(link, shown, { colour: `#${other.clone().lerp(main, 0.5).getHexString()}`, opacity: 1 });

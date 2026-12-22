@@ -3,6 +3,7 @@ import { getEntityType, getSkin, type MapNode, type Renderer, type Theme } from 
 import {
   boxName,
   cable,
+  paintedHeads,
   edgeRibbon,
   outerLook,
   createThreeRenderer,
@@ -219,7 +220,7 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
       }
       for (const link of map.links) {
         const colour = hexFor(theme, link.color, theme.roles.link!);
-        const line = cable(link, colour, pulseOn(theme, colour));
+        const line = cable(paintedHeads(link, theme), colour, pulseOn(theme, colour));
         // The edge is the line's own outer part, in the theme's outline unless the Source sets one.
         const outer = outerLook(link, theme, { colour: theme.outline, opacity: 1 });
         if (outer) {

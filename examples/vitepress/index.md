@@ -12,6 +12,14 @@ internet --> web : HTTPS
 web ==> db
 ```
 
+Connections end in any shape, and a relationship operator draws Mermaid's entity relationship markers:
+
+```mariner
+database customer
+database order
+customer ||--o{ order : places
+```
+
 The header picks this one's renderer:
 
 ```mariner

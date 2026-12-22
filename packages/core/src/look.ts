@@ -58,11 +58,14 @@ const isPadding = (value: string) => {
   return sides.length <= 4 && sides.every((side) => Number.isInteger(side) && side >= 0 && side <= 40);
 };
 
+/** A font's name as the Source can write it: a letter first, then letters, digits, spaces, underscores and hyphens. */
+export const isFontName = (value: string): boolean => /^[A-Za-z][\w -]*$/.test(value);
+
 const RULES: Readonly<Record<LookKey, readonly [valid: (value: string) => boolean, expected: string]>> = {
   size: [(value) => /^(\d+|\d*\.\d+)$/.test(value) && Number(value) > 0, "a number above 0"],
   color: [(value) => COLOUR.test(value), "a colour name or hex value"],
   background: [(value) => COLOUR.test(value), "a colour name or hex value"],
-  font: [(value) => /^[A-Za-z][\w -]*$/.test(value), `${FONTS.join(", ")} or a font's name`],
+  font: [isFontName, `${FONTS.join(", ")} or a font's name`],
   padding: [isPadding, "one to four whole numbers from 0 to 40, such as 4 or 4,8 or 8,3,6,1"],
   position: [(value) => (POSITIONS as readonly string[]).includes(value), POSITIONS.join(", ")],
   offset: [

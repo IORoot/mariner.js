@@ -16,6 +16,9 @@ const METER_KEY = "mariner.meter";
 /** Where the choice of press-drag-release for connections is kept between visits. */
 const DRAG_DRAW_KEY = "mariner.pressDragRelease";
 
+/** Where the choice of drawing connections on the background is kept between visits. Off unless saved on. */
+const BACKGROUND_DRAW_KEY = "mariner.drawOnBackground";
+
 /** `P` types a letter here, so the diagram leaves the performance panel alone. */
 const isTyping = (target: EventTarget | null) => {
   const at = target as HTMLElement | null;
@@ -141,8 +144,20 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
     keepMeter();
     onPick();
   });
+  const drawOnBackground = element("draw-background") as HTMLInputElement;
+  drawOnBackground.checked = localStorage.getItem(BACKGROUND_DRAW_KEY) === "on";
   const dragDraw = element("press-drag") as HTMLInputElement;
   dragDraw.checked = localStorage.getItem(DRAG_DRAW_KEY) === "on";
+  const dragOptions = element("press-drag-options");
+  const showDragOptions = () => {
+    dragOptions.hidden = !drawOnBackground.checked;
+  };
+  showDragOptions();
+  drawOnBackground.addEventListener("change", () => {
+    localStorage.setItem(BACKGROUND_DRAW_KEY, drawOnBackground.checked ? "on" : "off");
+    showDragOptions();
+    onPick();
+  });
   dragDraw.addEventListener("change", () => localStorage.setItem(DRAG_DRAW_KEY, dragDraw.checked ? "on" : "off"));
   element("export").addEventListener("click", () => {
     exportPng().then((blob) => download(blob, "diagram.png"), onError);
@@ -150,6 +165,8 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
 
   return {
     pick,
+    /** Whether a press on empty ground draws a connection at all. */
+    drawOnBackground: () => drawOnBackground.checked,
     /** Whether a connection is drawn by press, drag and release rather than two clicks. */
     dragToDraw: () => dragDraw.checked,
     /** What is picked, to override the text's header with. */

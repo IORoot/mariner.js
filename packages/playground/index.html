@@ -203,6 +203,28 @@
               <p class="mt-2 text-xs opacity-60">Applying writes the colours into the code. Undo or Reset style takes them off.</p>
             </div>
           </details>
+          <details id="live-data" class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="live-data" hidden>
+            <summary class="collapse-title">
+              <span class="block text-sm font-semibold">Live data</span>
+              <span class="block text-xs opacity-60">The update server a poller sends to</span>
+            </summary>
+            <div class="collapse-content">
+              <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+                Update server
+                <input id="live-on" type="checkbox" class="toggle toggle-sm toggle-primary" />
+              </label>
+              <label class="mt-3 flex items-center justify-between gap-2 text-sm">
+                Port
+                <input id="live-port" type="number" min="1" max="65535" class="input input-sm w-40" />
+              </label>
+              <label class="mt-2 flex items-center justify-between gap-2 text-sm">
+                Token
+                <input id="live-token" type="text" autocomplete="off" spellcheck="false" class="input input-sm w-40" />
+              </label>
+              <p id="live-state" class="mt-3 text-xs" role="status"></p>
+              <p class="mt-2 text-xs opacity-60">The poller needs the same port and token. Switch off to change them.</p>
+            </div>
+          </details>
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="keyboard">
             <summary class="collapse-title">
               <span class="block text-sm font-semibold">Keyboard</span>

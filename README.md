@@ -124,7 +124,22 @@ Drag a connection from the Connections panel in the Library, which is under Shap
 
 ## Live values
 
-Run the reference server with `MARINER_TOKEN=<token> pnpm update-server diagram.mariner`. It takes updates at `/update` and streams each one it accepts to open pages, which apply it with `connectUpdates(view, url)`. It keeps nothing, so a page shows values from the next update after it connects.
+### In the local playground
+
+Under `pnpm dev`, switch on **Settings → Live data → Update server**. The dev server runs the update server on `127.0.0.1:8787` with the token `dev-token` (both can be changed while it is off), and the open diagram receives what arrives. The switch is remembered in `~/.config/mariner/live.json`, so it comes back with the next `pnpm dev`. Then start the poller, which is separate.
+
+To show a Mac on the Nomad template, with `node_exporter` installed:
+
+```sh
+node_exporter --web.listen-address=127.0.0.1:9100
+cd ../mariner-poller && pnpm poller examples/poller-nomad.yaml
+```
+
+Load the template, select **Client** or its cable, and tick the values to show. The playground remembers the ticks.
+
+### On its own
+
+Elsewhere, run the reference server with `MARINER_TOKEN=<token> pnpm update-server diagram.mariner`. It takes updates at `/update` and streams each one it accepts to open pages, which apply it with `connectUpdates(view, url)`. It keeps nothing, so a page shows values from the next update after it connects.
 
 The server listens on `127.0.0.1:8787` and only lets the playground's pages read the stream; set `MARINER_HOST`, `MARINER_PORT` or `MARINER_ORIGINS` (comma-separated) to change that. The token is only for writing: it never goes to the browser.
 

@@ -23,6 +23,8 @@ import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createInfra } from "./infra.ts";
+import { createLiveData } from "./live-data.ts";
+import { rememberTicks } from "./live-ticks.ts";
 import { platformsHiding } from "./infra-rows.ts";
 import { createLibrary } from "./library.ts";
 import { createDrawConnection } from "./draw-connection.ts";
@@ -107,6 +109,16 @@ element("tab-infra").addEventListener("click", () => {
 // A hidden tab can't scroll, so the editor and the Infra list each do on coming back.
 element("tab-editor").addEventListener("click", () => showSelected());
 const status = element("status");
+/** Only the dev server can run the update server, so a build has none of this. */
+const liveData = import.meta.env.DEV
+  ? createLiveData({
+      section: element("live-data"),
+      on: element("live-on") as HTMLInputElement,
+      port: element("live-port") as HTMLInputElement,
+      token: element("live-token") as HTMLInputElement,
+      state: element("live-state"),
+    })
+  : undefined;
 
 let view: View | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -167,6 +179,10 @@ const draw = async (source: string, { fresh = false, frame = false }) => {
       // `?updates=<the reference server's /events>` shows what a poller sends to that server.
       const updates = params.get("updates");
       if (view && updates) connectUpdates(view, updates);
+      if (view) {
+        rememberTicks(view, () => [...(shown?.nodes ?? []), ...(shown?.links ?? [])].map(({ id }) => id), localStorage);
+        liveData?.attach(view);
+      }
       view?.on("camera", showView);
       // A double click closes a platform, which leaves nothing selected.
       view?.on("select", () => {

@@ -17,9 +17,10 @@ export const azureAppGateway = azureProduct({
       b.slab(p.body, turned(way, quarters, [3, 5.7]), 2.9, 4.3, "z");
       b.slab(p.white, turned(inset(way, 0.32), quarters, [3, 5.7]), 2.8, 4.4, "z");
     }
-    b.move("slide", [0.9, 5.7, 3.6], (request) => request.ball(p.white, [0.9, 5.7, 3.6], 0.85, { glow: true }), {
+    // In front of the arrows: the ring would hide it on its way in.
+    b.move("slide", [3.6, 5.7, 5], (request) => request.ball(p.light, [3.6, 5.7, 5], 0.8, { glow: true }), {
       period: 1.6,
-      by: [2.4, 0, 0],
+      by: [4.8, 0, 0],
     });
   },
   voxels(v) {

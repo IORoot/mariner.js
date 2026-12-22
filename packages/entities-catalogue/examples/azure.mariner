@@ -2,3 +2,12 @@
 zone security "Security and identity" {
   azure-firewall azure-firewall
 }
+zone platforms "Platforms" {
+  azure-subscription azure-subscription {
+    azure-resource-group azure-resource-group {
+      azure-vnet azure-vnet {
+        azure-subnet azure-subnet
+      }
+    }
+  }
+}

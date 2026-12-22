@@ -2,3 +2,10 @@
 zone compute "Compute" {
   gcp-cloud-run gcp-cloud-run
 }
+zone platforms "Platforms" {
+  gcp-project gcp-project {
+    gcp-vpc gcp-vpc {
+      gcp-subnet gcp-subnet
+    }
+  }
+}

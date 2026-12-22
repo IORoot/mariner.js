@@ -1,0 +1,28 @@
+%% Nomad: a travelling set-up on the Internet, beside a home network with its own modem.
+cloud nomad-internet "Internet" [at: 2,10]
+zone nomad-zone "Nomad" [at: -4,27, size: 32x62] {
+  modem nomad-modem "ISP modem" [at: 11,3]
+  router nomad-router "Router" [at: 10,18]
+  wifi-hotspot nomad-wifi "Wi-Fi" [at: 13,33]
+  laptop nomad-laptop "Laptop" [at: 4,50]
+  phone nomad-phone "Phone" [at: 20,50]
+}
+zone home-zone "Home" [at: 48,26, size: 49x47] {
+  modem home-modem "Home modem" [at: 19,3]
+  router home-router "Home router" [at: 17,15]
+  server home-server "Server" [at: 4,35]
+  client home-client "Client" [at: 17,35]
+  nas home-nas "NAS" [at: 35,35]
+}
+
+%% Physical and wireless network connectivity is undirected.
+nomad-internet --- nomad-modem : ISP uplink [id: nomad-isp-uplink]
+nomad-modem --- nomad-router : Ethernet WAN [id: nomad-wan]
+nomad-router --- nomad-wifi : Ethernet [id: nomad-wifi-uplink]
+nomad-wifi --- nomad-laptop : Wi-Fi [id: nomad-laptop-wifi]
+nomad-wifi --- nomad-phone : Wi-Fi [id: nomad-phone-wifi, to: top]
+nomad-internet --- home-modem : ISP uplink [id: home-isp-uplink, to: top]
+home-modem --- home-router : Ethernet WAN [id: home-wan]
+home-router --- home-server : Ethernet [id: home-server-cable]
+home-router --- home-client : Ethernet [id: home-client-cable]
+home-router --- home-nas : Ethernet [id: home-nas-cable]

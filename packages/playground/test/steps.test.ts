@@ -5,7 +5,7 @@ test("type puts the text into the editor a character at a time, through the host
   vi.useFakeTimers();
   const typed: string[] = [];
   const context = {
-    host: { type: (character: string) => typed.push(character) },
+    host: { type: (character: string) => typed.push(character), reveal: () => {} },
     stage: { moveCursor: async () => ({ x: 0, y: 0 }) },
     signal: new AbortController().signal,
     find: () => ({ scrollIntoView: () => {} }),

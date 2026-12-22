@@ -1,19 +1,21 @@
 /**
- * Every entity type, pictured, to drag onto the diagram as a new node, then the six
- * Connections looks, drawn as lines, to drag onto the ground. Complete pictured templates follow Shapes.
+ * The Library: collapsible sections, in the order `librarySections` gives. Entity types,
+ * pictured, are dragged onto the diagram as new nodes; the six Connections looks, drawn as
+ * lines, are dragged onto the ground; a pictured template replaces the diagram when clicked.
+ * Which sections are open is kept in localStorage.
  * Items carry `data-lesson="library-item:<name>"`, so a lesson can point at and drag from them.
  */
 import {
   type Edit,
-  entityTypeNames,
   getEntityType,
+  librarySections,
   type LinkOperator,
   type MapLink,
   parse,
   type Point,
-  primitiveNames,
   roundPoint,
   type RenderOptions,
+  type SectionName,
   type View,
 } from "mariner-js";
 import { lineSample } from "./line-sample.ts";
@@ -36,6 +38,44 @@ export const CONNECTION_LOOKS: readonly ConnectionLook[] = [
   { name: "Plain line", operator: "---", style: "solid", arrows: "none" },
   { name: "Red arrow", operator: "-->", style: "solid", arrows: "forward", color: "red" },
 ];
+
+/** The sections that start open, until the user opens or closes them. */
+const OPEN_AT_FIRST: ReadonlySet<SectionName> = new Set(["Standard", "Shapes", "Connections", "Templates"]);
+
+const CHEVRON = `<svg viewBox="0 0 12 12" aria-hidden="true" width="10" height="10"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/** A titled card of tiles that its heading opens and closes. */
+const createSection = (name: SectionName) => {
+  const id = name.toLowerCase().replaceAll(" ", "-");
+  const key = `mariner.library.${id}`;
+  const card = document.createElement("section");
+  card.className = "card card-border bg-base-200 gap-2 p-2";
+  const heading = document.createElement("h2");
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "library-heading";
+  toggle.innerHTML = CHEVRON;
+  toggle.append(name);
+  heading.append(toggle);
+  const grid = document.createElement("div");
+  grid.className = "tiles";
+  grid.id = `library-${id}`;
+  toggle.setAttribute("aria-controls", grid.id);
+  card.append(heading, grid);
+  /** Shows or hides the tiles, without remembering it. */
+  const setOpen = (open: boolean) => {
+    grid.hidden = !open;
+    toggle.setAttribute("aria-expanded", `${open}`);
+  };
+  const kept = localStorage.getItem(key);
+  setOpen(kept === null ? OPEN_AT_FIRST.has(name) : kept === "open");
+  toggle.addEventListener("click", () => {
+    const open = Boolean(grid.hidden);
+    setOpen(open);
+    localStorage.setItem(key, open ? "open" : "closed");
+  });
+  return { card, grid, setOpen };
+};
 
 export interface LibraryOptions {
   /** Where the types are listed. */
@@ -125,62 +165,58 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
     return item;
   };
 
-  /** A titled group of tiles, apart from the entity list. */
-  const group = (title: string) => {
-    const section = document.createElement("section");
-    section.className = "shapes card card-border bg-base-200 col-span-full mt-2 gap-2 p-2";
-    const heading = document.createElement("h2");
-    heading.className = "text-xs font-semibold uppercase opacity-60";
-    heading.textContent = title;
-    const grid = document.createElement("div");
-    grid.className = "tiles";
-    section.append(heading, grid);
-    return { section, grid };
-  };
-
-  const pictures = new Map<string, HTMLImageElement>();
-  /** The plain shapes, apart and below, since they stand for nothing in particular. */
-  const shapes = group("Shapes");
-  for (const entity of entityTypeNames()) {
-    const item = tile(entity, entity, (x, y) => drop(entity, x, y));
+  const blankPicture = () => {
     const picture = document.createElement("img");
     picture.alt = "";
     picture.draggable = false;
+    return picture;
+  };
+
+  const pictures = new Map<string, HTMLImageElement>();
+  const entityTile = (entity: string) => {
+    const item = tile(entity, entity, (x, y) => drop(entity, x, y));
+    const picture = blankPicture();
     pictures.set(entity, picture);
     item.prepend(picture);
-    (primitiveNames.includes(entity) ? shapes.grid : list).append(item);
-  }
-  list.append(shapes.section);
+    return item;
+  };
 
-  const connections = group("Connections");
-  for (const look of CONNECTION_LOOKS) {
+  const connectionTile = (look: ConnectionLook) => {
     const item = tile(look.name, undefined, (x, y) => {
       const at = locate(x, y);
       if (at) add(connectionAt(at, look));
     });
     item.prepend(lineSample(look, look.color ?? "currentColor"));
-    connections.grid.append(item);
-  }
-  list.append(connections.section);
+    return item;
+  };
 
-  const demos = group("Templates");
-  demos.section.classList.add("templates");
   const templatePictures = new Map<string, HTMLImageElement>();
-  for (const template of templates) {
+  const templateTile = (template: (typeof templates)[number]) => {
     const item = document.createElement("button");
     item.type = "button";
     item.className = "tile template-tile";
     item.dataset["template"] = template.id;
     item.title = `Load ${template.name}`;
-    const picture = document.createElement("img");
-    picture.alt = "";
-    picture.draggable = false;
+    const picture = blankPicture();
     templatePictures.set(template.id, picture);
     item.append(picture, template.name);
     item.addEventListener("click", () => load(template.source));
-    demos.grid.append(item);
-  }
-  list.append(demos.section);
+    return item;
+  };
+
+  /** What a section holds besides entity types. */
+  const others: Partial<Record<SectionName, () => HTMLElement[]>> = {
+    Connections: () => CONNECTION_LOOKS.map(connectionTile),
+    Templates: () => templates.map(templateTile),
+  };
+  const sections = librarySections().flatMap(({ name, types }) => {
+    const tiles = [...types.map(entityTile), ...(others[name]?.() ?? [])];
+    if (!tiles.length) return [];
+    const section = createSection(name);
+    section.grid.append(...tiles);
+    list.append(section.card);
+    return [section];
+  });
 
   /** The look the pictures were last taken with. */
   let taken: string | undefined;
@@ -206,6 +242,10 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
   };
 
   return {
+    /** Opens the section an element is in, if it is in one, for a lesson to point at. What the user chose stays remembered. */
+    reveal(element: HTMLElement) {
+      sections.find(({ grid }) => grid.contains(element))?.setOpen(true);
+    },
     /** Takes the pictures again if the diagram's look has changed. Call when the list is on show. */
     refresh() {
       const options = look();

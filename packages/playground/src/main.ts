@@ -516,6 +516,7 @@ createLearn({
   lessons,
   spot: nodeSpot,
   host: {
+    reveal: library.reveal,
     text: () => editor.state.doc.toString(),
     type(character) {
       const end = editor.state.doc.length;

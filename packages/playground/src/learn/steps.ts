@@ -23,6 +23,8 @@ export interface Host {
   type(character: string): void;
   /** While on, edits add no History versions and don't write the address. Turning it off takes in the text as it is. */
   hold(on: boolean): void;
+  /** Opens whatever part of the page an element is folded away in. */
+  reveal(element: HTMLElement): void;
 }
 
 type Handlers = { [T in Step["type"]]: (step: Extract<Step, { type: T }>, context: Context) => Promise<void> };
@@ -41,9 +43,10 @@ const pointer = (type: string, { x, y }: { x: number; y: number }, buttons: numb
     clientY: y,
   });
 
-/** The element a target names, scrolled into view. */
-const locate = ({ find }: Context, target: string) => {
+/** The element a target names, unfolded and scrolled into view. */
+const locate = ({ find, host }: Context, target: string) => {
   const element = find(target);
+  host.reveal(element);
   element.scrollIntoView({ block: "nearest" });
   return element;
 };

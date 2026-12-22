@@ -4,7 +4,8 @@
  *   pnpm drive smoke        every renderer in turn; fails on any console error or warning
  *   pnpm drive lessons      plays every Learn lesson; fails on console errors, a missing data-lesson
  *                           target, or final source text that differs from packages/playground/lesson-snapshots
- *                           (add --update to write the snapshots)
+ *                           (add --update to write the snapshots, --closed to close every Library
+ *                           section before each lesson)
  *   pnpm drive steps.json   runs the steps, printing what `eval` returns
  *
  * Steps, each an object with one of:
@@ -203,6 +204,8 @@ try {
     for (const lessonId of ids) {
       const before = problems.length;
       const hashBefore = await evaluate("location.hash");
+      if (process.argv.includes("--closed"))
+        await evaluate("document.querySelectorAll('#library h2 [aria-expanded=true]').forEach(b=>b.click())");
       await click("tab:learn");
       await click(`lesson:${lessonId}`);
       const done =

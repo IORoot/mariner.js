@@ -26,7 +26,6 @@ import { createInfra } from "./infra.ts";
 import { createLiveData } from "./live-data.ts";
 import { rememberTicks } from "./live-ticks.ts";
 import { platformsHiding } from "./infra-rows.ts";
-import { onCaptions, readCaptions, writeCaptions } from "./learn/captions.ts";
 import { createLibrary } from "./library.ts";
 import { createDrawConnection } from "./draw-connection.ts";
 import { createSavedPictures } from "./saved-pictures.ts";
@@ -504,10 +503,6 @@ const drawConnection = createDrawConnection({
     apply(edit);
   },
 });
-const captionsToggle = element("captions") as HTMLInputElement;
-captionsToggle.checked = readCaptions();
-captionsToggle.addEventListener("change", () => writeCaptions(captionsToggle.checked));
-onCaptions((on) => (captionsToggle.checked = on));
 const onLibrary = () => !element("library").hidden;
 element("tab-library").addEventListener("click", () => library.refresh());
 /** Shows the camera buttons and the Flip button as the view has them now, and moves a drawn line's start dot with the camera. */

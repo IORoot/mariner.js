@@ -1,4 +1,4 @@
-/** Whether lesson captions show: one saved choice, shared by the control bar and Settings. Also how long a caption holds. */
+/** Whether lesson captions show: one saved choice, made in the control bar. Also how long a caption holds. */
 
 const KEY = "mariner.lessons.captions";
 

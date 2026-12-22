@@ -1,7 +1,18 @@
 %% One of each device, a zone to each file group in src/devices.
 zone apple "Apple" {
   iphone iphone
+  ipad ipad
+  macbook-pro macbook-pro
+  imac imac
   mac-mini mac-mini
+  mac-studio mac-studio
+  mac-pro mac-pro
+  studio-display studio-display
+  apple-watch apple-watch
+  airpods airpods
+  vision-pro vision-pro
+  apple-tv apple-tv
+  homepod homepod
 }
 zone servers "Servers and network" {
   dell-poweredge dell-poweredge

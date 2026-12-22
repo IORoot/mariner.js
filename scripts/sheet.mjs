@@ -121,7 +121,7 @@ const showRenderer = (renderer, sheet, width) => {
   document.body.innerHTML = `<h1>${renderer}</h1><div class="sections">${sections.join("")}</div>`;
 };
 
-/** `send` and `evaluate` talk to a page showing the playground. */
+/** `send` and `evaluate` talk to a page of the playground's server, which is taken over. */
 export const contactSheets = async ({ send, evaluate, args }) => {
   const option = (name) =>
     args
@@ -129,6 +129,12 @@ export const contactSheets = async ({ send, evaluate, args }) => {
       ?.slice(name.length + 3)
       .trim();
   const out = resolve(option("out") ?? "contact-sheets");
+  // Away from the playground, which would go on drawing on a page that the sheets replace.
+  const blank = new URL("/package.json", await evaluate("location.href")).href;
+  await send("Page.navigate", { url: blank });
+  const ready = `location.href === ${JSON.stringify(blank)} && document.readyState === "complete"`;
+  // While one page gives way to the next there may be nothing to ask.
+  while (!(await evaluate(ready).catch(() => false))) await new Promise((wait) => setTimeout(wait, 50));
   const { sections, renderers } = await evaluate(
     `(${takePictures})(${JSON.stringify({
       library: LIBRARY,

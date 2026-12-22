@@ -462,6 +462,8 @@ for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListen
 element("relayout").addEventListener("click", relayout);
 const library = createLibrary({
   list: element("library"),
+  search: element("library-search") as HTMLInputElement,
+  hint: element("library-hint"),
   diagram: element("view"),
   view: () => view,
   look: pictureLook,

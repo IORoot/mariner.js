@@ -1,5 +1,6 @@
 /** Runs a lesson's steps, one at a time, on the real page. */
 import type { Lesson, Step } from "./schema.ts";
+import { Pace } from "./pace.ts";
 import { type Stage, Stopped } from "./stage.ts";
 import { type Context, handlers, type Host } from "./steps.ts";
 
@@ -15,21 +16,30 @@ export const play = async (
   lesson: Lesson,
   { host, stage, lookup }: PlayerOptions,
   signal: AbortSignal,
+  pace = new Pace(),
 ): Promise<"finished" | "stopped"> => {
-  const context: Context = {
+  const context = (step: AbortSignal): Context => ({
     host,
     stage,
-    signal,
+    signal: step,
     find(target) {
       const found = lookup(target);
       if (!found) throw new Error(`Lesson "${lesson.id}": no element is marked data-lesson="${target}"`);
       return found;
     },
-  };
+  });
   try {
     for (const step of lesson.steps) {
       if (signal.aborted) throw new Stopped();
-      await (handlers[step.type] as (step: Step, context: Context) => Promise<void>)(step, context);
+      try {
+        await (handlers[step.type] as (step: Step, context: Context) => Promise<void>)(
+          step,
+          context(pace.step(signal)),
+        );
+      } catch (error) {
+        // Only a skipped step carries on: the lesson itself is still running.
+        if (!(error instanceof Stopped) || signal.aborted) throw error;
+      }
     }
     return "finished";
   } catch (error) {

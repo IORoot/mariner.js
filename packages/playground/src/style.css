@@ -172,6 +172,8 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 .lesson-cursor { position: fixed; z-index: 2; margin: -4px 0 0 -4px; transition: left 0.7s ease-in-out, top 0.7s ease-in-out; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); }
 .lesson-bar { position: fixed; top: 0.75rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.75rem; max-width: min(40rem, 90vw); padding: 0.5rem 0.75rem; border-radius: var(--radius-box); background: var(--color-neutral); color: var(--color-neutral-content); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); pointer-events: auto; }
 .lesson-bar[hidden], .lesson-caption[hidden], .lesson-cursor[hidden] { display: none; }
+.lesson-highlight { outline: 3px solid var(--color-primary); outline-offset: 2px; animation: lesson-pulse 1.2s ease-in-out infinite; }
+@keyframes lesson-pulse { 50% { outline-offset: 5px; outline-color: transparent; } }
 .lesson-buttons { display: flex; gap: 0.5rem; }
 
 /* Lessons are desktop-first: on a narrow screen the Learn tab shows a note instead of tiles. */

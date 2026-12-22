@@ -12,6 +12,14 @@
     { "type": "caption", "text": "Drag it onto the diagram." },
     { "type": "drag", "from": "library-item:load-balancer", "to": "canvas" },
     { "type": "caption", "text": "That's it. The object is on the diagram, and written into your text." },
+    { "type": "wait", "ms": 2000 },
+    {
+      "type": "waitForUser",
+      "target": "library-item:server",
+      "until": "edit",
+      "text": "Your turn: drag a Server from the Library onto the diagram."
+    },
+    { "type": "caption", "text": "Well done. You've added an object yourself." },
     { "type": "wait", "ms": 2000 }
   ]
 }

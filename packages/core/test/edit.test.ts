@@ -263,6 +263,16 @@ api --> db
       await expect(rename("web", to)).rejects.toThrow("Invalid id");
   });
 
+  it("writes a link's id, and refuses one that is taken or can't be written", async () => {
+    expect(await rename("web>db", "uplink")).toBe(source.replace("web-->db : web", "web-->db : web [id: uplink]"));
+    await expect(rename("web>db", "db")).rejects.toThrow('There is already a node "db"');
+    await expect(rename("web>db", "two words")).rejects.toThrow("Invalid id");
+    const named = await rename("web>db", "uplink");
+    const again = async (id: string, to: string) => editSource(named, await parse(named), { type: "rename", id, to });
+    expect(await again("uplink", "wan")).toContain("[id: wan]");
+    await expect(again("web", "uplink")).rejects.toThrow('There is already a connection "uplink"');
+  });
+
   it("leaves the node where it was", async () => {
     const before = await parse(source);
     const edit = { type: "rename", id: "web-vpc", to: "main" } as const;

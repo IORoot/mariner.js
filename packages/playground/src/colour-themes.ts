@@ -78,23 +78,20 @@ export const createColourThemes = (
         card.className = "card card-border bg-base-100 gap-1 p-2";
 
         const name = document.createElement("input");
-        name.className = "input input-xs w-full font-semibold";
+        name.className = "input input-sm min-w-0 flex-1 font-semibold";
         name.value = theme.name;
         name.setAttribute("aria-label", "Theme name");
         name.addEventListener("change", () => {
           theme.name = name.value;
           keep();
         });
-        const remove = button("×", "btn-ghost", () => {
+        const remove = button("×", "btn-ghost btn-square", () => {
           themes.splice(index, 1);
           open.clear();
           keep();
           show();
         });
         remove.setAttribute("aria-label", `Delete ${theme.name}`);
-        const head = document.createElement("div");
-        head.className = "flex gap-1";
-        head.append(name, remove);
 
         const pickers = ROLES.map((role) => {
           const key = `${index}.${role}`;
@@ -109,26 +106,38 @@ export const createColourThemes = (
               show();
             },
           }) as HTMLDetailsElement;
+          // One open at a time, since each opens in the same place under the row.
+          picker.name = "theme-colour";
+          picker.title = role;
           picker.open = open.has(key);
           picker.addEventListener("toggle", () => void (picker.open ? open.add(key) : open.delete(key)));
           return picker;
         });
 
-        const solidity = document.createElement("label");
-        solidity.className = "flex items-center gap-2 text-xs";
-        const slider = document.createElement("input");
-        Object.assign(slider, {
-          type: "range",
+        const opacity = document.createElement("input");
+        Object.assign(opacity, {
+          type: "number",
           min: "0",
           max: "100",
+          step: "5",
           value: String(Math.round((theme.opacity ?? 1) * 100)),
         });
-        slider.className = "range range-xs flex-1";
-        slider.addEventListener("change", () => {
-          theme.opacity = Number(slider.value) / 100;
+        opacity.className = "input input-sm w-14 flex-none px-1 text-right";
+        opacity.addEventListener("change", () => {
+          const percent = Math.min(100, Math.max(0, Number(opacity.value) || 0));
+          opacity.value = String(percent);
+          theme.opacity = percent / 100;
           keep();
         });
-        solidity.append("Opacity", slider);
+        const solidity = document.createElement("label");
+        solidity.className = "flex flex-none items-center text-xs";
+        solidity.title = "Opacity";
+        opacity.setAttribute("aria-label", "Opacity, percent");
+        solidity.append(opacity, "%");
+
+        const row = document.createElement("div");
+        row.className = "theme-row";
+        row.append(name, ...pickers, solidity, remove);
 
         const actions = document.createElement("div");
         actions.className = "mt-1 grid grid-cols-2 gap-1";
@@ -136,7 +145,7 @@ export const createColourThemes = (
           button("Apply to selected", "", () => apply(theme, "selected")),
           button("Apply to all", "btn-primary", () => apply(theme, "all")),
         );
-        card.append(head, ...pickers, solidity, actions);
+        card.append(row, actions);
         return card;
       }),
     );

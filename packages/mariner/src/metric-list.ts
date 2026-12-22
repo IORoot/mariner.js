@@ -25,7 +25,7 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
   box.setAttribute("aria-label", "Metrics");
   box.dataset["mariner"] = "metrics";
   box.style.cssText =
-    "position:absolute;z-index:2;left:8px;bottom:8px;display:none;max-width:260px;max-height:50%;overflow:auto;" +
+    "position:absolute;z-index:2;right:8px;bottom:8px;display:none;width:260px;max-height:40%;overflow:auto;" +
     "box-sizing:border-box;padding:8px;font:12px/16px monospace;text-align:left;" +
     "color:#fff1e8;background:#1d2b53;border:2px solid #fff1e8";
   element.append(box);
@@ -44,36 +44,49 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
     return made;
   };
 
+  /** A part of the list, named so that a host page can restyle it. */
+  const part = <K extends keyof HTMLElementTagNameMap>(tag: K, hook: string, style = "") => {
+    const made = create(tag, style);
+    made.dataset["mariner"] = hook;
+    return made;
+  };
+
   /** A metric's row, and what brings it up to date in place, so that a poll doesn't take a field away mid-typing. */
   const rowFor = (id: string, metric: LiveMetric) => {
     const { name, unit } = metric;
     let current = metric;
-    const row = create("div", "margin-bottom:2px");
-    const label = create("label", "cursor:pointer");
-    const title = ` ${name}${unit === undefined ? "" : ` (${unit})`} `;
-    const arrived = create("small", "opacity:0.7");
+    const row = part("div", "metric", "margin-bottom:4px");
+    const head = part("div", "metric-head", "display:flex;align-items:center;gap:6px");
+    const label = part("label", "metric-label", "display:flex;align-items:center;gap:6px;flex:1;min-width:0");
+    const title = part("span", "metric-name", "overflow:hidden;text-overflow:ellipsis");
+    title.textContent = name;
+    const value = part("span", "metric-value", "white-space:nowrap");
+    const arrived = part("small", "metric-time", "display:block;opacity:0.7");
     let check: HTMLInputElement | undefined;
     // `up` is always drawn, as the dot, so there is nothing to toggle.
-    if (name === UP) row.append(title.trimStart(), arrived);
-    else {
-      check = create("input");
+    if (name !== UP) {
+      check = part("input", "metric-toggle");
       check.type = "checkbox";
       check.addEventListener("change", () => changes.toggle(id, name, check!.checked));
-      label.append(check, title);
-      row.append(
-        label,
-        arrived,
-        button("×", `Remove ${name}`, () => changes.remove(id, name)),
-      );
+      label.append(check);
+      label.style.cursor = "pointer";
     }
+    label.append(title);
+    head.append(label, value);
+    if (name !== UP) {
+      const remove = button("×", `Remove ${name}`, () => changes.remove(id, name));
+      remove.dataset["mariner"] = "metric-remove";
+      head.append(remove);
+    }
+    row.append(head, arrived);
     const inputs: HTMLInputElement[] = [];
     if (name !== UP && metric.bands) {
-      const limits = create("div", "margin-left:20px");
+      const limits = part("div", "metric-bands", "display:flex;flex-wrap:wrap;align-items:center;gap:4px");
       // The first band is where the values start, so it has no limit to move.
       metric.bands.slice(1).forEach((band, index) => {
-        const swatch = create("span", `color:${band.colour};margin-right:2px`);
+        const swatch = part("span", "metric-band", `color:${band.colour}`);
         swatch.textContent = "■";
-        const input = create("input", "width:4em;font:inherit;margin-right:6px");
+        const input = part("input", "metric-limit", "width:4em;font:inherit");
         input.type = "number";
         input.setAttribute("aria-label", `${name} band ${index + 1} from`);
         input.addEventListener("change", () => {
@@ -88,13 +101,19 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
         inputs.push(input);
         limits.append(swatch, input);
       });
-      if (metric.ownBands)
-        limits.append(button("reset", `Reset ${name} thresholds`, () => changes.setThresholds(id, name, undefined)));
+      if (metric.ownBands) {
+        const reset = button("reset", `Reset ${name} thresholds`, () => changes.setThresholds(id, name, undefined));
+        reset.dataset["mariner"] = "metric-reset";
+        limits.append(reset);
+      }
       row.append(limits);
     }
     const fill = (next: LiveMetric) => {
       current = next;
       if (check) check.checked = next.shown;
+      const word = typeof next.value === "boolean" ? (next.value ? "yes" : "no") : next.value;
+      value.textContent = `${word}${unit === undefined ? "" : ` ${unit}`}`;
+      value.style.color = next.colour ?? "";
       arrived.textContent = `${new Date(next.at).toLocaleTimeString()}${next.stale ? " stale" : ""}`;
       inputs.forEach((input, index) => {
         if (input !== document.activeElement) input.value = String(next.bands![index + 1]!.from);
@@ -109,7 +128,11 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
 
   return {
     show(id, metrics) {
-      box.style.display = id === undefined || metrics.length === 0 ? "none" : "block";
+      const visible = id !== undefined && metrics.length > 0;
+      box.style.display = visible ? "block" : "none";
+      // The properties panel is above the list, and gives up the room it takes.
+      const properties = element.querySelector<HTMLElement>('[data-mariner="properties"]');
+      if (properties) properties.style.maxHeight = visible ? "calc(60% - 52px)" : "calc(100% - 92px)";
       const wanted = JSON.stringify([
         id,
         metrics.map(({ name, unit, bands, ownBands }) => [name, unit, bands?.length, ownBands]),
@@ -117,7 +140,9 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
       if (wanted !== made) {
         made = wanted;
         rows = id === undefined ? [] : metrics.map((metric) => rowFor(id, metric));
-        box.replaceChildren(...rows.map(({ row }) => row));
+        const heading = part("div", "metrics-title", "margin-bottom:4px;font-weight:bold");
+        heading.textContent = id ?? "";
+        box.replaceChildren(heading, ...rows.map(({ row }) => row));
       }
       rows.forEach(({ fill }, index) => fill(metrics[index]!));
     },

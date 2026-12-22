@@ -25,7 +25,7 @@ export interface LiveViewOptions {
   readonly staleAfter?: number | undefined;
   /** Draws `source` again, with the values on it. */
   readonly redraw: () => void;
-  /** Called after values arrive, are removed, go stale or change colour. */
+  /** Called after values arrive, are removed, are shown or hidden, go stale or change colour. */
   readonly changed: () => void;
 }
 
@@ -58,7 +58,7 @@ export const createLiveView = ({ element, map, staleAfter, redraw, changed }: Li
   const ids = () => new Set([...source.nodes, ...source.links].map(({ id }) => id));
   const setShown: LiveView["setShown"] = (id, metric, shown) => {
     store.setShown(id, metric, shown);
-    redraw();
+    refresh();
   };
   const setThresholds: LiveView["setThresholds"] = (id, metric, bands) => {
     store.setThresholds(id, metric, bands);

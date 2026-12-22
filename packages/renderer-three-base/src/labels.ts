@@ -96,12 +96,16 @@ export const uncrowded = (candidates: readonly Candidate[]): (number | undefined
 
 /**
  * Spots as offsets from the anchor, in label widths and heights. A node's label
- * sits above it. Another label may also drop below, to either side, clear of the
- * node labels along its cable.
+ * sits above it. Another label may also go to either side, below or above, clear
+ * of the node labels along its cable.
  */
 const ABOVE = [-0.5, -1] as const;
 const NODE_SPOTS = [ABOVE];
-const OTHER_SPOTS = [ABOVE, [-1, 0], [0, 0]] as const;
+const OTHER_SPOTS = [ABOVE, [-1, 0], [0, 0], [-1, -1], [0, -1]] as const;
+/** The lowest a node's label ranks; a line's ranks below it. */
+const NODE_PRIORITY = 0.5;
+/** A line with live values says more than a plain one, so it wins a crowded place from it. */
+const LIVE_LINE_PRIORITY = 0.25;
 
 interface Point {
   readonly x: number;
@@ -379,7 +383,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
         const ref = owner?.userData.ref as ElementRef | undefined;
         const link = ref?.kind === "link" ? map.links.find(({ id }) => id === ref.id) : undefined;
         labels.push({
-          ...create(text, [object.getWorldPosition(new Vector3())], 0, {
+          ...create(text, [object.getWorldPosition(new Vector3())], parts ? LIVE_LINE_PRIORITY : 0, {
             rich: text !== "",
             look: link?.look,
             ...(parts && { parts }),
@@ -442,7 +446,7 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
             ? under()
             : points.length > 1
               ? platformSpots(points, size)
-              : (label.priority > 0 ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
+              : (label.priority >= NODE_PRIORITY ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
                   ...size,
                   left: x + across * size.width,
                   top: y + down * size.height,

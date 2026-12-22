@@ -73,8 +73,11 @@ interface LibraryItem {
   readonly names: readonly string[];
 }
 
-/** What a search finds an entity type by. A type's product name goes here too, once types have one. */
-const typeNames = (entity: string): string[] => [entity];
+/** What a search finds an entity type by: what is typed in the Source, and a product's own name. */
+const typeNames = (entity: string): string[] => {
+  const { name } = getEntityType(entity)!;
+  return name ? [entity, name] : [entity];
+};
 
 /** A titled card of tiles that its heading opens and closes. `opened` is told when it opens later. */
 const createSection = (name: SectionName, items: readonly LibraryItem[], opened: () => void) => {

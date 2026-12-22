@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import WebSocket from "ws";
 import { HEADER_SETTINGS, LINK_ATTRIBUTES, NODE_ATTRIBUTES } from "../../core/src/attributes.ts";
 import { type TabBridge, tabBridge } from "../src/mcp/bridge.ts";
+import { mcpControl } from "../src/mcp/control.ts";
 import { type McpServing, startMcpServer } from "../src/mcp/server.ts";
 import { revisionOf } from "../src/mcp/source.ts";
 import { TAB_PATH, type ToTab } from "../src/mcp/tab-protocol.ts";
@@ -463,4 +464,39 @@ test("only a page of the dev server's own, on this machine, can connect as a tab
   // Another machine saying it is the page.
   const remote = await devServer(tabs, "192.168.1.9");
   expect(await connecting({ origin: remote.origin }, remote.url)).toBe(false);
+});
+
+test("stopping MCP ends its connection and refuses new ones; starting keeps the token; regenerating replaces it", async () => {
+  const env = { MARINER_MCP_PORT: "0", MARINER_MCP_HOST: "127.0.0.1", XDG_CONFIG_HOME: join(root, "config") };
+  const control = mcpControl({ root, env, tabs: bridge() });
+  closing.push(() => void control.close());
+
+  const on = await control.start();
+  const url = on.url as string;
+  const token = await control.token();
+  await connect(url, token);
+
+  await control.stop();
+  await expect(fetch(url, { method: "POST", body: "{}" })).rejects.toThrow();
+  expect((await control.start()).state).toBe("on");
+  expect(await control.token()).toBe(token);
+
+  const next = await control.regenerate();
+  expect(next.state).toBe("on");
+  expect(await control.token()).not.toBe(token);
+  expect(await status(next.url as string, { authorization: `Bearer ${token}` })).toBe(401);
+  await connect(next.url as string, await control.token());
+});
+
+test("a token set by the environment cannot be replaced from the playground", async () => {
+  const env = {
+    MARINER_MCP_PORT: "0",
+    MARINER_MCP_HOST: "127.0.0.1",
+    MARINER_MCP_TOKEN: "chosen",
+    XDG_CONFIG_HOME: join(root, "config"),
+  };
+  const control = mcpControl({ root, env, tabs: bridge() });
+  closing.push(() => void control.close());
+  expect((await control.status()).tokenFromEnv).toBe(true);
+  await expect(control.regenerate()).rejects.toThrow("MARINER_MCP_TOKEN");
 });

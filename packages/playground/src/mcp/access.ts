@@ -28,6 +28,14 @@ export const savedToken = async (env: Readonly<Record<string, string | undefined
   return token;
 };
 
+/** Replaces the saved token with a new one, which the next start uses. Its old value stops working. */
+export const replaceSavedToken = async (env: Readonly<Record<string, string | undefined>>): Promise<void> => {
+  const path = tokenFile(env);
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  await writeFile(path, `${randomBytes(32).toString("base64url")}\n`, { mode: 0o600 });
+  await chmod(path, 0o600);
+};
+
 const digest = (text: string) => createHash("sha256").update(text).digest();
 
 /** Whether an `Authorization` header carries the token, taking as long however much of it is right. */

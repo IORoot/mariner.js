@@ -219,6 +219,23 @@
               </dl>
             </div>
           </details>
+          <details id="mcp-section" hidden class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="mcp">
+            <summary class="collapse-title">
+              <span class="block text-sm font-semibold">MCP</span>
+              <span class="block text-xs opacity-60">Let an AI connect to this playground</span>
+            </summary>
+            <div class="collapse-content flex flex-col gap-2">
+              <p id="mcp-status" class="text-sm"></p>
+              <button id="mcp-toggle" type="button" class="btn btn-sm btn-block">Stop</button>
+              <p class="text-sm">Token: <code id="mcp-token" class="break-all">hidden</code></p>
+              <div class="flex gap-2">
+                <button id="mcp-show" type="button" class="btn btn-sm flex-1">Show token</button>
+                <button id="mcp-copy" type="button" class="btn btn-sm flex-1">Copy command</button>
+              </div>
+              <button id="mcp-regenerate" type="button" class="btn btn-sm btn-block">Regenerate token</button>
+              <p id="mcp-note" class="text-xs opacity-60"></p>
+            </div>
+          </details>
         </div>
         <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
       </section>

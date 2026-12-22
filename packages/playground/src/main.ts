@@ -591,6 +591,9 @@ void refresh(editor.state.doc.toString()).then(() => {
 
 // The dev server lets an AI drive this tab. A build has none of it.
 if (import.meta.env.DEV) {
+  void import("./mcp-settings.ts").then(({ connectMcpSettings }) =>
+    connectMcpSettings(element("mcp-section") as HTMLDetailsElement),
+  );
   void import("./mcp/tab.ts").then(({ connectTab, diagramCommands, sourceCommands }) => {
     connectTab(element("ai"), {
       ...sourceCommands({

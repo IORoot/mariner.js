@@ -4,9 +4,9 @@
  * on this machine, is let in.
  */
 import type { IncomingMessage } from "node:http";
-import { isIP } from "node:net";
 import type { Duplex } from "node:stream";
 import { type WebSocket, WebSocketServer } from "ws";
+import { type AllowedHosts, ownPage } from "./own-page.ts";
 import { type FromTab, TAB_PATH, type TabCommands } from "./tab-protocol.ts";
 
 export interface TabBridge {
@@ -26,7 +26,7 @@ export interface TabBridgeOptions {
   /** Milliseconds a tab has to answer. */
   readonly timeout?: number;
   /** Vite's `server.allowedHosts`: names, besides this machine's and IP addresses, that the playground is reached by. */
-  readonly allowedHosts?: true | readonly string[];
+  readonly allowedHosts?: AllowedHosts;
 }
 
 interface Tab {
@@ -41,26 +41,12 @@ export const tabBridge = ({ address, timeout = 10_000, allowedHosts = [] }: TabB
   const tabs = new Map<WebSocket, Tab>();
   let asked = 0;
 
-  /** As Vite does for pages: any other name may be another site's, pointed at this machine. */
-  const ownName = (name: string) =>
-    allowedHosts === true ||
-    name === "localhost" ||
-    name.endsWith(".localhost") ||
-    isIP(name.replace(/^\[|\]$/g, "")) !== 0 ||
-    allowedHosts.some((allowed) => (allowed.startsWith(".") ? `.${name}`.endsWith(allowed) : name === allowed));
-
   /**
    * Anything but a browser can say it is any page, so where it connects from is
    * checked too: a loopback address, or the very one it connected to.
    */
   const thisMachine = ({ socket: { remoteAddress, localAddress } }: IncomingMessage) =>
     remoteAddress !== undefined && (/^(::1$|(::ffff:)?127\.)/.test(remoteAddress) || remoteAddress === localAddress);
-
-  /** A browser always says which page opens a WebSocket, so none saying is refused too. */
-  const ownPage = ({ headers: { origin, host } }: IncomingMessage) => {
-    const from = origin && URL.canParse(origin) ? new URL(origin) : undefined;
-    return from !== undefined && from.host === host && ownName(from.hostname);
-  };
 
   const connected = (socket: WebSocket) => {
     const tab: Tab = { focused: 0, waiting: new Map() };
@@ -87,7 +73,7 @@ export const tabBridge = ({ address, timeout = 10_000, allowedHosts = [] }: TabB
   return {
     upgrade(request, socket, head) {
       if (request.url !== TAB_PATH) return;
-      if (!thisMachine(request) || !ownPage(request))
+      if (!thisMachine(request) || !ownPage(request, allowedHosts))
         return void socket.on("error", () => {}).end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       sockets.handleUpgrade(request, socket, head, connected);
     },

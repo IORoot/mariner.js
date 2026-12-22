@@ -5,4 +5,19 @@ zone apple "Apple" {
 }
 zone servers "Servers and network" {
   dell-poweredge dell-poweredge
+  hpe-proliant hpe-proliant
+  supermicro-server supermicro-server
+  synology-nas synology-nas
+  unifi-dream-machine unifi-dream-machine
+}
+zone other "Phones, consoles and smart home" {
+  samsung-galaxy samsung-galaxy
+  google-pixel google-pixel
+  playstation-5 playstation-5
+  xbox-series-x xbox-series-x
+  nintendo-switch nintendo-switch
+  steam-deck steam-deck
+  meta-quest meta-quest
+  amazon-echo amazon-echo
+  nest-thermostat nest-thermostat
 }

@@ -27,18 +27,23 @@ export const createLearn = ({ panel, lessons, host }: LearnOptions) => {
     stage?.clear();
     stage = undefined;
     stash = undefined;
+    host.hold(false);
   };
 
   const restore = async () => {
     const text = stash;
-    dismiss();
+    stage?.clear();
+    stage = undefined;
+    stash = undefined;
     if (text !== undefined) await host.replace(text);
+    host.hold(false);
   };
 
   const start = async (lesson: Lesson) => {
     if (running) return;
     stage?.clear();
     stash ??= host.text();
+    host.hold(true);
     const gesture = new AbortController();
     const current = (stage = createStage());
     running = { stop: () => gesture.abort() };

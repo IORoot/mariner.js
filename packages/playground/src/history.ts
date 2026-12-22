@@ -44,7 +44,13 @@ export const describe = (before: string, after: string): string => {
 export const createHistory = (start: string) => {
   let versions: Version[] = [{ text: start, label: "Opened" }];
   let at = 0;
+  let held = false;
   return {
+    /** While held (a lesson is playing), `record` adds nothing. */
+    hold(on: boolean) {
+      held = on;
+    },
+    held: () => held,
     versions: (): readonly Version[] => versions,
     at: () => at,
     /**
@@ -53,7 +59,7 @@ export const createHistory = (start: string) => {
      * had been undone and becomes the newest.
      */
     record(text: string) {
-      if (text === versions[at]!.text) return;
+      if (held || text === versions[at]!.text) return;
       if (versions[at - 1]?.text === text) at--;
       else if (versions[at + 1]?.text === text) at++;
       else {

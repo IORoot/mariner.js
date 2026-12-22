@@ -1,0 +1,39 @@
+{
+  "id": "save-and-share",
+  "title": "Save and share",
+  "icon": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"24\" r=\"5\"/><circle cx=\"36\" cy=\"12\" r=\"5\"/><circle cx=\"36\" cy=\"36\" r=\"5\"/><path d=\"M16.5 21.5l15-7M16.5 26.5l15 7\"/></svg>",
+  "steps": [
+    { "type": "clear" },
+    {
+      "type": "caption",
+      "text": "There is no Save button. Your diagram is kept in the page address, so the link is the file."
+    },
+    { "type": "wait", "ms": 2000 },
+    { "type": "openTab", "tab": "library" },
+    { "type": "caption", "text": "Let's make a small diagram. Drag a Server onto it." },
+    { "type": "drag", "from": "library-item:server", "to": "canvas" },
+    {
+      "type": "caption",
+      "text": "Every edit rewrites the address after the # with your diagram, compressed. No server ever sees it."
+    },
+    { "type": "wait", "ms": 3000 },
+    {
+      "type": "caption",
+      "text": "To save it, bookmark the page. To share it, copy the address and send it: whoever opens it sees this diagram."
+    },
+    { "type": "wait", "ms": 3000 },
+    {
+      "type": "caption",
+      "text": "This lesson doesn't touch your own link. When it ends, your diagram and address come back."
+    },
+    { "type": "wait", "ms": 2500 },
+    {
+      "type": "waitForUser",
+      "target": "library-item:load-balancer",
+      "until": "edit",
+      "text": "Your turn: drag a Load Balancer onto the diagram. In your own diagram, the address would now hold it too."
+    },
+    { "type": "caption", "text": "Well done. Copy the address bar whenever you want to share your work." },
+    { "type": "wait", "ms": 2000 }
+  ]
+}

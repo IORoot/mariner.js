@@ -2,5 +2,7 @@
 import { parseLesson } from "./learn/schema.ts";
 import addObject from "./lessons/add-object.json";
 import connectObjects from "./lessons/connect-objects.json";
+import editViaText from "./lessons/edit-via-text.json";
+import saveAndShare from "./lessons/save-and-share.json";
 
-export const lessons = [addObject, connectObjects].map(parseLesson);
+export const lessons = [addObject, saveAndShare, editViaText, connectObjects].map(parseLesson);

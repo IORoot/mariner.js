@@ -12,6 +12,8 @@ export type Step =
   | { type: "click"; target: Target }
   /** Moves the pointer over `target` without pressing, so the page shows what a hover shows. */
   | { type: "hover"; target: Target }
+  /** Types `text` at the end of the editor, a character at a time. */
+  | { type: "type"; target: Target; text: string }
   | { type: "caption"; text: string }
   | { type: "wait"; ms: number }
   /** Highlights `target` and holds until the user clicks it (`click`) or changes the text (`edit`, for a drag or typing). */
@@ -33,6 +35,7 @@ const SHAPES: Record<Step["type"], Record<string, "string" | "number">> = {
   drag: { from: "string", to: "string" },
   click: { target: "string" },
   hover: { target: "string" },
+  type: { target: "string", text: "string" },
   caption: { text: "string" },
   wait: { ms: "number" },
   waitForUser: { target: "string" },

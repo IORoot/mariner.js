@@ -22,12 +22,16 @@ test("a waitForUser step must say what the user does", () => {
   expect(parseLesson(lesson({ type: "waitForUser", target: "a:b", until: "click" })).steps).toHaveLength(1);
 });
 
-test("every lesson ends hands-on", () => {
-  for (const { id, steps } of lessons) {
-    expect(
-      steps.some(({ type }) => type === "waitForUser"),
-      id,
-    ).toBe(true);
-  }
-  expect(lessons.map(({ id }) => id)).toContain("connect-objects");
+test("every lesson ends with a hands-on step, and the lessons are among them", () => {
+  for (const { steps } of lessons) expect(steps.some(({ type }) => type === "waitForUser")).toBe(true);
+  expect(lessons.map(({ id }) => id)).toEqual(expect.arrayContaining(["save-and-share", "connect-objects"]));
+});
+
+test("Edit via text types into the editor and ends hands-on", () => {
+  const steps = lessons.find(({ id }) => id === "edit-via-text")?.steps ?? [];
+  expect(steps.some(({ type }) => type === "type")).toBe(true);
+  expect(steps.at(-3)?.type).toBe("waitForUser");
+  expect(() =>
+    parseLesson({ id: "x", title: "X", icon: "<svg/>", steps: [{ type: "type", target: "editor" }] }),
+  ).toThrow(/text/);
 });

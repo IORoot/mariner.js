@@ -4,7 +4,7 @@ import { product, rounded } from "../../product.ts";
 export const xboxSeriesX = product({
   name: "Xbox Series X",
   size: { width: 6, depth: 6, height: 11 },
-  colours: { body: "#2b2d30", accent: "#2ea836", light: "#ffffff" },
+  colours: { body: "#2b2d30", accent: "#b0f06a", light: "#ffffff" },
   iconSlots: [{ name: "front", face: "front", u: 1, v: 4, width: 4, height: 4 }],
   draw(b, p) {
     b.cylinder(p.dark, [3, 0.15, 3], 2.4, 0.3);

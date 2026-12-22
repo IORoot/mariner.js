@@ -4,23 +4,24 @@ import { lamp, product, rounded } from "../../product.ts";
 export const samsungGalaxy = product({
   name: "Samsung Galaxy",
   size: { width: 6, depth: 2, height: 11 },
-  colours: { body: "#8f8b9e", accent: "#1b1b22", light: "#7f8cff" },
+  colours: { body: "#908e98", accent: "#1b1b22", light: "#d3c6ff" },
   iconSlots: [{ name: "screen", face: "front", u: 1, v: 3, width: 3, height: 3 }],
   draw(b, p) {
     b.slab(p.body, rounded([0.03, 0.02], [4.97, 10.98], 0.22), 0.5, 1.72, "z");
     b.slab(p.accent, rounded([0.15, 0.14], [4.85, 10.86], 0.15), 1.7, 1.88, "z");
     b.slab(p.light, rounded([0.32, 0.4], [4.68, 10.6], 0.1), 1.86, 1.92, "z");
     b.cylinder(p.accent, [2.5, 10.1, 1.93], 0.25, 0.08, { axis: "z" });
-    // The clock, its digits in thick strokes.
+    // The clock, at ten past ten in thick strokes.
     const clock = (x: number, y: number, width: number, height: number) =>
-      b.box(p.white, [x, y, 1.9], [x + width, y + height, 1.98], { bevel: 0 });
-    clock(0.65, 7.5, 0.3, 1.7);
-    for (const x of [1.2, 3.05]) {
+      b.box(p.accent, [x, y, 1.9], [x + width, y + height, 1.98], { bevel: 0 });
+    for (const y of [7.85, 8.55]) clock(2.33, y, 0.26, 0.3);
+    for (const x of [1.15, 3.35]) {
+      clock(x - 0.55, 7.5, 0.3, 1.7);
       for (const [dx, dy, width, height] of [
         [0, 0, 0.3, 1.7],
-        [0.8, 0, 0.3, 1.7],
-        [0, 0, 1.1, 0.3],
-        [0, 1.4, 1.1, 0.3],
+        [0.65, 0, 0.3, 1.7],
+        [0, 0, 0.95, 0.3],
+        [0, 1.4, 0.95, 0.3],
       ] as const)
         clock(x + dx, 7.5 + dy, width, height);
     }
@@ -46,7 +47,7 @@ export const samsungGalaxy = product({
     v.paint("b", [0, 4], [0, 1], [0, 10]);
     v.paint("l", [1, 3], 1, [1, 9]).paint("a", 2, 1, 9);
     // A clock across the screen, and the dock.
-    v.paint("b", [1, 3], 1, 7).paint("a", [1, 3], 1, 1, (x) => x !== 2);
+    v.paint("a", [1, 3], 1, [6, 7]).paint("a", [1, 3], 1, 1, (x) => x !== 2);
     v.paint("a", 5, 1, [0, 8]);
     v.paint("a", 3, 0, [5, 9], (_x, _y, z) => z % 2 === 1).paint("a", 1, 0, 8);
   },

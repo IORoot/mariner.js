@@ -5,7 +5,7 @@ export const nintendoSwitch = product({
   name: "Nintendo Switch",
   size: { width: 12, depth: 2, height: 6 },
   // The Joy-Con are the first two; the console between them is the third.
-  colours: { body: "#19b9e6", accent: "#ff4a4a", light: "#1c1d22" },
+  colours: { body: "#4fd2f2", accent: "#ff4a4a", light: "#1c1d22" },
   iconSlots: [{ name: "screen", face: "front", u: 4, v: 1, width: 4, height: 4 }],
   draw(b, p) {
     // The left Joy-Con, round at its outer corners, and the right as its mirror image.
@@ -19,6 +19,7 @@ export const nintendoSwitch = product({
     b.slab(p.accent, grip.map(([x, y]): [number, number] => [12 - x, y]).reverse(), 0.5, 1.7, "z");
     b.box(p.light, [2.7, 0.05, 0.6], [9.3, 5.95, 1.65], { bevel: 0.08 });
     const stick = (x: number, y: number) => {
+      b.cylinder(p.metal, [x, y, 1.7], 0.88, 0.1, { axis: "z" });
       b.cylinder(p.light, [x, y, 1.72], 0.72, 0.16, { axis: "z" });
       b.cylinder(p.light, [x, y, 1.85], 0.5, 0.26, { axis: "z" });
     };

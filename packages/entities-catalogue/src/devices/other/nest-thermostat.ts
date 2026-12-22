@@ -34,6 +34,6 @@ export const nestThermostat = product({
     v.paint("b", [2, 4], [0, 2], 0).paint("b", [2, 4], 0, [0, 4]);
     v.paint("b", [0, 6], [1, 2], [1, 7], disc(11));
     v.paint("a", [1, 5], 2, [2, 6], disc(6));
-    v.paint("l", [1, 4], 2, [4, 6], (x, _, z) => (x === 1 && z !== 6) || (z === 6 && x > 1));
+    v.paint("l", [1, 5], 2, [3, 6], (x, y, z) => disc(6)(x, y, z) && (x === 1 || x === 5 || z === 6));
   },
 });

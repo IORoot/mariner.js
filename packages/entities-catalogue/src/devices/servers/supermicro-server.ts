@@ -4,7 +4,7 @@ import { lamp, product } from "../../product.ts";
 export const supermicroServer = product({
   name: "Supermicro server",
   size: { width: 14, depth: 13, height: 4 },
-  colours: { body: "#33363c", accent: "#c3c7cd", light: "#e0283c" },
+  colours: { body: "#2b2d30", accent: "#c3c7cd", light: "#e0283c" },
   iconSlots: [{ name: "top", face: "top", u: 3, v: 3, width: 8, height: 7 }],
   draw(b, p) {
     b.box(p.body, [0.4, 0.1, 0.25], [13.6, 3.94, 12.2], { bevel: 0.05 });

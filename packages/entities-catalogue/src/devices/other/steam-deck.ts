@@ -4,7 +4,7 @@ import { lamp, product, rounded } from "../../product.ts";
 export const steamDeck = product({
   name: "Steam Deck",
   size: { width: 13, depth: 3, height: 6 },
-  colours: { body: "#2a2c31", accent: "#8a919c", light: "#5fb2f5" },
+  colours: { body: "#2a2c31", accent: "#b4bac3", light: "#a6d8ff" },
   iconSlots: [{ name: "screen", face: "front", u: 4, v: 1, width: 4, height: 4 }],
   draw(b, p) {
     b.slab(p.body, rounded([0.05, 0.05], [12.95, 5.9], 1.7), 1.3, 2.5, "z");
@@ -43,7 +43,7 @@ export const steamDeck = product({
     v.paint("b", [0, 12], [1, 2], [0, 5]).paint("b", [0, 2], 0, [0, 4]).paint("b", [10, 12], 0, [0, 4]);
     v.paint(".", [0, 12], [0, 2], [0, 5], (x, _, z) => (x === 0 || x === 12) && (z === 0 || z === 5));
     v.paint("l", [3, 9], 2, [1, 4]);
-    v.paint("a", [4, 8], 2, [1, 2], (x) => x % 2 === 0);
+    v.paint("b", [4, 8], 2, [2, 3], (x) => x % 2 === 0);
     for (const x of [1, 11]) v.paint("a", x, 2, 4).paint("a", x, 2, [1, 2]);
   },
 });

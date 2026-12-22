@@ -4,7 +4,7 @@ import { feet, lamp, product, rounded } from "../../product.ts";
 export const synologyNas = product({
   name: "Synology NAS",
   size: { width: 9, depth: 9, height: 8 },
-  colours: { body: "#2f3136", accent: "#8d939c", light: "#3fdc7c" },
+  colours: { body: "#2b2d30", accent: "#bfc4cb", light: "#3fdc7c" },
   iconSlots: [{ name: "top", face: "top", u: 2, v: 2, width: 5, height: 5 }],
   draw(b, p) {
     feet(b, p.dark, 0.6, 0.8, 8.4, 8);
@@ -33,13 +33,15 @@ export const synologyNas = product({
           fan.beam(p.body, [x - dx, 5 - dy, 0.15], [x + dx, 5 + dy, 0.15], 0.28);
       });
     }
-    b.box(p.accent, [1.5, 1.2, 0.2], [7.5, 2.4, 0.35], { bevel: 0 });
+    // Network ports low at one side, power at the other.
+    for (const x of [0.8, 1.9]) b.box(p.accent, [x, 1.2, 0.2], [x + 0.8, 2, 0.35], { bevel: 0 });
+    b.box(p.accent, [6.6, 1.1, 0.2], [8, 2.4, 0.35], { bevel: 0.1 });
   },
   voxels(v) {
     v.paint("b", [0, 8], [0, 8], [0, 7]);
     v.paint("a", [1, 7], 8, [1, 5], (x) => x % 2 === 1);
     v.paint("l", [1, 7], 8, 6, (x) => x % 2 === 1);
     v.paint("a", 8, [2, 6], [2, 5], (_, _y, z) => z % 2 === 0);
-    v.paint("a", [1, 7], 0, [3, 6], (x) => x !== 4).paint("a", [2, 6], 0, 1);
+    v.paint("a", [1, 7], 0, [3, 6], (x) => x !== 4).paint("a", [1, 7], 0, 1, (x) => (x < 4 ? x % 2 === 1 : x > 5));
   },
 });

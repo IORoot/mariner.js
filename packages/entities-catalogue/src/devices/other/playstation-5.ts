@@ -37,7 +37,7 @@ export const playstation5 = product({
   },
   voxels(v) {
     v.paint("a", [1, 3], [1, 7], [0, 10]);
-    for (const x of [0, 4]) v.paint("b", x, [0, 8], [0, 12], (_, y, z) => !((y === 0 || y === 8) && z === 0));
+    for (const x of [0, 4]) v.paint("b", x, [0, 8], [0, 12]);
     v.paint("l", [1, 3], 7, [5, 10], (x) => x !== 2).paint("l", [1, 3], [1, 7], 10, (x) => x !== 2);
   },
 });

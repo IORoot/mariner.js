@@ -1,11 +1,14 @@
 /**
- * The shared gadget drawings (`renderer-three-base`), made with the style kit,
- * for a style that shows the devices themselves.
+ * The shared gadget drawings (`renderer-three-base`), made with the style kit:
+ * by hand for a style that shows the starter devices themselves, and by every
+ * style for the types whose Pack gives a shared drawing.
  */
-import { type Brush, type Point } from "@mariner/renderer-three-base";
+import type { Theme } from "@mariner/core";
+import { type Brush, type Gadget, nearest, type Paint, type Point } from "@mariner/renderer-three-base";
 import { CylinderGeometry } from "three";
 import type { Kit } from "./kit.ts";
 import { mix } from "./mix.ts";
+import type { Colours, Model, Style } from "./style.ts";
 
 export const brush = (kit: Kit, scale: Point): Brush => {
   const [sx, sy, sz] = scale;
@@ -53,14 +56,17 @@ export const brush = (kit: Kit, scale: Point): Brush => {
           from * sy,
           to * sy,
         );
-      else
+      else {
+        // Across the outline, then along the push.
+        const [across, along] = axis === "x" ? [sz, sx] : [sx, sz];
         kit.slab(
           colour,
-          outline.map(([z, y]) => [z * sz, y * sy]),
-          from * sx,
-          to * sx,
-          { axis: "x" },
+          outline.map(([u, y]) => [u * across, y * sy]),
+          from * along,
+          to * along,
+          { axis },
         );
+      }
     },
     screen(colour, [x, y, z], width, height) {
       const [left, bottom] = [x - width / 2, y - height / 2];
@@ -102,3 +108,29 @@ export const brush = (kit: Kit, scale: Point): Brush => {
   };
   return self;
 };
+
+/** What a style draws a shared drawing's trimmings in: its own versions of those colours. */
+const paintFor = (style: Style, theme: Theme, { body, accent, light }: Colours): Paint => {
+  const limit = style.limit?.(theme);
+  const own = (name: string) => theme.palette[limit ? nearest(theme, theme.palette[name]!, limit) : name]!;
+  return {
+    body: body!,
+    accent: accent!,
+    light: light!,
+    dark: own("black"),
+    metal: own("grey"),
+    red: own("red"),
+    amber: own("orange"),
+    blue: own("blue"),
+    green: own("green"),
+    white: own("white"),
+  };
+};
+
+/** A shared drawing standing as it is, filling `size`. */
+export const standing =
+  (style: Style, gadget: Gadget): Model =>
+  (kit, colours, theme, { width, height, depth }) => {
+    const [w, h, d] = gadget.size;
+    gadget.draw(brush(kit, [width / w, height / h, depth / d]), paintFor(style, theme, colours));
+  };

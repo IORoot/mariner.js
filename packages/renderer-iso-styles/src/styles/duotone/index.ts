@@ -133,6 +133,7 @@ const paintedIn = (name: string, colours: Theme): Style => ({
   }),
   name,
   theme: colours,
+  limit: ({ roles }) => [roles.body!, roles.accent!, roles.light!],
   models,
   footprints: {
     ...roomy,

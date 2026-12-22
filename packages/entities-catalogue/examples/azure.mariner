@@ -1,0 +1,55 @@
+%% One of each Azure product, a zone to each file group in src/azure.
+zone compute "Compute" {
+  azure-vm azure-vm
+  azure-vm-scale-set azure-vm-scale-set
+  azure-app-service azure-app-service
+  azure-functions azure-functions
+  azure-aks azure-aks
+  azure-container-apps azure-container-apps
+  azure-container-registry azure-container-registry
+}
+zone data "Data" {
+  azure-storage-account azure-storage-account
+  azure-managed-disk azure-managed-disk
+  azure-sql-database azure-sql-database
+  azure-postgresql azure-postgresql
+  azure-cosmos-db azure-cosmos-db
+  azure-redis azure-redis
+}
+zone network "Network" {
+  azure-app-gateway azure-app-gateway
+  azure-load-balancer azure-load-balancer
+  azure-front-door azure-front-door
+  azure-vpn-gateway azure-vpn-gateway
+  azure-expressroute azure-expressroute
+  azure-dns azure-dns
+  azure-bastion azure-bastion
+  azure-nat-gateway azure-nat-gateway
+  azure-private-endpoint azure-private-endpoint
+}
+zone security "Security and identity" {
+  azure-firewall azure-firewall
+  azure-nsg azure-nsg
+  azure-key-vault azure-key-vault
+  azure-entra-id azure-entra-id
+}
+zone integration "Messaging and integration" {
+  azure-api-management azure-api-management
+  azure-service-bus azure-service-bus
+  azure-event-hubs azure-event-hubs
+  azure-event-grid azure-event-grid
+  azure-logic-apps azure-logic-apps
+}
+zone monitoring "Monitoring and AI" {
+  azure-monitor azure-monitor
+  azure-ai-foundry azure-ai-foundry
+}
+zone platforms "Platforms" {
+  azure-subscription azure-subscription {
+    azure-resource-group azure-resource-group {
+      azure-vnet azure-vnet {
+        azure-subnet azure-subnet
+      }
+    }
+  }
+}

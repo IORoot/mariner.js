@@ -70,6 +70,8 @@ const drawnIn = (name: string, colours: Theme): Style => ({
   traffic: (shown) => ({ kind: "dashes", colour: shown.palette.red!, width: 2.4, lift: 0.3 }),
   name,
   theme: colours,
+  // The pencils come in any colour, the pen in black and greys alone.
+  ...(colours === mono && { limit: ({ palette }) => Object.keys(palette) }),
   models,
   footprints: roomy,
   finish(shown) {

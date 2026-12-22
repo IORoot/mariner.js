@@ -1,0 +1,18 @@
+{
+  "name": "@mariner/entities-catalogue",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@mariner/core": "workspace:*",
+    "@mariner/entities-basic": "workspace:*",
+    "@mariner/renderer-three-base": "workspace:*"
+  }
+}

@@ -4,7 +4,14 @@
  *   pnpm drive smoke        every renderer in turn; fails on any console error or warning
  *   pnpm drive lessons      plays every Learn lesson; fails on console errors, a missing data-lesson
  *                           target, or final source text that differs from packages/playground/lesson-snapshots
- *                           (add --update to write the snapshots)
+ *                           (add --update to write the snapshots, --closed to close every Library
+ *                           section before each lesson)
+ *   pnpm drive library      times the Library's pictures in a production build, opened as soon as the
+ *                           diagram appears and again 3 seconds later, each on a first visit, and
+ *                           on later visits, with the pictures saved
+ *                           (add --built=<folder> to time a build made earlier, say of another commit)
+ *   pnpm drive sheet        pictures every type in the catalogue in every renderer, for checking models by
+ *                           eye: see `scripts/sheet.mjs`, which takes types and renderers to keep to
  *   pnpm drive steps.json   runs the steps, printing what `eval` returns
  *
  * Steps, each an object with one of:
@@ -24,13 +31,14 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { build, createServer, preview } from "vite";
+import { contactSheets } from "./sheet.mjs";
 
 const task = process.argv[2];
 if (!task) {
-  console.error("Usage: pnpm drive smoke | pnpm drive <steps.json>");
+  console.error("Usage: pnpm drive smoke | lessons | library | sheet | <steps.json>");
   process.exit(2);
 }
 
@@ -55,14 +63,20 @@ const findChrome = () => {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const server = await createServer({
-  root: fileURLToPath(new URL("../packages/playground", import.meta.url)),
-  logLevel: "error",
-});
-await server.listen(5199);
+const profile = mkdtempSync(join(tmpdir(), "mariner-drive-"));
+const root = fileURLToPath(new URL("../packages/playground", import.meta.url));
+
+/** Serves a production build: the one named by --built, or a new one kept out of the way. */
+const serveBuilt = async () => {
+  const built = process.argv.find((arg) => arg.startsWith("--built="))?.slice(8);
+  const outDir = built ? resolve(built) : join(profile, "build");
+  if (!built) await build({ root, logLevel: "error", build: { outDir } });
+  return preview({ root, logLevel: "error", build: { outDir }, preview: { port: 5199 } });
+};
+const serveSource = async () => (await createServer({ root, logLevel: "error" })).listen(5199);
+const server = await (task === "library" ? serveBuilt() : serveSource());
 const url = server.resolvedUrls.local[0];
 
-const profile = mkdtempSync(join(tmpdir(), "mariner-drive-"));
 const chrome = spawn(
   findChrome(),
   [
@@ -203,6 +217,8 @@ try {
     for (const lessonId of ids) {
       const before = problems.length;
       const hashBefore = await evaluate("location.hash");
+      if (process.argv.includes("--closed"))
+        await evaluate("document.querySelectorAll('#library h2 [aria-expanded=true]').forEach(b=>b.click())");
       await click("tab:learn");
       await click(`lesson:${lessonId}`);
       const done =
@@ -228,6 +244,65 @@ try {
         problems.push(`Lesson "${lessonId}" ended with different text than its snapshot`);
       console.log(`${problems.length === before ? "ok  " : "FAIL"} ${lessonId}`);
     }
+  } else if (task === "library") {
+    const RUNS = 5;
+    /** Opens the Library `wait` ms after the diagram appears. Resolves to the ms from then until its pictures are in. */
+    const timed = (wait) => `(async () => {
+      const frame = () => new Promise(requestAnimationFrame);
+      while (!document.querySelector("#view canvas")) {
+        if (performance.now() > 20000) throw new Error("The diagram never appeared");
+        await frame();
+      }
+      await new Promise((done) => setTimeout(done, ${wait}));
+      const list = document.querySelector("#library");
+      const start = performance.now();
+      document.querySelector("#tab-library").click();
+      const { top, bottom } = list.getBoundingClientRect();
+      const open = [...list.querySelectorAll("img")].filter((image) => image.offsetParent);
+      const inSight = open.filter((image) => {
+        const box = image.getBoundingClientRect();
+        return box.bottom > top && box.top < bottom;
+      });
+      const shown = async (images) => {
+        while (!images.every((image) => image.naturalWidth)) {
+          if (performance.now() - start > 20000) throw new Error("The Library's pictures never came");
+          await frame();
+        }
+        return Math.round(performance.now() - start);
+      };
+      return { count: inSight.length, inSight: await shown(inSight), all: await shown(open), open: open.length };
+    })()`;
+    const visit = async (wait) => {
+      await send("Page.navigate", { url });
+      return evaluate(timed(wait));
+    };
+    const leave = () => send("Page.navigate", { url: "about:blank" });
+    const forget = () => send("Storage.clearDataForOrigin", { origin: new URL(url).origin, storageTypes: "all" });
+    for (const { wait, saved } of [{ wait: 0 }, { wait: 3000 }, { wait: 0, saved: true }]) {
+      const runs = [];
+      if (saved) {
+        await leave();
+        await forget();
+        await visit(0);
+        // Time for the last of them to be saved.
+        await sleep(1000);
+      }
+      for (let i = 0; i < RUNS; i++) {
+        await leave();
+        if (!saved) await forget();
+        runs.push(await visit(wait));
+      }
+      const spread = (key) => {
+        const times = runs.map((run) => run[key]).sort((a, b) => a - b);
+        return `${times[RUNS >> 1]} ms (${times[0]} to ${times.at(-1)})`;
+      };
+      const visits = saved ? "a later visit" : "a first visit";
+      console.log(`Opened ${wait} ms after the diagram on ${visits}, median of ${RUNS} (spread):`);
+      console.log(`  ${runs[0].count} pictures in sight: ${spread("inSight")}`);
+      console.log(`  all ${runs[0].open} in open sections: ${spread("all")}`);
+    }
+  } else if (task === "sheet") {
+    await contactSheets({ send, evaluate, args: process.argv.slice(3) });
   } else {
     for (const step of JSON.parse(readFileSync(task, "utf8"))) await run(step);
   }

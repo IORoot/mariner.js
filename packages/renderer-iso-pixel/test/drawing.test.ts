@@ -253,6 +253,26 @@ test("colours come from the theme's palette and role mappings, unless the node s
     "#123456",
   ]);
 
+  // A type's own colours come before the theme's and after the node's, snapped like any other hex.
+  registerEntities({
+    types: {
+      "own-red": { size: { width: 2, depth: 2, height: 2 }, colourRoles: ["body"], colours: { body: "#f01050" } },
+    },
+    skins: { "iso-pixel": { "own-red": { colours: { b: "body" }, layers: [["b"]] } } },
+  });
+  const own: MarinerMap = {
+    version: 1,
+    nodes: [node("a", "own-red"), { ...node("b", "own-red"), colors: { body: "green" } }],
+    links: [],
+  };
+  expect(colours(own, pico8)).toEqual([red, green]);
+  expect(colours(own, gameboy)[0]).toBe(gameboy.palette.light);
+  const lowpoly = createIsoLowpolyDrawing().build(own, navy).children as Mesh<never, MeshStandardMaterial>[];
+  expect(lowpoly.slice(0, 2).map(({ material }) => `#${material.color.getHexString()}`)).toEqual([
+    "#f01050",
+    navy.palette.green,
+  ]);
+
   // A theme of one's own overrides single palette entries and role mappings.
   const mine = extendTheme(pico8, {
     name: "mine",

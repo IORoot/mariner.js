@@ -3,6 +3,8 @@
  * renderer implements `Brush` with its own kit and materials. Units are those of
  * `Gadget.size`; x is right, y up and z towards the front.
  */
+import { getSkin } from "@mariner/core";
+
 export type Point = readonly [number, number, number];
 export type Axis = "x" | "y" | "z";
 /** `sweep` turns to and fro; `slide` travels `by` over and over; the rest are as they sound. */
@@ -28,14 +30,8 @@ export interface Brush {
   ): void;
   /** A straight member from one point to another, at any angle. */
   beam(colour: string, from: Point, to: Point, thickness: number): void;
-  /** An outline pushed from `from` to `to`: `[x, z]` points about y, `[z, y]` about x. */
-  slab(
-    colour: string,
-    outline: readonly (readonly [number, number])[],
-    from: number,
-    to: number,
-    axis: "x" | "y",
-  ): void;
+  /** An outline pushed from `from` to `to`: `[x, z]` points about y, `[z, y]` about x, `[x, y]` about z. It may have notches. */
+  slab(colour: string, outline: readonly (readonly [number, number])[], from: number, to: number, axis: Axis): void;
   /** A lit display facing the front, its picture moving. */
   screen(colour: string, centre: Point, width: number, height: number): void;
   /** What `draw` adds moves as one, about `pivot`. */
@@ -63,6 +59,34 @@ export interface Gadget {
   readonly size: Point;
   draw(brush: Brush, paint: Paint): void;
 }
+
+/**
+ * The skins every modelled renderer shares: a Pack gives a type's `Gadget` under
+ * this name, and each draws it unless it has a model of its own for the type.
+ */
+export const SHARED_DRAWINGS = "shared-drawing";
+
+/** The type's drawing for every modelled renderer, if its Pack gave one. */
+export const sharedDrawing = (type: string): Gadget | undefined => getSkin(SHARED_DRAWINGS, type) as Gadget | undefined;
+
+/** The outline of a rectangle with round corners, for `slab`: in whichever two directions its axis takes. */
+export const rounded = (
+  [u0, v0]: readonly [number, number],
+  [u1, v1]: readonly [number, number],
+  radius: number,
+  steps = 6,
+): [number, number][] =>
+  [
+    [u1 - radius, v1 - radius],
+    [u0 + radius, v1 - radius],
+    [u0 + radius, v0 + radius],
+    [u1 - radius, v0 + radius],
+  ].flatMap(([u, v], quarter) =>
+    Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+      const angle = ((quarter + i / steps) * Math.PI) / 2;
+      return [u! + Math.cos(angle) * radius, v! + Math.sin(angle) * radius];
+    }),
+  );
 
 /** A lamp that blinks: a glowing box between two corners. */
 export const lamp = (brush: Brush, colour: string, min: Point, max: Point, period = 1.6) => {

@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@mariner/entities-basic": "workspace:*",
+    "@mariner/entities-catalogue": "workspace:*",
     "@types/three": "^0.187.0"
   }
 }

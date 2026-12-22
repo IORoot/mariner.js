@@ -1,4 +1,5 @@
 /** What every specimen shares: the shaded plinth with its hexagon, the glass case and the shadow. */
+import { BoxGeometry } from "three";
 import type { Kit, Point } from "../../kit.ts";
 import type { Model } from "../../style.ts";
 import { mix } from "../../themes.ts";
@@ -80,8 +81,28 @@ export interface Room {
   readonly light: string;
 }
 
+/**
+ * A case's glass that hardly shows in front of what is in it. The wash is thinnest on what faces up
+ * and on what is seen from inside, so every side is said to face up, and the box is inside out.
+ */
+const clearGlass = (min: Point, max: Point) => {
+  const [width, height, depth] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+  const box = new BoxGeometry(width, height, depth);
+  box.translate(min[0] + width / 2, min[1] + height / 2, min[2] + depth / 2);
+  const faces = box.index!;
+  for (let i = 0; i < faces.count; i += 3) {
+    const second = faces.getX(i + 1);
+    faces.setX(i + 1, faces.getX(i + 2));
+    faces.setX(i + 2, second);
+  }
+  const normals = box.attributes.normal!;
+  for (let i = 0; i < normals.count; i++) normals.setXYZ(i, 0, 1, 0);
+  return box;
+};
+
+/** `clear` is for what must be seen as it is, rather than as a specimen. */
 export const specimen =
-  (draw: (kit: Kit, room: Room) => void): Model =>
+  (draw: (kit: Kit, room: Room) => void, { clear = false } = {}): Model =>
   (kit, { body, accent, light }, _theme, { width, depth, height }) => {
     const [x0, x1, z0, z1] = [0.25, width - 0.25, 0.25, depth - 0.25];
     const base = 1.7;
@@ -114,7 +135,10 @@ export const specimen =
       light: light!,
     });
 
-    kit.box(body!, [x0, base + 0.18, z0], [x1, height, z1], { surface: "glass", bevel: 0 });
+    const low: Point = [x0, base + 0.18, z0];
+    const high: Point = [x1, height, z1];
+    if (clear) kit.mesh(body!, clearGlass(low, high), { surface: "glass" });
+    else kit.box(body!, low, high, { surface: "glass", bevel: 0 });
     // The thickness of the glass.
     loop(kit, x0 + 0.18, z0 + 0.18, x1 - 0.18, z1 - 0.18, height);
     kit.line([

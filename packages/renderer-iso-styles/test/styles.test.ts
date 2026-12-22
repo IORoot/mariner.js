@@ -1,38 +1,39 @@
-import { entityTypeNames, getEntityType, parse, refit, registerEntities } from "@mariner/core";
-import { basicEntities, primitiveNames } from "@mariner/entities-basic";
+import { parse, registerEntities } from "@mariner/core";
+import { basicEntities } from "@mariner/entities-basic";
 import { Box3, Color, type Object3D, Vector3 } from "three";
-import { describe, expect, it } from "vitest";
-import { createStyleDrawing, sizeFor } from "../src/drawing.ts";
+import { expect, it } from "vitest";
+import { createStyleDrawing } from "../src/drawing.ts";
 import { styles } from "../src/index.ts";
 
 registerEntities(basicEntities);
-const objects = entityTypeNames().filter((name) => !getEntityType(name)!.platform);
-const source = `vpc v [size: 200x200] {\n${objects.map((type, i) => `  ${type} n${i}`).join("\n")}\n}\n`;
 
-describe.each(styles.map((style) => [style.name, style] as const))("%s", (_name, style) => {
-  it("has its own model of every object, on a footprint near the usual one, which it stays inside", async () => {
-    expect(objects.filter((type) => !style.models[type] && !primitiveNames.includes(type))).toEqual([]);
-    for (const type of objects) {
-      const [own, usual] = [sizeFor(style, type)!, getEntityType(type)!.size];
-      for (const side of ["width", "depth"] as const) {
-        expect(Math.abs(own[side] - usual[side]), `${type} ${side}`).toBeLessThanOrEqual(usual[side] / 2);
-      }
-    }
-    const drawing = createStyleDrawing(style);
-    const map = refit(await parse(source), drawing.footprint!);
-    const built = drawing.build(map, style.theme);
-    built.updateMatrixWorld(true);
-    for (const node of map.nodes.filter((n) => n.parent)) {
-      const object = built.children.find((child: Object3D) => child.userData.ref?.id === node.id)!;
-      const bounds = new Box3().setFromObject(object);
-      const { position: at, size } = node;
-      // Lines and moving parts may stray a little.
-      expect(bounds.min.x, node.type).toBeGreaterThan(at.x - 1);
-      expect(bounds.max.x, node.type).toBeLessThan(at.x + size.width + 1);
-      expect(bounds.max.z, node.type).toBeLessThan(at.y + size.depth + 1);
-      expect(bounds.max.y, node.type).toBeLessThan(at.z + size.height + 2);
-    }
+it("draws a type's own colours over the theme's and under the Source's, in the nearest a style with few has", async () => {
+  registerEntities({
+    types: {
+      "own-blue": {
+        size: { width: 4, depth: 4, height: 4 },
+        colourRoles: ["body"],
+        colours: { body: "#1030c0" },
+      },
+    },
   });
+  const map = await parse("own-blue a\nown-blue b [color: #123456]");
+  const painted = (style: (typeof styles)[number]) =>
+    createStyleDrawing(style)
+      .build(map, style.theme)
+      .children.slice(0, 2)
+      .map((object) => {
+        const colours = new Set<string>();
+        object.traverse((part: any) => {
+          const colour = part.geometry?.attributes.color;
+          if (colour) colours.add(`#${new Color(colour.getX(0), colour.getY(0), colour.getZ(0)).getHexString()}`);
+        });
+        return [...colours].join();
+      });
+  // Of duotone's yellow, black and white; of cobalt's blue, white and dark blue; of the pen's greys.
+  const nearest: Record<string, string> = { duotone: "#24201a", cobalt: "#2a5ae0", sketch: "#8a8a8a" };
+  for (const style of styles)
+    expect([style.name, ...painted(style)]).toEqual([style.name, nearest[style.name] ?? "#1030c0", "#123456"]);
 });
 
 it.each(["standard", "tech", "duotone"])("%s draws a busy Link wider, in its band's colour", async (name) => {

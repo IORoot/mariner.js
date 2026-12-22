@@ -60,6 +60,18 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/entities-catalogue:
+    dependencies:
+      '@mariner/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariner/entities-basic':
+        specifier: workspace:*
+        version: link:../entities-basic
+      '@mariner/renderer-three-base':
+        specifier: workspace:*
+        version: link:../renderer-three-base
+
   packages/mariner:
     dependencies:
       dompurify:
@@ -84,6 +96,9 @@ importers:
       '@mariner/entities-basic':
         specifier: workspace:*
         version: link:../entities-basic
+      '@mariner/entities-catalogue':
+        specifier: workspace:*
+        version: link:../entities-catalogue
       '@mariner/renderer-iso-lowpoly':
         specifier: workspace:*
         version: link:../renderer-iso-lowpoly
@@ -182,6 +197,9 @@ importers:
       '@mariner/entities-basic':
         specifier: workspace:*
         version: link:../entities-basic
+      '@mariner/entities-catalogue':
+        specifier: workspace:*
+        version: link:../entities-catalogue
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0
@@ -223,6 +241,9 @@ importers:
       '@mariner/entities-basic':
         specifier: workspace:*
         version: link:../entities-basic
+      '@mariner/entities-catalogue':
+        specifier: workspace:*
+        version: link:../entities-catalogue
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0

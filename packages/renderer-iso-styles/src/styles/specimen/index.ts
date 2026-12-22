@@ -7,6 +7,7 @@ import { shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";
 import { mix, theme, type PaletteName } from "../../themes.ts";
 import { hexagon, LEAD, loop, PAPER, shade, stipple } from "./case.ts";
+import { miniature } from "./gadgets.ts";
 import { models } from "./models.ts";
 import { graphite, pane } from "./pencil.ts";
 
@@ -128,6 +129,15 @@ export const specimen: Style = {
   name: "specimen",
   theme: cabinet,
   models,
+  // Under glass like the rest, but clear, with room round it for the case and under it for the plinth.
+  mounted: {
+    model: (gadget) => miniature(gadget, { clear: true }),
+    lift: 2.1,
+    footprint: ({ width, depth, height }) => {
+      const roomier = (side: number) => Math.min(side + 2, Math.floor(side * 1.5));
+      return { width: roomier(width), depth: roomier(depth), height: height + 3 };
+    },
+  },
   // Room in the low ones for a case above the plinth.
   footprints: {
     server: { width: 5, depth: 6, height: 11 },

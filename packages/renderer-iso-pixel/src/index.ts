@@ -18,7 +18,7 @@ import {
 import { Color, Group, Mesh, MeshBasicMaterial, Vector4 } from "three";
 import { createPixelIcons } from "./icons.ts";
 import { createOutlinePass } from "./outline.ts";
-import { contrasting, darker, hexOf, pick } from "./themes.ts";
+import { contrasting, darker, hexOf, limitOf, pick } from "./themes.ts";
 import { type FaceColours, type Skin, voxelGeometry, type VoxelSkin } from "./voxels.ts";
 
 export { gameboy, pico8 } from "./themes.ts";
@@ -45,7 +45,7 @@ const PIXEL_SIZE = 2;
 
 /** The palette name a role of a node is drawn in. */
 const roleColour = (theme: Theme, { type, colors }: MapNode, role: string): string =>
-  pick(theme, colors?.[role], roleName(theme, type, role));
+  pick(theme, colors?.[role], roleName(theme, type, role, limitOf(theme)));
 
 /** A solid box of the node's size, for a type without a voxel skin. */
 const boxSkin = ({ type, size }: MapNode, theme: Theme): { model: VoxelSkin; fallback: string } => {
@@ -53,7 +53,7 @@ const boxSkin = ({ type, size }: MapNode, theme: Theme): { model: VoxelSkin; fal
   const layer = Array.from({ length: size.depth }, () => row);
   return {
     model: { colours: { b: "body" }, layers: Array.from({ length: size.height }, () => layer) },
-    fallback: boxName(theme, type),
+    fallback: boxName(theme, type, limitOf(theme)),
   };
 };
 

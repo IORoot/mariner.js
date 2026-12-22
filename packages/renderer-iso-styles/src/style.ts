@@ -1,7 +1,6 @@
 /** What a style is: its colours, its own models and how it paints them. */
-import type { MarinerMap, MapLink, MapNode, StyleSize, Theme } from "@mariner/core";
-import type { LabelStyle } from "@mariner/renderer-three-base";
-import type { TrafficLook } from "@mariner/renderer-three-base";
+import type { MarinerMap, MapLink, MapNode, Size, StyleSize, Theme } from "@mariner/core";
+import type { Gadget, LabelStyle, TrafficLook } from "@mariner/renderer-three-base";
 import type { Object3D } from "three";
 import type { Finish, Kit } from "./kit.ts";
 
@@ -16,8 +15,17 @@ export interface Style {
   readonly name: string;
   /** The colours it draws in. */
   readonly theme: Theme;
-  /** By type name. A type without one is drawn as a plain box. */
+  /** By type name. A type without one is drawn from its Pack's shared drawing, else as a plain box. */
   readonly models: Readonly<Record<string, Model>>;
+  /** How shared drawings are shown, if not standing as they are. */
+  readonly mounted?: {
+    model(gadget: Gadget): Model;
+    /** What that takes, for a drawing of this size. The drawing stands in the middle, `lift` units up. */
+    footprint(size: Size): Required<StyleSize>;
+    readonly lift: number;
+  };
+  /** The only palette names a type's own colours may be drawn in, for a style that keeps to a few. */
+  limit?(theme: Theme): readonly string[];
   /** Where a type's footprint isn't the usual one: within 50% of it. */
   readonly footprints?: Readonly<Record<string, StyleSize>>;
   finish(theme: Theme): Finish;

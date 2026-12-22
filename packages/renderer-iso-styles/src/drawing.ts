@@ -13,12 +13,14 @@ import {
   primitive,
   traffic,
   roleName,
+  sharedDrawing,
   type ThreeDrawing,
   type ThreeRendererOptions,
   turned,
   unturned,
 } from "@mariner/renderer-three-base";
 import { BoxGeometry, Color, Group, MeshBasicMaterial } from "three";
+import { standing } from "./devices.ts";
 import { build } from "./kit.ts";
 import type { Model, Style } from "./style.ts";
 import { hexFor } from "./themes.ts";
@@ -26,9 +28,26 @@ import { hexFor } from "./themes.ts";
 /** Selection outlines, in device px. */
 const HIGHLIGHT_WIDTH = 4;
 
-export const sizeFor = ({ footprints }: Style, type: string): Required<StyleSize> | undefined => {
+/** Whether the style draws a type from its Pack's shared drawing in a mount of its own. */
+const isMounted = (style: Style, type: string) =>
+  Boolean(style.mounted && !style.models[type] && !style.footprints?.[type] && sharedDrawing(type));
+
+/** The style's footprint for a type, if it isn't the type's own. */
+const footprintFor = (style: Style, type: string): StyleSize | undefined => {
+  if (!isMounted(style, type)) return style.footprints?.[type];
+  return style.mounted!.footprint(getEntityType(type)!.size);
+};
+
+export const sizeFor = (style: Style, type: string): Required<StyleSize> | undefined => {
   const own = getEntityType(type)?.size;
-  return own && { ...own, ...footprints?.[type] };
+  return own && { ...own, ...footprintFor(style, type) };
+};
+
+/** The style's own model of a type, else its Pack's shared drawing made in this style. */
+const modelOf = (style: Style, type: string): Model | undefined => {
+  const gadget = style.models[type] ? undefined : sharedDrawing(type);
+  if (!gadget) return style.models[type];
+  return style.mounted?.model(gadget) ?? standing(style, gadget);
 };
 
 const plain: Model = (kit, { body }, _theme, { width, depth, height }) => {
@@ -51,15 +70,18 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
 
   const coloursOf = ({ type, colors }: MapNode, theme: Theme) => {
     const roles = getEntityType(type)?.colourRoles ?? ["body"];
+    const limit = style.limit?.(theme);
     const fallback = (role: string) =>
-      (theme.roles[`${type}.${role}`] ?? theme.roles[role]) ? roleName(theme, type, role) : boxName(theme, type);
+      (theme.roles[`${type}.${role}`] ?? theme.roles[role])
+        ? roleName(theme, type, role, limit)
+        : boxName(theme, type, limit);
     return Object.fromEntries(roles.map((role) => [role, hexFor(theme, colors?.[role], fallback(role))]));
   };
 
   return {
     maxPixelRatio: 2,
     highlightWidth: HIGHLIGHT_WIDTH,
-    footprint: (type) => style.footprints?.[type],
+    footprint: (type) => footprintFor(style, type),
     ...(style.labels && { labels: style.labels }),
     settled: icons.settled,
 
@@ -76,7 +98,7 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
         const mesh = build(finish, (kit) => {
           if (isContainer) style.platform(kit, size, colours.body!, theme, node);
           else {
-            const own = style.models[node.type];
+            const own = modelOf(style, node.type);
             const shape = own ? undefined : primitive(node.type, size);
             if (shape) kit.mesh(colours.body!, shape);
             else (own ?? plain)(kit, colours, theme, size);
@@ -98,10 +120,27 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
             object.add(mesh);
           }
         }
-        // Icons are placed on the node's own size.
-        const holder = new Group();
-        holder.add(object);
-        icons.add(holder, node, isContainer, theme, redraw);
+        const iconed = new Group();
+        iconed.add(object);
+        let holder = iconed;
+        if (!isContainer && isMounted(style, node.type)) {
+          // Slots are where the type has them, so its icons go on from the drawing's corner, not the mount's.
+          const own = getEntityType(node.type)!.size;
+          const [x, y, z] = [
+            node.size.width / size.width,
+            node.size.height / size.height,
+            node.size.depth / size.depth,
+          ];
+          const [left, back] = [((size.width - own.width) / 2) * x, ((size.depth - own.depth) / 2) * z];
+          iconed.position.set(left, style.mounted!.lift * y, back);
+          object.position.copy(iconed.position).negate();
+          iconed.userData.iconsUnderGlass = true;
+          const drawn = { width: own.width * x, depth: own.depth * z, height: own.height * y };
+          icons.add(iconed, { ...node, size: drawn }, false, theme, redraw);
+          holder = new Group();
+          holder.add(iconed);
+          // Icons are placed on the node's own size.
+        } else icons.add(iconed, node, isContainer, theme, redraw);
         const standing = isContainer ? holder : (turned(placed, holder) as Group);
         // Out of step with its neighbours.
         const phase = group.children.length * 0.618;

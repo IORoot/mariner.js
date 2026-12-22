@@ -120,7 +120,7 @@ Mermaid's entity boxes with attribute tables, and its word forms such as `one or
 
 ### Drawing and moving connections in the playground
 
-Drag a connection from the Connections panel in the Library, which is under Shapes, onto the ground: it lands 8 units long, centred under the drop. Drag from an object to draw one from it. The setting "Draw on the background" under Connections in the Diagram settings is off until you turn it on; with it on, clicking empty ground starts a line and a second click ends it, or press, drag and release if you switch on "Press-drag-release". Select a connection to change its label, line, heads and traffic in the properties panel. A straight connection with both ends on the ground moves as a whole when you drag its middle; its ends, and the corners of any other connection, are dragged by their handles.
+Drag a connection from the Connections section of the Library onto the ground: it lands 8 units long, centred under the drop. Drag from an object to draw one from it. The setting "Draw on the background" under Connections in the Diagram settings is off until you turn it on; with it on, clicking empty ground starts a line and a second click ends it, or press, drag and release if you switch on "Press-drag-release". Select a connection to change its label, line, heads and traffic in the properties panel. A straight connection with both ends on the ground moves as a whole when you drag its middle; its ends, and the corners of any other connection, are dragged by their handles.
 
 ## Live values
 
@@ -160,6 +160,7 @@ The poller that feeds these values is a separate project, `mariner-poller` (kept
 | `pnpm typecheck` | Type-checks every package |
 | `pnpm test` | Runs the tests |
 | `pnpm drive smoke` | Draws every renderer in headless Chrome and fails on errors |
+| `pnpm drive sheet` | Pictures every catalogue type in every renderer, to check models by eye |
 | `pnpm build` | Builds the playground |
 
 Design notes are in `docs/superpowers/specs/`.

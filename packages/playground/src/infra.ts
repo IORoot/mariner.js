@@ -197,7 +197,7 @@ export const createInfra = (options: InfraOptions) => {
   const take = (key: string, node: MapNode, options: RenderOptions) => {
     const none = () => void pictures.delete(key);
     const taking = studio
-      .take(node, options, () => wanted.has(key))
+      .take(node, options, () => visible() && wanted.has(key))
       .then((shot) => (shot ? URL.createObjectURL(shot) : none()))
       .catch((error: unknown) => {
         console.warn("Couldn't picture a Node", error);

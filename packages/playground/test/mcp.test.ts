@@ -169,6 +169,10 @@ test("the reference gives the syntax, with an example that parses, and what is r
   const example = /```mariner\n([\s\S]*?)```/.exec(text)![1]!;
   expect((await call("create_file", { path: "example.mariner", source: example })).refused).toBe(false);
   for (const name of entityTypeNames()) expect(text).toContain(`\n- ${name}: `);
+  const [, standard, shapes] = /\n### Standard\n([\s\S]*?)\n### Shapes\n([\s\S]*?)\n## Icons/.exec(text)!;
+  expect(standard).toContain("\n- server: ");
+  expect(shapes).toContain("\n- cylinder: ");
+  expect(text).not.toContain("### Templates");
   for (const name of rendererNames()) expect(text).toContain(name);
   expect(text).toContain("test-icon");
   // Every attribute and Header setting the parser defines is named, as `name` or `name: value`.

@@ -80,10 +80,10 @@ export type { Animate } from "./clock.ts";
 export type { LabelStyle } from "./labels.ts";
 export { isPlatform, platformOverlaps } from "./overlaps.ts";
 export { natural, scaled, turned, unturned } from "./turned.ts";
-export { boxName, roleName } from "./colours.ts";
+export { boxName, nearest, roleName } from "./colours.ts";
 export { equipment } from "./gadgets/equipment.ts";
 export { home } from "./gadgets/home.ts";
-export type { Brush, Gadget, Motion, Paint, Point } from "./gadgets/brush.ts";
+export { type Brush, type Gadget, type Motion, type Paint, type Point, sharedDrawing } from "./gadgets/brush.ts";
 export {
   createIconPainter,
   faceGeometry,

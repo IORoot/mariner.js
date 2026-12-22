@@ -301,6 +301,7 @@ export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
     const mesh = new Mesh(mergeGeometries(parts[surface])!, finish.material(surface));
     mesh.castShadow = surface === "solid";
     mesh.receiveShadow = surface !== "glass";
+    mesh.userData.glass = surface === "glass";
     group.add(mesh);
     if (surface === "solid" && finish.shell) {
       const shell = new Mesh(mesh.geometry, finish.shell);

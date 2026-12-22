@@ -89,6 +89,8 @@ const entities = Object.entries({
   cluster: platform(),
 });
 
+export { platform } from "./containers.ts";
+export { type Key, round, type Skin, type Span, voxels } from "./voxels.ts";
 export { primitiveNames } from "./primitives.ts";
 
 export const basicEntities: EntityPack = {

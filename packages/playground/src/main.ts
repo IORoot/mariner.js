@@ -281,6 +281,7 @@ const replaceText = (
 /** Keeps the address a share link to the text. */
 let published = 0;
 const publish = async (text: string) => {
+  if (versions.held()) return;
   const run = ++published;
   const hash = await shareHash(text);
   if (run === published) history.replaceState(history.state, "", hash);
@@ -486,6 +487,14 @@ createLearn({
   lessons,
   host: {
     text: () => editor.state.doc.toString(),
+    hold(on) {
+      versions.hold(on);
+      if (on) return;
+      // Out of the lesson: whatever is in the editor now is the user's again.
+      remember();
+      const text = editor.state.doc.toString();
+      void publish(text);
+    },
     async replace(text) {
       view?.pick([]);
       layouts.clear();

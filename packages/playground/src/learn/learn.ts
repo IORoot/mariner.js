@@ -3,6 +3,7 @@ import type { Lesson } from "./schema.ts";
 import { onCaptions, readCaptions, writeCaptions } from "./captions.ts";
 import { Pace } from "./pace.ts";
 import { play } from "./player.ts";
+import { createProgress } from "./progress.ts";
 import { createStage, type Stage } from "./stage.ts";
 import type { Host } from "./steps.ts";
 
@@ -16,9 +17,16 @@ export interface LearnOptions {
 export const lookup = (target: string) => document.querySelector<HTMLElement>(`[data-lesson="${CSS.escape(target)}"]`);
 
 export const createLearn = ({ panel, lessons, host }: LearnOptions) => {
+  const progress = createProgress();
+  const tiles = new Map<string, HTMLElement>();
+  const tick = (id: string) => tiles.get(id)?.classList.toggle("done", progress.done(id));
+
   const grid = document.createElement("div");
   grid.className = "tiles";
-  panel.append(grid);
+  const narrow = document.createElement("p");
+  narrow.className = "narrow-note";
+  narrow.textContent = "Lessons need a wider screen";
+  panel.append(narrow, grid);
 
   /** The user's own text, kept from the first lesson until they restore it or let it go. */
   let stash: string | undefined;
@@ -29,18 +37,23 @@ export const createLearn = ({ panel, lessons, host }: LearnOptions) => {
     stage?.clear();
     stage = undefined;
     stash = undefined;
+    host.hold(false);
   };
 
   const restore = async () => {
     const text = stash;
-    dismiss();
+    stage?.clear();
+    stage = undefined;
+    stash = undefined;
     if (text !== undefined) await host.replace(text);
+    host.hold(false);
   };
 
   const start = async (lesson: Lesson) => {
     if (running) return;
     stage?.clear();
     stash ??= host.text();
+    host.hold(true);
     const gesture = new AbortController();
     const pace = new Pace();
     const current = (stage = createStage());
@@ -69,7 +82,10 @@ export const createLearn = ({ panel, lessons, host }: LearnOptions) => {
     document.addEventListener("click", interrupt, true);
     document.addEventListener("keydown", interrupt, true);
     try {
-      await play(lesson, { host, stage: current, lookup }, gesture.signal, pace);
+      if ((await play(lesson, { host, stage: current, lookup }, gesture.signal, pace)) === "finished") {
+        progress.finish(lesson.id);
+        tick(lesson.id);
+      }
     } catch (error) {
       console.error(error);
     }
@@ -92,7 +108,13 @@ export const createLearn = ({ panel, lessons, host }: LearnOptions) => {
     const icon = document.createElement("span");
     icon.className = "lesson-icon";
     icon.innerHTML = lesson.icon;
-    tile.append(icon, lesson.title);
+    const mark = document.createElement("span");
+    mark.className = "lesson-tick";
+    mark.textContent = "✓";
+    mark.title = "Finished";
+    tile.append(icon, lesson.title, mark);
+    tiles.set(lesson.id, tile);
+    tick(lesson.id);
     tile.addEventListener("click", () => void start(lesson));
     grid.append(tile);
   }

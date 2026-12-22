@@ -203,6 +203,7 @@ try {
     if (!ids.length) problems.push("No lesson tiles on the Learn tab");
     for (const lessonId of ids) {
       const before = problems.length;
+      const hashBefore = await evaluate("location.hash");
       await click("tab:learn");
       await click(`lesson:${lessonId}`);
       const done =
@@ -225,6 +226,8 @@ try {
         else await run({ drag: [...wait.from, ...wait.to] });
       }
       if (!finished) problems.push(`Lesson "${lessonId}" did not finish in 2 minutes`);
+      if ((await evaluate("location.hash")) !== hashBefore)
+        problems.push(`Lesson "${lessonId}" changed the share link`);
       const text = await evaluate(
         "[...document.querySelectorAll('.cm-content .cm-line')].map(l=>l.textContent).join('\\n').trimEnd()",
       );

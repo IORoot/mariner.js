@@ -20,6 +20,7 @@ test("a waitForUser step must say what the user does", () => {
   expect(parseLesson(lesson({ type: "waitForUser", target: "a:b", until: "click" })).steps).toHaveLength(1);
 });
 
-test("Add an object ends with a hands-on step", () => {
-  expect(lessons.find(({ id }) => id === "add-object")?.steps.some(({ type }) => type === "waitForUser")).toBe(true);
+test("every lesson ends with a hands-on step, and Save and share is among them", () => {
+  for (const { steps } of lessons) expect(steps.some(({ type }) => type === "waitForUser")).toBe(true);
+  expect(lessons.map(({ id }) => id)).toContain("save-and-share");
 });

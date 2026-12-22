@@ -85,6 +85,8 @@ export const handlers: Handlers = {
     reveal(element);
     if (text) stage.caption(text);
     element.classList.add("lesson-highlight");
+    // Tells tools what the player waits for (scripts/drive.mjs acts on it).
+    element.dataset["lessonWait"] = until;
     // The user's own action: a click on the target, or any change to the text (a drag, or typing).
     let finish!: () => void;
     const acted = new Promise<void>((resolve) => (finish = resolve));
@@ -102,6 +104,7 @@ export const handlers: Handlers = {
       clearInterval(poll);
       element.removeEventListener("click", finish, { capture: true });
       element.classList.remove("lesson-highlight");
+      delete element.dataset["lessonWait"];
     }
     await sleep(300, signal);
   },

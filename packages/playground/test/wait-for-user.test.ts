@@ -7,6 +7,7 @@ const fixture = () => {
   const classes = new Set<string>();
   let click: (() => void) | undefined;
   const target = {
+    dataset: {} as Record<string, string>,
     scrollIntoView: () => {},
     classList: { add: (name: string) => classes.add(name), remove: (name: string) => classes.delete(name) },
     addEventListener: (_type: string, listener: () => void) => (click = listener),

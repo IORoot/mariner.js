@@ -5,6 +5,7 @@
  *   pnpm drive lessons      plays every Learn lesson; fails on console errors, a missing data-lesson
  *                           target, or final source text that differs from packages/playground/lesson-snapshots
  *                           (add --update to write the snapshots)
+ *                           (a waitForUser step is met with a real click on its target, or, for "edit", a drag from it to the canvas)
  *   pnpm drive steps.json   runs the steps, printing what `eval` returns
  *
  * Steps, each an object with one of:
@@ -210,9 +211,23 @@ try {
       for (let i = 0; i < 1200 && !finished; i++) {
         await sleep(100);
         finished = await evaluate(done);
+        if (finished) break;
+        // A waitForUser step: do what the caption asks, with real input, on the highlighted target.
+        const wait = await evaluate(`(()=>{
+          const t=document.querySelector('[data-lesson-wait]');
+          if(!t) return null;
+          t.scrollIntoView({block:'nearest'});
+          const r=t.getBoundingClientRect(), c=document.querySelector('[data-lesson="canvas"]').getBoundingClientRect();
+          return {until:t.dataset.lessonWait,from:[r.x+r.width/2,r.y+r.height/2],to:[c.x+c.width/2,c.y+c.height/2]};
+        })()`);
+        if (!wait) continue;
+        if (wait.until === "click") await run({ click: wait.from });
+        else await run({ drag: [...wait.from, ...wait.to] });
       }
       if (!finished) problems.push(`Lesson "${lessonId}" did not finish in 2 minutes`);
-      const text = await evaluate("document.querySelector('.cm-content').innerText");
+      const text = await evaluate(
+        "[...document.querySelectorAll('.cm-content .cm-line')].map(l=>l.textContent).join('\\n').trimEnd()",
+      );
       const file = join(snapshots, `${lessonId}.mariner`);
       const expected = existsSync(file) ? readFileSync(file, "utf8") : undefined;
       if (update) writeFileSync(file, `${text}\n`);

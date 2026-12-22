@@ -12,6 +12,8 @@ test("a lesson with an unknown step, or a step missing its target, is rejected",
   expect(() => parseLesson(lesson({ type: "dance" }))).toThrow(/steps\[0\].*dance/);
   expect(() => parseLesson(lesson({ type: "click" }))).toThrow(/steps\[0\].*target/);
   expect(parseLesson(lesson({ type: "drag", from: "a:b", to: "canvas" })).steps).toHaveLength(1);
+  expect(() => parseLesson(lesson({ type: "hover" }))).toThrow(/steps\[0\].*target/);
+  expect(parseLesson(lesson({ type: "hover", target: "canvas:left" })).steps).toHaveLength(1);
 });
 
 test("a waitForUser step must say what the user does", () => {
@@ -20,6 +22,12 @@ test("a waitForUser step must say what the user does", () => {
   expect(parseLesson(lesson({ type: "waitForUser", target: "a:b", until: "click" })).steps).toHaveLength(1);
 });
 
-test("Add an object ends with a hands-on step", () => {
-  expect(lessons.find(({ id }) => id === "add-object")?.steps.some(({ type }) => type === "waitForUser")).toBe(true);
+test("every lesson ends hands-on", () => {
+  for (const { id, steps } of lessons) {
+    expect(
+      steps.some(({ type }) => type === "waitForUser"),
+      id,
+    ).toBe(true);
+  }
+  expect(lessons.map(({ id }) => id)).toContain("connect-objects");
 });

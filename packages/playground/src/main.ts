@@ -482,9 +482,23 @@ const captionsToggle = element("captions") as HTMLInputElement;
 captionsToggle.checked = readCaptions();
 captionsToggle.addEventListener("change", () => writeCaptions(captionsToggle.checked));
 onCaptions((on) => (captionsToggle.checked = on));
+/** A marker over an object, which lessons point at: the canvas has no element for it. */
+const nodeSpot = (id: string) => {
+  const node = shown?.nodes.find((n) => n.id === id);
+  const at = node && view?.project(node.position.x + node.size.width / 2, node.position.y + node.size.depth / 2);
+  if (!at) return null;
+  const spot =
+    document.querySelector<HTMLElement>(`.lesson-node-spot`) ??
+    document.body.appendChild(document.createElement("span"));
+  spot.className = "lesson-spot lesson-node-spot";
+  // Lifted from the ground, to where the object stands.
+  Object.assign(spot.style, { position: "fixed", left: `${at.x}px`, top: `${at.y - 24}px` });
+  return spot;
+};
 createLearn({
   panel: element("learn"),
   lessons,
+  spot: nodeSpot,
   host: {
     text: () => editor.state.doc.toString(),
     hold(on) {

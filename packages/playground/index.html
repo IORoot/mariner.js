@@ -229,7 +229,11 @@
         <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
       </section>
       <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" class="bg-base-300 hover:bg-primary focus-visible:bg-primary"></div>
-      <section id="view" data-lesson="canvas"></section>
+      <section id="view" data-lesson="canvas" class="relative">
+        <!-- Where lessons put their two objects; they take no clicks. -->
+        <span data-lesson="canvas:left" class="lesson-spot" style="left: 30%"></span>
+        <span data-lesson="canvas:right" class="lesson-spot" style="left: 70%"></span>
+      </section>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

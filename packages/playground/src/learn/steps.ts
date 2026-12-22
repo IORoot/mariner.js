@@ -62,6 +62,18 @@ export const handlers: Handlers = {
     element.click();
     await sleep(300, signal);
   },
+  async hover({ target }, { find, stage, signal }) {
+    const element = find(target);
+    reveal(element);
+    const at = await stage.moveCursor(element, signal);
+    // What is under that point (the canvas, say) hears it, as it would a real mouse.
+    const under = document.elementFromPoint(at.x, at.y);
+    // The page works out what is under the pointer as it moves, so it hears two moves.
+    under?.dispatchEvent(pointer("pointermove", at, 0));
+    await sleep(100, signal);
+    under?.dispatchEvent(pointer("pointermove", { x: at.x + 1, y: at.y }, 0));
+    await sleep(300, signal);
+  },
   async drag({ from, to }, { find, stage, signal }) {
     const source = find(from);
     reveal(source);
@@ -71,7 +83,8 @@ export const handlers: Handlers = {
     await sleep(200, signal);
     const end = await stage.moveCursor(find(to), signal);
     source.dispatchEvent(pointer("pointermove", end, 1));
-    source.dispatchEvent(pointer("pointerup", end, 0));
+    // The page may redraw the source as the pointer moves (a line's dots do); a drag's release is heard on the window anyway.
+    (source.isConnected ? source : window).dispatchEvent(pointer("pointerup", end, 0));
     await sleep(500, signal);
   },
   async caption({ text }, { stage }) {

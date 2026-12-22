@@ -12,11 +12,17 @@ export interface LearnOptions {
   readonly panel: HTMLElement;
   readonly lessons: readonly Lesson[];
   readonly host: Host;
+  /** An element over the object with this id, for a lesson to point at as `node:<id>`; none if the diagram has no such object. */
+  spot?(id: string): HTMLElement | null;
 }
 
-export const lookup = (target: string) => document.querySelector<HTMLElement>(`[data-lesson="${CSS.escape(target)}"]`);
+const NODE = "node:";
 
-export const createLearn = ({ panel, lessons, host }: LearnOptions) => {
+export const createLearn = ({ panel, lessons, host, spot }: LearnOptions) => {
+  const lookup = (target: string) =>
+    target.startsWith(NODE)
+      ? (spot?.(target.slice(NODE.length)) ?? null)
+      : document.querySelector<HTMLElement>(`[data-lesson="${CSS.escape(target)}"]`);
   const progress = createProgress();
   const tiles = new Map<string, HTMLElement>();
   const tick = (id: string) => tiles.get(id)?.classList.toggle("done", progress.done(id));

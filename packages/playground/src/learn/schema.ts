@@ -10,6 +10,8 @@ export type Step =
   | { type: "moveCursorTo"; target: Target }
   | { type: "drag"; from: Target; to: Target }
   | { type: "click"; target: Target }
+  /** Moves the pointer over `target` without pressing, so the page shows what a hover shows. */
+  | { type: "hover"; target: Target }
   | { type: "caption"; text: string }
   | { type: "wait"; ms: number }
   /** Highlights `target` and holds until the user clicks it (`click`) or changes the text (`edit`, for a drag or typing). */
@@ -30,6 +32,7 @@ const SHAPES: Record<Step["type"], Record<string, "string" | "number">> = {
   moveCursorTo: { target: "string" },
   drag: { from: "string", to: "string" },
   click: { target: "string" },
+  hover: { target: "string" },
   caption: { text: "string" },
   wait: { ms: "number" },
   waitForUser: { target: "string" },

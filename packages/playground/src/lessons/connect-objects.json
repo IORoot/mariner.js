@@ -1,0 +1,29 @@
+{
+  "id": "connect-objects",
+  "title": "Connect two objects",
+  "icon": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"4\" y=\"16\" width=\"13\" height=\"13\" rx=\"2\"/><rect x=\"31\" y=\"16\" width=\"13\" height=\"13\" rx=\"2\"/><path d=\"M17 22h12\"/><path d=\"M26 17l5 5-5 5\" fill=\"currentColor\"/></svg>",
+  "steps": [
+    { "type": "clear" },
+    { "type": "caption", "text": "A connection joins two objects. First, put two on an empty diagram." },
+    { "type": "openTab", "tab": "library" },
+    { "type": "drag", "from": "library-item:load-balancer", "to": "canvas:left" },
+    { "type": "drag", "from": "library-item:server", "to": "canvas:right" },
+    { "type": "caption", "text": "Point at an object and blue dots appear on its sides." },
+    { "type": "hover", "target": "node:load-balancer1" },
+    { "type": "caption", "text": "Drag from a dot onto the other object." },
+    { "type": "drag", "from": "side-dot:right", "to": "node:server1" },
+    {
+      "type": "caption",
+      "text": "Connected. The line is written into your text, and follows the objects if you move them."
+    },
+    { "type": "wait", "ms": 2500 },
+    {
+      "type": "waitForUser",
+      "target": "node:server1",
+      "until": "edit",
+      "text": "Your turn: point at the Server, then drag from one of its blue dots onto the Load Balancer."
+    },
+    { "type": "caption", "text": "Well done. You've connected two objects yourself." },
+    { "type": "wait", "ms": 2000 }
+  ]
+}

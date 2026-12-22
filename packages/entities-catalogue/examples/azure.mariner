@@ -1,0 +1,4 @@
+%% One of each Azure product, a zone to each file group in src/azure.
+zone security "Security and identity" {
+  azure-firewall azure-firewall
+}

@@ -1,0 +1,4 @@
+%% One of each AWS product, a zone to each file group in src/aws.
+zone compute "Compute" {
+  aws-lambda aws-lambda
+}

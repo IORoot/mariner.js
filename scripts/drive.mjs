@@ -9,6 +9,8 @@
  *   pnpm drive library      times the Library's pictures in a production build, opened as soon as the
  *                           diagram appears and again 3 seconds later, each on a first visit
  *                           (add --built=<folder> to time a build made earlier, say of another commit)
+ *   pnpm drive sheet        pictures every type in the catalogue in every renderer, for checking models by
+ *                           eye: see `scripts/sheet.mjs`, which takes types and renderers to keep to
  *   pnpm drive steps.json   runs the steps, printing what `eval` returns
  *
  * Steps, each an object with one of:
@@ -31,10 +33,11 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, createServer, preview } from "vite";
+import { contactSheets } from "./sheet.mjs";
 
 const task = process.argv[2];
 if (!task) {
-  console.error("Usage: pnpm drive smoke | lessons | library | <steps.json>");
+  console.error("Usage: pnpm drive smoke | lessons | library | sheet | <steps.json>");
   process.exit(2);
 }
 
@@ -284,6 +287,8 @@ try {
       console.log(`  ${runs[0].count} pictures in sight: ${spread("inSight")}`);
       console.log(`  all ${runs[0].open} in open sections: ${spread("all")}`);
     }
+  } else if (task === "sheet") {
+    await contactSheets({ send, evaluate, args: process.argv.slice(3) });
   } else {
     for (const step of JSON.parse(readFileSync(task, "utf8"))) await run(step);
   }

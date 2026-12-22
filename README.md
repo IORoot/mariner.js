@@ -160,6 +160,7 @@ The poller that feeds these values is a separate project, `mariner-poller` (kept
 | `pnpm typecheck` | Type-checks every package |
 | `pnpm test` | Runs the tests |
 | `pnpm drive smoke` | Draws every renderer in headless Chrome and fails on errors |
+| `pnpm drive sheet` | Pictures every catalogue type in every renderer, to check models by eye |
 | `pnpm build` | Builds the playground |
 
 Design notes are in `docs/superpowers/specs/`.

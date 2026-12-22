@@ -1,4 +1,8 @@
 %% One of each device, a zone to each file group in src/devices.
 zone apple "Apple" {
+  iphone iphone
   mac-mini mac-mini
+}
+zone servers "Servers and network" {
+  dell-poweredge dell-poweredge
 }

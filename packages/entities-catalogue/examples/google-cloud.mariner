@@ -1,0 +1,4 @@
+%% One of each Google Cloud product, a zone to each file group in src/google-cloud.
+zone compute "Compute" {
+  gcp-cloud-run gcp-cloud-run
+}

@@ -56,14 +56,17 @@ export const brush = (kit: Kit, scale: Point): Brush => {
           from * sy,
           to * sy,
         );
-      else
+      else {
+        // Across the outline, then along the push.
+        const [across, along] = axis === "x" ? [sz, sx] : [sx, sz];
         kit.slab(
           colour,
-          outline.map(([z, y]) => [z * sz, y * sy]),
-          from * sx,
-          to * sx,
-          { axis: "x" },
+          outline.map(([u, y]) => [u * across, y * sy]),
+          from * along,
+          to * along,
+          { axis },
         );
+      }
     },
     screen(colour, [x, y, z], width, height) {
       const [left, bottom] = [x - width / 2, y - height / 2];

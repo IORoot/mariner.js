@@ -30,14 +30,8 @@ export interface Brush {
   ): void;
   /** A straight member from one point to another, at any angle. */
   beam(colour: string, from: Point, to: Point, thickness: number): void;
-  /** An outline pushed from `from` to `to`: `[x, z]` points about y, `[z, y]` about x. */
-  slab(
-    colour: string,
-    outline: readonly (readonly [number, number])[],
-    from: number,
-    to: number,
-    axis: "x" | "y",
-  ): void;
+  /** An outline pushed from `from` to `to`: `[x, z]` points about y, `[z, y]` about x, `[x, y]` about z. It may have notches. */
+  slab(colour: string, outline: readonly (readonly [number, number])[], from: number, to: number, axis: Axis): void;
   /** A lit display facing the front, its picture moving. */
   screen(colour: string, centre: Point, width: number, height: number): void;
   /** What `draw` adds moves as one, about `pivot`. */
@@ -75,7 +69,7 @@ export const SHARED_DRAWINGS = "shared-drawing";
 /** The type's drawing for every modelled renderer, if its Pack gave one. */
 export const sharedDrawing = (type: string): Gadget | undefined => getSkin(SHARED_DRAWINGS, type) as Gadget | undefined;
 
-/** The outline of a rectangle with round corners, for `slab`: `[x, z]` points lying flat, or `[z, y]` upright. */
+/** The outline of a rectangle with round corners, for `slab`: in whichever two directions its axis takes. */
 export const rounded = (
   [u0, v0]: readonly [number, number],
   [u1, v1]: readonly [number, number],

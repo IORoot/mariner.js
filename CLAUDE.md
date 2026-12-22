@@ -6,7 +6,7 @@ The project was called inframap: ` ```inframap ` blocks and settings saved under
 
 ## Hidden dependencies
 
-**A real product** (device or cloud service) goes in a Pack in `packages/entities-catalogue`: one file `src/<pack>/<group>/<type>.ts` calling `product` (size, colours, name, shared drawing, voxel skin; copy `devices/apple/mac-mini.ts`), a line in that group's `index.ts`, and a line in the group's zone of `examples/<section>.mariner`. A platform is one `platform(name, colour)` line in the group's `index.ts`, plus the example. Every renderer and test picks it up: don't touch their code. A new Pack is a line in `src/index.ts` under its Library section's name, and its own example.
+**A real product** (device or cloud service) goes in a Pack in `packages/entities-catalogue`: one file `src/<pack>/<group>/<type>.ts` calling `product` (size, colours, name, shared drawing, voxel skin; copy `devices/apple/mac-mini.ts`), or for a cloud product `azureProduct`, `awsProduct` or `googleCloudProduct` from `src/cloud.ts`, which add the provider's stand and colours, a line in that group's `index.ts`, and a line in the group's zone of `examples/<section>.mariner`. A platform is one `platform(name, colour)` line in the group's `index.ts`, plus the example. Every renderer and test picks it up: don't touch their code. A new Pack is a line in `src/index.ts` under its Library section's name, and its own example.
 
 **A generic type** goes in the starter Pack. It also needs: a voxel skin beside it in `entities-basic`, a place in `entities-basic/examples/all-entities.mariner`, and the lists in the `entities-basic` and `renderer-iso-lowpoly` tests. An object (not a platform) needs a model in `renderer-iso-lowpoly` and in every style of `renderer-iso-styles`, unless it is a plain shape built by `renderer-three-base/src/primitives.ts`.
 
@@ -28,7 +28,7 @@ Biome formats TS, JS and JSON: run `pnpm format` before committing. The pre-comm
 
 ## Seeing it run
 
-`pnpm drive smoke` draws every renderer in headless Chrome and fails on console errors: run it after touching a renderer or a shader. `pnpm drive steps.json` clicks, types and screenshots (format at the top of `scripts/drive.mjs`).
+`pnpm drive smoke` draws every renderer in headless Chrome and fails on console errors: run it after touching a renderer or a shader. `pnpm drive sheet [types] [--renderers=a,b]` pictures catalogue types in every renderer, front and back: look at them after touching a model (options at the top of `scripts/sheet.mjs`). `pnpm drive steps.json` clicks, types and screenshots (format at the top of `scripts/drive.mjs`).
 
 ## Testing rules (project-wide)
 

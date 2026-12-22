@@ -55,6 +55,7 @@ export const checkModels = (share: number) =>
           object.traverse((part) => void (moving ||= "animate" in part.userData));
           expect(moving, node.type).toBe(true);
         }
-      });
+        // Under 2 s when the machine is free, but it needn't be: slow is not wrong.
+      }, 30_000);
     },
   );

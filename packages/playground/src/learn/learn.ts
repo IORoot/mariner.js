@@ -1,7 +1,7 @@
 /** The Learn tab: a tile for each lesson, and the lesson that is playing. */
 import type { Lesson } from "./schema.ts";
 import { onCaptions, readCaptions, writeCaptions } from "./captions.ts";
-import { interrupts, type Expected } from "./interrupt.ts";
+import { interrupts } from "./interrupt.ts";
 import { Pace } from "./pace.ts";
 import { play } from "./player.ts";
 import { createProgress } from "./progress.ts";
@@ -74,43 +74,31 @@ export const createLearn = ({ panel, lessons, host, spot, narrow: tooNarrow = ()
     const stop = () => gesture.abort();
     running = { stop };
     current.showCaptions(readCaptions());
-    const bar = () =>
+    const bar = (): void =>
       current.controls([
+        pace.paused
+          ? { label: "Resume", icon: '<path d="M7 4l13 8-13 8z"/>', run: () => (pace.set(false), bar()) }
+          : {
+              label: "Pause",
+              icon: '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>',
+              run: () => (pace.set(true), bar()),
+            },
+        { label: "Skip step", icon: '<path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/>', run: () => pace.skip() },
         {
-          label: pace.paused ? "Resume" : "Pause",
-          run() {
-            pace.set(!pace.paused);
-            bar();
-          },
+          label: "Captions",
+          icon: '<path d="M4 5h16v11H8l-4 4z"/>',
+          pressed: readCaptions(),
+          run: () => writeCaptions(!readCaptions()),
         },
-        { label: "Skip step", run: () => pace.skip() },
-        { label: "Captions", pressed: readCaptions(), run: () => writeCaptions(!readCaptions()) },
-        { label: "Stop", run: stop },
+        { label: "Stop", icon: '<rect x="5" y="5" width="14" height="14" rx="2"/>', run: stop },
       ]);
     bar();
     const forget = onCaptions((on) => (current.showCaptions(on), bar()));
-    // A real click or key from the user ends the lesson, unless it is what the hands-on step asked for.
-    let pressedOnExpected = false;
-    const expected = (): Expected | undefined => {
-      const element = document.querySelector<HTMLElement>("[data-lesson-wait]");
-      return element ? { element, until: element.dataset["lessonWait"] === "edit" ? "edit" : "click" } : undefined;
-    };
-    const press = (event: Event) => {
-      const wait = expected();
-      pressedOnExpected = !!wait && event.target instanceof Node && wait.element.contains(event.target);
-    };
+    // A real click or key from the user ends the lesson.
     const interrupt = (event: Event) => {
       const key = event instanceof KeyboardEvent ? event.key : undefined;
-      if (
-        interrupts(
-          { type: event.type, isTrusted: event.isTrusted, key, target: event.target },
-          expected(),
-          pressedOnExpected,
-        )
-      )
-        stop();
+      if (interrupts({ type: event.type, isTrusted: event.isTrusted, key, target: event.target })) stop();
     };
-    document.addEventListener("pointerdown", press, true);
     document.addEventListener("click", interrupt, true);
     document.addEventListener("keydown", interrupt, true);
     try {
@@ -121,7 +109,6 @@ export const createLearn = ({ panel, lessons, host, spot, narrow: tooNarrow = ()
     } catch (error) {
       console.error(error);
     }
-    document.removeEventListener("pointerdown", press, true);
     document.removeEventListener("click", interrupt, true);
     document.removeEventListener("keydown", interrupt, true);
     forget();

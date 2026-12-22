@@ -31,7 +31,7 @@ export interface Stage {
   /** Shows or hides captions; the latest caption comes back when they are switched on. */
   showCaptions(on: boolean): void;
   /** Shows the control bar: the buttons are replaced by the given ones. */
-  controls(buttons: readonly { label: string; run(): void; pressed?: boolean }[]): void;
+  controls(buttons: readonly { label: string; icon?: string; run(): void; pressed?: boolean }[]): void;
   /** Takes everything down. */
   clear(): void;
 }
@@ -87,11 +87,15 @@ export const createStage = (parent: HTMLElement = document.body): Stage => {
     controls(list) {
       bar.hidden = false;
       buttons.replaceChildren(
-        ...list.map(({ label, run, pressed }) => {
+        ...list.map(({ label, icon, run, pressed }) => {
           const button = document.createElement("button");
           button.type = "button";
-          button.className = "btn btn-sm";
-          button.textContent = label;
+          button.className = icon ? "btn btn-sm btn-square btn-ghost" : "btn btn-sm";
+          if (icon) {
+            button.title = label;
+            button.setAttribute("aria-label", label);
+            button.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
+          } else button.textContent = label;
           if (pressed !== undefined) button.setAttribute("aria-pressed", String(pressed));
           button.addEventListener("click", run);
           return button;

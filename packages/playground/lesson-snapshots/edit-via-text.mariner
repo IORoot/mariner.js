@@ -1,3 +1,2 @@
 load-balancer lb
 server web1
-server server2

@@ -18,9 +18,7 @@ export type Step =
   | { type: "choose"; target: Target; value: string }
   /** Shows `text`, held for a reading time that follows its length. */
   | { type: "caption"; text: string }
-  | { type: "wait"; ms: number }
-  /** Highlights `target` and holds until the user clicks it (`click`) or changes the text (`edit`: a drag from it, or typing when it is the editor). Real input that does this does not stop the lesson. */
-  | { type: "waitForUser"; target: Target; until: "click" | "edit"; text?: string };
+  | { type: "wait"; ms: number };
 
 export interface Lesson {
   readonly id: string;
@@ -42,7 +40,6 @@ const SHAPES: Record<Step["type"], Record<string, "string" | "number">> = {
   choose: { target: "string", value: "string" },
   caption: { text: "string" },
   wait: { ms: "number" },
-  waitForUser: { target: "string" },
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -61,9 +58,6 @@ export const parseLesson = (value: unknown): Lesson => {
     const shape = SHAPES[step["type"] as Step["type"]];
     if (!Object.hasOwn(SHAPES, String(step["type"])) || !shape) {
       throw new Error(`${where} has an unknown type "${String(step["type"])}"`);
-    }
-    if (step["type"] === "waitForUser" && step["until"] !== "click" && step["until"] !== "edit") {
-      throw new Error(`${where} (waitForUser) needs until: "click" or "edit"`);
     }
     for (const [field, kind] of Object.entries(shape)) {
       if (typeof step[field] !== kind) throw new Error(`${where} (${step["type"]}) needs a ${kind} ${field}`);

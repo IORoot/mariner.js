@@ -59,7 +59,7 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 #editor { overflow: hidden; }
 #editor .cm-editor { height: 100%; }
 #editor .cm-editor.cm-focused { outline: none; }
-#library:not([hidden]), #library .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0.5rem; align-content: start; }
+#library:not([hidden]), #learn .tiles, #library .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0.5rem; align-content: start; }
 #library img { width: 100%; aspect-ratio: 128 / 104; object-fit: contain; }
 #library .template-tile { aspect-ratio: 1; cursor: pointer; touch-action: auto; min-width: 0; }
 #library .template-tile img { min-height: 0; flex: 1; }
@@ -161,3 +161,12 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 #view [data-mariner="properties"] input[type="range"] { accent-color: var(--color-primary); }
 #view [data-mariner="group"] > summary { @apply btn btn-sm btn-block; list-style: none; }
 #view [data-mariner="group"] > summary::-webkit-details-marker { display: none; }
+
+/* Lessons */
+.lesson-tile { cursor: pointer; touch-action: auto; min-width: 0; font-family: var(--font-sans, inherit); font-size: 0.8125rem; }
+.lesson-icon svg { width: 3rem; height: 3rem; }
+.lesson-stage { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+.lesson-cursor { position: fixed; z-index: 2; margin: -4px 0 0 -4px; transition: left 0.7s ease-in-out, top 0.7s ease-in-out; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); }
+.lesson-bar { position: fixed; top: 0.75rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.75rem; max-width: min(40rem, 90vw); padding: 0.5rem 0.75rem; border-radius: var(--radius-box); background: var(--color-neutral); color: var(--color-neutral-content); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); pointer-events: auto; }
+.lesson-bar[hidden], .lesson-caption[hidden], .lesson-cursor[hidden] { display: none; }
+.lesson-buttons { display: flex; gap: 0.5rem; }

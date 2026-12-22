@@ -1,0 +1,81 @@
+/** What each step type does, on the real page. One handler per `Step["type"]`. */
+import type { Step } from "./schema.ts";
+import { sleep, type Stage } from "./stage.ts";
+
+/** What the player lends a step. */
+export interface Context {
+  readonly stage: Stage;
+  readonly signal: AbortSignal;
+  /** The element a `data-lesson` name points at; throws if the page has none. */
+  find(target: string): HTMLElement;
+  /** The page's own actions. */
+  readonly host: Host;
+}
+
+/** What the playground lets a lesson do to the user's diagram. */
+export interface Host {
+  /** The editor's text. */
+  text(): string;
+  /** Shows this text, drawn before it returns. */
+  replace(text: string): Promise<void>;
+}
+
+type Handlers = { [T in Step["type"]]: (step: Extract<Step, { type: T }>, context: Context) => Promise<void> };
+
+const pointer = (type: string, { x, y }: { x: number; y: number }, buttons: number): PointerEvent =>
+  new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    pointerId: 1,
+    pointerType: "mouse",
+    isPrimary: true,
+    button: 0,
+    buttons,
+    clientX: x,
+    clientY: y,
+  });
+
+const reveal = (element: HTMLElement) => element.scrollIntoView({ block: "nearest" });
+
+export const handlers: Handlers = {
+  async clear({}, { host }) {
+    await host.replace("");
+  },
+  async openTab({ tab }, { find, stage, signal }) {
+    const button = find(`tab:${tab}`);
+    await stage.moveCursor(button, signal);
+    button.click();
+    await sleep(300, signal);
+  },
+  async moveCursorTo({ target }, { find, stage, signal }) {
+    const element = find(target);
+    reveal(element);
+    await stage.moveCursor(element, signal);
+  },
+  async click({ target }, { find, stage, signal }) {
+    const element = find(target);
+    reveal(element);
+    await stage.moveCursor(element, signal);
+    element.click();
+    await sleep(300, signal);
+  },
+  async drag({ from, to }, { find, stage, signal }) {
+    const source = find(from);
+    reveal(source);
+    const start = await stage.moveCursor(source, signal);
+    // The same events a mouse makes, so the real handlers do the work.
+    source.dispatchEvent(pointer("pointerdown", start, 1));
+    await sleep(200, signal);
+    const end = await stage.moveCursor(find(to), signal);
+    source.dispatchEvent(pointer("pointermove", end, 1));
+    source.dispatchEvent(pointer("pointerup", end, 0));
+    await sleep(500, signal);
+  },
+  async caption({ text }, { stage }) {
+    stage.caption(text);
+  },
+  async wait({ ms }, { signal }) {
+    await sleep(ms, signal);
+  },
+};

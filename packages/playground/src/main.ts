@@ -24,7 +24,9 @@ import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createInfra } from "./infra.ts";
 import { platformsHiding } from "./infra-rows.ts";
+import { createLearn } from "./learn/learn.ts";
 import { createLibrary } from "./library.ts";
+import { lessons } from "./lessons.ts";
 import { createDrawConnection } from "./draw-connection.ts";
 import { createStudio, frameMap } from "./studio.ts";
 import { mark, marked } from "./marked.ts";
@@ -472,6 +474,19 @@ const drawConnection = createDrawConnection({
     if (editor.state.doc.toString() !== shownText) return report(new Error(BEHIND));
     linksBeforeDrawn = new Set(shown?.links.map(({ id }) => id));
     apply(edit);
+  },
+});
+createLearn({
+  panel: element("learn"),
+  lessons,
+  host: {
+    text: () => editor.state.doc.toString(),
+    async replace(text) {
+      view?.pick([]);
+      layouts.clear();
+      replaceText(text, "lesson", [isolateHistory.of("full")], { fresh: true, frame: true });
+      await drawing;
+    },
   },
 });
 const onLibrary = () => !element("library").hidden;

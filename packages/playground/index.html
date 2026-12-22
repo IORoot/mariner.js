@@ -56,11 +56,12 @@
         </div>
 
         <div id="tabs" role="tablist" class="tabs tabs-box mx-3 mt-3 bg-base-300/60">
-          <button id="tab-editor" type="button" role="tab" class="tab flex-1" aria-controls="editor" aria-selected="true">Code</button>
-          <button id="tab-library" type="button" role="tab" class="tab flex-1" aria-controls="library" aria-selected="false">Library</button>
-          <button id="tab-infra" type="button" role="tab" class="tab flex-1" aria-controls="infra" aria-selected="false">Infra</button>
-          <button id="tab-history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false">History</button>
-          <button id="tab-settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false">Settings</button>
+          <button id="tab-editor" data-lesson="tab:editor" type="button" role="tab" class="tab flex-1" aria-controls="editor" aria-selected="true">Code</button>
+          <button id="tab-library" data-lesson="tab:library" type="button" role="tab" class="tab flex-1" aria-controls="library" aria-selected="false">Library</button>
+          <button id="tab-infra" data-lesson="tab:infra" type="button" role="tab" class="tab flex-1" aria-controls="infra" aria-selected="false">Infra</button>
+          <button id="tab-history" data-lesson="tab:history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false">History</button>
+          <button id="tab-settings" data-lesson="tab:settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false">Settings</button>
+          <button id="tab-learn" type="button" role="tab" class="tab flex-1" aria-controls="learn" aria-selected="false" data-lesson="tab:learn">Learn</button>
         </div>
         <div id="editor" role="tabpanel" class="panel"></div>
         <div id="library" role="tabpanel" class="panel p-3" hidden>
@@ -75,6 +76,7 @@
           <div id="infra-connections" class="divider divider-start my-1 text-xs font-semibold uppercase opacity-60" hidden>Connections</div>
           <ul id="infra-links" class="list"></ul>
         </div>
+        <div id="learn" role="tabpanel" class="panel p-3" hidden></div>
         <ol id="history" role="tabpanel" class="panel menu menu-sm w-auto flex-nowrap" hidden></ol>
         <div id="settings" role="tabpanel" class="panel p-3" hidden>
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="diagram" open>
@@ -223,7 +225,7 @@
         <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
       </section>
       <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" class="bg-base-300 hover:bg-primary focus-visible:bg-primary"></div>
-      <section id="view"></section>
+      <section id="view" data-lesson="canvas"></section>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

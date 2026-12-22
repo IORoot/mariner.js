@@ -1,0 +1,17 @@
+{
+  "id": "add-object",
+  "title": "Add an object",
+  "icon": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"6\" y=\"8\" width=\"14\" height=\"14\" rx=\"2\"/><path d=\"M24 30l16-6-6 16-3-7z\" fill=\"currentColor\"/></svg>",
+  "steps": [
+    { "type": "clear" },
+    { "type": "caption", "text": "Objects live in the Library. Let's add one to an empty diagram." },
+    { "type": "wait", "ms": 1500 },
+    { "type": "openTab", "tab": "library" },
+    { "type": "caption", "text": "Find the Load Balancer in the list." },
+    { "type": "moveCursorTo", "target": "library-item:load-balancer" },
+    { "type": "caption", "text": "Drag it onto the diagram." },
+    { "type": "drag", "from": "library-item:load-balancer", "to": "canvas" },
+    { "type": "caption", "text": "That's it. The object is on the diagram, and written into your text." },
+    { "type": "wait", "ms": 2000 }
+  ]
+}

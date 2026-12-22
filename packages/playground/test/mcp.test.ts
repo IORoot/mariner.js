@@ -239,7 +239,7 @@ test("only .mariner paths inside the folder are accepted", async () => {
 
 test("a taken port is named, with what to do about it", async () => {
   const port = new URL((await start()).url).port;
-  await expect(start({ MARINER_MCP_PORT: port })).rejects.toThrow(`port ${port} is taken: set MARINER_MCP_PORT`);
+  await expect(start({ MARINER_MCP_PORT: port })).rejects.toThrow(`port ${port} is taken: choose a free one`);
 });
 
 /** A dev server that takes tabs through `tabs`, and where they connect. */
@@ -503,4 +503,27 @@ test("a token set by the environment cannot be replaced from the playground", as
   closing.push(() => void control.close());
   expect((await control.status()).tokenFromEnv).toBe(true);
   await expect(control.regenerate()).rejects.toThrow("MARINER_MCP_TOKEN");
+});
+
+test("a port chosen in the playground is used now and by the next dev server", async () => {
+  const env = { MARINER_MCP_HOST: "127.0.0.1", XDG_CONFIG_HOME: join(root, "config") };
+  const free = () =>
+    new Promise<number>((resolve) => {
+      const probe = createServer().listen(0, "127.0.0.1", () => {
+        const { port } = probe.address() as { port: number };
+        probe.close(() => resolve(port));
+      });
+    });
+  const control = mcpControl({ root, env, tabs: bridge() });
+  closing.push(() => void control.close());
+
+  const [first, second] = [await free(), await free()];
+  await control.setPort(first);
+  expect((await control.start()).url).toContain(`:${first}/`);
+  expect((await control.setPort(second)).url).toContain(`:${second}/`);
+  await control.close();
+
+  const next = mcpControl({ root, env, tabs: bridge() });
+  closing.push(() => void next.close());
+  expect((await next.start()).port).toBe(second);
 });

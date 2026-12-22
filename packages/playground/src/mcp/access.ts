@@ -36,6 +36,24 @@ export const replaceSavedToken = async (env: Readonly<Record<string, string | un
   await chmod(path, 0o600);
 };
 
+const portFile = (env: Readonly<Record<string, string | undefined>>) => join(dirname(tokenFile(env)), "mcp-port");
+
+/** The port chosen on the Settings tab, if one has been. */
+export const savedPort = async (env: Readonly<Record<string, string | undefined>>): Promise<string | undefined> => {
+  try {
+    return (await readFile(portFile(env), "utf8")).trim() || undefined;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+};
+
+export const savePort = async (env: Readonly<Record<string, string | undefined>>, port: number): Promise<void> => {
+  const path = portFile(env);
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  await writeFile(path, `${port}\n`, { mode: 0o600 });
+};
+
 const digest = (text: string) => createHash("sha256").update(text).digest();
 
 /** Whether an `Authorization` header carries the token, taking as long however much of it is right. */

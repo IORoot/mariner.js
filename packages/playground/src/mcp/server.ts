@@ -10,7 +10,7 @@ import { diagramFolder } from "./files.ts";
 import { mcpServer } from "./tools.ts";
 
 const PATH = "/mcp";
-const DEFAULT_PORT = "5180";
+export const DEFAULT_PORT = "5180";
 
 export interface McpOptions {
   /** The repo's root: where, by default, the diagrams folder is. */
@@ -53,7 +53,9 @@ export const startMcpServer = async ({ root, env, tabs }: McpOptions): Promise<M
   await new Promise<void>((resolve, reject) => {
     const failed = (error: NodeJS.ErrnoException) =>
       reject(
-        error.code === "EADDRINUSE" ? new Error(`port ${port} is taken: set MARINER_MCP_PORT to a free one`) : error,
+        error.code === "EADDRINUSE"
+          ? new Error(`port ${port} is taken: choose a free one in Settings, or set MARINER_MCP_PORT`)
+          : error,
       );
     server.once("error", failed);
     // With no host, Node listens on every address.

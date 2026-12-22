@@ -54,6 +54,6 @@ The endpoint's origin check and the page are checked by hand with `pnpm dev`, an
 
 ## Out of Scope
 
-- Editing the port or host from the page.
+- Editing the host from the page. (The port can be edited: see `2026-12-22-settings-and-metrics-restyle-design.md`.)
 - Remembering on/off across restarts.
 - Several tokens or read-only access.

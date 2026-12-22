@@ -27,9 +27,7 @@ import { createLiveData } from "./live-data.ts";
 import { rememberTicks } from "./live-ticks.ts";
 import { platformsHiding } from "./infra-rows.ts";
 import { onCaptions, readCaptions, writeCaptions } from "./learn/captions.ts";
-import { createLearn } from "./learn/learn.ts";
 import { createLibrary } from "./library.ts";
-import { lessons } from "./lessons.ts";
 import { createDrawConnection } from "./draw-connection.ts";
 import { createStudio, frameMap } from "./studio.ts";
 import { mark, marked } from "./marked.ts";
@@ -71,9 +69,9 @@ const infra = createInfra({
   look: pictureLook,
   visible: () => !element("infra").hidden,
   search: element("infra-search") as HTMLInputElement,
-  fold: element("infra-fold") as HTMLButtonElement,
-  nodes: element("infra-nodes"),
-  links: element("infra-links"),
+  columns: element("infra-columns") as HTMLDetailsElement,
+  nodes: element("infra-nodes") as HTMLTableElement,
+  links: element("infra-links") as HTMLTableElement,
   heading: element("infra-connections"),
   metrics: (id) => view?.metrics(id) ?? [],
   selected: () => selectedRefs(),
@@ -137,6 +135,8 @@ let shownText: string | undefined;
 const layouts = new Map<string, MarinerMap>();
 const REMEMBERED = 100;
 let lastKeystroke = -Infinity;
+/** The same, for a key pressed in any box and not only the editor. */
+let lastKeyAnywhere = -Infinity;
 /** A pointer is down on the diagram or the splitter. */
 let dragging = false;
 
@@ -457,8 +457,7 @@ const auto = createAutoRelayout({
 
 for (const id of ["view", "splitter"])
   element(id).addEventListener("pointerdown", () => (dragging = true), { capture: true });
-// In any box, not only the editor.
-window.addEventListener("keydown", () => (lastKeystroke = performance.now()), { capture: true });
+window.addEventListener("keydown", () => (lastKeyAnywhere = performance.now()), { capture: true });
 for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => (dragging = false));
 element("relayout").addEventListener("click", relayout);
 const library = createLibrary({
@@ -467,7 +466,7 @@ const library = createLibrary({
   view: () => view,
   look: pictureLook,
   // The keys can wait once the Library is on show: the author has turned to it.
-  busy: () => dragging || (!onLibrary() && performance.now() - lastKeystroke < TYPING_MS),
+  busy: () => dragging || (!onLibrary() && performance.now() - lastKeyAnywhere < TYPING_MS),
   studio,
   load(source) {
     const text = editor.state.doc.toString();
@@ -504,51 +503,6 @@ const captionsToggle = element("captions") as HTMLInputElement;
 captionsToggle.checked = readCaptions();
 captionsToggle.addEventListener("change", () => writeCaptions(captionsToggle.checked));
 onCaptions((on) => (captionsToggle.checked = on));
-/** A marker over an object, which lessons point at: the canvas has no element for it. */
-const nodeSpot = (id: string) => {
-  const node = shown?.nodes.find((n) => n.id === id);
-  const at = node && view?.project(node.position.x + node.size.width / 2, node.position.y + node.size.depth / 2);
-  if (!at) return null;
-  const spot =
-    document.querySelector<HTMLElement>(`.lesson-node-spot`) ??
-    document.body.appendChild(document.createElement("span"));
-  spot.className = "lesson-spot lesson-node-spot";
-  // Lifted from the ground, to where the object stands.
-  Object.assign(spot.style, { position: "fixed", left: `${at.x}px`, top: `${at.y - 24}px` });
-  return spot;
-};
-createLearn({
-  panel: element("learn"),
-  lessons,
-  spot: nodeSpot,
-  host: {
-    reveal: library.reveal,
-    text: () => editor.state.doc.toString(),
-    type(character) {
-      const end = editor.state.doc.length;
-      editor.dispatch({
-        changes: { from: end, insert: character },
-        selection: { anchor: end + character.length },
-        scrollIntoView: true,
-        userEvent: "input.type",
-      });
-    },
-    hold(on) {
-      versions.hold(on);
-      if (on) return;
-      // Out of the lesson: whatever is in the editor now is the user's again.
-      remember();
-      const text = editor.state.doc.toString();
-      void publish(text);
-    },
-    async replace(text) {
-      view?.pick([]);
-      layouts.clear();
-      replaceText(text, "lesson", [isolateHistory.of("full")], { fresh: true, frame: true });
-      await drawing;
-    },
-  },
-});
 const onLibrary = () => !element("library").hidden;
 element("tab-library").addEventListener("click", () => library.refresh());
 /** Shows the camera buttons and the Flip button as the view has them now, and moves a drawn line's start dot with the camera. */

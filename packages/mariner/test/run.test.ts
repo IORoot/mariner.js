@@ -89,7 +89,7 @@ server b</pre>`;
   view!.setMetricShown("a", "cpu", true);
   view!.setSelection({ kind: "node", id: "a" });
   const list = () => document.querySelector<HTMLElement>('[data-mariner="metrics"]')!;
-  expect(list().textContent).toContain("cpu (%)");
+  expect(list().textContent).toMatch(/cpu\d+ %/);
   list().querySelector<HTMLButtonElement>('button[aria-label="Remove cpu"]')!.click();
   expect(node().live).toBeUndefined();
   expect(list().querySelectorAll("input")).toHaveLength(0);
@@ -356,7 +356,7 @@ test("a Link's bandwidth carries its bw-up and bw-down percentages, coloured by 
   view!.setSelection({ kind: "link", id: "wan1" });
   const list = () => document.querySelector<HTMLElement>('[data-mariner="metrics"]')!;
   const red = () => list().querySelector<HTMLInputElement>('input[aria-label="bw-down band 2 from"]')!;
-  expect(list().textContent).toMatch(/bw-down \(%\).*\d:\d\d/);
+  expect(list().textContent).toMatch(/bw-down\d+ %.*\d:\d\d/);
   red().value = "75";
   red().dispatchEvent(new Event("change"));
   expect(link().bandwidth).toMatchObject({ colour: DOWN_COLOUR });

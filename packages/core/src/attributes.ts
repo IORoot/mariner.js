@@ -827,11 +827,11 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
       reading.id = value!.text;
     },
     write: ({ id }) => (id ? [`id: ${id}`] : []),
-    // Set by hand in the Source: no Edit changes it, so live values keep finding the Link.
+    // Only a rename changes it: live values are sent to it.
     example: {
       text: "id: wan1",
       expect: { id: "wan1" },
-      noRemoval: "a link's id is written by hand, so no Edit changes it",
+      noRemoval: "a rename changes a link's id, and no Edit takes it away",
     },
   }),
   defineLink("color", {

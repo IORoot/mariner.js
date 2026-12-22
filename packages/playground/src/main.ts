@@ -24,6 +24,7 @@ import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createInfra } from "./infra.ts";
 import { platformsHiding } from "./infra-rows.ts";
+import { onCaptions, readCaptions, writeCaptions } from "./learn/captions.ts";
 import { createLearn } from "./learn/learn.ts";
 import { createLibrary } from "./library.ts";
 import { lessons } from "./lessons.ts";
@@ -476,6 +477,10 @@ const drawConnection = createDrawConnection({
     apply(edit);
   },
 });
+const captionsToggle = element("captions") as HTMLInputElement;
+captionsToggle.checked = readCaptions();
+captionsToggle.addEventListener("change", () => writeCaptions(captionsToggle.checked));
+onCaptions((on) => (captionsToggle.checked = on));
 createLearn({
   panel: element("learn"),
   lessons,

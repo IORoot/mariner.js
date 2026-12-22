@@ -1,5 +1,7 @@
 /** The Learn tab: a tile for each lesson, and the lesson that is playing. */
 import type { Lesson } from "./schema.ts";
+import { onCaptions, readCaptions, writeCaptions } from "./captions.ts";
+import { Pace } from "./pace.ts";
 import { play } from "./player.ts";
 import { createStage, type Stage } from "./stage.ts";
 import type { Host } from "./steps.ts";
@@ -40,14 +42,40 @@ export const createLearn = ({ panel, lessons, host }: LearnOptions) => {
     stage?.clear();
     stash ??= host.text();
     const gesture = new AbortController();
+    const pace = new Pace();
     const current = (stage = createStage());
-    running = { stop: () => gesture.abort() };
-    current.controls([{ label: "Stop", run: running.stop }]);
+    const stop = () => gesture.abort();
+    running = { stop };
+    current.showCaptions(readCaptions());
+    const bar = () =>
+      current.controls([
+        {
+          label: pace.paused ? "Resume" : "Pause",
+          run() {
+            pace.set(!pace.paused);
+            bar();
+          },
+        },
+        { label: "Skip step", run: () => pace.skip() },
+        { label: "Captions", pressed: readCaptions(), run: () => writeCaptions(!readCaptions()) },
+        { label: "Stop", run: stop },
+      ]);
+    bar();
+    const forget = onCaptions((on) => (current.showCaptions(on), bar()));
+    // A real click or key from the user ends the lesson. Clicks the lesson makes are not trusted; the bar's own buttons are the user's way to steer.
+    const interrupt = (event: Event) => {
+      if (event.isTrusted && !(event.target instanceof Element && event.target.closest(".lesson-bar"))) stop();
+    };
+    document.addEventListener("click", interrupt, true);
+    document.addEventListener("keydown", interrupt, true);
     try {
-      await play(lesson, { host, stage: current, lookup }, gesture.signal);
+      await play(lesson, { host, stage: current, lookup }, gesture.signal, pace);
     } catch (error) {
       console.error(error);
     }
+    document.removeEventListener("click", interrupt, true);
+    document.removeEventListener("keydown", interrupt, true);
+    forget();
     running = undefined;
     // Stopped or finished: the canvas is left as it is, and the user's text can come back.
     current.controls([

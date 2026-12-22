@@ -27,7 +27,8 @@ const boxDepth = ({ width, depth, height }: Size, { face, inset = 0 }: IconRect)
 
 /**
  * How far along its face's axis an icon goes: just outside the first thing met
- * coming in from that face, else the face of the footprint's box.
+ * coming in from that face, else the face of the footprint's box. A model that says
+ * `iconsUnderGlass` has its glass looked through.
  */
 const depthOf = (model: Object3D, { size }: MapNode, rect: IconRect): number => {
   const { face, u, v, width, height } = rect;
@@ -45,7 +46,9 @@ const depthOf = (model: Object3D, { size }: MapNode, rect: IconRect): number => 
       const b = v + ((j + 0.5) / SAMPLES) * height;
       const origin = new Vector3(...facePoint(face, size.width, size.depth, a, b, start)).add(model.position);
       raycaster.set(origin, direction);
-      const hit = raycaster.intersectObject(model)[0];
+      const hit = raycaster
+        .intersectObject(model)
+        .find(({ object }) => !(model.userData.iconsUnderGlass && object.userData.glass));
       if (!hit) continue;
       const depth = hit.point.sub(model.position).getComponent(axis);
       if (outermost === undefined || (depth - outermost) * sign > 0) outermost = depth;

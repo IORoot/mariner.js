@@ -134,6 +134,7 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
           const [left, back] = [((size.width - own.width) / 2) * x, ((size.depth - own.depth) / 2) * z];
           iconed.position.set(left, style.mounted!.lift * y, back);
           object.position.copy(iconed.position).negate();
+          iconed.userData.iconsUnderGlass = true;
           const drawn = { width: own.width * x, depth: own.depth * z, height: own.height * y };
           icons.add(iconed, { ...node, size: drawn }, false, theme, redraw);
           holder = new Group();

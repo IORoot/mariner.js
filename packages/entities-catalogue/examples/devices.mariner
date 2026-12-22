@@ -1,7 +1,18 @@
 %% One of each device, a zone to each file group in src/devices.
 zone apple "Apple" {
   iphone iphone
+  ipad ipad
+  macbook-pro macbook-pro
+  imac imac
   mac-mini mac-mini
+  mac-studio mac-studio
+  mac-pro mac-pro
+  studio-display studio-display
+  apple-watch apple-watch
+  airpods airpods
+  vision-pro vision-pro
+  apple-tv apple-tv
+  homepod homepod
 }
 zone computers "Computers" {
   windows-pc windows-pc
@@ -16,4 +27,19 @@ zone computers "Computers" {
 }
 zone servers "Servers and network" {
   dell-poweredge dell-poweredge
+  hpe-proliant hpe-proliant
+  supermicro-server supermicro-server
+  synology-nas synology-nas
+  unifi-dream-machine unifi-dream-machine
+}
+zone other "Phones, consoles and smart home" {
+  samsung-galaxy samsung-galaxy
+  google-pixel google-pixel
+  playstation-5 playstation-5
+  xbox-series-x xbox-series-x
+  nintendo-switch nintendo-switch
+  steam-deck steam-deck
+  meta-quest meta-quest
+  amazon-echo amazon-echo
+  nest-thermostat nest-thermostat
 }

@@ -38,9 +38,9 @@ export const keyboard = (
       const [x, z] = [x0 + i * across, z0 + row * down];
       b.box(
         typeof colour === "string" ? colour : colour(i / columns),
-        [x + 0.1, y - 0.05, z + 0.1],
-        [x0 + last * across - 0.1, y + 0.1, z + down - 0.1],
-        { bevel: 0.05 },
+        [x + 0.13, y - 0.05, z + 0.13],
+        [x0 + last * across - 0.13, y + 0.1, z + down - 0.13],
+        { bevel: 0 },
       );
       if (space) i = last - 1;
     }

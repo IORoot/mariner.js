@@ -44,7 +44,7 @@ export const alienwareLaptop = product({
     v.paint("l", [1, 12], [5, 8], 0, (x, y) => (x + y) % 2 === 0);
     v.paint("b", [5, 8], [10, 11], 0);
     v.paint("l", [1, 12], 12, 0, (x) => x < 5 || x > 8);
-    v.paint("b", [0, 13], 3, [1, 8]);
+    v.paint("b", [0, 13], [2, 3], [1, 8]);
     v.paint("a", [1, 12], 3, [2, 7]).paint("l", [2, 11], 3, [4, 6]);
     v.paint("a", [3, 4], 3, 4).paint("a", [9, 10], 3, [4, 5]);
   },

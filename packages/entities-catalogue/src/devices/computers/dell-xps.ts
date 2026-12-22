@@ -5,7 +5,7 @@ import { keyboard, leaning } from "./laptop.ts";
 export const dellXps = product({
   name: "Dell XPS",
   size: { width: 12, depth: 10, height: 8 },
-  colours: { body: "#cfd3d8", accent: "#1d1e22", light: "#8a7bf2" },
+  colours: { body: "#cfd3d8", accent: "#1d1e22", light: "#b7abff" },
   iconSlots: [{ name: "screen", face: "front", u: 3, v: 2, width: 6, height: 4, inset: 8 }],
   draw(b, p) {
     // The wedge: flat on top, rising underneath towards the front.
@@ -23,7 +23,9 @@ export const dellXps = product({
       "x",
     );
     b.box(p.accent, [0.3, 0.8, 2.3], [11.7, 0.92, 9.75], { bevel: 0.03 });
-    keyboard(b, p.metal, 0.93, [0.5, 2.6], [11.5, 6.4], 11);
+    // Black keys, lit from beneath.
+    b.box(p.metal, [0.5, 0.85, 2.6], [11.5, 0.95, 6.4], { bevel: 0 });
+    keyboard(b, p.accent, 0.96, [0.5, 2.6], [11.5, 6.4], 11);
     b.box(p.metal, [3.6, 0.88, 6.95], [8.4, 0.96, 9.4], { bevel: 0.03 });
     b.box(p.accent, [3.75, 0.9, 7.1], [8.25, 0.99, 9.25], { bevel: 0.03 });
     b.box(p.accent, [11.9, 0.35, 2.6], [11.98, 0.65, 3.6], { bevel: 0 });
@@ -41,9 +43,10 @@ export const dellXps = product({
   },
   voxels(v) {
     v.paint("b", [0, 11], [1, 9], 0).paint("a", [0, 11], [2, 8], 0);
-    v.paint("b", [4, 7], [7, 8], 0);
-    v.paint("b", [0, 11], [0, 1], [1, 7], (_x, y, z) => y === 1 || z > 4);
-    v.paint("l", [0, 11], 1, [1, 7]);
+    v.paint("b", [1, 10], [3, 5], 0, (x, y) => (x + y) % 2 === 0);
+    v.paint("b", [4, 7], 7, 0);
+    v.paint("b", [0, 11], [0, 1], [1, 7]);
+    v.paint("l", [0, 11], 1, [1, 6]);
     v.paint("a", [0, 11], 1, 1).paint("a", [0, 3], 1, 2);
   },
 });

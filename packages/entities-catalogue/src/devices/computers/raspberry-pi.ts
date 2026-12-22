@@ -6,14 +6,13 @@ export const raspberryPi = product({
   size: { width: 8, depth: 6, height: 3 },
   // The light role is its bright metal: the sockets and the chip's lid.
   colours: { body: "#2f9e50", accent: "#17191c", light: "#dde1e5" },
-  iconSlots: [{ name: "chip", face: "top", u: 2, v: 2, width: 2, height: 2, inset: 2 }],
+  iconSlots: [{ name: "chip", face: "top", u: 1, v: 2, width: 2, height: 2, inset: 2 }],
   draw(b, p) {
     for (const x of [0.6, 5]) for (const z of [0.6, 5.4]) b.cylinder(p.metal, [x, 0.25, z], 0.25, 0.5);
     b.slab(p.body, rounded([0.05, 0.05], [7.75, 5.95], 0.5), 0.35, 0.68, "y");
     // The chip, and memory beside it.
-    b.box(p.light, [1.85, 0.6, 1.85], [4.15, 0.97, 4.15], { bevel: 0.08 });
-    b.box(p.accent, [4.45, 0.6, 2.2], [5.3, 0.9, 3.8], { bevel: 0.03 });
-    b.box(p.accent, [0.5, 0.6, 1.9], [1.3, 0.85, 2.8], { bevel: 0.03 });
+    b.box(p.light, [0.9, 0.6, 1.85], [3.1, 0.97, 4.15], { bevel: 0.08 });
+    b.box(p.accent, [3.5, 0.6, 1.9], [4.5, 0.9, 3.4], { bevel: 0.03 });
     // The pins.
     b.box(p.accent, [0.5, 0.6, 0.25], [5.3, 1.05, 1.2], { bevel: 0.03 });
     for (let i = 0; i < 7; i++)
@@ -36,13 +35,13 @@ export const raspberryPi = product({
       b.box(p.light, [x, 0.55, 5.1], [x + 1, 1.1, 5.97], { bevel: 0.05 });
       b.box(p.accent, [x + 0.17, 0.68, 5.9], [x + 0.83, 0.97, 5.99], { bevel: 0 });
     }
-    b.box(p.accent, [0.2, 0.6, 3.6], [0.9, 0.78, 4.4], { bevel: 0 });
-    lamp(b, p.red, [0.35, 0.7, 3.8], [0.75, 0.95, 4.2], 2);
+    b.box(p.accent, [0.15, 0.6, 4.4], [0.8, 0.78, 5.1], { bevel: 0 });
+    lamp(b, p.red, [0.28, 0.7, 4.55], [0.67, 0.95, 4.95], 2);
   },
   voxels(v) {
     v.paint("b", [0, 7], [0, 5], 0);
-    v.paint("l", [2, 3], [2, 3], 0).paint("a", 0, 3, 0);
-    v.paint("a", [0, 4], 0, 1);
+    v.paint("l", [1, 2], [2, 3], 0).paint("a", 4, 2, 0);
+    v.paint("a", [0, 4], 0, 1).paint("l", [0, 4], 0, 1, (x) => x % 2 === 1);
     v.paint("l", [6, 7], [0, 1], [0, 2])
       .paint("l", [6, 7], [3, 5], [0, 1])
       .paint("a", 7, 4, 1)

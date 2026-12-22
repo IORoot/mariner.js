@@ -34,7 +34,7 @@ export const chromebook = product({
     v.paint("b", [0, 9], [1, 8], 0, (x, y) => !corner(x, y === 8));
     v.paint("a", [1, 8], [2, 5], 0).paint("b", [2, 7], [3, 4], 0, (x, y) => (x + y) % 2 === 0);
     v.paint("a", [4, 5], 7, 0);
-    v.paint("b", [0, 9], 1, [1, 6], (x, _, z) => !corner(x, z === 6));
+    v.paint("b", [0, 9], [0, 1], [1, 6], (x, _, z) => !corner(x, z === 6));
     v.paint("l", [1, 8], 1, [2, 5]);
     v.paint("a", [2, 7], 1, 2, (x) => x % 2 === 0);
   },

@@ -4,7 +4,7 @@ import { lamp, product, rounded } from "../../product.ts";
 export const intelNuc = product({
   name: "Intel NUC",
   size: { width: 7, depth: 7, height: 4 },
-  colours: { body: "#a3a9b1", accent: "#17181c", light: "#3da5ff" },
+  colours: { body: "#bcc1c8", accent: "#17181c", light: "#3da5ff" },
   iconSlots: [{ name: "top", face: "top", u: 1, v: 1, width: 5, height: 5 }],
   draw(b, p) {
     b.slab(p.accent, rounded([0.5, 0.5], [6.5, 6.5], 0.6), 0, 0.3, "y");

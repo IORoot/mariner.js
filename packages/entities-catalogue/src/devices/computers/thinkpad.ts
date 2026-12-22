@@ -10,8 +10,9 @@ export const thinkpad = product({
   draw(b, p) {
     b.box(p.body, [0.05, 0, 1], [12.95, 1.3, 9.95], { bevel: 0.04 });
     b.box(p.body, [3, 0.1, 0.05], [10, 1.15, 1.2], { bevel: 0.15 });
-    keyboard(b, p.metal, 1.31, [0.8, 2.5], [12.2, 6.3], 11);
-    b.ball(p.accent, [6.5, 1.5, 4.45], 0.42);
+    b.box(p.metal, [0.8, 1.2, 2.5], [12.2, 1.33, 6.3], { bevel: 0 });
+    keyboard(b, p.body, 1.34, [0.8, 2.5], [12.2, 6.3], 11);
+    b.ball(p.accent, [6.5, 1.5, 4.4], 0.45);
     // Trackpad under its three buttons, striped red.
     b.box(p.metal, [4.2, 1.25, 6.5], [8.8, 1.4, 7.25], { bevel: 0.03 });
     b.box(p.accent, [4.2, 1.3, 7.05], [8.8, 1.44, 7.3], { bevel: 0 });
@@ -35,6 +36,6 @@ export const thinkpad = product({
     v.paint("l", [1, 11], [3, 6], 0, (x, y) => (x + y) % 2 === 0);
     v.paint("b", [5, 7], [4, 6], 0).paint("a", 6, 5, 0);
     v.paint("a", [5, 7], 8, 0);
-    v.paint("b", [0, 12], 1, [1, 7]).paint("l", [1, 11], 1, [2, 6]);
+    v.paint("b", [0, 12], [0, 1], [1, 7]).paint("l", [1, 11], 1, [2, 6]);
   },
 });

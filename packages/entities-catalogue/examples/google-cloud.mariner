@@ -18,6 +18,21 @@ zone data "Data" {
   gcp-memorystore gcp-memorystore
   gcp-bigquery gcp-bigquery
 }
+zone network "Network" {
+  gcp-load-balancing gcp-load-balancing
+  gcp-cloud-cdn gcp-cloud-cdn
+  gcp-cloud-dns gcp-cloud-dns
+  gcp-cloud-nat gcp-cloud-nat
+  gcp-cloud-vpn gcp-cloud-vpn
+  gcp-interconnect gcp-interconnect
+  gcp-cloud-router gcp-cloud-router
+}
+zone security "Security" {
+  gcp-cloud-firewall gcp-cloud-firewall
+  gcp-cloud-armor gcp-cloud-armor
+  gcp-iam gcp-iam
+  gcp-secret-manager gcp-secret-manager
+}
 zone platforms "Platforms" {
   gcp-project gcp-project {
     gcp-vpc gcp-vpc {

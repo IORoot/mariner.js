@@ -8,7 +8,6 @@ import {
   type Edit,
   type ElementRef,
   HEAD_SHAPES,
-  entityTypeNames,
   getEntityType,
   LINE_STYLES,
   linkLook,
@@ -27,6 +26,7 @@ import {
   TRAFFIC,
   type Traffic,
 } from "@mariner/core";
+import { librarySections } from "./sections.ts";
 import { fontMenu } from "./system-fonts.ts";
 import { createColourPicker } from "./colour-picker.ts";
 import { openIconPicker, readSimpleIcon, simpleIconUrl } from "./icon-picker.ts";
@@ -402,11 +402,13 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     const type = getEntityType(node!.type);
     const entityType = create("select", `${control};width:100%`, { name: "entityType" });
     entityType.dataset["mariner"] = "entity-type";
-    entityType.append(
-      ...entityTypeNames()
-        .filter((name) => Boolean(getEntityType(name)?.platform) === Boolean(type?.platform))
-        .map((name) => create("option", "", { value: name, textContent: name })),
-    );
+    for (const section of librarySections()) {
+      const names = section.types.filter((name) => Boolean(getEntityType(name)?.platform) === Boolean(type?.platform));
+      if (!names.length) continue;
+      const group = create("optgroup", "", { label: section.name });
+      group.append(...names.map((name) => create("option", "", { value: name, textContent: name })));
+      entityType.append(group);
+    }
     entityType.value = node!.type;
     entityType.addEventListener("change", () => void attempt({ type: "entity-type", id, entity: entityType.value }));
     const rows: HTMLElement[] = [

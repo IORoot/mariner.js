@@ -4,11 +4,11 @@ import {
   ARROW_SIZE_WORDS,
   LINE_STYLES,
   THICKNESS_WORDS,
-  entityTypeNames,
   FONTS,
   getEntityType,
   iconNames,
   HEAD_SHAPES,
+  librarySections,
   type LinkOperator,
   NODE_SIDES,
   POSITIONS,
@@ -91,10 +91,16 @@ const entityLine = (name: string): string => {
   return `- ${name}: ${platform ? "platform; " : ""}colour roles ${colourRoles.join(", ") || "none"}${slots && `; icon slots ${slots}`}`;
 };
 
+const entitySections = (): string =>
+  librarySections()
+    .filter(({ types }) => types.length)
+    .map(({ name, types }) => `### ${name}\n\n${types.map(entityLine).join("\n")}`)
+    .join("\n\n");
+
 export const reference = (): string =>
   [
     SYNTAX,
-    `## Entity types\n\n${entityTypeNames().map(entityLine).join("\n")}`,
+    `## Entity types\n\n${entitySections()}`,
     `## Icons\n\nRegistered names: ${iconNames().join(", ") || "none"}. A path or URL of an image works too.`,
     `## Renderers\n\nFor the Header's \`renderer\`; standard without one. ${rendererNames().join(", ")}`,
   ].join("\n\n");

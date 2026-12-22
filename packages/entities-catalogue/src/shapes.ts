@@ -139,3 +139,13 @@ export const arc = (x: number, y: number, radius: number, from = 0, to = 360): O
     return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
   });
 };
+
+/** A round arch about `x`, its curve starting at `spring`; `outer` and `inner` are its radii. */
+export const archway = (x: number, foot: number, spring: number, outer: number, inner: number): Outline => [
+  ...arc(x, spring, outer, 0, 180),
+  [x - outer, foot],
+  [x - inner, foot],
+  ...arc(x, spring, inner, 180, 0),
+  [x + inner, foot],
+  [x + outer, foot],
+];

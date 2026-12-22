@@ -18,6 +18,8 @@ export interface Host {
   text(): string;
   /** Shows this text, drawn before it returns. */
   replace(text: string): Promise<void>;
+  /** While on, edits add no History versions and don't write the address. Turning it off takes in the text as it is. */
+  hold(on: boolean): void;
 }
 
 type Handlers = { [T in Step["type"]]: (step: Extract<Step, { type: T }>, context: Context) => Promise<void> };

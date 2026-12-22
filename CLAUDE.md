@@ -39,11 +39,11 @@ Biome formats TS, JS and JSON: run `pnpm format` before committing. The pre-comm
 
 ### Issue tracker
 
-Local markdown tickets under `.scratch/<feature>/issues/`; specs in `docs/superpowers/specs/`. See `docs/agents/issue-tracker.md`.
+GitHub Issues (`gh`); specs in `docs/superpowers/specs/`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Default five roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) as `Status:` lines. See `docs/agents/triage-labels.md`.
+Default five roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) as GitHub labels. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

@@ -33,6 +33,16 @@ zone security "Security" {
   gcp-iam gcp-iam
   gcp-secret-manager gcp-secret-manager
 }
+zone integration "Integration" {
+  gcp-pub-sub gcp-pub-sub
+  gcp-workflows gcp-workflows
+  gcp-dataflow gcp-dataflow
+  gcp-apigee gcp-apigee
+}
+zone monitoring-ai "Monitoring and AI" {
+  gcp-cloud-monitoring gcp-cloud-monitoring
+  gcp-vertex-ai gcp-vertex-ai
+}
 zone platforms "Platforms" {
   gcp-project gcp-project {
     gcp-vpc gcp-vpc {

@@ -39,7 +39,12 @@ export const product = ({ name, size, colours, iconSlots, draw, voxels: fill }: 
   };
 };
 
-/** A platform in its provider's colour, drawn as each renderer draws platforms. */
+/**
+ * A platform in its provider's colour, drawn as each renderer draws platforms.
+ * One that nests directly in another alternates dark and pale with it, and one
+ * that objects stand on contrasts with their stand (see `cloud.ts`): duotone has
+ * only three colours, and gives like shades the same one.
+ */
 export const platform = (name: string, body: string): Entry => {
   const { type, skin } = basicPlatform();
   return { type: { ...type, name, colours: { body } }, skin };

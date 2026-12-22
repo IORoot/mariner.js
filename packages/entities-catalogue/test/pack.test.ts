@@ -1,4 +1,4 @@
-import { getEntityType, parse, registerEntities } from "@mariner/core";
+import { editSource, getEntityType, parse, registerEntities } from "@mariner/core";
 import { basicEntities } from "@mariner/entities-basic";
 import { sharedDrawing } from "@mariner/renderer-three-base/brush";
 import { expect, test } from "vitest";
@@ -34,3 +34,27 @@ test.each(Object.entries(catalogue))(
     expect(names.filter((name) => !drawn.has(name))).toEqual([]);
   },
 );
+
+/** Each provider's levels, outermost first, and something to stand on the last. */
+test.each([
+  ["azure-subscription", "azure-resource-group", "azure-vnet", "azure-subnet", "azure-firewall"],
+  ["aws-account", "aws-region", "aws-vpc", "aws-subnet", "aws-lambda"],
+  ["gcp-project", "gcp-vpc", "gcp-subnet", "gcp-cloud-run"],
+])("%s holds each level dropped on the one before, and an object on the last", async (...types) => {
+  registerEntities(basicEntities);
+  for (const pack of Object.values(catalogue)) registerEntities(pack);
+
+  // Each platform arrives small, and is drawn out to make room for the next.
+  let source = "";
+  for (const [i, entity] of types.entries()) {
+    const at = { x: i * 4, y: i * 4 };
+    source = editSource(source, await parse(source), { type: "add", entity, at });
+    if (!getEntityType(entity)?.platform) continue;
+    for (const side of ["right", "bottom"] as const)
+      source = editSource(source, await parse(source), { type: "resize", id: `${entity}1`, side, by: 40 - i * 8 });
+  }
+  const { nodes } = await parse(source);
+  expect(nodes.map(({ type, parent }) => [type, parent])).toEqual(
+    types.map((type, i) => [type, i ? `${types[i - 1]}1` : undefined]),
+  );
+});

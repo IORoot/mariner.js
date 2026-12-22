@@ -3,7 +3,7 @@
 /** What a step names: `<area>:<name>` or a single name such as `canvas`. */
 export type Target = string;
 
-/** Every step type (the spec's `type` and `waitForUser` come with later tickets). To add one: a member here, a row in `SHAPES`, a handler in `steps.ts`. */
+/** Every step type. To add one: a member here, a row in `SHAPES`, a handler in `steps.ts`. */
 export type Step =
   | { type: "clear" }
   | { type: "openTab"; tab: string }
@@ -16,9 +16,10 @@ export type Step =
   | { type: "type"; target: Target; text: string }
   /** Picks `value` in the drop-down `target`, as choosing it from the menu would. */
   | { type: "choose"; target: Target; value: string }
+  /** Shows `text`, held for a reading time that follows its length. */
   | { type: "caption"; text: string }
   | { type: "wait"; ms: number }
-  /** Highlights `target` and holds until the user clicks it (`click`) or changes the text (`edit`, for a drag or typing). */
+  /** Highlights `target` and holds until the user clicks it (`click`) or changes the text (`edit`: a drag from it, or typing when it is the editor). Real input that does this does not stop the lesson. */
   | { type: "waitForUser"; target: Target; until: "click" | "edit"; text?: string };
 
 export interface Lesson {

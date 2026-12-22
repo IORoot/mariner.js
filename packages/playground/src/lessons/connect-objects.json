@@ -16,14 +16,12 @@
       "type": "caption",
       "text": "Connected. The line is written into your text, and follows the objects if you move them."
     },
-    { "type": "wait", "ms": 2500 },
     {
       "type": "waitForUser",
       "target": "node:server1",
       "until": "edit",
       "text": "Your turn: point at the Server, then drag from one of its blue dots onto the Load Balancer."
     },
-    { "type": "caption", "text": "Well done. You've connected two objects yourself." },
-    { "type": "wait", "ms": 2000 }
+    { "type": "caption", "text": "Well done. You've connected two objects yourself." }
   ]
 }

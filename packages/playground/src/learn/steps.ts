@@ -1,5 +1,6 @@
 /** What each step type does, on the real page. One handler per `Step["type"]`. */
 import type { Step } from "./schema.ts";
+import { readingMs } from "./captions.ts";
 import { sleep, Stopped, type Stage } from "./stage.ts";
 
 /** What the player lends a step. */
@@ -40,34 +41,39 @@ const pointer = (type: string, { x, y }: { x: number; y: number }, buttons: numb
     clientY: y,
   });
 
-const reveal = (element: HTMLElement) => element.scrollIntoView({ block: "nearest" });
+/** The element a target names, scrolled into view. */
+const locate = ({ find }: Context, target: string) => {
+  const element = find(target);
+  element.scrollIntoView({ block: "nearest" });
+  return element;
+};
+
+/** Locates the target and slides the cursor to it. */
+const approach = async (context: Context, target: string) => {
+  const element = locate(context, target);
+  return { element, at: await context.stage.moveCursor(element, context.signal) };
+};
 
 export const handlers: Handlers = {
   async clear({}, { host }) {
     await host.replace("");
   },
-  async openTab({ tab }, { find, stage, signal }) {
-    const button = find(`tab:${tab}`);
-    await stage.moveCursor(button, signal);
-    button.click();
-    await sleep(300, signal);
-  },
-  async moveCursorTo({ target }, { find, stage, signal }) {
-    const element = find(target);
-    reveal(element);
-    await stage.moveCursor(element, signal);
-  },
-  async click({ target }, { find, stage, signal }) {
-    const element = find(target);
-    reveal(element);
-    await stage.moveCursor(element, signal);
+  async openTab({ tab }, context) {
+    const { element } = await approach(context, `tab:${tab}`);
     element.click();
-    await sleep(300, signal);
+    await sleep(300, context.signal);
   },
-  async hover({ target }, { find, stage, signal }) {
-    const element = find(target);
-    reveal(element);
-    const at = await stage.moveCursor(element, signal);
+  async moveCursorTo({ target }, context) {
+    await approach(context, target);
+  },
+  async click({ target }, context) {
+    const { element } = await approach(context, target);
+    element.click();
+    await sleep(300, context.signal);
+  },
+  async hover({ target }, context) {
+    const { signal } = context;
+    const { at } = await approach(context, target);
     // What is under that point (the canvas, say) hears it, as it would a real mouse.
     const under = document.elementFromPoint(at.x, at.y);
     // The page works out what is under the pointer as it moves, so it hears two moves.
@@ -76,10 +82,9 @@ export const handlers: Handlers = {
     under?.dispatchEvent(pointer("pointermove", { x: at.x + 1, y: at.y }, 0));
     await sleep(300, signal);
   },
-  async type({ target, text }, { find, stage, signal, host }) {
-    const element = find(target);
-    reveal(element);
-    await stage.moveCursor(element, signal);
+  async type({ target, text }, context) {
+    const { signal, host } = context;
+    await approach(context, target);
     for (const character of text) {
       host.type(character);
       await sleep(character === "\n" ? 350 : 90, signal);
@@ -87,36 +92,37 @@ export const handlers: Handlers = {
     // Long enough for the diagram to follow the text.
     await sleep(700, signal);
   },
-  async drag({ from, to }, { find, stage, signal }) {
-    const source = find(from);
-    reveal(source);
-    const start = await stage.moveCursor(source, signal);
+  async drag({ from, to }, context) {
+    const { signal } = context;
+    const { element: source, at: start } = await approach(context, from);
     // The same events a mouse makes, so the real handlers do the work.
     source.dispatchEvent(pointer("pointerdown", start, 1));
     await sleep(200, signal);
-    const end = await stage.moveCursor(find(to), signal);
+    const { at: end } = await approach(context, to);
     source.dispatchEvent(pointer("pointermove", end, 1));
     // The page may redraw the source as the pointer moves (a line's dots do); a drag's release is heard on the window anyway.
     (source.isConnected ? source : window).dispatchEvent(pointer("pointerup", end, 0));
     await sleep(500, signal);
   },
-  async choose({ target, value }, { find, stage, signal }) {
-    const menu = find(target) as HTMLSelectElement;
-    reveal(menu);
-    await stage.moveCursor(menu, signal);
+  async choose({ target, value }, context) {
+    const { signal } = context;
+    const { element } = await approach(context, target);
+    const menu = element as HTMLSelectElement;
     menu.value = value;
     menu.dispatchEvent(new Event("change", { bubbles: true }));
     await sleep(500, signal);
   },
-  async caption({ text }, { stage }) {
+  async caption({ text }, { stage, signal }) {
     stage.caption(text);
+    // Held for as long as it takes to read, so the lesson needn't pad with waits.
+    await sleep(readingMs(text), signal);
   },
   async wait({ ms }, { signal }) {
     await sleep(ms, signal);
   },
-  async waitForUser({ target, until, text }, { find, stage, signal, host }) {
-    const element = find(target);
-    reveal(element);
+  async waitForUser({ target, until, text }, context) {
+    const { stage, signal, host } = context;
+    const element = locate(context, target);
     if (text) stage.caption(text);
     element.classList.add("lesson-highlight");
     // Tells tools what the player waits for (scripts/drive.mjs acts on it).

@@ -1,6 +1,7 @@
 /**
  * Every entity type, pictured, to drag onto the diagram as a new node, then the six
  * Connections looks, drawn as lines, to drag onto the ground. Complete pictured templates follow Shapes.
+ * Items carry `data-lesson="library-item:<name>"`, so a lesson can point at and drag from them.
  */
 import {
   type Edit,

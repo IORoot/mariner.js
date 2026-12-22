@@ -30,7 +30,7 @@ test("every lesson ends with a hands-on step, and the lessons are among them", (
 test("Edit via text types into the editor and ends hands-on", () => {
   const steps = lessons.find(({ id }) => id === "edit-via-text")?.steps ?? [];
   expect(steps.some(({ type }) => type === "type")).toBe(true);
-  expect(steps.at(-3)?.type).toBe("waitForUser");
+  expect(steps.at(-2)?.type).toBe("waitForUser");
   expect(() =>
     parseLesson({ id: "x", title: "X", icon: "<svg/>", steps: [{ type: "type", target: "editor" }] }),
   ).toThrow(/text/);
@@ -40,7 +40,7 @@ test("Style a connection picks a line and a traffic type in the panel, and ends 
   const steps = lessons.find(({ id }) => id === "style-a-connection")?.steps ?? [];
   const chosen = steps.filter((step) => step.type === "choose").map((step) => step.target);
   expect(chosen).toEqual(["properties:line", "properties:traffic"]);
-  expect(steps.at(-3)?.type).toBe("waitForUser");
+  expect(steps.at(-2)?.type).toBe("waitForUser");
   const lesson = (step: unknown) => ({ id: "x", title: "X", icon: "<svg/>", steps: [step] });
   expect(() => parseLesson(lesson({ type: "choose", target: "a:b" }))).toThrow(/value/);
 });

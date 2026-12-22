@@ -11,14 +11,12 @@
     { "type": "caption", "text": "One line, one load balancer." },
     { "type": "type", "target": "editor", "text": "\nserver web1" },
     { "type": "caption", "text": "Add a line and a server appears." },
-    { "type": "wait", "ms": 2000 },
     {
       "type": "waitForUser",
       "target": "editor",
       "until": "edit",
       "text": "Your turn: click in the editor and type a new line, such as: server web2"
     },
-    { "type": "caption", "text": "Well done. You've edited a diagram by typing." },
-    { "type": "wait", "ms": 2000 }
+    { "type": "caption", "text": "Well done. You've edited a diagram by typing." }
   ]
 }

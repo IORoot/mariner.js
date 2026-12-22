@@ -4,8 +4,9 @@
  *   pnpm drive smoke        every renderer in turn; fails on any console error or warning
  *   pnpm drive lessons      plays every Learn lesson; fails on console errors, a missing data-lesson
  *                           target, or final source text that differs from packages/playground/lesson-snapshots
- *                           (add --update to write the snapshots)
- *                           (a waitForUser step is met with a real click on its target, or, for "edit", a drag (or, on the editor, typing) from it to the canvas)
+ *                           (add --update to write the snapshots). A waitForUser step is met with real
+ *                           input: a click on its target, or for "edit" a drag from it to the canvas
+ *                           (typing, when the target is the editor).
  *   pnpm drive steps.json   runs the steps, printing what `eval` returns
  *
  * Steps, each an object with one of:
@@ -218,17 +219,17 @@ try {
           const t=document.querySelector('[data-lesson-wait]');
           if(!t) return null;
           t.scrollIntoView({block:'nearest'});
-          if(t.dataset.lesson==='editor') return {until:'type'};
+          if(t.dataset.lesson==='editor') return {act:'type'};
           if(t.tagName==='SELECT'){ const o=[...t.options].find(o=>o.value&&o.value!==t.value); t.value=o.value; t.dispatchEvent(new Event('change',{bubbles:true})); return null; }
           const r=t.getBoundingClientRect(), c=document.querySelector('[data-lesson="canvas"]').getBoundingClientRect();
-          return {until:t.dataset.lessonWait,from:[r.x+r.width/2,r.y+r.height/2],to:[c.x+c.width/2,c.y+c.height/2]};
+          return {act:t.dataset.lessonWait,from:[r.x+r.width/2,r.y+r.height/2],to:[c.x+c.width/2,c.y+c.height/2]};
         })()`);
         if (!wait) continue;
-        if (wait.until === "type")
+        if (wait.act === "type")
           await run({
             source: `${await evaluate("document.querySelector('.cm-content').innerText.trimEnd()")}\nserver server2`,
           });
-        else if (wait.until === "click") await run({ click: wait.from });
+        else if (wait.act === "click") await run({ click: wait.from });
         else await run({ drag: [...wait.from, ...wait.to] });
       }
       if (!finished) problems.push(`Lesson "${lessonId}" did not finish in 2 minutes`);

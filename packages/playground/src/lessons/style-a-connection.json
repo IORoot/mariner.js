@@ -20,14 +20,12 @@
     { "type": "click", "target": "properties-section:traffic" },
     { "type": "choose", "target": "properties:traffic", "value": "comet" },
     { "type": "caption", "text": "Both are written into your text, as attributes on the connection." },
-    { "type": "wait", "ms": 2500 },
     {
       "type": "waitForUser",
       "target": "properties:traffic",
       "until": "edit",
       "text": "Your turn: pick a different Traffic type from the list."
     },
-    { "type": "caption", "text": "Well done. You've restyled a connection." },
-    { "type": "wait", "ms": 2000 }
+    { "type": "caption", "text": "Well done. You've restyled a connection." }
   ]
 }

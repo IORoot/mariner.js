@@ -3,7 +3,7 @@
  * patterned by a shader, so that any number of pulses costs one draw call.
  * Hidden until the clock first moves it, so a still diagram has none.
  */
-import { DEFAULT_THICKNESS, linkLook, type MapLink, type Position, type Traffic } from "@mariner/core";
+import { DEFAULT_THICKNESS, linkLook, type MapLink, type Position, type Traffic, UNIT_PX } from "@mariner/core";
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial } from "three";
 import type { Animate } from "./clock.ts";
 
@@ -19,8 +19,8 @@ export interface TrafficLook {
   readonly lift?: number;
 }
 
-/** Pixels: a square is this many units along and across, and the band has this many lanes of them. */
-const PIXEL_SQUARE = 2;
+/** Pixels: a square is 2 by 2 CSS px at zoom 1, and the band has this many lanes of them, touching. */
+const PIXEL_SQUARE = 2 / UNIT_PX;
 const PIXEL_LANES = 4;
 
 /** By kind: the ribbon's width in units, units per second, and the pattern's length in units. */
@@ -107,14 +107,11 @@ const material = (
         else if (kind == 5) alpha = step(mod(vFlow - time * speed + side * reach, repeat), 0.8);
         else if (kind == 6) alpha = 1.0 - smoothstep(0.85, 1.0, length(vec2(x - repeat * 0.5, vAcross * reach)) / reach);
         else {
-          // A square per cell, with a gap round it; each lane and square has its own opacity.
+          // A square per cell, with no gap to its neighbours; each lane and square has its own opacity.
           float cell = repeat / cells;
-          float along = fract(x / cell);
-          float across = fract((vAcross * 0.5 + 0.5) * lanes);
-          float square = step(0.15, along) * step(along, 0.85) * step(0.15, across) * step(across, 0.85);
           float laneOpacity = mix(0.35, 1.0, hash(vec2(lane, 1.0)));
           float squareOpacity = mix(0.6, 1.0, hash(vec2(lane, floor(x / cell))));
-          alpha = square * laneOpacity * squareOpacity;
+          alpha = laneOpacity * squareOpacity;
         }
         if (alpha < 0.02) discard;
         gl_FragColor = vec4(paint, alpha);

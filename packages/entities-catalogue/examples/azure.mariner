@@ -1,4 +1,21 @@
 %% One of each Azure product, a zone to each file group in src/azure.
+zone compute "Compute" {
+  azure-vm azure-vm
+  azure-vm-scale-set azure-vm-scale-set
+  azure-app-service azure-app-service
+  azure-functions azure-functions
+  azure-aks azure-aks
+  azure-container-apps azure-container-apps
+  azure-container-registry azure-container-registry
+}
+zone data "Data" {
+  azure-storage-account azure-storage-account
+  azure-managed-disk azure-managed-disk
+  azure-sql-database azure-sql-database
+  azure-postgresql azure-postgresql
+  azure-cosmos-db azure-cosmos-db
+  azure-redis azure-redis
+}
 zone security "Security and identity" {
   azure-firewall azure-firewall
 }

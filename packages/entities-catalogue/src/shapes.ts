@@ -1,4 +1,5 @@
-/** Outlines more than one product is made from, as `[x, y]` points for `slab` about `z`. */
+/** Shapes more than one product is made from. The outlines are `[x, y]` points for `slab` about `z`. */
+import type { Brush, Point } from "@mariner/renderer-three-base/brush";
 
 type Outline = [number, number][];
 
@@ -36,4 +37,52 @@ export const hexagon = (x: number, y: number, radius: number): Outline =>
   Array.from({ length: 6 }, (_, i) => {
     const angle = ((i + 0.5) * Math.PI) / 3;
     return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
+  });
+
+/** Points `[x, y, z]` round a circle at any tilt, `normal` being the way it faces: for `hoop`, and for things on it. */
+const circle = ([x, y, z]: Point, radius: number, normal: Point, count: number): Point[] => {
+  const [a, b, c] = normal.map((n) => n / Math.hypot(...normal)) as [number, number, number];
+  // Two directions across the circle: one level, one square to it.
+  const level = Math.hypot(a, c) || 1;
+  const [ux, uz] = a || c ? [c / level, -a / level] : [1, 0];
+  const [vx, vy, vz] = [b * uz, c * ux - a * uz, -b * ux];
+  return Array.from({ length: count }, (_, i) => {
+    const [across, up] = [Math.cos((i / count) * 2 * Math.PI) * radius, Math.sin((i / count) * 2 * Math.PI) * radius];
+    return [x + ux * across + vx * up, y + vy * up, z + uz * across + vz * up];
+  });
+};
+
+/** A ring at any tilt, which `Brush.ring` can't be: an orbit, or a line drawn round a globe. */
+export const hoop = (brush: Brush, colour: string, centre: Point, radius: number, thickness: number, normal: Point) => {
+  const points = circle(centre, radius, normal, 28);
+  for (const [i, point] of points.entries()) brush.beam(colour, point, points[(i + 1) % points.length]!, thickness);
+};
+
+/**
+ * A shipping container: a case with upright bars proud of its front and right
+ * faces, `front` and `right` of them. Its corner is `max`, bars included.
+ */
+export const container = (
+  brush: Brush,
+  { walls, bars }: { readonly walls: string; readonly bars: string },
+  min: Point,
+  max: Point,
+  { front, right }: { readonly front: number; readonly right: number },
+) => {
+  const [x1, y1, z1] = [max[0] - 0.12, max[1], max[2] - 0.12];
+  brush.box(walls, min, [x1, y1, z1], { bevel: 0.06 });
+  const [bottom, top] = [min[1] + 0.4, y1 - 0.4];
+  const each = (count: number, from: number, to: number, draw: (from: number, to: number) => void) => {
+    const step = (to - from - 0.3) / count;
+    for (let i = 0; i < count; i++) draw(from + 0.3 + i * step, from + (i + 1) * step);
+  };
+  each(front, min[0], x1, (from, to) => brush.box(bars, [from, bottom, z1 - 0.1], [to, top, max[2]], { bevel: 0 }));
+  each(right, min[2], z1, (from, to) => brush.box(bars, [x1 - 0.1, bottom, from], [max[0], top, to], { bevel: 0 }));
+};
+
+/** A star of four long points. */
+export const sparkle = (x: number, y: number, radius: number): Outline =>
+  Array.from({ length: 8 }, (_, i) => {
+    const [angle, out] = [(i * Math.PI) / 4, i % 2 ? radius * 0.36 : radius];
+    return [x + Math.cos(angle) * out, y + Math.sin(angle) * out];
   });

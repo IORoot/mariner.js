@@ -164,6 +164,9 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 
 /* Lessons */
 .lesson-tile { cursor: pointer; touch-action: auto; min-width: 0; font-family: var(--font-sans, inherit); font-size: 0.8125rem; }
+.lesson-tile { position: relative; }
+.lesson-tick { display: none; position: absolute; top: 0.25rem; right: 0.25rem; color: var(--color-success, green); font-weight: 700; }
+.lesson-tile.done .lesson-tick { display: block; }
 .lesson-icon svg { width: 3rem; height: 3rem; }
 .lesson-stage { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
 .lesson-cursor { position: fixed; z-index: 2; margin: -4px 0 0 -4px; transition: left 0.7s ease-in-out, top 0.7s ease-in-out; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); }
@@ -172,3 +175,10 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 .lesson-highlight { outline: 3px solid var(--color-primary); outline-offset: 2px; animation: lesson-pulse 1.2s ease-in-out infinite; }
 @keyframes lesson-pulse { 50% { outline-offset: 5px; outline-color: transparent; } }
 .lesson-buttons { display: flex; gap: 0.5rem; }
+
+/* Lessons are desktop-first: on a narrow screen the Learn tab shows a note instead of tiles. */
+.narrow-note { display: none; margin: 0; }
+@media (max-width: 700px) {
+  #learn .tiles { display: none; }
+  #learn .narrow-note { display: block; }
+}

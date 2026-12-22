@@ -1,5 +1,5 @@
 import { awsProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 
 /** Where the cables hang from and to: down to the road, up over a tower, and down to the middle. */
 const CABLE = [

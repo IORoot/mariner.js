@@ -1,5 +1,5 @@
 import { googleCloudProduct } from "../../cloud.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 /** One box sharing its traffic out among three below. */
 export const gcpLoadBalancing = googleCloudProduct({

@@ -1,5 +1,5 @@
 import { awsProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { archway, inset, puff } from "../../shapes.ts";
 
 const ARCH = archway(5, 1, 5.4, 4.5, 2.7);

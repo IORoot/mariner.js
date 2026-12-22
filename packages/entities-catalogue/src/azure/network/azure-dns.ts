@@ -1,5 +1,5 @@
 import { azureProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { hoop } from "../../shapes.ts";
 import { D, letter, N, S } from "../letters.ts";
 

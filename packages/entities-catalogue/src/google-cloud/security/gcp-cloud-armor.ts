@@ -1,6 +1,6 @@
 import { googleCloudProduct } from "../../cloud.ts";
 import { hexagon, inset } from "../../shapes.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 const SHIELD: [number, number][] = [
   [5, 1],

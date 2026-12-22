@@ -1,6 +1,6 @@
 import { googleCloudProduct } from "../../cloud.ts";
 import { frame, inset } from "../../shapes.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 type Outline = [number, number][];
 

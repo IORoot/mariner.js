@@ -1,5 +1,5 @@
 import { awsProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { arc, inset } from "../../shapes.ts";
 
 /** Flat towards the socket, round behind. */

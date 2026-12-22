@@ -1,5 +1,5 @@
 import { googleCloudProduct } from "../../cloud.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 /** A processor standing on its pins, its core at work. */
 export const gcpComputeEngine = googleCloudProduct({

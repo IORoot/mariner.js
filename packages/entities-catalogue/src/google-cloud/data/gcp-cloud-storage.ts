@@ -1,6 +1,6 @@
 import { googleCloudProduct } from "../../cloud.ts";
 import { rounded } from "../../product.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 /** Two long drawers of objects, one on the other, each with its label and lamp. */
 export const gcpCloudStorage = googleCloudProduct({

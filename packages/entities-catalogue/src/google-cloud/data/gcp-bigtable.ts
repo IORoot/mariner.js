@@ -1,5 +1,5 @@
 import { googleCloudProduct } from "../../cloud.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 import { drum, drumVoxels, LID } from "./drum.ts";
 
 const [WIDE, TALL] = [3.05, 2.35];

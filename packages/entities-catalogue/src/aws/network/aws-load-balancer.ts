@@ -1,5 +1,5 @@
 import { awsProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 
 /** One way in, shared out between three targets. */
 export const awsLoadBalancer = awsProduct({

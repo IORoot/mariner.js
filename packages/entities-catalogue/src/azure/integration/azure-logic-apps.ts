@@ -1,5 +1,5 @@
 import { azureProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { inset } from "../../shapes.ts";
 
 const BRACE: [number, number][] = [

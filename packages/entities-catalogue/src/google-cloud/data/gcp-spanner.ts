@@ -1,6 +1,6 @@
 import { googleCloudProduct } from "../../cloud.ts";
 import { arc, hexagon, inset } from "../../shapes.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 import { drum, drumVoxels, LID } from "./drum.ts";
 
 /** Upright, its jaws open at the top. */

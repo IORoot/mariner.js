@@ -1,6 +1,6 @@
 import type { Brush } from "@mariner/renderer-three-base/brush";
 import { googleCloudProduct } from "../../cloud.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 /** Shelves of packages, the newest just arriving on top. */
 export const gcpArtifactRegistry = googleCloudProduct({

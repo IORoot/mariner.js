@@ -1,6 +1,6 @@
 import { googleCloudProduct } from "../../cloud.ts";
 import { arc } from "../../shapes.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 /** A tunnel with a padlock on it, traffic passing through. */
 export const gcpCloudVpn = googleCloudProduct({

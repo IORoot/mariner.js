@@ -1,5 +1,5 @@
 import { azureProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { arc } from "../../shapes.ts";
 
 /** A person before a tall gem, one side of it in shade, with a lit tip. */

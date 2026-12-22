@@ -1,5 +1,5 @@
 import { awsProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { inset } from "../../shapes.ts";
 
 /** A band rising and falling twice from left to right, about a height. */

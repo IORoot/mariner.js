@@ -1,6 +1,6 @@
 import { googleCloudProduct } from "../../cloud.ts";
 import { arc, inset } from "../../shapes.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 const SHOULDERS: [number, number][] = [[8.9, 1], ...arc(5, 2.4, 3.9, 0, 180), [1.1, 1]];
 

@@ -1,6 +1,6 @@
 import { googleCloudProduct } from "../../cloud.ts";
 import { inset } from "../../shapes.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 import { drum, drumVoxels } from "./drum.ts";
 
 /** Two tongues, the left one short. */

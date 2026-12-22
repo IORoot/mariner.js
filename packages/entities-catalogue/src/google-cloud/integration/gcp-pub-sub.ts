@@ -1,6 +1,6 @@
 import type { Point } from "@mariner/renderer-three-base/brush";
 import { googleCloudProduct } from "../../cloud.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 const HUB: Point = [5, 4.6, 3.6];
 

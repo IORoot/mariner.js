@@ -1,6 +1,6 @@
 import type { Brush } from "@mariner/renderer-three-base/brush";
 import { googleCloudProduct } from "../../cloud.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 const WIDE = 3;
 const HIGH = 2.3;

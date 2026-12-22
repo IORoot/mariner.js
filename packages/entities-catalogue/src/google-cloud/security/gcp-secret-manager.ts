@@ -1,7 +1,7 @@
 import { googleCloudProduct } from "../../cloud.ts";
 import { rounded } from "../../product.ts";
 import { arc } from "../../shapes.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 /** A padlock with a secret typed on it, hidden behind dots. */
 export const gcpSecretManager = googleCloudProduct({

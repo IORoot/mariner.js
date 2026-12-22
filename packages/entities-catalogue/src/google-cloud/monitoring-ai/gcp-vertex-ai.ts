@@ -1,7 +1,7 @@
 import type { Point } from "@mariner/renderer-three-base/brush";
 import { googleCloudProduct } from "../../cloud.ts";
 import { sparkle } from "../../shapes.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 const VERTEX: Point = [5, 2.3, 3.7];
 

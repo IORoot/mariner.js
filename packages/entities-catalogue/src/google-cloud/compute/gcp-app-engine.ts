@@ -1,6 +1,6 @@
 import { googleCloudProduct } from "../../cloud.ts";
 import { inset } from "../../shapes.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 const [X, Y] = [5, 4.9];
 

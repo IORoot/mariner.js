@@ -1,5 +1,5 @@
 import { azureProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 
 const [ACROSS, UP] = [
   [1.1, 5, 8.9],

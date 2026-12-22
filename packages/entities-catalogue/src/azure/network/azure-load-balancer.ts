@@ -1,5 +1,5 @@
 import { azureProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { arrow, inset, turned } from "../../shapes.ts";
 
 /** A diamond on its point, one line coming in at the top and leaving as three arrows. */

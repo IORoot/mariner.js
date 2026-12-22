@@ -1,5 +1,5 @@
 import { azureProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 
 /** Messages waiting in line, one behind another. */
 export const azureServiceBus = azureProduct({

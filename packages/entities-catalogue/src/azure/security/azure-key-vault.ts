@@ -1,5 +1,5 @@
 import { azureProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { arc, frame } from "../../shapes.ts";
 
 /** The round door of a vault, a golden key before it. */

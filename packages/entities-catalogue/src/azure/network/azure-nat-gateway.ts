@@ -1,5 +1,5 @@
 import { azureProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { arrow, inset, turned } from "../../shapes.ts";
 
 /** Two broad arrows passing each other: one address going out, another coming in. */

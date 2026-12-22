@@ -1,7 +1,7 @@
 import type { Brush } from "@mariner/renderer-three-base/brush";
 import { googleCloudProduct } from "../../cloud.ts";
 import { inset } from "../../shapes.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 /** Two files with their corners turned down, standing in a tray. */
 export const gcpFilestore = googleCloudProduct({

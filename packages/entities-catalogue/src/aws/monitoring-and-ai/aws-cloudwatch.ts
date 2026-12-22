@@ -1,5 +1,5 @@
 import { awsProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { inset, puff } from "../../shapes.ts";
 
 const CLOUD = puff([0.3, 1], 9.4, 8.6);

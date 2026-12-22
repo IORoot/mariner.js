@@ -1,6 +1,6 @@
 import { googleCloudProduct } from "../../cloud.ts";
 import { rounded } from "../../product.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 /** A hard disk on its end with the lid off: the platter turning under its arm. */
 export const gcpPersistentDisk = googleCloudProduct({

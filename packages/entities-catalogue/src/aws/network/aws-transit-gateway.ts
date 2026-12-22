@@ -1,5 +1,5 @@
 import { awsProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 
 /** One hub, and a network at each corner joined through it. */
 export const awsTransitGateway = awsProduct({

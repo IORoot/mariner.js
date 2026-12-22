@@ -1,5 +1,5 @@
 import { awsProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { chevron, inset } from "../../shapes.ts";
 
 const CLOSE = chevron(9.7, 2.6, 8.6, 2.3, 1.3);

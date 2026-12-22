@@ -1,5 +1,5 @@
 import { googleCloudProduct } from "../../cloud.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 
 const [LEFT, BRICK, COURSE, MORTAR] = [0.8, 2.8, 1.95, 0.3];
 

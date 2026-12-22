@@ -1,5 +1,5 @@
 import { googleCloudProduct } from "../../cloud.ts";
-import { picture } from "../picture.ts";
+import { picture } from "../../picture.ts";
 import { drum, drumVoxels, LID } from "./drum.ts";
 
 /** Two sticks of memory standing on a database: it is kept in RAM. */

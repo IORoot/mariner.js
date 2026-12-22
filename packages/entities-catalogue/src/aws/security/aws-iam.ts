@@ -1,5 +1,5 @@
 import { awsProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 import { arc, frame, inset, turned } from "../../shapes.ts";
 
 /** Pointing up, about the middle of its ring. */

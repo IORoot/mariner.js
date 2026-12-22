@@ -1,5 +1,5 @@
 import { azureProduct } from "../../cloud.ts";
-import { picture } from "../../google-cloud/picture.ts";
+import { picture } from "../../picture.ts";
 
 /** Three sites joined in a triangle by lines of their own, traffic running along the lowest. */
 export const azureExpressroute = azureProduct({

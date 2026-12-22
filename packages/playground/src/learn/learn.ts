@@ -16,7 +16,10 @@ export const lookup = (target: string) => document.querySelector<HTMLElement>(`[
 export const createLearn = ({ panel, lessons, host }: LearnOptions) => {
   const grid = document.createElement("div");
   grid.className = "tiles";
-  panel.append(grid);
+  const narrow = document.createElement("p");
+  narrow.className = "narrow-note";
+  narrow.textContent = "Lessons need a wider screen";
+  panel.append(narrow, grid);
 
   /** The user's own text, kept from the first lesson until they restore it or let it go. */
   let stash: string | undefined;

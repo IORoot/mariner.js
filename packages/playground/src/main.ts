@@ -48,7 +48,7 @@ import "./style.css";
 const DELAY_MS = 150;
 /** Typing that pauses this long makes a version of its own in the history. */
 const VERSION_MS = 800;
-/** Automatic re-layout counts the user as typing until the keys are quiet this long. */
+/** Automatic re-layout and the Library's pictures count the user as typing until the keys are quiet this long. */
 const TYPING_MS = 1000;
 
 /** The demo has one of every entity; `?nodes=300` generates a diagram that size instead, to check performance. */
@@ -137,7 +137,7 @@ let shownText: string | undefined;
 const layouts = new Map<string, MarinerMap>();
 const REMEMBERED = 100;
 let lastKeystroke = -Infinity;
-/** A pointer is down on the diagram. */
+/** A pointer is down on the diagram or the splitter. */
 let dragging = false;
 
 /** Underlines the word the error points at. */
@@ -211,7 +211,7 @@ const draw = async (source: string, { fresh = false, frame = false }) => {
     if (layouts.size > REMEMBERED) layouts.delete(layouts.keys().next().value!);
     report();
     // The text may have asked for another look.
-    if (onLibrary()) library.refresh();
+    library.refresh();
     // The code of what is selected may have moved with the text.
     showSelected();
   } catch (error) {
@@ -418,6 +418,7 @@ const toolbar = createToolbar({
       if (view && shown) {
         view.setMap(shown, toolbar.settings());
         infra.show(shown);
+        library.refresh();
       }
     } catch {
       // The refresh below reports it.
@@ -454,7 +455,10 @@ const auto = createAutoRelayout({
   relayout,
 });
 
-element("view").addEventListener("pointerdown", () => (dragging = true), { capture: true });
+for (const id of ["view", "splitter"])
+  element(id).addEventListener("pointerdown", () => (dragging = true), { capture: true });
+// In any box, not only the editor.
+window.addEventListener("keydown", () => (lastKeystroke = performance.now()), { capture: true });
 for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => (dragging = false));
 element("relayout").addEventListener("click", relayout);
 const library = createLibrary({
@@ -462,6 +466,8 @@ const library = createLibrary({
   diagram: element("view"),
   view: () => view,
   look: pictureLook,
+  // The keys can wait once the Library is on show: the author has turned to it.
+  busy: () => dragging || (!onLibrary() && performance.now() - lastKeystroke < TYPING_MS),
   studio,
   load(source) {
     const text = editor.state.doc.toString();

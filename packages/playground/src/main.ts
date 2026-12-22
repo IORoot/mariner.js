@@ -29,6 +29,7 @@ import { platformsHiding } from "./infra-rows.ts";
 import { onCaptions, readCaptions, writeCaptions } from "./learn/captions.ts";
 import { createLibrary } from "./library.ts";
 import { createDrawConnection } from "./draw-connection.ts";
+import { createSavedPictures } from "./saved-pictures.ts";
 import { createStudio, frameMap } from "./studio.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
@@ -468,6 +469,8 @@ const library = createLibrary({
   // The keys can wait once the Library is on show: the author has turned to it.
   busy: () => dragging || (!onLibrary() && performance.now() - lastKeyAnywhere < TYPING_MS),
   studio,
+  // The entry's file name has a hash of all the code it can load. The development server's has not.
+  saved: createSavedPictures(import.meta.env.DEV ? undefined : import.meta.url),
   load(source) {
     const text = editor.state.doc.toString();
     if (text === source) return;

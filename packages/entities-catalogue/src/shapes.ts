@@ -120,3 +120,22 @@ export const turned = (outline: Outline, quarters: number, [x, y]: readonly [num
   const [cos, sin] = [Math.cos((quarters * Math.PI) / 2), Math.sin((quarters * Math.PI) / 2)];
   return outline.map(([u, v]) => [x + u * cos - v * sin, y + u * sin + v * cos]);
 };
+
+/** An outline with a hole in it, as one: a hairline joins the first points of the two. */
+export const frame = (outer: Outline, hole: Outline): Outline => [
+  ...outer,
+  outer[0]!,
+  hole[0]!,
+  ...hole.slice(1).reverse(),
+  hole[0]!,
+];
+
+/** Points along part of a circle, `from` and `to` in degrees, anticlockwise from the right. A whole turn is a disc. */
+export const arc = (x: number, y: number, radius: number, from = 0, to = 360): Outline => {
+  const steps = Math.ceil(Math.abs(to - from) / 15);
+  const points = Math.abs(to - from) === 360 ? steps : steps + 1;
+  return Array.from({ length: points }, (_, i) => {
+    const angle = ((from + ((to - from) * i) / steps) * Math.PI) / 180;
+    return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
+  });
+};

@@ -33,6 +33,7 @@ import { animateParts } from "./animate.ts";
 import type { LowpolySkin } from "./glb.ts";
 import { createLowpolyIcons } from "./icons.ts";
 import { lighting } from "./lighting.ts";
+import { sharedSkin } from "./models/gadgets.ts";
 import { hexFor } from "./themes.ts";
 
 export { glbSkin, type LowpolySkin } from "./glb.ts";
@@ -173,7 +174,7 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
 
   /** The entity's registered model, in the colours of its type's roles; nothing without one. */
   const skinned = ({ type, size, colors }: MapNode, theme: Theme) => {
-    const skin = getSkin("iso-lowpoly", type) as LowpolySkin | undefined;
+    const skin = (getSkin("iso-lowpoly", type) as LowpolySkin | undefined) ?? sharedSkin(type);
     if (!skin) return undefined;
     const roles = getEntityType(type)?.colourRoles ?? [];
     const model = skin(

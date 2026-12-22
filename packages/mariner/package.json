@@ -74,6 +74,7 @@
   "devDependencies": {
     "@mariner/core": "workspace:*",
     "@mariner/entities-basic": "workspace:*",
+    "@mariner/entities-catalogue": "workspace:*",
     "@mariner/renderer-iso-lowpoly": "workspace:*",
     "@mariner/renderer-iso-pixel": "workspace:*",
     "@mariner/renderer-iso-styles": "workspace:*",

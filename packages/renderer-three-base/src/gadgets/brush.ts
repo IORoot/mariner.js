@@ -3,6 +3,8 @@
  * renderer implements `Brush` with its own kit and materials. Units are those of
  * `Gadget.size`; x is right, y up and z towards the front.
  */
+import { getSkin } from "@mariner/core";
+
 export type Point = readonly [number, number, number];
 export type Axis = "x" | "y" | "z";
 /** `sweep` turns to and fro; `slide` travels `by` over and over; the rest are as they sound. */
@@ -63,6 +65,34 @@ export interface Gadget {
   readonly size: Point;
   draw(brush: Brush, paint: Paint): void;
 }
+
+/**
+ * The skins every modelled renderer shares: a Pack gives a type's `Gadget` under
+ * this name, and each draws it unless it has a model of its own for the type.
+ */
+export const SHARED_DRAWINGS = "shared-drawing";
+
+/** The type's drawing for every modelled renderer, if its Pack gave one. */
+export const sharedDrawing = (type: string): Gadget | undefined => getSkin(SHARED_DRAWINGS, type) as Gadget | undefined;
+
+/** The outline of a rectangle with round corners, for `slab`: `[x, z]` points lying flat, or `[z, y]` upright. */
+export const rounded = (
+  [u0, v0]: readonly [number, number],
+  [u1, v1]: readonly [number, number],
+  radius: number,
+  steps = 6,
+): [number, number][] =>
+  [
+    [u1 - radius, v1 - radius],
+    [u0 + radius, v1 - radius],
+    [u0 + radius, v0 + radius],
+    [u1 - radius, v0 + radius],
+  ].flatMap(([u, v], quarter) =>
+    Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+      const angle = ((quarter + i / steps) * Math.PI) / 2;
+      return [u! + Math.cos(angle) * radius, v! + Math.sin(angle) * radius];
+    }),
+  );
 
 /** A lamp that blinks: a glowing box between two corners. */
 export const lamp = (brush: Brush, colour: string, min: Point, max: Point, period = 1.6) => {

@@ -2,10 +2,12 @@
  * The Library: collapsible sections, in the order `librarySections` gives. Entity types,
  * pictured, are dragged onto the diagram as new nodes; the six Connections looks, drawn as
  * lines, are dragged onto the ground; a pictured template replaces the diagram when clicked.
- * Which sections are open is kept in localStorage.
- * Only open sections are pictured, the tiles in sight first. That starts in idle time, before the
- * Library is on show, one picture at a time, and holds off while the author is busy. Those saved on
- * an earlier visit, or when the look was last used, are put on their tiles first, without waiting.
+ * Which sections are open is kept in localStorage. While there is text in the search box, only
+ * the tiles it finds are listed, those in closed sections too, and nothing is kept.
+ * Only the tiles listed, by an open section or a search, are pictured, those in sight first. That
+ * starts in idle time, before the Library is on show, one picture at a time, and holds off while the
+ * author is busy. Those saved on an earlier visit, or when the look was last used, are put on their
+ * tiles first, without waiting.
  * Items carry `data-lesson="library-item:<name>"`, so a lesson can point at and drag from them.
  */
 import {
@@ -71,8 +73,20 @@ interface TilePicture {
   failed?: boolean;
 }
 
+/** A tile, and what a search finds it by. */
+interface LibraryItem {
+  readonly tile: HTMLElement;
+  readonly names: readonly string[];
+}
+
+/** What a search finds an entity type by: what is typed in the Source, and a product's own name. */
+const typeNames = (entity: string): string[] => {
+  const { name } = getEntityType(entity)!;
+  return name ? [entity, name] : [entity];
+};
+
 /** A titled card of tiles that its heading opens and closes. `opened` is told when it opens later. */
-const createSection = (name: SectionName, opened: () => void) => {
+const createSection = (name: SectionName, items: readonly LibraryItem[], opened: () => void) => {
   const id = name.toLowerCase().replaceAll(" ", "-");
   const key = `mariner.library.${id}`;
   const card = document.createElement("section");
@@ -88,29 +102,45 @@ const createSection = (name: SectionName, opened: () => void) => {
   grid.className = "tiles";
   grid.id = `library-${id}`;
   toggle.setAttribute("aria-controls", grid.id);
+  grid.append(...items.map((item) => item.tile));
   card.append(heading, grid);
-  const show = (open: boolean) => {
-    grid.hidden = !open;
-    toggle.setAttribute("aria-expanded", `${open}`);
+  const kept = localStorage.getItem(key);
+  let open = kept === null ? OPEN_AT_FIRST.has(name) : kept === "open";
+  let searching = false;
+  const show = () => {
+    grid.hidden = !open && !searching;
+    toggle.setAttribute("aria-expanded", `${!grid.hidden}`);
+    // What a search finds is always on show.
+    toggle.disabled = searching;
   };
+  show();
   /** Shows or hides the tiles, without remembering it. */
-  const setOpen = (open: boolean) => {
-    show(open);
+  const setOpen = (to: boolean) => {
+    open = to;
+    show();
     if (open) opened();
   };
-  const kept = localStorage.getItem(key);
-  show(kept === null ? OPEN_AT_FIRST.has(name) : kept === "open");
+  /** Lists only the tiles with `query` in a name, open or not, and says whether there are any. With no query, all is as it was. */
+  const search = (query: string) => {
+    searching = query !== "";
+    for (const { tile, names } of items) tile.hidden = !names.some((text) => text.toLowerCase().includes(query));
+    card.hidden = items.every(({ tile }) => tile.hidden);
+    show();
+    return !card.hidden;
+  };
   toggle.addEventListener("click", () => {
-    const open = Boolean(grid.hidden);
-    setOpen(open);
+    setOpen(!open);
     localStorage.setItem(key, open ? "open" : "closed");
   });
-  return { card, grid, setOpen };
+  return { card, grid, setOpen, search };
 };
 
 export interface LibraryOptions {
   /** Where the types are listed. */
   readonly list: HTMLElement;
+  readonly search: HTMLInputElement;
+  /** Says what to do with the tiles, or that a search found none. */
+  readonly hint: HTMLElement;
   /** Where they can be dropped. */
   readonly diagram: HTMLElement;
   view(): View | undefined;
@@ -144,7 +174,19 @@ export const connectionBetween = (
 export const connectionAt = ({ x, y }: Point, look: ConnectionLook): Edit =>
   connectionBetween({ x: x - 4, y }, { x: x + 4, y }, look);
 
-export const createLibrary = ({ list, diagram, view, add, load, look, busy, studio, saved }: LibraryOptions) => {
+export const createLibrary = ({
+  list,
+  search,
+  hint,
+  diagram,
+  view,
+  add,
+  load,
+  look,
+  busy,
+  studio,
+  saved,
+}: LibraryOptions) => {
   /** The diagram's view at a point on screen, if the point is on the drawing. */
   const locate = (x: number, y: number) => {
     // Only the drawing takes a drop, not the controls over it.
@@ -216,6 +258,9 @@ export const createLibrary = ({ list, diagram, view, add, load, look, busy, stud
   const pictures: TilePicture[] = [];
   const entityTile = (entity: string) => {
     const item = tile(entity, entity, (x, y) => drop(entity, x, y));
+    // The tile shows what is typed in the Source; a product's own name is its tooltip.
+    const { name } = getEntityType(entity)!;
+    if (name) item.title = name;
     const image = blankPicture();
     const source = `${entity} picture`;
     pictures.push({
@@ -257,15 +302,17 @@ export const createLibrary = ({ list, diagram, view, add, load, look, busy, stud
   };
 
   /** What a section holds besides entity types. */
-  const others: Partial<Record<SectionName, () => HTMLElement[]>> = {
-    Connections: () => CONNECTION_LOOKS.map(connectionTile),
-    Templates: () => templates.map(templateTile),
+  const others: Partial<Record<SectionName, () => LibraryItem[]>> = {
+    Connections: () => CONNECTION_LOOKS.map((look) => ({ tile: connectionTile(look), names: [look.name] })),
+    Templates: () => templates.map((template) => ({ tile: templateTile(template), names: [template.name] })),
   };
   const sections = librarySections().flatMap(({ name, types }) => {
-    const tiles = [...types.map(entityTile), ...(others[name]?.() ?? [])];
-    if (!tiles.length) return [];
-    const section = createSection(name, () => start());
-    section.grid.append(...tiles);
+    const items = [
+      ...types.map((entity) => ({ tile: entityTile(entity), names: typeNames(entity) })),
+      ...(others[name]?.() ?? []),
+    ];
+    if (!items.length) return [];
+    const section = createSection(name, items, () => start());
     list.append(section.card);
     return [section];
   });
@@ -275,7 +322,8 @@ export const createLibrary = ({ list, diagram, view, add, load, look, busy, stud
   let options: RenderOptions = {};
 
   /** Whether a picture's tile is one the Library lists now, on show or not. */
-  const listed = ({ image }: TilePicture) => !sections.find(({ grid }) => grid.contains(image))!.grid.hidden;
+  const listed = ({ image }: TilePicture) =>
+    !image.closest<HTMLElement>(".tile")!.hidden && !sections.find(({ grid }) => grid.contains(image))!.grid.hidden;
 
   const inSight = ({ image }: TilePicture) => {
     if (list.hidden) return false;
@@ -368,10 +416,29 @@ export const createLibrary = ({ list, diagram, view, add, load, look, busy, stud
     void run();
   };
 
+  const instruction = hint.textContent;
+  const find = () => {
+    const query = search.value.trim().toLowerCase();
+    const found = sections.filter((section) => section.search(query));
+    hint.textContent = found.length ? instruction : "Nothing matches.";
+    list.scrollTop = 0;
+    start();
+  };
+  search.addEventListener("input", find);
+
   return {
-    /** Opens the section an element is in, if it is in one, for a lesson to point at. What the user chose stays remembered. */
+    /**
+     * Clears the search and opens the section an element is in, if it is in one, for a lesson to
+     * point at. What the user chose stays remembered.
+     */
     reveal(element: HTMLElement) {
-      sections.find(({ grid }) => grid.contains(element))?.setOpen(true);
+      const section = sections.find(({ grid }) => grid.contains(element));
+      if (!section) return;
+      if (search.value) {
+        search.value = "";
+        find();
+      }
+      section.setOpen(true);
     },
     /**
      * Takes the pictures wanting, all of them again if the diagram's look has changed.

@@ -1,5 +1,6 @@
 /** The themes iso-pixel ships, and how a colour is picked from one. */
 import type { Theme } from "@mariner/core";
+import { nearest } from "@mariner/renderer-three-base";
 import { Color } from "three";
 
 export const pico8: Theme = {
@@ -94,15 +95,6 @@ export const gameboy: Theme = {
 
 const HEX = /^#([\da-f]{3}){1,2}$/i;
 
-const nearest = ({ palette }: Theme, hex: string): string => {
-  const wanted = new Color(hex);
-  const distance = (name: string) => {
-    const { r, g, b } = new Color(palette[name]);
-    return (r - wanted.r) ** 2 + (g - wanted.g) ** 2 + (b - wanted.b) ** 2;
-  };
-  return Object.keys(palette).reduce((best, next) => (distance(next) < distance(best) ? next : best));
-};
-
 /**
  * The palette name for a colour written in the Source: a name, or a hex value
  * snapped to the nearest entry. A theme allowing any colour keeps the hex value.
@@ -113,6 +105,10 @@ export const pick = (theme: Theme, colour: string | undefined, fallback: string)
   if (colour === undefined || !HEX.test(colour)) return fallback;
   return theme.anyColour ? colour : nearest(theme, colour);
 };
+
+/** The palette names a type's own colours snap to: all of them, unless the theme allows any colour. */
+export const limitOf = ({ anyColour, palette }: Theme): readonly string[] | undefined =>
+  anyColour ? undefined : Object.keys(palette);
 
 /** The CSS hex of a name from `pick`. */
 export const hexOf = ({ palette }: Theme, colour: string): string => palette[colour] ?? colour;

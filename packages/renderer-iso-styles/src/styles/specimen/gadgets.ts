@@ -6,7 +6,7 @@ import type { Model } from "../../style.ts";
 import { mix } from "../../themes.ts";
 import { chance, LEAD, PAPER, specimen } from "./case.ts";
 
-const miniature = (gadget: Gadget): Model =>
+export const miniature = (gadget: Gadget): Model =>
   specimen((kit, { x0, x1, z0, z1, y, top, pale, mid, dark, accent, light }) => {
     const [width, height, depth] = gadget.size;
     const scale = Math.min((x1 - x0) / width, (z1 - z0) / depth, (top - y) / height);

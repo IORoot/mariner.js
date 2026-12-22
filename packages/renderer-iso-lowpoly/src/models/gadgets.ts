@@ -1,5 +1,5 @@
 /** The shared gadget drawings (`renderer-three-base`), made with this renderer's kit. */
-import { type Brush, equipment, type Gadget, home, type Motion } from "@mariner/renderer-three-base";
+import { type Brush, equipment, type Gadget, home, type Motion, sharedDrawing } from "@mariner/renderer-three-base";
 import type { LowpolySkin } from "../glb.ts";
 import { DARK, type Kit, METAL, model } from "./kit.ts";
 
@@ -41,6 +41,17 @@ const brush = (kit: Kit, names: { next: number }): Brush => ({
 
 const skin = (gadget: Gadget): LowpolySkin =>
   model(gadget.size, (kit, colours) => gadget.draw(brush(kit, { next: 0 }), { ...HUES, ...colours }));
+
+const shared = new WeakMap<Gadget, LowpolySkin>();
+
+/** The skin of a type whose Pack gives a drawing for every modelled renderer. Kept, since a skin builds each colouring once. */
+export const sharedSkin = (type: string): LowpolySkin | undefined => {
+  const gadget = sharedDrawing(type);
+  if (!gadget) return undefined;
+  let made = shared.get(gadget);
+  if (!made) shared.set(gadget, (made = skin(gadget)));
+  return made;
+};
 
 export const gadgetSkins: Readonly<Record<string, LowpolySkin>> = Object.fromEntries(
   Object.entries({ ...home, ...equipment }).map(([type, gadget]) => [type, skin(gadget)]),

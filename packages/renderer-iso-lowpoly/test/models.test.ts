@@ -1,5 +1,7 @@
 import { type EntityType, registerEntities, type Size } from "@mariner/core";
 import { basicEntities, primitiveNames } from "@mariner/entities-basic";
+import { catalogue } from "@mariner/entities-catalogue";
+import { sharedDrawing } from "@mariner/renderer-three-base";
 import { Box3, type Object3D } from "three";
 import { expect, test } from "vitest";
 import { createIsoLowpolyDrawing, type LowpolySkin, lowpolyModels, navy } from "../src/index.ts";
@@ -38,10 +40,17 @@ test("every built-in model fills its entity's footprint and height, with named p
   }
   expect(Object.keys(skins)).toHaveLength(43);
 
-  for (const [name, skin] of Object.entries(skins)) {
-    const type: EntityType = basicEntities.types![name]!;
-    const size: Size = type.size;
-    const model = skin(size, Object.fromEntries(type.colourRoles.map((role) => [role, "#3366cc"])));
+  const products = Object.values(catalogue).flatMap((pack) => {
+    registerEntities(pack);
+    return Object.entries(pack.types!).filter(([, type]) => !type.platform);
+  });
+  const starters = Object.keys(skins).map((name): [string, EntityType] => [name, basicEntities.types![name]!]);
+  for (const [name, { size }] of [...starters, ...products]) {
+    if (!(name in skins)) expect(sharedDrawing(name), name).toBeDefined();
+    const node = { id: name, type: name, position: { x: 0, y: 0, z: 0 }, size };
+    const [model] = createIsoLowpolyDrawing().build({ version: 1, nodes: [node], links: [] }, navy).children as [
+      Object3D,
+    ];
     const { min, max } = new Box3().setFromObject(model);
     const limit = [size.width, size.height, size.depth];
     for (const [axis, key] of (["x", "y", "z"] as const).entries()) {
@@ -53,9 +62,6 @@ test("every built-in model fills its entity's footprint and height, with named p
     const parts = partsOf(model);
     expect(parts.length, name).toBeGreaterThan(0);
     for (const part of parts) expect(part.name, name).toMatch(/^(led|fan|dish|screen|bob|slide|throb|sweep):\w+$/);
-
-    const node = { id: name, type: name, position: { x: 0, y: 0, z: 0 }, size };
-    const [drawn] = createIsoLowpolyDrawing().build({ version: 1, nodes: [node], links: [] }, navy).children;
-    expect(partsOf(drawn!).filter((part) => part.userData.animate).length, name).toBe(parts.length);
+    expect(parts.filter((part) => part.userData.animate).length, name).toBe(parts.length);
   }
 });

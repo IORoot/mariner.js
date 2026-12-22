@@ -21,6 +21,7 @@ import {
   type CoreViewEvents,
 } from "@mariner/core";
 import { basicEntities } from "@mariner/entities-basic";
+import { catalogue } from "@mariner/entities-catalogue";
 import { createIsoLowpolyRenderer, hexFor, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
 import { createIsoPixelRenderer, gameboy, paintOf, pico8 } from "@mariner/renderer-iso-pixel";
@@ -103,9 +104,11 @@ export { connectUpdates } from "./update-stream.ts";
 export { createUpdateHandler, type UpdateHandlerOptions } from "./update-api.ts";
 export { TOKEN_HEADER } from "@mariner/core/protocol";
 
-// A new Pack also needs a line in `sections.ts`, or its types are listed under Standard.
+// A Pack registered here also needs a line in `sections.ts`, or its types are listed under Standard.
+// One in `catalogue` already says its section.
 registerEntities(basicEntities);
 registerEntities(lowpolyModels);
+for (const pack of Object.values(catalogue)) registerEntities(pack);
 
 /** A renderer without a performance meter, animation or labels can ignore these. */
 type CreateRenderer = (options?: {

@@ -37,3 +37,39 @@ export const hexagon = (x: number, y: number, radius: number): Outline =>
     const angle = ((i + 0.5) * Math.PI) / 3;
     return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
   });
+
+/** An outline drawn in by `by` all round: the white face of a flat symbol, on its coloured edge. */
+export const inset = (outline: Outline, by: number): Outline => {
+  const from = (i: number) => outline.at(i % outline.length)!;
+  const area = outline.reduce((sum, [x, y], i) => sum + x * from(i + 1)[1] - from(i + 1)[0] * y, 0);
+  /** Which way is in from the edge that starts at a point. */
+  const inwards = (i: number): [number, number] => {
+    const [[x0, y0], [x1, y1]] = [from(i), from(i + 1)];
+    const length = Math.hypot(x1 - x0, y1 - y0) * Math.sign(area);
+    return [(y0 - y1) / length, (x1 - x0) / length];
+  };
+  return outline.map(([x, y], i) => {
+    const [[ax, ay], [bx, by_]] = [inwards(i - 1 < 0 ? outline.length - 1 : i - 1), inwards(i)];
+    const reach = by / (1 + ax * bx + ay * by_);
+    return [x + (ax + bx) * reach, y + (ay + by_) * reach];
+  });
+};
+
+/** An outline with a hole in it, as one: a hairline joins the first points of the two. */
+export const frame = (outer: Outline, hole: Outline): Outline => [
+  ...outer,
+  outer[0]!,
+  hole[0]!,
+  ...hole.slice(1).reverse(),
+  hole[0]!,
+];
+
+/** Points along part of a circle, `from` and `to` in degrees, anticlockwise from the right. A whole turn is a disc. */
+export const arc = (x: number, y: number, radius: number, from = 0, to = 360): Outline => {
+  const steps = Math.ceil(Math.abs(to - from) / 15);
+  const points = Math.abs(to - from) === 360 ? steps : steps + 1;
+  return Array.from({ length: points }, (_, i) => {
+    const angle = ((from + ((to - from) * i) / steps) * Math.PI) / 180;
+    return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
+  });
+};

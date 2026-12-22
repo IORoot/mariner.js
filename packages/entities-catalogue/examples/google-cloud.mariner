@@ -1,6 +1,22 @@
 %% One of each Google Cloud product, a zone to each file group in src/google-cloud.
 zone compute "Compute" {
+  gcp-compute-engine gcp-compute-engine
   gcp-cloud-run gcp-cloud-run
+  gcp-cloud-functions gcp-cloud-functions
+  gcp-gke gcp-gke
+  gcp-app-engine gcp-app-engine
+  gcp-artifact-registry gcp-artifact-registry
+}
+zone data "Data" {
+  gcp-cloud-storage gcp-cloud-storage
+  gcp-persistent-disk gcp-persistent-disk
+  gcp-filestore gcp-filestore
+  gcp-cloud-sql gcp-cloud-sql
+  gcp-spanner gcp-spanner
+  gcp-firestore gcp-firestore
+  gcp-bigtable gcp-bigtable
+  gcp-memorystore gcp-memorystore
+  gcp-bigquery gcp-bigquery
 }
 zone platforms "Platforms" {
   gcp-project gcp-project {

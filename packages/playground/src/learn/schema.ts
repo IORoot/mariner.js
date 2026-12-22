@@ -11,7 +11,9 @@ export type Step =
   | { type: "drag"; from: Target; to: Target }
   | { type: "click"; target: Target }
   | { type: "caption"; text: string }
-  | { type: "wait"; ms: number };
+  | { type: "wait"; ms: number }
+  /** Highlights `target` and holds until the user clicks it (`click`) or changes the text (`edit`, for a drag or typing). */
+  | { type: "waitForUser"; target: Target; until: "click" | "edit"; text?: string };
 
 export interface Lesson {
   readonly id: string;
@@ -30,6 +32,7 @@ const SHAPES: Record<Step["type"], Record<string, "string" | "number">> = {
   click: { target: "string" },
   caption: { text: "string" },
   wait: { ms: "number" },
+  waitForUser: { target: "string" },
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -48,6 +51,9 @@ export const parseLesson = (value: unknown): Lesson => {
     const shape = SHAPES[step["type"] as Step["type"]];
     if (!Object.hasOwn(SHAPES, String(step["type"])) || !shape) {
       throw new Error(`${where} has an unknown type "${String(step["type"])}"`);
+    }
+    if (step["type"] === "waitForUser" && step["until"] !== "click" && step["until"] !== "edit") {
+      throw new Error(`${where} (waitForUser) needs until: "click" or "edit"`);
     }
     for (const [field, kind] of Object.entries(shape)) {
       if (typeof step[field] !== kind) throw new Error(`${where} (${step["type"]}) needs a ${kind} ${field}`);

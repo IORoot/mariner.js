@@ -9,7 +9,7 @@ import { type AllowedHosts, ownPage } from "./own-page.ts";
 
 export const SETTINGS_PATH = "/__mariner/mcp";
 
-const ACTIONS = ["status", "start", "stop", "token", "regenerate"] as const;
+const ACTIONS = ["status", "start", "stop", "token", "regenerate", "port"] as const;
 type Action = (typeof ACTIONS)[number];
 
 export const settingsEndpoint = (control: McpControl, allowedHosts: AllowedHosts) => {
@@ -22,12 +22,14 @@ export const settingsEndpoint = (control: McpControl, allowedHosts: AllowedHosts
       return reply(response, 403, { error: "Only the playground page can change MCP." });
 
     let action: Action;
+    let port: unknown;
     try {
       let text = "";
       for await (const chunk of request) text += chunk;
-      const parsed = JSON.parse(text) as { action?: unknown };
+      const parsed = JSON.parse(text) as { action?: unknown; port?: unknown };
       if (!ACTIONS.includes(parsed.action as Action)) throw new Error();
       action = parsed.action as Action;
+      port = parsed.port;
     } catch {
       return reply(response, 400, { error: "Expected an action." });
     }
@@ -41,7 +43,9 @@ export const settingsEndpoint = (control: McpControl, allowedHosts: AllowedHosts
             ? await control.stop()
             : action === "regenerate"
               ? await control.regenerate()
-              : control.status();
+              : action === "port"
+                ? await control.setPort(Number(port))
+                : control.status();
       return reply(response, 200, { status });
     } catch (error) {
       return reply(response, 409, { error: error instanceof Error ? error.message : String(error) });

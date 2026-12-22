@@ -34,7 +34,7 @@ A connected AI can list, read, create and edit `.mariner` files in `diagrams/` a
 | Variable | Sets | Default |
 |---|---|---|
 | `MARINER_MCP_TOKEN` | The token a client must send | Made on first run, kept in `~/.config/mariner/mcp-token` (or under `XDG_CONFIG_HOME`), readable by you only |
-| `MARINER_MCP_PORT` | The port | `5180` |
+| `MARINER_MCP_PORT` | The port; set, it can't be changed in Settings | The port chosen under Settings → MCP, else `5180` |
 | `MARINER_MCP_HOST` | The address listened on; `127.0.0.1` keeps it to this machine | All addresses |
 | `MARINER_MCP_DIR` | The diagrams folder; a relative path starts at the repo root | `diagrams` |
 
@@ -120,7 +120,7 @@ Mermaid's entity boxes with attribute tables, and its word forms such as `one or
 
 ### Drawing and moving connections in the playground
 
-Drag a connection from the Connections panel in the Library, which is under Shapes, onto the ground: it lands 8 units long, centred under the drop. Drag from an object to draw one from it. The setting "Draw on the background" in the Connections section of the settings is off until you turn it on; with it on, clicking empty ground starts a line and a second click ends it, or press, drag and release if you switch on "Press-drag-release". Select a connection to change its label, line, heads and traffic in the properties panel. A straight connection with both ends on the ground moves as a whole when you drag its middle; its ends, and the corners of any other connection, are dragged by their handles.
+Drag a connection from the Connections panel in the Library, which is under Shapes, onto the ground: it lands 8 units long, centred under the drop. Drag from an object to draw one from it. The setting "Draw on the background" under Connections in the Diagram settings is off until you turn it on; with it on, clicking empty ground starts a line and a second click ends it, or press, drag and release if you switch on "Press-drag-release". Select a connection to change its label, line, heads and traffic in the properties panel. A straight connection with both ends on the ground moves as a whole when you drag its middle; its ends, and the corners of any other connection, are dragged by their handles.
 
 ## Live values
 

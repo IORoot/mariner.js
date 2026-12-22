@@ -164,6 +164,9 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 
 /* Lessons */
 .lesson-tile { cursor: pointer; touch-action: auto; min-width: 0; font-family: var(--font-sans, inherit); font-size: 0.8125rem; }
+.lesson-tile { position: relative; }
+.lesson-tick { display: none; position: absolute; top: 0.25rem; right: 0.25rem; color: var(--color-success, green); font-weight: 700; }
+.lesson-tile.done .lesson-tick { display: block; }
 .lesson-icon svg { width: 3rem; height: 3rem; }
 .lesson-stage { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
 .lesson-cursor { position: fixed; z-index: 2; margin: -4px 0 0 -4px; transition: left 0.7s ease-in-out, top 0.7s ease-in-out; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); }

@@ -1,6 +1,7 @@
 /** The Learn tab: a tile for each lesson, and the lesson that is playing. */
 import type { Lesson } from "./schema.ts";
 import { play } from "./player.ts";
+import { createProgress } from "./progress.ts";
 import { createStage, type Stage } from "./stage.ts";
 import type { Host } from "./steps.ts";
 
@@ -14,6 +15,10 @@ export interface LearnOptions {
 export const lookup = (target: string) => document.querySelector<HTMLElement>(`[data-lesson="${CSS.escape(target)}"]`);
 
 export const createLearn = ({ panel, lessons, host }: LearnOptions) => {
+  const progress = createProgress();
+  const tiles = new Map<string, HTMLElement>();
+  const tick = (id: string) => tiles.get(id)?.classList.toggle("done", progress.done(id));
+
   const grid = document.createElement("div");
   grid.className = "tiles";
   panel.append(grid);
@@ -44,7 +49,10 @@ export const createLearn = ({ panel, lessons, host }: LearnOptions) => {
     running = { stop: () => gesture.abort() };
     current.controls([{ label: "Stop", run: running.stop }]);
     try {
-      await play(lesson, { host, stage: current, lookup }, gesture.signal);
+      if ((await play(lesson, { host, stage: current, lookup }, gesture.signal)) === "finished") {
+        progress.finish(lesson.id);
+        tick(lesson.id);
+      }
     } catch (error) {
       console.error(error);
     }
@@ -64,7 +72,13 @@ export const createLearn = ({ panel, lessons, host }: LearnOptions) => {
     const icon = document.createElement("span");
     icon.className = "lesson-icon";
     icon.innerHTML = lesson.icon;
-    tile.append(icon, lesson.title);
+    const mark = document.createElement("span");
+    mark.className = "lesson-tick";
+    mark.textContent = "✓";
+    mark.title = "Finished";
+    tile.append(icon, lesson.title, mark);
+    tiles.set(lesson.id, tile);
+    tick(lesson.id);
     tile.addEventListener("click", () => void start(lesson));
     grid.append(tile);
   }

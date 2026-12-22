@@ -69,27 +69,6 @@ test("a caption holds for reading time that follows its length, within limits", 
   expect(readingMs("x".repeat(5000))).toBe(8000);
 });
 
-test("skipping a hands-on step ends the lesson as skipped, not finished", async () => {
-  const element = {
-    dataset: {} as Record<string, string>,
-    scrollIntoView: () => {},
-    classList: { add() {}, remove() {} },
-    addEventListener() {},
-    removeEventListener() {},
-  };
-  const pace = new Pace();
-  const stage = { caption() {}, moveCursor: async () => ({ x: 0, y: 0 }) } as unknown as Stage;
-  const done = play(
-    { id: "t", title: "T", icon: "", steps: [{ type: "waitForUser", target: "x", until: "click" }] } as never,
-    { host: { text: () => "" } as never, stage, lookup: () => element as never },
-    new AbortController().signal,
-    pace,
-  );
-  await vi.advanceTimersByTimeAsync(1000);
-  pace.skip();
-  expect(await done).toBe("skipped");
-});
-
 test("the captions choice is saved, and defaults to on", () => {
   const data = new Map<string, string>();
   const storage = {

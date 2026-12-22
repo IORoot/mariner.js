@@ -1,7 +1,7 @@
 /** What each step type does, on the real page. One handler per `Step["type"]`. */
 import type { Step } from "./schema.ts";
 import { readingMs } from "./captions.ts";
-import { sleep, Stopped, type Stage } from "./stage.ts";
+import { sleep, type Stage } from "./stage.ts";
 
 /** What the player lends a step. */
 export interface Context {
@@ -119,33 +119,5 @@ export const handlers: Handlers = {
   },
   async wait({ ms }, { signal }) {
     await sleep(ms, signal);
-  },
-  async waitForUser({ target, until, text }, context) {
-    const { stage, signal, host } = context;
-    const element = locate(context, target);
-    if (text) stage.caption(text);
-    element.classList.add("lesson-highlight");
-    // Tells tools what the player waits for (scripts/drive.mjs acts on it).
-    element.dataset["lessonWait"] = until;
-    // The user's own action: a click on the target, or any change to the text (a drag, or typing).
-    let finish!: () => void;
-    const acted = new Promise<void>((resolve) => (finish = resolve));
-    const before = host.text();
-    const poll = until === "edit" ? setInterval(() => host.text() !== before && finish(), 200) : undefined;
-    if (until === "click") element.addEventListener("click", finish, { once: true, capture: true });
-    const stopped = new Promise<never>((_, reject) => {
-      if (signal.aborted) return reject(new Stopped());
-      signal.addEventListener("abort", () => reject(new Stopped()), { once: true });
-    });
-    stopped.catch(() => {});
-    try {
-      await Promise.race([acted, stopped, stage.moveCursor(element, signal).then(() => acted)]);
-    } finally {
-      clearInterval(poll);
-      element.removeEventListener("click", finish, { capture: true });
-      element.classList.remove("lesson-highlight");
-      delete element.dataset["lessonWait"];
-    }
-    await sleep(300, signal);
   },
 };

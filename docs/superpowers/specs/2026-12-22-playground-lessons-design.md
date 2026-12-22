@@ -8,10 +8,10 @@ A **Learn** tab in the playground. Each lesson is a short scripted demo that dri
 2. **Lessons are data.** One JSON file per lesson in `packages/playground/src/lessons/<id>.json`, imported like `templates.ts` imports templates. One generic player in `packages/playground/src/learn/` runs the steps. No per-lesson code.
 3. **Real UI, not a mock.** The player fires the same actions a user would: clicks real tab buttons, moves a fake cursor to real elements, replays Library drags with synthetic pointer events through the real handlers (`drop()` then `apply(edit)`), and types into CodeMirror. No video, no separate mock.
 4. **Targets by attribute.** Steps name elements with `data-lesson="<area>:<name>"` (for example `library-item:load-balancer`, `tab:library`, `canvas`). Not CSS selectors, not coordinates. Library tiles and other targets gain these attributes.
-5. **Interruptible.** A control bar shows Pause, Skip step and Stop. Any real click or keypress during playback stops the lesson and leaves the canvas as it is.
+5. **Interruptible.** A control bar shows icon buttons for Pause, Skip step, Captions and Stop, centred below the caption. Any real click or keypress during playback stops the lesson and leaves the canvas as it is.
 6. **Nothing is lost.** Starting a lesson stashes the user's current text. Stop or finish offers "Restore my diagram".
-7. **Captions.** A caption bubble at the top of the screen explains each step. Pace follows reading time, no audio. A "Captions" toggle in the control bar switches them off; the choice is saved in `localStorage` (`mariner.lessons.captions`) and also listed in Settings.
-8. **Hands-on steps.** Steps may be marked `waitForUser`: the player highlights the target and pauses until the user does the action, then continues. Each of the first five lessons ends with one such step.
+7. **Captions.** A large caption at the top of the screen explains each step. Pace follows reading time, no audio. A "Captions" toggle in the control bar switches them off; the choice is saved in `localStorage` (`mariner.lessons.captions`) and also listed in Settings.
+8. **Fully autonomous.** A lesson never waits for the user: it plays from start to end by itself. Any real click or key outside the control bar stops it (decision 5).
 9. **Tile pictures.** A static hand-made icon per lesson, stored with the lesson. Not an automatic screenshot.
 10. **Progress.** Finished lessons get a tick on their tile, saved in `localStorage`. No ordering or locking.
 11. **History and share link.** Edits made by the player don't write the URL hash or add History versions. Stop or finish restores the user's own text and hash.
@@ -19,7 +19,7 @@ A **Learn** tab in the playground. Each lesson is a short scripted demo that dri
 
 ## Step vocabulary (first cut)
 
-`clear`, `openTab`, `moveCursorTo`, `drag` (from target to target), `click`, `type`, `caption`, `wait`, `waitForUser`. A lesson is `{ id, title, icon, steps: Step[] }`.
+`clear`, `openTab`, `moveCursorTo`, `drag` (from target to target), `click`, `type`, `hover`, `choose`, `caption`, `wait`. A lesson is `{ id, title, icon, steps: Step[] }`.
 
 ## First five lessons
 

@@ -5,7 +5,7 @@
  *   pnpm drive lessons      plays every Learn lesson; fails on console errors, a missing data-lesson
  *                           target, or final source text that differs from packages/playground/lesson-snapshots
  *                           (add --update to write the snapshots)
- *                           (a waitForUser step is met with a real click on its target, or, for "edit", a drag from it to the canvas)
+ *                           (a waitForUser step is met with a real click on its target, or, for "edit", a drag (or, on the editor, typing) from it to the canvas)
  *   pnpm drive steps.json   runs the steps, printing what `eval` returns
  *
  * Steps, each an object with one of:
@@ -217,11 +217,16 @@ try {
           const t=document.querySelector('[data-lesson-wait]');
           if(!t) return null;
           t.scrollIntoView({block:'nearest'});
+          if(t.dataset.lesson==='editor') return {until:'type'};
           const r=t.getBoundingClientRect(), c=document.querySelector('[data-lesson="canvas"]').getBoundingClientRect();
           return {until:t.dataset.lessonWait,from:[r.x+r.width/2,r.y+r.height/2],to:[c.x+c.width/2,c.y+c.height/2]};
         })()`);
         if (!wait) continue;
-        if (wait.until === "click") await run({ click: wait.from });
+        if (wait.until === "type")
+          await run({
+            source: `${await evaluate("document.querySelector('.cm-content').innerText.trimEnd()")}\nserver server2`,
+          });
+        else if (wait.until === "click") await run({ click: wait.from });
         else await run({ drag: [...wait.from, ...wait.to] });
       }
       if (!finished) problems.push(`Lesson "${lessonId}" did not finish in 2 minutes`);

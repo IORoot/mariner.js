@@ -487,6 +487,15 @@ createLearn({
   lessons,
   host: {
     text: () => editor.state.doc.toString(),
+    type(character) {
+      const end = editor.state.doc.length;
+      editor.dispatch({
+        changes: { from: end, insert: character },
+        selection: { anchor: end + character.length },
+        scrollIntoView: true,
+        userEvent: "input.type",
+      });
+    },
     hold(on) {
       versions.hold(on);
       if (on) return;

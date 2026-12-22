@@ -18,6 +18,8 @@ export interface Host {
   text(): string;
   /** Shows this text, drawn before it returns. */
   replace(text: string): Promise<void>;
+  /** Types one character at the end of the editor, as the keyboard would. */
+  type(character: string): void;
   /** While on, edits add no History versions and don't write the address. Turning it off takes in the text as it is. */
   hold(on: boolean): void;
 }
@@ -61,6 +63,17 @@ export const handlers: Handlers = {
     await stage.moveCursor(element, signal);
     element.click();
     await sleep(300, signal);
+  },
+  async type({ target, text }, { find, stage, signal, host }) {
+    const element = find(target);
+    reveal(element);
+    await stage.moveCursor(element, signal);
+    for (const character of text) {
+      host.type(character);
+      await sleep(character === "\n" ? 350 : 90, signal);
+    }
+    // Long enough for the diagram to follow the text.
+    await sleep(700, signal);
   },
   async drag({ from, to }, { find, stage, signal }) {
     const source = find(from);

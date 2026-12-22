@@ -23,3 +23,12 @@ test("a waitForUser step must say what the user does", () => {
 test("Add an object ends with a hands-on step", () => {
   expect(lessons.find(({ id }) => id === "add-object")?.steps.some(({ type }) => type === "waitForUser")).toBe(true);
 });
+
+test("Edit via text types into the editor and ends hands-on", () => {
+  const steps = lessons.find(({ id }) => id === "edit-via-text")?.steps ?? [];
+  expect(steps.some(({ type }) => type === "type")).toBe(true);
+  expect(steps.at(-3)?.type).toBe("waitForUser");
+  expect(() =>
+    parseLesson({ id: "x", title: "X", icon: "<svg/>", steps: [{ type: "type", target: "editor" }] }),
+  ).toThrow(/text/);
+});

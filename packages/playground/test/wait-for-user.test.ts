@@ -58,3 +58,15 @@ test("waitForUser until click resumes on a click, and stopping ends the wait wit
   await outcome;
   expect(page.classes.size).toBe(0);
 });
+
+test("type puts the text into the editor a character at a time, through the host", async () => {
+  vi.useFakeTimers();
+  const page = fixture();
+  const typed: string[] = [];
+  (page.context.host as unknown as { type: (c: string) => void }).type = (c) => typed.push(c);
+  const done = handlers.type({ type: "type", target: "editor", text: "ab\nc" }, page.context);
+  await vi.advanceTimersByTimeAsync(5000);
+  await done;
+  expect(typed).toEqual(["a", "b", "\n", "c"]);
+  vi.useRealTimers();
+});

@@ -33,6 +33,17 @@ zone security "Security and identity" {
   azure-key-vault azure-key-vault
   azure-entra-id azure-entra-id
 }
+zone integration "Messaging and integration" {
+  azure-api-management azure-api-management
+  azure-service-bus azure-service-bus
+  azure-event-hubs azure-event-hubs
+  azure-event-grid azure-event-grid
+  azure-logic-apps azure-logic-apps
+}
+zone monitoring "Monitoring and AI" {
+  azure-monitor azure-monitor
+  azure-ai-foundry azure-ai-foundry
+}
 zone platforms "Platforms" {
   azure-subscription azure-subscription {
     azure-resource-group azure-resource-group {

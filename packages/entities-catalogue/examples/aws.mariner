@@ -18,6 +18,24 @@ zone data "Data" {
   aws-elasticache aws-elasticache
   aws-redshift aws-redshift
 }
+zone network "Network" {
+  aws-load-balancer aws-load-balancer
+  aws-api-gateway aws-api-gateway
+  aws-cloudfront aws-cloudfront
+  aws-route-53 aws-route-53
+  aws-internet-gateway aws-internet-gateway
+  aws-nat-gateway aws-nat-gateway
+  aws-transit-gateway aws-transit-gateway
+  aws-direct-connect aws-direct-connect
+}
+zone security "Security" {
+  aws-security-group aws-security-group
+  aws-network-firewall aws-network-firewall
+  aws-waf aws-waf
+  aws-iam aws-iam
+  aws-cognito aws-cognito
+  aws-secrets-manager aws-secrets-manager
+}
 zone platforms "Platforms" {
   aws-account aws-account {
     aws-region aws-region {

@@ -63,8 +63,11 @@
           <button id="tab-settings" data-lesson="tab:settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false">Settings</button>
         </div>
         <div id="editor" data-lesson="editor" role="tabpanel" class="panel"></div>
-        <div id="library" role="tabpanel" class="panel p-3" hidden>
-          <p class="text-xs opacity-60">Drag one onto the diagram.</p>
+        <div id="library" role="tabpanel" class="panel px-3 pb-3" hidden>
+          <div class="library-search flex items-center">
+            <input id="library-search" type="search" class="input input-sm min-w-0 flex-1" placeholder="Search the Library" aria-label="Search the Library" autocomplete="off" />
+          </div>
+          <p id="library-hint" role="status" class="text-xs opacity-60">Drag one onto the diagram.</p>
         </div>
         <div id="infra" role="tabpanel" class="panel" hidden>
           <div class="infra-search flex items-center gap-2">

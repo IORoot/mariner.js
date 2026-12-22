@@ -39,6 +39,8 @@ export interface IconSlot {
 }
 
 export interface EntityType {
+  /** The product it stands for, as people write it, e.g. "Azure Virtual Network". Absent for a generic thing. */
+  readonly name?: string;
   /** Footprint (`width` along x, `depth` along y) and `height`, in units. */
   readonly size: Size;
   /** Other nodes stand on it: it takes `size`, and what is dropped on it goes inside. */
@@ -47,6 +49,11 @@ export interface EntityType {
   readonly flips?: boolean;
   /** Names of the colours skins and themes deal in; the first is the primary one. */
   readonly colourRoles: readonly string[];
+  /**
+   * Its own CSS hex for a colour role, e.g. a product's real colour. A colour in the Source wins over it,
+   * and it wins over the renderer's theme. A renderer with few colours draws the nearest of them.
+   */
+  readonly colours?: Readonly<Record<string, string>>;
   /** Default: the middle of each side. */
   readonly anchors?: readonly Anchor[];
   readonly iconSlots?: readonly IconSlot[];

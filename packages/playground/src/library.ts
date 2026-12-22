@@ -175,6 +175,9 @@ export const createLibrary = ({ list, diagram, view, add, load, look, studio }: 
   const pictures = new Map<string, HTMLImageElement>();
   const entityTile = (entity: string) => {
     const item = tile(entity, entity, (x, y) => drop(entity, x, y));
+    // The tile shows what is typed in the Source; a product's own name is its tooltip.
+    const { name } = getEntityType(entity)!;
+    if (name) item.title = name;
     const picture = blankPicture();
     pictures.set(entity, picture);
     item.prepend(picture);

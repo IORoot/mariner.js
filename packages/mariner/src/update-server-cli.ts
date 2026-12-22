@@ -5,6 +5,7 @@
 import { readFileSync, watchFile } from "node:fs";
 import { type MarinerMap, parse, registerEntities } from "@mariner/core";
 import { basicEntities } from "@mariner/entities-basic";
+import { catalogue } from "@mariner/entities-catalogue";
 import { createUpdateServer, diagramTargets } from "./update-server.ts";
 
 const {
@@ -20,6 +21,7 @@ const [diagramPath] = process.argv.slice(2);
 let targets = {};
 if (diagramPath) {
   registerEntities(basicEntities);
+  for (const pack of Object.values(catalogue)) registerEntities(pack);
   const read = () => parse(readFileSync(diagramPath, "utf8"));
   let diagram: MarinerMap = await read();
   watchFile(diagramPath, { interval: 1000 }, () =>

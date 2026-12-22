@@ -78,11 +78,11 @@ _Avoid_: logo, decal
 ### Kinds of thing
 
 **Entity type**:
-What a kind of **Node** is, such as `server`, whichever **Renderer** draws it: its size, **Icon slots** and **Colour roles**.
+What a kind of **Node** is, such as `server`, whichever **Renderer** draws it: its size, **Icon slots** and **Colour roles**, and for a real product its name and own colours.
 _Avoid_: entity, node type, class
 
 **Skin**:
-How one **Renderer** draws one **Entity type**.
+How one **Renderer** draws one **Entity type**. The modelled Renderers can share one, called its shared drawing.
 _Avoid_: model, sprite
 
 **Pack**:

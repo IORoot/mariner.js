@@ -13,5 +13,6 @@ test("every registered type is in exactly one section, and one that no section c
 
   const typesIn = (name: string) => sections.find((section) => section.name === name)!.types;
   expect(typesIn("Standard")).toEqual(expect.arrayContaining(["server", "subnet", "host-page-type"]));
+  expect(typesIn("Devices")).toContain("mac-mini");
   expect(typesIn("Shapes")).toEqual(expect.arrayContaining(["square", "cylinder"]));
 });

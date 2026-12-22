@@ -1,0 +1,4 @@
+%% One of each device, a zone to each file group in src/devices.
+zone apple "Apple" {
+  mac-mini mac-mini
+}

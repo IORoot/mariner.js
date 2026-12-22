@@ -4,6 +4,7 @@
  */
 import { entityTypeNames } from "@mariner/core";
 import { primitiveNames } from "@mariner/entities-basic";
+import { catalogue } from "@mariner/entities-catalogue";
 
 /** In the order they are shown. Connections and Templates hold no entity types: the playground's Library fills them. */
 const SECTION_NAMES = [
@@ -19,12 +20,16 @@ const SECTION_NAMES = [
 
 export type SectionName = (typeof SECTION_NAMES)[number];
 
+type Claims = Partial<Record<Exclude<SectionName, "Standard">, readonly string[]>>;
+
 /**
- * The types each section claims. To put a new Pack's types in one, add its line
- * here, e.g. `Devices: Object.keys(deviceEntities.types ?? {})`. Types that
- * nothing here claims are in Standard.
+ * The types each section claims: those of the `catalogue` Pack of its name, and
+ * the shapes. Types that nothing here claims are in Standard.
  */
-const CLAIMED: Partial<Record<Exclude<SectionName, "Standard">, readonly string[]>> = {
+const CLAIMED: Claims = {
+  ...(Object.fromEntries(
+    Object.entries(catalogue).map(([section, { types = {} }]) => [section, Object.keys(types)]),
+  ) satisfies Claims),
   Shapes: primitiveNames,
 };
 

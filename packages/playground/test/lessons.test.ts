@@ -35,3 +35,12 @@ test("Edit via text types into the editor and ends hands-on", () => {
     parseLesson({ id: "x", title: "X", icon: "<svg/>", steps: [{ type: "type", target: "editor" }] }),
   ).toThrow(/text/);
 });
+
+test("Style a connection picks a line and a traffic type in the panel, and ends hands-on", () => {
+  const steps = lessons.find(({ id }) => id === "style-a-connection")?.steps ?? [];
+  const chosen = steps.filter((step) => step.type === "choose").map((step) => step.target);
+  expect(chosen).toEqual(["properties:line", "properties:traffic"]);
+  expect(steps.at(-3)?.type).toBe("waitForUser");
+  const lesson = (step: unknown) => ({ id: "x", title: "X", icon: "<svg/>", steps: [step] });
+  expect(() => parseLesson(lesson({ type: "choose", target: "a:b" }))).toThrow(/value/);
+});

@@ -14,6 +14,8 @@ export type Step =
   | { type: "hover"; target: Target }
   /** Types `text` at the end of the editor, a character at a time. */
   | { type: "type"; target: Target; text: string }
+  /** Picks `value` in the drop-down `target`, as choosing it from the menu would. */
+  | { type: "choose"; target: Target; value: string }
   | { type: "caption"; text: string }
   | { type: "wait"; ms: number }
   /** Highlights `target` and holds until the user clicks it (`click`) or changes the text (`edit`, for a drag or typing). */
@@ -36,6 +38,7 @@ const SHAPES: Record<Step["type"], Record<string, "string" | "number">> = {
   click: { target: "string" },
   hover: { target: "string" },
   type: { target: "string", text: "string" },
+  choose: { target: "string", value: "string" },
   caption: { text: "string" },
   wait: { ms: "number" },
   waitForUser: { target: "string" },

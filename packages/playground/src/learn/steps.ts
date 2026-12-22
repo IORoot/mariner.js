@@ -100,6 +100,14 @@ export const handlers: Handlers = {
     (source.isConnected ? source : window).dispatchEvent(pointer("pointerup", end, 0));
     await sleep(500, signal);
   },
+  async choose({ target, value }, { find, stage, signal }) {
+    const menu = find(target) as HTMLSelectElement;
+    reveal(menu);
+    await stage.moveCursor(menu, signal);
+    menu.value = value;
+    menu.dispatchEvent(new Event("change", { bubbles: true }));
+    await sleep(500, signal);
+  },
   async caption({ text }, { stage }) {
     stage.caption(text);
   },

@@ -387,6 +387,8 @@ export const createInfra = (options: InfraOptions) => {
         });
       }
       kept.set(key, drawn);
+      // Lessons point at a row by its kind and id.
+      drawn.element.dataset["lesson"] = `infra-${row.ref.kind}:${row.id}`;
       showMark(drawn, key);
       // A box being typed in stays in sight.
       drawn.element.hidden = !row.shown && !drawn.box;

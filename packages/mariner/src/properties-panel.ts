@@ -151,7 +151,10 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     const section = (title: string, ...rows: HTMLElement[]) => {
       const group = create("details", "display:block;margin-top:8px");
       group.dataset["mariner"] = "group";
-      group.append(create("summary", "cursor:pointer", { textContent: title }), ...rows);
+      // Playground lessons point at a section's heading.
+      const heading = create("summary", "cursor:pointer", { textContent: title });
+      heading.dataset["lesson"] = `properties-section:${title.toLowerCase()}`;
+      group.append(heading, ...rows);
       return group;
     };
     const lookRows = (kind: "node" | "link", id: string, look: LabelLook = {}): HTMLElement[] => {
@@ -210,6 +213,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       /** A select that writes its own property and no other. */
       const choose = <T extends string>(name: "line" | "startHead" | "endHead", values: readonly T[], current: T) => {
         const made = create("select", `${control};width:100%`, { name });
+        made.dataset["lesson"] = `properties:${name}`;
         made.append(...values.map((value) => create("option", "", { value, textContent: value })));
         made.value = current;
         made.addEventListener("change", () => void attempt({ type: "restyle", id, [name]: made.value }));
@@ -262,6 +266,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         create("option", "", { value: "", textContent: "the style's own" }),
         ...TRAFFIC.map((value) => create("option", "", { value, textContent: value })),
       );
+      moving.dataset["lesson"] = "properties:traffic";
       moving.value = link.traffic ?? "";
       moving.addEventListener(
         "change",

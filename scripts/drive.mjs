@@ -219,6 +219,7 @@ try {
           if(!t) return null;
           t.scrollIntoView({block:'nearest'});
           if(t.dataset.lesson==='editor') return {until:'type'};
+          if(t.tagName==='SELECT'){ const o=[...t.options].find(o=>o.value&&o.value!==t.value); t.value=o.value; t.dispatchEvent(new Event('change',{bubbles:true})); return null; }
           const r=t.getBoundingClientRect(), c=document.querySelector('[data-lesson="canvas"]').getBoundingClientRect();
           return {until:t.dataset.lessonWait,from:[r.x+r.width/2,r.y+r.height/2],to:[c.x+c.width/2,c.y+c.height/2]};
         })()`);

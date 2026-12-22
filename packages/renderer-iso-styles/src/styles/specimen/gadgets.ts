@@ -6,7 +6,8 @@ import type { Model } from "../../style.ts";
 import { mix } from "../../themes.ts";
 import { chance, LEAD, PAPER, specimen } from "./case.ts";
 
-export const miniature = (gadget: Gadget): Model =>
+/** `clear` puts it under clear glass, for a real product. */
+export const miniature = (gadget: Gadget, options: { clear?: boolean } = {}): Model =>
   specimen((kit, { x0, x1, z0, z1, y, top, pale, mid, dark, accent, light }) => {
     const [width, height, depth] = gadget.size;
     const scale = Math.min((x1 - x0) / width, (z1 - z0) / depth, (top - y) / height);
@@ -35,7 +36,7 @@ export const miniature = (gadget: Gadget): Model =>
         { edges: false, detail: 0 },
       );
     }
-  });
+  }, options);
 
 /** By type name. */
 export const gadgets: Readonly<Record<string, Model>> = Object.fromEntries(

@@ -2,3 +2,12 @@
 zone compute "Compute" {
   aws-lambda aws-lambda
 }
+zone platforms "Platforms" {
+  aws-account aws-account {
+    aws-region aws-region {
+      aws-vpc aws-vpc {
+        aws-subnet aws-subnet
+      }
+    }
+  }
+}

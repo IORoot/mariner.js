@@ -86,3 +86,37 @@ export const sparkle = (x: number, y: number, radius: number): Outline =>
     const [angle, out] = [(i * Math.PI) / 4, i % 2 ? radius * 0.36 : radius];
     return [x + Math.cos(angle) * out, y + Math.sin(angle) * out];
   });
+
+/** An outline drawn in by `by` all round: the white face of a flat symbol, on its coloured edge. */
+export const inset = (outline: Outline, by: number): Outline => {
+  const from = (i: number) => outline.at(i % outline.length)!;
+  const area = outline.reduce((sum, [x, y], i) => sum + x * from(i + 1)[1] - from(i + 1)[0] * y, 0);
+  /** Which way is in from the edge that starts at a point. */
+  const inwards = (i: number): [number, number] => {
+    const [[x0, y0], [x1, y1]] = [from(i), from(i + 1)];
+    const length = Math.hypot(x1 - x0, y1 - y0) * Math.sign(area);
+    return [(y0 - y1) / length, (x1 - x0) / length];
+  };
+  return outline.map(([x, y], i) => {
+    const [[ax, ay], [bx, by_]] = [inwards(i - 1 < 0 ? outline.length - 1 : i - 1), inwards(i)];
+    const reach = by / (1 + ax * bx + ay * by_);
+    return [x + (ax + bx) * reach, y + (ay + by_) * reach];
+  });
+};
+
+/** An arrow going up from `[0, tail]` to `[0, tip]`, for `turned` to put in its place. */
+export const arrow = (tail: number, tip: number, width: number, shaft: number, head: number): Outline => [
+  [-shaft / 2, tail],
+  [shaft / 2, tail],
+  [shaft / 2, tip - head],
+  [width / 2, tip - head],
+  [0, tip],
+  [-width / 2, tip - head],
+  [-shaft / 2, tip - head],
+];
+
+/** An outline turned anticlockwise about `[0, 0]` by quarter turns, or parts of one, then moved to `[x, y]`. */
+export const turned = (outline: Outline, quarters: number, [x, y]: readonly [number, number]): Outline => {
+  const [cos, sin] = [Math.cos((quarters * Math.PI) / 2), Math.sin((quarters * Math.PI) / 2)];
+  return outline.map(([u, v]) => [x + u * cos - v * sin, y + u * sin + v * cos]);
+};

@@ -74,11 +74,11 @@ const AZURE: Stand = {
 const AWS_CATEGORIES = {
   compute: "#ee7b00",
   storage: "#7aa116",
-  database: "#c925d1",
-  network: "#8c4fff",
+  database: "#d02fbf",
+  network: "#8a63e0",
   security: "#dd344c",
-  integration: "#e7157b",
-  monitoring: "#e7157b",
+  integration: "#ee3d94",
+  monitoring: "#ee3d94",
   ai: "#01a88d",
 };
 

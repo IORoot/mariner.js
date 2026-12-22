@@ -1,6 +1,22 @@
 %% One of each AWS product, a zone to each file group in src/aws.
 zone compute "Compute" {
+  aws-ec2 aws-ec2
+  aws-auto-scaling aws-auto-scaling
   aws-lambda aws-lambda
+  aws-ecs aws-ecs
+  aws-eks aws-eks
+  aws-fargate aws-fargate
+  aws-ecr aws-ecr
+}
+zone data "Data" {
+  aws-s3 aws-s3
+  aws-ebs aws-ebs
+  aws-efs aws-efs
+  aws-rds aws-rds
+  aws-aurora aws-aurora
+  aws-dynamodb aws-dynamodb
+  aws-elasticache aws-elasticache
+  aws-redshift aws-redshift
 }
 zone platforms "Platforms" {
   aws-account aws-account {

@@ -46,6 +46,26 @@ export const memoryOf = (map: MarinerMap): Memory =>
 
 export const remember = (map: MarinerMap, memory: Memory): void => void memories.set(map, memory);
 
+/** A Map and all that is kept beside it, as plain data: a Map copied by itself loses the rest. */
+export interface MapCopy {
+  readonly map: MarinerMap;
+  readonly memory: Memory;
+  readonly timings?: ParseTimings;
+}
+
+/** What to send to another thread, for `fromCopy` to make a Map of there. */
+export const toCopy = (map: MarinerMap): MapCopy => {
+  const known = timings.get(map);
+  return { map, memory: memoryOf(map), ...(known && { timings: known }) };
+};
+
+/** The Map that was copied, as good as the first one for `previous` and `parseTimings`. */
+export const fromCopy = ({ map, memory, timings: known }: MapCopy): MarinerMap => {
+  remember(map, memory);
+  if (known) timings.set(map, known);
+  return map;
+};
+
 const pipeline = (source: string, { previous }: ParseOptions) =>
   Effect.gen(function* () {
     const started = performance.now();
@@ -72,3 +92,6 @@ const pipeline = (source: string, { previous }: ParseOptions) =>
 /** Turns Source text into a laid-out Map. Rejects with a `ParseError`. */
 export const parse = (source: string, options: ParseOptions = {}): Promise<MarinerMap> =>
   Effect.runPromise(pipeline(source, options));
+
+/** Rejects with the `ParseError` that `parse` would, without laying anything out. */
+export const check = (source: string): Promise<void> => Effect.runPromise(Effect.asVoid(parseDocument(source)));

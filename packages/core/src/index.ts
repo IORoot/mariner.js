@@ -49,7 +49,16 @@ export {
 } from "./live.ts";
 export { ago } from "./ago.ts";
 export { BW_DOWN, BW_UP, DEFAULT_POLL_INTERVAL, TOKEN_HEADER, UP } from "./protocol.ts";
-export { parse, type ParseOptions, type ParseTimings, parseTimings } from "./parse.ts";
+export {
+  check,
+  fromCopy,
+  type MapCopy,
+  parse,
+  type ParseOptions,
+  type ParseTimings,
+  parseTimings,
+  toCopy,
+} from "./parse.ts";
 export type { LinkOperator } from "./syntax.ts";
 export type { Location } from "./renderer.ts";
 export {

@@ -1,7 +1,8 @@
 /**
  * A developer tool, not a test: drives the playground in headless Chrome.
  *
- *   pnpm drive smoke        every renderer in turn; fails on any console error or warning
+ *   pnpm drive smoke        every renderer in turn; fails on any console error or warning,
+ *                           or a layout that doesn't come
  *   pnpm drive lessons      plays every Learn lesson; fails on console errors, a missing data-lesson
  *                           target, or final source text that differs from packages/playground/lesson-snapshots
  *                           (add --update to write the snapshots, --closed to close every Library
@@ -205,6 +206,7 @@ try {
       await sleep(800);
       const status = await evaluate("document.querySelector('#status').textContent");
       if (status) problems.push(status);
+      if (!(await evaluate("document.querySelector('#laying-out').hidden"))) problems.push(`${name}: never laid out`);
       console.log(`${problems.length === before ? "ok  " : "FAIL"} ${name}`);
     }
   } else if (task === "lessons") {

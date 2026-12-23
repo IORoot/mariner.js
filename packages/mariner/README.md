@@ -30,6 +30,18 @@ web ==> db [id: wan1]
 `);
 ```
 
+## Draw one diagram
+
+`render()` draws into an element, which needs a size. Give it the text, or a map you have already parsed, which is drawn as it is and not laid out a second time:
+
+```js
+import { render } from "mariner-js";
+
+const view = await render(map, document.querySelector("#diagram"));
+```
+
+If the diagram can't be drawn, the element shows the error and `view` is `undefined`.
+
 ## Markdown
 
 `mariner-js/markdown-it` and `mariner-js/remark` turn ` ```mariner ` fences into blocks that `run()` draws, for markdown-it and remark pipelines such as VitePress and Astro.

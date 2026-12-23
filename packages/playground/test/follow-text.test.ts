@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { Edit, MarinerMap } from "mariner-js";
 import { parse, ParseError } from "mariner-js/parsing";
 import { createFollowText } from "../src/follow-text.ts";
+import { joined } from "../src/join-moves.ts";
 
 /** An editor and a view with nothing to see, and layouts that finish only when told to. */
 const setUp = async (source: string) => {
@@ -285,6 +286,13 @@ test("moves of the same Nodes that wait are made as one, but only where one at a
   ] as const) {
     expect((await moved(source, id, 12, true)).text).toBe((await moved(source, id, 12, false)).text);
   }
+});
+
+test("moves that come back to where they began are not joined into none", () => {
+  const map = { version: 1, nodes: [], links: [] } as const;
+  const back: Edit = { type: "move", id: "a", dx: -1, dy: 0 };
+  expect(joined([right("a"), back], map).count).toBe(1);
+  expect(joined([right("a"), back, back], map)).toEqual({ edit: back, count: 3 });
 });
 
 test("what is put on a Platform that is itself being changed is left out", async () => {

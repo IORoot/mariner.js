@@ -64,12 +64,17 @@ const clear = (moves: readonly Move[], { nodes, links }: MarinerMap): boolean =>
 export const joined = (edits: readonly Edit[], map: MarinerMap): { readonly edit: Edit; readonly count: number } => {
   const first = edits[0]!;
   if (first.type !== "move") return { edit: first, count: 1 };
+  const sum = (moves: readonly Move[], by: "dx" | "dy") => moves.reduce((total, move) => total + move[by], 0);
   const moves: Move[] = [first];
+  let count = 1;
   for (const next of edits.slice(1)) {
-    if (next.type !== "move" || nodesOf(next) !== nodesOf(first) || !clear([...moves, next], map)) break;
+    if (next.type !== "move" || nodesOf(next) !== nodesOf(first)) break;
     moves.push(next);
+    if (!clear(moves, map)) break;
+    // There and back is no move at all, where the first by itself would write down every Node's place.
+    if (sum(moves, "dx") !== 0 || sum(moves, "dy") !== 0) count = moves.length;
   }
-  if (moves.length === 1) return { edit: first, count: 1 };
-  const sum = (by: "dx" | "dy") => moves.reduce((total, move) => total + move[by], 0);
-  return { edit: { ...first, dx: sum("dx"), dy: sum("dy") }, count: moves.length };
+  if (count === 1) return { edit: first, count };
+  const made = moves.slice(0, count);
+  return { edit: { ...first, dx: sum(made, "dx"), dy: sum(made, "dy") }, count };
 };

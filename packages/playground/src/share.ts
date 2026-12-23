@@ -5,6 +5,9 @@ const PREFIX = "#text=";
 const transform = async (bytes: Uint8Array<ArrayBuffer>, through: CompressionStream | DecompressionStream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(through)).arrayBuffer());
 
+/** Whether the fragment is a share link, damaged or not. */
+export const isShareLink = (hash: string) => hash.startsWith(PREFIX);
+
 /** The address fragment that restores `text`. */
 export const shareHash = async (text: string): Promise<string> => {
   const packed = await transform(new TextEncoder().encode(text), new CompressionStream("deflate-raw"));
@@ -14,7 +17,7 @@ export const shareHash = async (text: string): Promise<string> => {
 
 /** `undefined` if the fragment shares nothing; rejects if it is damaged. */
 export const sharedText = async (hash: string): Promise<string | undefined> => {
-  if (!hash.startsWith(PREFIX)) return undefined;
+  if (!isShareLink(hash)) return undefined;
   const base64 = hash.slice(PREFIX.length).replaceAll("-", "+").replaceAll("_", "/");
   const packed = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
   const bytes = await transform(packed, new DecompressionStream("deflate-raw"));

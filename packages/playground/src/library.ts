@@ -24,7 +24,7 @@ import {
   type View,
 } from "mariner-js";
 import { lineSample } from "./line-sample.ts";
-import type { SavedPictures } from "./saved-pictures.ts";
+import { pictureName, type SavedPictures } from "./saved-pictures.ts";
 import type { Studio } from "./studio.ts";
 import { templates } from "./templates.ts";
 
@@ -340,14 +340,11 @@ export const createLibrary = ({
     picture.taken = look;
   };
 
-  /** What a picture is saved under. It is as sharp as the screen it was taken on. */
-  const savedName = ({ source }: TilePicture, look: string) => JSON.stringify([look, window.devicePixelRatio, source]);
-
   /** Puts those already saved on their tiles. */
   const putSaved = async (sought: readonly TilePicture[]) => {
     const look = wanted!;
     for (const picture of sought) picture.sought = look;
-    const shots = await saved.find(sought.map((picture) => savedName(picture, look)));
+    const shots = await saved.find(sought.map(({ source }) => pictureName(look, source)));
     if (look !== wanted) return;
     sought.forEach((picture, i) => {
       const shot = shots[i];
@@ -357,7 +354,7 @@ export const createLibrary = ({
 
   const photograph = async (picture: TilePicture) => {
     const look = wanted!;
-    const name = savedName(picture, look);
+    const name = pictureName(look, picture.source);
     const current = () => look === wanted && listed(picture);
     try {
       const shot = await picture.take(options, current);

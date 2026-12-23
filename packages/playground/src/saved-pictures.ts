@@ -20,6 +20,9 @@ export interface SavedPictures {
   save(name: string, picture: Blob): Promise<void>;
 }
 
+/** What a picture of `source` is saved under: `look` is the render options it was drawn with, as JSON. It is as sharp as the screen it was taken on. */
+export const pictureName = (look: string, source: string) => JSON.stringify([look, window.devicePixelRatio, source]);
+
 const answer = <T>(request: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);

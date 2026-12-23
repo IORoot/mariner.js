@@ -14,6 +14,8 @@
  *                           eye: see `scripts/sheet.mjs`, which takes types and renderers to keep to
  *   pnpm drive steps.json   runs the steps, printing what `eval` returns
  *
+ * The playground opens with its welcome modal over it: { "key": "Escape" } closes it.
+ *
  * Steps, each an object with one of:
  *   { "source": "server a" }          replaces the editor's text
  *   { "renderer": "sketch" }          picks in the sidebar ("" for "from text")
@@ -254,6 +256,8 @@ try {
         await frame();
       }
       await new Promise((done) => setTimeout(done, ${wait}));
+      // The welcome modal of a first visit takes pictures of its own.
+      document.querySelector("#welcome")?.close();
       const list = document.querySelector("#library");
       const start = performance.now();
       document.querySelector("#tab-library").click();

@@ -4,6 +4,7 @@ import {
   createOpenDiagram,
   diagramToOpen,
   recover,
+  showsWelcome,
   type DiagramStorage,
   PAUSE_MS,
   type SavedDiagram,
@@ -165,6 +166,19 @@ test("on load: the reloaded tab's diagram, then a share link, then the last edit
   expect(open({ tab: { name: "Nomad" }, shared: "server z" })).toMatchObject({ name: "Nomad" });
   expect(open({})).toBe(list[0]);
   expect(open({}, [])).toBe(demo);
+});
+
+test("the welcome modal is over a load that asked for no diagram in particular", () => {
+  const load = (search = "", hash = "", tab?: { name: string }) => showsWelcome({ search, hash }, tab);
+
+  expect(load()).toBe(true);
+  expect(load("?utm_source=docs", "#top")).toBe(true);
+  // A share link, readable or not.
+  expect(load("", "#text=damaged")).toBe(false);
+  expect(load("?nodes=300")).toBe(false);
+  expect(load("?updates=http://localhost:8080/events")).toBe(false);
+  // A reload.
+  expect(load("", "", { name: "Nomad" })).toBe(false);
 });
 
 test("what a closing page had no time to write is written on the next load, once", async () => {

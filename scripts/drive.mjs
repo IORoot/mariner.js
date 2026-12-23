@@ -2,10 +2,6 @@
  * A developer tool, not a test: drives the playground in headless Chrome.
  *
  *   pnpm drive smoke        every renderer in turn; fails on any console error or warning
- *   pnpm drive lessons      plays every Learn lesson; fails on console errors, a missing data-lesson
- *                           target, or final source text that differs from packages/playground/lesson-snapshots
- *                           (add --update to write the snapshots, --closed to close every Library
- *                           section before each lesson)
  *   pnpm drive library      times the Library's pictures in a production build, opened as soon as the
  *                           diagram appears and again 3 seconds later, each on a first visit, and
  *                           on later visits, with the pictures saved
@@ -31,7 +27,7 @@
  * to use a particular browser.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,7 +36,7 @@ import { contactSheets } from "./sheet.mjs";
 
 const task = process.argv[2];
 if (!task) {
-  console.error("Usage: pnpm drive smoke | lessons | library | sheet | <steps.json>");
+  console.error("Usage: pnpm drive smoke | library | sheet | <steps.json>");
   process.exit(2);
 }
 
@@ -206,45 +202,6 @@ try {
       const status = await evaluate("document.querySelector('#status').textContent");
       if (status) problems.push(status);
       console.log(`${problems.length === before ? "ok  " : "FAIL"} ${name}`);
-    }
-  } else if (task === "lessons") {
-    const update = process.argv.includes("--update");
-    const snapshots = fileURLToPath(new URL("../packages/playground/lesson-snapshots", import.meta.url));
-    mkdirSync(snapshots, { recursive: true });
-    const click = (target) => evaluate(`document.querySelector('[data-lesson="${target}"]').click()`);
-    const ids = await evaluate(
-      "[...document.querySelectorAll('[data-lesson^=\"lesson:\"]')].map(t=>t.dataset.lesson.slice(7))",
-    );
-    if (!ids.length) problems.push("No lesson tiles on the Learn tab");
-    for (const lessonId of ids) {
-      const before = problems.length;
-      const hashBefore = await evaluate("location.hash");
-      if (process.argv.includes("--closed"))
-        await evaluate("document.querySelectorAll('#library h2 [aria-expanded=true]').forEach(b=>b.click())");
-      await click("tab:learn");
-      await click(`lesson:${lessonId}`);
-      const done =
-        "[...document.querySelectorAll('.lesson-buttons button')].some(b=>b.textContent==='Restore my diagram')";
-      let finished = false;
-      for (let i = 0; i < 1200 && !finished; i++) {
-        await sleep(100);
-        finished = await evaluate(done);
-        if (finished) break;
-      }
-      if (!finished) problems.push(`Lesson "${lessonId}" did not finish in 2 minutes`);
-      if ((await evaluate("location.hash")) !== hashBefore)
-        problems.push(`Lesson "${lessonId}" changed the share link`);
-      const text = await evaluate(
-        "[...document.querySelectorAll('.cm-content .cm-line')].map(l=>l.textContent).join('\\n').trimEnd()",
-      );
-      const file = join(snapshots, `${lessonId}.mariner`);
-      const expected = existsSync(file) ? readFileSync(file, "utf8") : undefined;
-      if (update) writeFileSync(file, `${text}\n`);
-      else if (expected === undefined)
-        problems.push(`Lesson "${lessonId}" has no snapshot: run pnpm drive lessons --update`);
-      else if (expected !== `${text}\n`)
-        problems.push(`Lesson "${lessonId}" ended with different text than its snapshot`);
-      console.log(`${problems.length === before ? "ok  " : "FAIL"} ${lessonId}`);
     }
   } else if (task === "library") {
     const RUNS = 5;

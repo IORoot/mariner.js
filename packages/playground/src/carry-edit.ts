@@ -1,5 +1,5 @@
 /** Edits made on one Map and wanted on the next, where ids may have passed from one thing to another. */
-import type { Edit, MarinerMap, Point } from "mariner-js";
+import { type Edit, getEntityType, type MapNode, type MarinerMap, type Point, previousFor } from "mariner-js";
 
 export interface Step {
   /** The Map the edit was made on. */
@@ -11,7 +11,7 @@ export interface Step {
   readonly fresh: boolean;
 }
 
-const isSpot = (end: string | Point) => typeof end === "object";
+const isSpot = (end: string | Point): end is Point => typeof end === "object";
 
 /** Whether an edit says where on the ground something goes. */
 const hasSpot = (edit: Edit) =>
@@ -26,6 +26,65 @@ const stayed = ({ before, after }: Step) => {
     const now = spots.get(id);
     return !now || (now.x === x && now.y === y);
   });
+};
+
+interface Rect extends Point {
+  readonly width: number;
+  readonly depth: number;
+}
+
+const rectOf = ({ position: { x, y }, size: { width, depth } }: MapNode): Rect => ({ x, y, width, depth });
+
+/** Units between an Object and a copy of it. */
+const COPY_GAP = 2;
+
+/** The ground that an edit puts something on. A copied Link goes where the first one is, whatever that is on. */
+const groundOf = (edit: Edit, { nodes }: MarinerMap): Rect[] => {
+  switch (edit.type) {
+    case "add":
+      return edit.at ? [{ width: 0, depth: 0, ...getEntityType(edit.entity)?.size, ...edit.at }] : [];
+    case "link":
+      return [edit.from, edit.to].filter(isSpot).map((spot) => ({ ...spot, width: 0, depth: 0 }));
+    case "move":
+      return nodes
+        .filter(({ id }) => id === edit.id || edit.also?.includes(id))
+        .map(rectOf)
+        .map((rect) => ({ ...rect, x: rect.x + edit.dx, y: rect.y + edit.dy }));
+    case "duplicate":
+      return nodes
+        .filter(({ id }) => id === edit.id)
+        .map(rectOf)
+        .map((rect) => ({ ...rect, x: rect.x + rect.width + COPY_GAP }));
+    default:
+      return [];
+  }
+};
+
+const touch = (a: Rect, b: Rect) =>
+  a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.depth && b.y <= a.y + a.depth;
+
+/** Whether an edit, in terms of `after`, puts something on a Platform that isn't as it was, or where one was or has come to. */
+const onChanged = (edit: Edit, { before, after, by }: Step): boolean => {
+  // Under the ids of `after`.
+  const was = by ? previousFor(before, by) : before;
+  const moving = new Set(edit.type === "move" ? [edit.id, ...(edit.also ?? [])] : []);
+  // A Platform comes before what is on it.
+  for (const { id, parent } of was.nodes) if (parent !== undefined && moving.has(parent)) moving.add(id);
+  const platformsIn = ({ nodes }: MarinerMap) => {
+    const parents = new Set(nodes.map((node) => node.parent));
+    const platforms = nodes.filter(({ id, type }) => parents.has(id) || getEntityType(type)?.platform);
+    return new Map(platforms.filter(({ id }) => !moving.has(id)).map((node) => [node.id, node]));
+  };
+  const [old, now] = [platformsIn(was), platformsIn(after)];
+  const shape = (node: MapNode | undefined) => node && JSON.stringify([rectOf(node), node.rotate]);
+  const changed = [...new Set([...old.keys(), ...now.keys()])].filter(
+    (id) => shape(old.get(id)) !== shape(now.get(id)),
+  );
+  const lands = (map: MarinerMap, platforms: ReadonlyMap<string, MapNode>) =>
+    groundOf(edit, map).some((rect) =>
+      changed.some((id) => platforms.has(id) && touch(rect, rectOf(platforms.get(id)!))),
+    );
+  return lands(was, old) || lands(after, now);
 };
 
 const deletedBy = (by: Edit | undefined) => new Set(by?.type === "delete" ? [by.id, ...(by.also ?? [])] : []);
@@ -90,7 +149,7 @@ export const carried = (edit: Edit, step: Step): Edit | "gone" | "done" => {
     if (typeof edit.from === "string") next["from"] = now(edit.from);
     if (typeof edit.to === "string") next["to"] = now(edit.to);
   }
-  if (lost) return "gone";
   // The very edit where it can be, for whoever knows it by that.
-  return changed ? (next as unknown as Edit) : edit;
+  const wanted = changed ? (next as unknown as Edit) : edit;
+  return lost || onChanged(wanted, step) ? "gone" : wanted;
 };

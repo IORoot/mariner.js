@@ -135,11 +135,11 @@ In the prototype at weight 3 the Routes' total length grew by 0.6%. Four copies 
 - What a layout remembers is kept beside the Map and is lost when a Map is copied between threads. It has to travel with the Map in both directions, or nudged Nodes will jump on the next edit.
 - A running layout can't be interrupted, so newer text ends the worker and starts another. The existing rule that only the latest text is drawn stays.
 - An edit made in the view during a layout is made to the thing the author meant, or left out with a message. Where that can't be known for sure, it is left out.
-  - Edits wait for the layout and are then made in order, a layout for each. Moves of the same Nodes, one after the other, wait as one.
+  - Edits wait for the layout and are then made in order, a layout for each. Moves of the same Nodes, one after the other, are made as one if nothing is in the way of any of them, as they then end where they would one at a time.
   - If only the same text is being laid out again, as when another Renderer is picked, the edit is made at once. A Re-layout is let finish first, as an edit that moves something writes down every Node's place and would leave it nothing to do.
   - What waits is matched to the edit it follows, never by comparing texts: the same text can come back by undo.
   - If the text changes in any way but by an edit in the view, all that waits is left out.
-  - Also left out: anything done to what has gone; shaping a Route by hand; an edit to an Icon of a Node that is losing another; a new Link or a resize behind a turn; an edit to a Link once a Node has gone to another Platform or a Link has been copied; and after a Re-layout that moved anything, what was put at a spot, drags included.
+  - Also left out: anything done to what has gone; what is put on a Platform (added, moved, copied, or the end of a new Link) that an edit still being laid out moves, resizes, turns or deletes; shaping a Route by hand; an edit to an Icon of a Node that is losing another; a new Link or a resize behind a turn; an edit to a Link once a Node has gone to another Platform or a Link has been copied; and after a Re-layout that moved anything, what was put at a spot, drags included.
 - A Re-layout stays a fresh layout until it is drawn, whatever is typed or picked meanwhile, mistakes in the text included. One that fails in any other way, such as by a worker crash, is forgotten: it would most likely fail again at every edit. The author can ask for it again.
 - Pictures of other diagrams have a time limit, so that one can't hold up the rest. The open diagram has none.
 - A note that layout is under way shows only after a short delay, so that small diagrams don't flicker.

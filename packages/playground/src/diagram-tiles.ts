@@ -1,13 +1,14 @@
 /**
  * Saved diagrams as a grid of pictured, named tiles, each opening its diagram on a click. Given
- * `actions`, each tile has buttons under it to rename, duplicate and delete its diagram.
+ * `actions`, each tile has buttons under it to rename, duplicate and delete its diagram. The
+ * welcome modal's templates are tiles of the same make.
  */
-import type { SavedDiagram } from "./saved-diagrams.ts";
+import type { ListedDiagram } from "./saved-diagrams.ts";
 
 export interface DiagramActions {
-  rename(diagram: SavedDiagram): void;
-  duplicate(diagram: SavedDiagram): void;
-  remove(diagram: SavedDiagram): void;
+  rename(diagram: ListedDiagram): void;
+  duplicate(diagram: ListedDiagram): void;
+  remove(diagram: ListedDiagram): void;
 }
 
 const icon = (paths: string) =>
@@ -25,11 +26,24 @@ const ACTIONS = [
   ["remove", "Delete", icon('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>')],
 ] as const;
 
+/** A square button of a picture over a name. */
+export const createTile = (name: string, title: string, image: HTMLElement, click: () => void) => {
+  const tile = document.createElement("button");
+  tile.type = "button";
+  tile.className = "diagram-tile";
+  tile.title = title;
+  const label = document.createElement("span");
+  label.textContent = name;
+  tile.append(image, label);
+  tile.addEventListener("click", click);
+  return tile;
+};
+
 export const createDiagramTiles = (grid: HTMLElement, pick: (id: string) => void, actions?: DiagramActions) => {
   let urls: string[] = [];
   return {
     /** Lists these, in this order, marking the one that is open. */
-    show(diagrams: readonly SavedDiagram[], current: string | undefined) {
+    show(diagrams: readonly ListedDiagram[], current: string | undefined) {
       const focused = grid.contains(document.activeElement) ? (document.activeElement as HTMLElement) : undefined;
       const { diagram: had, action } = focused?.dataset ?? {};
       for (const url of urls) URL.revokeObjectURL(url);
@@ -37,12 +51,6 @@ export const createDiagramTiles = (grid: HTMLElement, pick: (id: string) => void
       grid.replaceChildren(
         ...diagrams.map((diagram) => {
           const { id, name, picture } = diagram;
-          const tile = document.createElement("button");
-          tile.type = "button";
-          tile.className = "diagram-tile";
-          tile.dataset["diagram"] = id;
-          tile.title = name;
-          tile.setAttribute("aria-current", `${id === current}`);
           // One that has never been drawn has a plain tile.
           const image = document.createElement(picture ? "img" : "span");
           if (picture) {
@@ -50,10 +58,9 @@ export const createDiagramTiles = (grid: HTMLElement, pick: (id: string) => void
             urls.push(url);
             Object.assign(image, { src: url, alt: "" });
           }
-          const label = document.createElement("span");
-          label.textContent = name;
-          tile.append(image, label);
-          tile.addEventListener("click", () => pick(id));
+          const tile = createTile(name, name, image, () => pick(id));
+          tile.dataset["diagram"] = id;
+          tile.setAttribute("aria-current", `${id === current}`);
           if (!actions) return tile;
           const row = document.createElement("div");
           row.className = "flex justify-center";

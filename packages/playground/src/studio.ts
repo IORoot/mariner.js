@@ -1,6 +1,6 @@
 /**
- * Pictures of Nodes and template Maps for Library and Infra. One offscreen View
- * takes them all in sequence: browsers allow few WebGL canvases.
+ * Pictures of Nodes for Library and Infra, and of whole Maps for Saved diagrams and the welcome
+ * modal's templates. One offscreen View takes them all in sequence: browsers allow few WebGL canvases.
  */
 import { type Camera, type MapNode, type MarinerMap, render, type RenderOptions, type View } from "mariner-js";
 
@@ -19,7 +19,7 @@ const framing = ({ width, depth, height }: MapNode["size"], viewport = PICTURE):
   return { panX: -height / 2, panY: -height / 2, zoom, yaw: 0 };
 };
 
-/** Frames a complete template without inheriting an old camera. */
+/** Frames a complete Map without inheriting an old camera. */
 export const frameMap = (map: MarinerMap, element: HTMLElement): Camera => {
   if (!map.nodes.length) return { panX: 0, panY: 0, zoom: 1, yaw: 0 };
   const left = Math.min(...map.nodes.map((node) => node.position.x));
@@ -78,7 +78,7 @@ export const createStudio = () => {
   };
 
   return {
-    /** A PNG of a complete template, drawn as `options` say, if still `wanted` in its turn. */
+    /** A PNG of a complete Map, drawn as `options` say, if still `wanted` in its turn. */
     takeMap: (map: MarinerMap, options: RenderOptions, wanted: () => boolean) =>
       inTurn(wanted, () => shootMap(map, options)),
     /** A PNG of `node` alone, drawn as `options` say, if still `wanted` in its turn. */

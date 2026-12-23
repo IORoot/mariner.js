@@ -2,25 +2,17 @@
  * Saved diagrams in the browser (IndexedDB), apart from the Library's pictures, which are thrown
  * away: these are only ever removed by the user. Every failure rejects, so that it can be told.
  */
+import { answer, finished, inTime } from "./indexed-db.ts";
 import type { DiagramStorage, SavedDiagram } from "./saved-diagrams.ts";
 
 const STORE = "diagrams";
 /** Storage that takes longer than this to open is given up on: the diagram must still appear. */
 const PATIENCE_MS = 3000;
 
-const answer = <T>(request: IDBRequest<T>) =>
-  new Promise<T>((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-
 const open = () => {
   const request = indexedDB.open("mariner.diagrams", 1);
   request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "id" });
-  return Promise.race([
-    answer(request),
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Storage is stuck")), PATIENCE_MS)),
-  ]);
+  return inTime(answer(request), PATIENCE_MS);
 };
 
 export const createDiagramStorage = (): DiagramStorage => {
@@ -34,10 +26,7 @@ export const createDiagramStorage = (): DiagramStorage => {
     });
     const transaction = (await database).transaction(STORE, mode);
     const result = work(transaction.objectStore(STORE));
-    await new Promise<void>((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(transaction.error);
-    });
+    await finished(transaction);
     return result();
   };
   return {

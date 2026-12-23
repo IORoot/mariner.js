@@ -275,7 +275,7 @@
             </div>
           </details>
         </div>
-        <output id="unsaved" class="alert alert-warning alert-soft mx-3 mb-3 text-xs" hidden>This browser can't save your diagrams. Copy the code or the share link to keep them.</output>
+        <output id="unsaved" class="unsaved alert alert-warning alert-soft mx-3 mb-3 text-xs" hidden>This browser can't save your diagrams. Copy the code or the share link to keep them.</output>
         <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
       </section>
       <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" class="bg-base-300 hover:bg-primary focus-visible:bg-primary"></div>
@@ -294,6 +294,7 @@
           <img src="/logo.svg" alt="" width="56" height="56" class="size-14" />
           <h2 id="welcome-title" class="text-2xl font-semibold">mariner.js</h2>
         </div>
+        <output class="unsaved alert alert-warning alert-soft text-xs" hidden>This browser can't save your diagrams. Download all, in Settings, keeps a copy of them.</output>
         <div class="flex flex-wrap justify-center gap-2">
           <button id="welcome-new" type="button" class="btn btn-primary" autofocus>New</button>
           <button id="welcome-import" type="button" class="btn" title="From .mariner or Markdown files">Import</button>

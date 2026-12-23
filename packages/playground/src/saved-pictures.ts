@@ -4,6 +4,7 @@
  * least recently used go. Keeping them is only ever a help, so nothing here throws or reports:
  * where storage is off, full or stuck, pictures are not found or not saved.
  */
+import { answer, finished, inTime } from "./indexed-db.ts";
 
 /** Every Library picture in all 16 Renderers, about 216 each, with some to spare. */
 const LIMIT = 4000;
@@ -22,24 +23,6 @@ export interface SavedPictures {
 
 /** What a picture of `source` is saved under: `look` is the render options it was drawn with, as JSON. It is as sharp as the screen it was taken on. */
 export const pictureName = (look: string, source: string) => JSON.stringify([look, window.devicePixelRatio, source]);
-
-const answer = <T>(request: IDBRequest<T>) =>
-  new Promise<T>((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-
-const finished = (transaction: IDBTransaction) =>
-  new Promise<void>((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error);
-  });
-
-const inTime = <T>(work: Promise<T>) =>
-  Promise.race([
-    work,
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Storage is stuck")), PATIENCE_MS)),
-  ]);
 
 const open = async () => {
   const request = indexedDB.open("mariner.pictures", 1);
@@ -112,7 +95,7 @@ export const createSavedPictures = (build: string | undefined): SavedPictures =>
     async find(names) {
       if (!readable) return [];
       try {
-        const found = await inTime(read(names));
+        const found = await inTime(read(names), PATIENCE_MS);
         note(names.filter((_, i) => found[i])).catch(() => {});
         return found.map((bytes) => bytes && new Blob([bytes], { type: "image/png" }));
       } catch {

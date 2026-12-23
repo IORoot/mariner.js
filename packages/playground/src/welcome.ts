@@ -4,8 +4,8 @@
  * pictured while it is open, and their pictures kept with the Library's.
  */
 import { parse } from "mariner-js";
-import { createDiagramTiles } from "./diagram-tiles.ts";
-import type { SavedDiagram } from "./saved-diagrams.ts";
+import { createDiagramTiles, createTile } from "./diagram-tiles.ts";
+import type { ListedDiagram } from "./saved-diagrams.ts";
 import { pictureName, type SavedPictures } from "./saved-pictures.ts";
 import type { Studio } from "./studio.ts";
 import { templates } from "./templates.ts";
@@ -52,16 +52,9 @@ export const createWelcome = ({ dialog, studio, saved, pick, create, importFiles
   });
 
   const tiles = templates.map(({ name, source }) => {
-    const tile = document.createElement("button");
-    tile.type = "button";
-    tile.className = "diagram-tile";
-    tile.title = `New diagram from ${name}`;
     const image = document.createElement("img");
     image.alt = "";
-    const label = document.createElement("span");
-    label.textContent = name;
-    tile.append(image, label);
-    tile.addEventListener("click", () => {
+    const tile = createTile(name, `New diagram from ${name}`, image, () => {
       close();
       create(name, source);
     });
@@ -99,7 +92,7 @@ export const createWelcome = ({ dialog, studio, saved, pick, create, importFiles
     },
     close,
     /** Lists these as recent, newest edit first; with none that part is left out. */
-    show(diagrams: readonly SavedDiagram[], current: string | undefined) {
+    show(diagrams: readonly ListedDiagram[], current: string | undefined) {
       element("welcome-recent").hidden = !diagrams.length;
       recent.show(diagrams.slice(0, RECENT), current);
     },

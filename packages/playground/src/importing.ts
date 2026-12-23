@@ -1,29 +1,30 @@
 /**
  * Code coming in, from files or the paste box, which the welcome modal and Settings both open. What
- * was typed into the box stays there until a diagram is made of it, however it is closed.
+ * was typed into the box stays there until a diagram made of it is safe, however the box is closed.
  */
-import { diagramsInFile, type NewDiagram } from "./saved-diagrams.ts";
+import { diagramsInFile } from "./diagram-files.ts";
+import { type NewDiagram, newDiagram } from "./saved-diagrams.ts";
 
 export interface ImportingOptions {
   /** The file input, which is never shown. */
   readonly input: HTMLInputElement;
   /** The paste box. */
   readonly dialog: HTMLDialogElement;
-  /** Keeps these, which are never none, and opens the first. */
-  keep(found: readonly NewDiagram[]): Promise<void>;
+  /** Keeps these, which are never none, and opens the first. Resolves to whether all will outlast the page. */
+  keep(found: readonly NewDiagram[]): Promise<boolean>;
 }
 
 export const createImporting = ({ input, dialog, keep }: ImportingOptions) => {
   const form = dialog.querySelector<HTMLFormElement>("#paste-form")!;
   const code = dialog.querySelector("textarea")!;
   // No click on the backdrop closes it, unlike the welcome modal: there is text to lose.
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!code.value.trim()) return;
     const source = code.value;
-    code.value = "";
     dialog.close();
-    void keep([{ name: "Untitled", source, renderer: "" }]);
+    // Unless more has been typed meanwhile.
+    if ((await keep([newDiagram(undefined, source)])) && code.value === source) code.value = "";
   });
   input.addEventListener("change", async () => {
     const files = [...(input.files ?? [])];

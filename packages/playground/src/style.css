@@ -34,6 +34,8 @@ main[data-collapsed] { grid-template-columns: 0 minmax(0, 1fr); }
 main[data-collapsed] #splitter { display: none; }
 main[data-collapsed] #source > :not(header) { display: none; }
 main[data-collapsed] #source > header > :not(#sidebar-toggle) { display: none; }
+/* A save that fails is still said, at the foot of the diagram. */
+main[data-collapsed] #source > #unsaved:not([hidden]) { display: grid; position: fixed; bottom: 0; left: 0; z-index: 20; max-width: min(24rem, 100vw - 1.5rem); }
 /* The meter moves in to clear the toggle. */
 main[data-collapsed] #view [data-mariner="meter"] { left: 3.25rem !important; }
 main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5rem; z-index: 20; background: var(--color-base-100); box-shadow: 0 1px 6px rgb(0 0 0 / 0.2); }

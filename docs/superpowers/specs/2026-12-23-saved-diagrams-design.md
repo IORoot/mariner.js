@@ -57,6 +57,7 @@ Every diagram becomes a Saved diagram, kept in the browser and saved as it is ed
 - Kept in IndexedDB, apart from the Library's picture cache, which is thrown away on each build and trimmed by age. Saved diagrams are never removed except by the user.
 - A save module owns this behind a small public interface: list (newest edit first), get, create, save changes, rename, duplicate, delete, import and export. It takes its storage as a parameter so that it runs under the tests without a browser.
 - A change of Source or renderer is saved after a short pause, and at once before switching diagrams or leaving the page. A Source with errors is saved too.
+- A save that fails is reported, in the sidebar (collapsed or not) and in the welcome modal. The work stays as unsaved: listed, reopened as it was left, in Download all, and left in `localStorage` for the next load where that works. That goes for every imported or pasted diagram, and the paste box keeps its text if the work could be written to neither.
 - "Last edited" moves only when the Source or renderer changes, not on opening.
 - The picture is taken with the existing offscreen studio. A Source that can't be drawn keeps its last picture, or shows a plain tile.
 - Camera and collapsed Platforms are not saved; "Save view" writes them into the Source as it does now.
@@ -65,7 +66,7 @@ Every diagram becomes a Saved diagram, kept in the browser and saved as it is ed
 
 - A diagram that hasn't been changed is not yet saved: the demo, a template, a blank New diagram, an opened share link. Its first change saves it. Imported and pasted diagrams are saved at once, since importing is asking to keep them.
 - On load: a share link whose text matches a Saved diagram opens that one; any other share link opens unsaved. Neither shows the modal.
-- A reload of the same tab opens the diagram it had open, without the modal.
+- A reload of the same tab opens the diagram it had open, without the modal. One not yet saved stays so, even where a Saved diagram has the same text.
 - Otherwise the last edited diagram is opened, or the demo if there is none, with the modal over it.
 - The `nodes` and `updates` developer parameters never show the modal.
 - The address goes on being a share link to the text on screen.

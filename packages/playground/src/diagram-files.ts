@@ -1,0 +1,60 @@
+/**
+ * The files diagrams come from and go to: a `.mariner` file is one diagram, and a Markdown file has
+ * one in each `mariner` block, which is also how "Download all" writes them.
+ */
+import { lines, type NewDiagram, newDiagram, type SavedDiagram } from "./saved-diagrams.ts";
+
+/** A line that opens or closes a code block: its indent, the fence and what follows. */
+const FENCE = /^([ \t]*)(`{3,}(?=[^`]*$)|~{3,})[ \t]*(.*?)[ \t]*$/;
+
+/** Each `mariner` block of a Markdown text, named by the last heading above it, or else `untitled`. */
+const blocksIn = (markdown: string, untitled?: string) => {
+  const found: NewDiagram[] = [];
+  let name = untitled;
+  /** The code block the line is in; `source` is kept only for one of ours. */
+  let block: { indent: number; fence: string; source: string[] | undefined } | undefined;
+  const end = () => {
+    if (block?.source) found.push(newDiagram(name, block.source.join("\n")));
+    block = undefined;
+  };
+  for (const line of markdown.split("\n")) {
+    const [, indent = "", fence, info = ""] = FENCE.exec(line) ?? [];
+    if (!block) {
+      if (fence) {
+        // `inframap` is what the project was called.
+        const ours = /^(mariner|inframap)(\s|$)/.test(info);
+        block = { indent: indent.length, fence, source: ours ? [] : undefined };
+      } else name = /^ {0,3}#{1,6}[ \t]+(.*\S)/.exec(line)?.[1] ?? name;
+    } else if (fence?.startsWith(block.fence) && !info) end();
+    // A block indented in a list loses that indent.
+    else block.source?.push(line.slice(Math.min(block.indent, line.length - line.trimStart().length)));
+  }
+  // One never closed runs to the end.
+  end();
+  return found;
+};
+
+/** One Markdown file of these diagrams, which `diagramsInFile` reads back. */
+export const markdownOf = (diagrams: readonly Pick<SavedDiagram, "name" | "source">[]) =>
+  diagrams
+    .map(({ name, source }) => {
+      // Longer than any fence in the Source, so that nothing in it ends the block.
+      const runs = source.match(/^[ \t]*`{3,}/gm) ?? [];
+      const fence = "`".repeat(Math.max(3, ...runs.map((run) => run.trim().length + 1)));
+      return `# ${name}\n\n${fence}mariner\n${source}\n${fence}\n`;
+    })
+    .join("\n");
+
+/** The diagrams an imported file holds. Throws, saying why, if it holds none. */
+export const diagramsInFile = (file: string, text: string): NewDiagram[] => {
+  const [, base = "", extension] = /^(.*)\.([^.]*)$/.exec(file) ?? [];
+  const name = base.trim() || undefined;
+  const source = lines(text.replace(/^\uFEFF/, ""));
+  if (extension?.toLowerCase() === "mariner") return [newDiagram(name, source)];
+  if (/^(md|markdown)$/i.test(extension ?? "")) {
+    const found = blocksIn(source, name);
+    if (found.length) return found;
+    throw new Error(`${file} has no mariner block`);
+  }
+  throw new Error(`${file} isn't a .mariner or Markdown file`);
+};

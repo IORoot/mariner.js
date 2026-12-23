@@ -32,13 +32,13 @@ import { createDiagramStorage } from "./diagram-storage.ts";
 import { createDiagramTiles } from "./diagram-tiles.ts";
 import { createDrawConnection } from "./draw-connection.ts";
 import { createSavedPictures } from "./saved-pictures.ts";
+import { createOpenDiagram, recover } from "./open-diagram.ts";
 import {
   createDiagrams,
-  createOpenDiagram,
   diagramToOpen,
+  newDiagram,
   type NewDiagram,
   type OpenedDiagram,
-  recover,
   showsWelcome,
   type TabDiagram,
 } from "./saved-diagrams.ts";
@@ -319,16 +319,37 @@ let linkIsBad = false;
 const shared = await sharedText(location.hash).catch(() => void (linkIsBad = true));
 
 /** What is opened where nothing is saved: the demo, or the diagram `?nodes=` asks for. */
-const demo = { name: "Untitled", source: initial, renderer: "" };
+const demo = newDiagram(undefined, initial);
 /** Where this tab keeps its diagram's name, and id if it is saved, for a reload. */
 const TAB_KEY = "mariner.diagram";
 const diagrams = createDiagrams(createDiagramStorage());
 const cantSave = (error: unknown) => {
-  element("unsaved").hidden = false;
+  for (const warning of document.querySelectorAll<HTMLElement>(".unsaved")) warning.hidden = false;
   console.warn("Couldn't save diagrams", error);
 };
+/** Only the latest listing is shown. */
+let listing = 0;
+const listDiagrams = async () => {
+  const run = ++listing;
+  const { id, name } = openDiagram.current();
+  element("diagram-name").textContent = name;
+  sessionStorage.setItem(TAB_KEY, JSON.stringify({ id, name }));
+  const list = await openDiagram.list();
+  if (run !== listing) return;
+  diagramTiles.show(list, openDiagram.current().id);
+  welcome.show(list, openDiagram.current().id);
+};
+const openDiagram = createOpenDiagram(diagrams, {
+  unsaved: localStorage,
+  changed: () => void listDiagrams(),
+  failed: cantSave,
+  async picture(source, renderer) {
+    const map = await parse(source);
+    return studio.takeMap(map, renderer ? { renderer } : {}, () => true);
+  },
+});
 await recover(diagrams, localStorage).catch(cantSave);
-const openDiagrams = await diagrams.list().catch((error: unknown) => (cantSave(error), []));
+const openDiagrams = await openDiagram.list();
 /** Not for a link followed or typed in this tab, which asks for its own. */
 const tab: TabDiagram | undefined = performance
   .getEntriesByType("navigation")
@@ -419,10 +440,10 @@ const editor = new EditorView({ doc: first.source, parent: element("editor"), ex
 const open = (next: OpenedDiagram) => {
   clearTimeout(timer);
   clearTimeout(versionTimer);
-  openDiagram.show(next);
-  toolbar.restore(next.renderer);
+  const { source, renderer } = openDiagram.show(next);
+  toolbar.restore(renderer);
   // A new state, so that the editor's own undo can't bring back the diagram before.
-  editor.setState(EditorState.create({ doc: next.source, extensions }));
+  editor.setState(EditorState.create({ doc: source, extensions }));
   const text = editor.state.doc.toString();
   versions = createHistory(text);
   showHistory();
@@ -450,7 +471,7 @@ window.addEventListener("hashchange", () => {
     if (text === undefined || text === editor.state.doc.toString()) return;
     welcome.close();
     openDiagram.flush();
-    open(diagramToOpen({ shared: text }, await diagrams.list().catch(() => []), demo));
+    open(diagramToOpen({ shared: text }, await openDiagram.list(), demo));
   }, unreadableLink);
 });
 
@@ -537,7 +558,7 @@ const library = createLibrary({
   busy: () => dragging || (!onLibrary() && performance.now() - lastKeyAnywhere < TYPING_MS),
   studio,
   saved: savedPictures,
-  load: ({ name, source }) => open({ name, source, renderer: "" }),
+  load: ({ name, source }) => open(newDiagram(name, source)),
   add(edit) {
     if (editor.state.doc.toString() === shownText) apply(edit);
     else report(new Error(BEHIND));
@@ -662,8 +683,8 @@ const renameDiagram = (id: string | undefined, name: string) => {
 };
 const openSaved = async (id: string) => {
   if (id === openDiagram.current().id) return;
-  const saved = await diagrams.get(id).catch(cantSave);
-  if (saved) open(saved);
+  const picked = (await openDiagram.list()).find((diagram) => diagram.id === id);
+  if (picked) open(picked);
 };
 const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved, {
   rename: ({ id, name }) => renameDiagram(id, name),
@@ -674,19 +695,14 @@ const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved, {
     if (next) open(next);
   },
 });
-const newDiagram = (name = "Untitled", source = "") => open({ name, source, renderer: "" });
+const openNew = (name?: string, source?: string) => open(newDiagram(name, source));
 const importing = createImporting({
   input: element("import-files") as HTMLInputElement,
   dialog: element("paste") as HTMLDialogElement,
   async keep(found: readonly NewDiagram[]) {
-    try {
-      const [first] = await diagrams.keep(found);
-      open(first!);
-    } catch (error) {
-      cantSave(error);
-      // Shown all the same, so that nothing pasted is lost.
-      open(found[0]!);
-    }
+    const { first, safe } = await openDiagram.keep(found);
+    open(first);
+    return safe;
   },
 });
 const welcome = createWelcome({
@@ -694,30 +710,9 @@ const welcome = createWelcome({
   studio,
   saved: savedPictures,
   pick: openSaved,
-  create: newDiagram,
+  create: openNew,
   importFiles: importing.files,
   paste: importing.paste,
-});
-/** Only the latest listing is shown. */
-let listing = 0;
-const listDiagrams = async () => {
-  const run = ++listing;
-  const { id, name } = openDiagram.current();
-  element("diagram-name").textContent = name;
-  sessionStorage.setItem(TAB_KEY, JSON.stringify({ id, name }));
-  const list = await diagrams.list().catch(() => undefined);
-  if (!list || run !== listing) return;
-  diagramTiles.show(list, openDiagram.current().id);
-  welcome.show(list, openDiagram.current().id);
-};
-const openDiagram = createOpenDiagram(diagrams, {
-  left: localStorage,
-  changed: () => void listDiagrams(),
-  failed: cantSave,
-  async picture(source, renderer) {
-    const map = await parse(source);
-    return studio.takeMap(map, renderer ? { renderer } : {}, () => true);
-  },
 });
 toolbar.restore(first.renderer);
 openDiagram.show({ ...first, renderer: toolbar.renderer() });
@@ -731,7 +726,7 @@ element("rename-diagram").addEventListener("click", () => {
   renameDiagram(id, name);
 });
 element("copy-diagram").addEventListener("click", () => void openDiagram.duplicate(openDiagram.current().id));
-element("new-diagram").addEventListener("click", () => newDiagram());
+element("new-diagram").addEventListener("click", () => openNew());
 element("import-diagram").addEventListener("click", importing.files);
 element("paste-diagram").addEventListener("click", importing.paste);
 const textFile = (text: string, name: string) => download(new Blob([text], { type: "text/plain" }), name);

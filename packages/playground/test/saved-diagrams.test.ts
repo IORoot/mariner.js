@@ -1,13 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { diagramsInFile } from "../src/diagram-files.ts";
+import { createOpenDiagram, PAUSE_MS, recover } from "../src/open-diagram.ts";
 import {
   createDiagrams,
-  createOpenDiagram,
-  diagramsInFile,
   diagramToOpen,
-  recover,
   showsWelcome,
   type DiagramStorage,
-  PAUSE_MS,
   type SavedDiagram,
 } from "../src/saved-diagrams.ts";
 
@@ -67,9 +65,11 @@ const webStorage = () => {
 const opened = (storage = memory(), left = webStorage()) => {
   const diagrams = createDiagrams(storage, clock());
   const problems: unknown[] = [];
+  /** The open one's id, as a tab would note it for a reload. */
+  const noted: (string | undefined)[] = [];
   const open = createOpenDiagram(diagrams, {
-    left,
-    changed() {},
+    unsaved: left,
+    changed: () => void noted.push(open.current().id),
     failed: (error) => problems.push(error),
     picture: async (source) => (source.includes("broken") ? undefined : new Blob([source])),
   });
@@ -84,7 +84,7 @@ const opened = (storage = memory(), left = webStorage()) => {
       })),
     );
   };
-  return { diagrams, open, saved, problems };
+  return { diagrams, open, saved, problems, noted };
 };
 
 test("an opened diagram is saved only once changed, after a pause, with a picture", async () => {
@@ -146,6 +146,32 @@ test("a failed save is reported, and tried again at the next change", async () =
   await expect(saved()).resolves.toMatchObject([{ source: "server a" }]);
 });
 
+test("a diagram whose save failed reopens as it was left, and once saved no older text remains", async () => {
+  const storage = memory();
+  const left = webStorage();
+  let full = false;
+  const { diagrams, open, saved } = opened(
+    { ...storage, update: (id, change) => (full ? Promise.reject(new Error("full")) : storage.update(id, change)) },
+    left,
+  );
+  const one = await diagrams.create({ name: "One", source: "server a", renderer: "" });
+  open.show(one);
+  full = true;
+  open.change("server ab", "");
+  open.show({ name: "Two", source: "", renderer: "" });
+  await saved();
+
+  // Picked again from what is stored, which is behind.
+  expect(open.show(one)).toMatchObject({ id: one.id, source: "server ab" });
+  full = false;
+  open.change("server abc", "");
+  await saved();
+  expect(diagramsInFile("all.md", (await open.backup())!)).toMatchObject([{ source: "server abc" }]);
+  open.leave();
+  await recover(diagrams, left);
+  await expect(saved()).resolves.toMatchObject([{ source: "server abc" }]);
+});
+
 test("on load: the reloaded tab's diagram, then a share link, then the last edited, then the demo", () => {
   const saved = (id: string, source: string): SavedDiagram => ({
     id,
@@ -165,6 +191,12 @@ test("on load: the reloaded tab's diagram, then a share link, then the last edit
   expect(open({ shared: "server z" })).toEqual({ name: "Untitled", source: "server z", renderer: "" });
   // A template not yet changed keeps its name through a reload.
   expect(open({ tab: { name: "Nomad" }, shared: "server z" })).toMatchObject({ name: "Nomad" });
+  // And is not taken for a saved one with the same text, which typing would then overwrite.
+  expect(open({ tab: { name: "Nomad" }, shared: "server b" })).toEqual({
+    name: "Nomad",
+    source: "server b",
+    renderer: "",
+  });
   expect(open({})).toBe(list[0]);
   expect(open({}, [])).toBe(demo);
 });
@@ -187,10 +219,12 @@ test("what a closing page had no time to write is written on the next load, once
   const left = webStorage();
   // Nothing answers once the page is going.
   const never = () => new Promise<never>(() => {});
-  const { open } = opened({ ...storage, add: never }, left);
+  const { open, noted } = opened({ ...storage, add: never }, left);
   open.show({ name: "Nomad", source: "server a", renderer: "" });
   open.change("server ab", "sketch");
   open.leave();
+  // Before any write has been made, a reload has to know which diagram it had.
+  expect(noted.at(-1)).toEqual(expect.any(String));
 
   const diagrams = createDiagrams(storage, clock());
   await recover(diagrams, left);
@@ -320,11 +354,42 @@ test("deleting takes what a closed page left too, and a delete that fails loses 
 });
 
 test("a .mariner file is one diagram named after it, errors and all, and is saved at once", async () => {
-  const { diagrams, saved } = opened();
+  const { open, saved } = opened();
   const found = diagramsInFile("Edge v1.2.mariner", "\uFEFFserver a\r\nbroken [\r\n");
-  await expect(diagrams.keep(found)).resolves.toMatchObject([{ id: expect.any(String), name: "Edge v1.2" }]);
+  await expect(open.keep(found)).resolves.toMatchObject({
+    first: { id: expect.any(String), name: "Edge v1.2" },
+    safe: true,
+  });
   await expect(saved()).resolves.toMatchObject([{ name: "Edge v1.2", source: "server a\nbroken [\n", renderer: "" }]);
   expect(() => diagramsInFile("photo.png", "server a")).toThrow("photo.png");
+});
+
+test("imports that can't be saved are all kept, and safe only if left for the next load", async () => {
+  const storage = memory();
+  const full = () => Promise.reject(new Error("full"));
+  const left = webStorage();
+  const { diagrams, open } = opened({ ...storage, add: full }, left);
+  const found = diagramsInFile("two.md", "# One\n```mariner\nserver a\n```\n# Two\n```mariner\nserver b\n```\n");
+  const { first, safe } = await open.keep(found);
+  expect(safe).toBe(true);
+  expect(open.show(first)).toMatchObject({ name: "One", source: "server a" });
+
+  // Switching away loses neither: both are listed, to go back to, and downloadable.
+  open.show({ name: "Other", source: "", renderer: "" });
+  await expect(open.list()).resolves.toMatchObject([{ name: "One" }, { name: "Two", source: "server b" }]);
+  expect(diagramsInFile("all.md", (await open.backup())!)).toEqual(found);
+
+  await recover(createDiagrams(storage, clock()), left);
+  await expect(diagrams.list()).resolves.toHaveLength(2);
+
+  // Nowhere to put them: the paste box is to keep its text.
+  const nowhere = {
+    ...webStorage(),
+    setItem() {
+      throw new Error("full");
+    },
+  };
+  await expect(opened({ ...storage, add: full }, nowhere).open.keep(found)).resolves.toMatchObject({ safe: false });
 });
 
 test("each mariner or inframap block of a Markdown file is a diagram, named by the heading above it", () => {

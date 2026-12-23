@@ -1,0 +1,135 @@
+zone app "My app" [at: 0,0] {
+  server web "Web"
+  database db "Orders" [right-of: web, gap: 8]
+  cache redis "Cache" [below: web, gap: 8]
+  queue jobs "Jobs" [below: db, gap: 8]
+}
+web --> db
+web --> redis
+web --> jobs
+subnet edge "Edge" [at: 40,-40] {
+  load-balancer lb "Balancer"
+  firewall wall "Firewall" [right-of: lb, gap: 8]
+  cdn cdn "CDN" [below: lb, gap: 8]
+}
+wall --> lb
+lb --> web
+zone office "Office" [at: -40,40] {
+  router router "Router"
+  laptop ana "Laptop" [right-of: router, gap: 8]
+  printer print "Printer" [below: router, gap: 8]
+  phone desk "Phone" [right-of: print, gap: 8]
+}
+router --> web
+router --- ana
+router --- print
+cluster k8s "Kubernetes" [at: 40,0] {
+  container api "API"
+  container pay "Payments" [right-of: api, gap: 8]
+  container mail "Mail" [below: api, gap: 8]
+  container find "Search" [right-of: mail, gap: 8]
+}
+web --> api
+jobs --> mail
+api --> pay
+region store "Storage" [at: 0,40] {
+  bucket media "Media"
+  nas files "Files" [right-of: media, gap: 8]
+  bucket cold "Archive" [below: media, gap: 8]
+}
+db --> files
+media --> cold
+zone world "Internet" [at: 0,-40] {
+  cloud net "Internet"
+  user people "Customers" [right-of: net, gap: 8]
+  dns dns "DNS" [below: net, gap: 8]
+}
+net --> cdn
+people --> net
+net --> web
+rack lab "Lab" [at: -40,0] {
+  server gpu1 "GPU 1"
+  server gpu2 "GPU 2" [right-of: gpu1, gap: 8]
+  server gpu3 "GPU 3" [below: gpu1, gap: 8]
+  nas sets "Datasets" [right-of: gpu3, gap: 8]
+}
+gpu1 --> web
+sets --> gpu3
+region east "US East" [at: 80,-80] {
+  load-balancer elb "Balancer"
+  server e1 "Web 1" [right-of: elb, gap: 8]
+  server e2 "Web 2" [below: elb, gap: 8]
+  database edb "Replica" [right-of: e2, gap: 8]
+}
+lb --> elb
+elb --> e1
+e2 --> edb
+zone plant "Factory" [at: -80,80] {
+  iot-hub hub "IoT hub"
+  camera cam "Camera" [right-of: hub, gap: 8]
+  printer-3d p3d "3D printer" [below: hub, gap: 8]
+  laser-cutter cut "Laser" [right-of: p3d, gap: 8]
+}
+hub --> router
+hub --- cam
+hub --- p3d
+subnet vpn "Partners" [at: 80,-40] {
+  vpn gate "VPN"
+  proxy proxy "Proxy" [right-of: gate, gap: 8]
+  server erp "ERP" [below: gate, gap: 8]
+}
+gate --> api
+gate --> proxy
+zone shops "Shops" [at: -40,80] {
+  access-point ap "Wi-Fi"
+  tablet till "Till" [right-of: ap, gap: 8]
+  tv sign "Signage" [below: ap, gap: 8]
+}
+ap --> files
+ap --- till
+zone field "Field sites" [at: 40,-80] {
+  cell-tower mast "Mast"
+  satellite-dish dish "Uplink" [right-of: mast, gap: 8]
+  router fr "Router" [below: mast, gap: 8]
+}
+mast --> net
+dish --- mast
+region west "EU West" [at: -80,40] {
+  server w1 "Web 1"
+  server w2 "Web 2" [right-of: w1, gap: 8]
+  database wdb "Replica" [below: w1, gap: 8]
+  bucket wb "Backup" [right-of: wdb, gap: 8]
+}
+w1 --> gpu1
+w1 --> wdb
+wdb --> wb
+region asia "Singapore" [at: 120,-120] {
+  load-balancer alb "Balancer"
+  server a1 "Web 1" [right-of: alb, gap: 8]
+  database adb "Replica" [below: alb, gap: 8]
+  cache ac "Cache" [right-of: adb, gap: 8]
+}
+alb --> a1
+elb --> alb
+zone homes "Homes" [at: -120,120] {
+  router hr "Router"
+  tv telly "TV" [right-of: hr, gap: 8]
+  games-console game "Console" [below: hr, gap: 8]
+  speaker sound "Speaker" [right-of: game, gap: 8]
+}
+hub --> hr
+hr --- telly
+rack edge2 "Edge site" [at: 120,-80] {
+  server s1 "Node 1"
+  server s2 "Node 2" [right-of: s1, gap: 8]
+  ups power "UPS" [below: s1, gap: 8]
+}
+s1 --> gate
+s1 --> s2
+region south "South Africa" [at: -120,80] {
+  server z1 "Web 1"
+  server z2 "Web 2" [right-of: z1, gap: 8]
+  bucket zb "Backup" [below: z1, gap: 8]
+}
+z1 --> w1
+z1 --> zb

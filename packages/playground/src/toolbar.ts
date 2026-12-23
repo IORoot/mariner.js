@@ -1,4 +1,4 @@
-/** The renderer picker, the animation, performance panel and connection drawing switches, and PNG export. */
+/** The renderer picker, the animation, performance panel and connection drawing switches, PNG export and saving a file. */
 import { type Backdrop, type BackdropGrid, rendererNames, type RenderOptions } from "mariner-js";
 
 const element = (id: string) => document.getElementById(id)!;
@@ -25,7 +25,7 @@ const isTyping = (target: EventTarget | null) => {
   return !!at && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName));
 };
 
-const download = (blob: Blob, name: string) => {
+export const download = (blob: Blob, name: string) => {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = name;
@@ -123,12 +123,11 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
   const animate = element("animate") as HTMLInputElement;
   animate.addEventListener("change", onPick);
   const background = backgroundControls(onPick);
-  /** Empty for the renderer the text asks for. */
+  /** Picks a renderer by name: empty for the one the text asks for. */
   const pick = (name: string) => {
     renderer.value = name;
     onPick();
   };
-  element("reset-style").addEventListener("click", () => pick(""));
   const meter = element("meter") as HTMLInputElement;
   meter.checked = (localStorage.getItem(METER_KEY) ?? localStorage.getItem("inframap.meter")) !== "off";
   const keepMeter = () => localStorage.setItem(METER_KEY, meter.checked ? "on" : "off");
@@ -159,12 +158,19 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
     onPick();
   });
   dragDraw.addEventListener("change", () => localStorage.setItem(DRAG_DRAW_KEY, dragDraw.checked ? "on" : "off"));
-  element("export").addEventListener("click", () => {
+  element("export-png").addEventListener("click", () => {
     exportPng().then((blob) => download(blob, "diagram.png"), onError);
   });
 
   return {
     pick,
+    /** The renderer picked, empty for the one the text asks for. */
+    renderer: () => renderer.value,
+    /** Puts a diagram's own choice back, which is not a pick: `onPick` isn't called. A name not listed shows none. */
+    restore(name: string) {
+      renderer.value = name;
+      if (renderer.selectedIndex < 0) renderer.value = "";
+    },
     /** Whether a press on empty ground draws a connection at all. */
     drawOnBackground: () => drawOnBackground.checked,
     /** Whether a connection is drawn by press, drag and release rather than two clicks. */

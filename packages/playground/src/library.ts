@@ -1,7 +1,7 @@
 /**
- * The Library: collapsible sections, in the order `librarySections` gives. Entity types,
+ * The Library: collapsible sections, Connections first and the rest as `librarySections` orders them. Entity types,
  * pictured, are dragged onto the diagram as new nodes; the six Connections looks, drawn as
- * lines, are dragged onto the ground; a pictured template replaces the diagram when clicked.
+ * lines, are dragged onto the ground; a pictured template makes a new diagram when clicked.
  * Which sections are open is kept in localStorage. While there is text in the search box, only
  * the tiles it finds are listed, those in closed sections too, and nothing is kept.
  * Only the tiles listed, by an open section or a search, are pictured, those in sight first. That
@@ -24,7 +24,7 @@ import {
   type View,
 } from "mariner-js";
 import { lineSample } from "./line-sample.ts";
-import type { SavedPictures } from "./saved-pictures.ts";
+import { pictureName, type SavedPictures } from "./saved-pictures.ts";
 import type { Studio } from "./studio.ts";
 import { templates } from "./templates.ts";
 
@@ -97,6 +97,7 @@ const createSection = (name: SectionName, items: readonly LibraryItem[], opened:
   toggle.className = "library-heading";
   toggle.innerHTML = CHEVRON;
   toggle.append(name);
+  toggle.title = `Show or hide ${name}`;
   heading.append(toggle);
   const grid = document.createElement("div");
   grid.className = "tiles";
@@ -145,8 +146,8 @@ export interface LibraryOptions {
   readonly diagram: HTMLElement;
   view(): View | undefined;
   add(edit: Edit): void;
-  /** Replaces the diagram with a complete template. */
-  load(source: string): void;
+  /** Opens a complete template as a new diagram. */
+  load(template: { readonly name: string; readonly source: string }): void;
   /** Takes the pictures. */
   readonly studio: Studio;
   /** Keeps them for later. */
@@ -218,6 +219,7 @@ export const createLibrary = ({
     item.className = "tile";
     if (lessonName) item.dataset["lesson"] = `library-item:${lessonName}`;
     item.append(label);
+    item.title = `Drag ${label} onto the diagram`;
     item.addEventListener("pointerdown", (down) => {
       if (down.button !== 0) return;
       down.preventDefault();
@@ -289,7 +291,7 @@ export const createLibrary = ({
     item.type = "button";
     item.className = "tile template-tile";
     item.dataset["template"] = template.id;
-    item.title = `Load ${template.name}`;
+    item.title = `New diagram from ${template.name}`;
     const image = blankPicture();
     pictures.push({
       image,
@@ -297,7 +299,7 @@ export const createLibrary = ({
       take: async (options, wanted) => studio.takeMap(await parse(template.source), options, wanted),
     });
     item.append(image, template.name);
-    item.addEventListener("click", () => load(template.source));
+    item.addEventListener("click", () => load(template));
     return item;
   };
 
@@ -306,7 +308,9 @@ export const createLibrary = ({
     Connections: () => CONNECTION_LOOKS.map((look) => ({ tile: connectionTile(look), names: [look.name] })),
     Templates: () => templates.map((template) => ({ tile: templateTile(template), names: [template.name] })),
   };
-  const sections = librarySections().flatMap(({ name, types }) => {
+  const onTop = ({ name }: { name: SectionName }) => Number(name === "Connections");
+  const inOrder = librarySections().sort((a, b) => onTop(b) - onTop(a));
+  const sections = inOrder.flatMap(({ name, types }) => {
     const items = [
       ...types.map((entity) => ({ tile: entityTile(entity), names: typeNames(entity) })),
       ...(others[name]?.() ?? []),
@@ -340,14 +344,11 @@ export const createLibrary = ({
     picture.taken = look;
   };
 
-  /** What a picture is saved under. It is as sharp as the screen it was taken on. */
-  const savedName = ({ source }: TilePicture, look: string) => JSON.stringify([look, window.devicePixelRatio, source]);
-
   /** Puts those already saved on their tiles. */
   const putSaved = async (sought: readonly TilePicture[]) => {
     const look = wanted!;
     for (const picture of sought) picture.sought = look;
-    const shots = await saved.find(sought.map((picture) => savedName(picture, look)));
+    const shots = await saved.find(sought.map(({ source }) => pictureName(look, source)));
     if (look !== wanted) return;
     sought.forEach((picture, i) => {
       const shot = shots[i];
@@ -357,7 +358,7 @@ export const createLibrary = ({
 
   const photograph = async (picture: TilePicture) => {
     const look = wanted!;
-    const name = savedName(picture, look);
+    const name = pictureName(look, picture.source);
     const current = () => look === wanted && listed(picture);
     try {
       const shot = await picture.take(options, current);

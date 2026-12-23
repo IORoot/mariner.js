@@ -25,11 +25,12 @@ export const createLabelSettings = (element: HTMLElement, { set, clearOwn, drawn
     made.append(title, control);
     return made;
   };
-  const button = (text: string, onClick: () => void) => {
+  const button = (text: string, title: string, onClick: () => void) => {
     const made = document.createElement("button");
     made.type = "button";
     made.className = "btn btn-sm btn-block";
     made.textContent = text;
+    made.title = title;
     made.addEventListener("click", onClick);
     return made;
   };
@@ -102,8 +103,8 @@ export const createLabelSettings = (element: HTMLElement, { set, clearOwn, drawn
         row("Offset down", shift("y")),
         colour("color", "Text"),
         colour("background", "Background"),
-        button("Reset all labels", () => set(undefined, "")),
-        button("Clear each label's own style", clearOwn),
+        button("Reset all labels", "Put the settings for all labels back", () => set(undefined, "")),
+        button("Clear each label's own style", "Let every label follow the settings for all", clearOwn),
       );
     },
   };

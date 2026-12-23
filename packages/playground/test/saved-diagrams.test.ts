@@ -15,6 +15,7 @@ const memory = (): DiagramStorage => {
     all: async () => [...kept.values()],
     get: async (id) => kept.get(id),
     add: async (diagram) => void kept.set(diagram.id, diagram),
+    delete: async (id) => void kept.delete(id),
     async update(id, change) {
       const was = kept.get(id);
       if (was) kept.set(id, change(was));
@@ -197,4 +198,108 @@ test("nothing is left behind once it is written, or if nothing changed", async (
   const storage = memory();
   await recover(createDiagrams(storage), left);
   await expect(storage.all()).resolves.toEqual([]);
+});
+
+test("any diagram can be renamed, which is not an edit, and the open one keeps its new name", async () => {
+  const { diagrams, open, saved } = opened();
+  const other = await diagrams.create({ name: "Other", source: "server o", renderer: "" });
+  open.show({ name: "Untitled", source: "server a", renderer: "" });
+  open.change("server ab", "");
+  // Before it has been written the first time.
+  await open.rename(open.current().id, " Edge ");
+  await open.rename(other.id, "Core");
+  await open.rename(other.id, "  ");
+  expect(open.current().name).toBe("Edge");
+  await expect(saved()).resolves.toMatchObject([{ name: "Edge" }, { name: "Core" }]);
+  await expect(diagrams.get(other.id)).resolves.toMatchObject({ name: "Core", edited: other.edited });
+
+  // One not yet saved is kept by naming it.
+  open.show({ name: "Nomad", source: "server n", renderer: "" });
+  await open.rename(undefined, "Mine");
+  await expect(saved()).resolves.toMatchObject([{ name: "Mine", source: "server n" }, {}, {}]);
+  expect(open.current()).toMatchObject({ name: "Mine", id: expect.any(String) });
+});
+
+test("a duplicate is a separate copy, and the open one is copied as it is on screen", async () => {
+  const { diagrams, open, saved } = opened();
+  const other = await diagrams.create({ name: "Core", source: "server o", renderer: "sketch" });
+  await diagrams.save(other.id, { picture: new Blob(["drawn"]) });
+  await open.duplicate(other.id);
+  await expect(saved()).resolves.toEqual([
+    { name: "Core copy", source: "server o", renderer: "sketch", picture: "drawn" },
+    { name: "Core", source: "server o", renderer: "sketch", picture: "drawn" },
+  ]);
+
+  // Save a copy of one not yet saved, which stays so, and open.
+  open.show({ name: "Nomad", source: "server n", renderer: "" });
+  await open.duplicate(open.current().id);
+  await expect(saved()).resolves.toMatchObject([
+    { name: "Nomad copy", source: "server n", picture: "server n" },
+    {},
+    {},
+  ]);
+  expect(open.current()).toEqual({ id: undefined, name: "Nomad" });
+
+  // Changes to the original after it leave the copy alone.
+  open.change("server nn", "");
+  await expect(saved()).resolves.toMatchObject([
+    { name: "Nomad", source: "server nn" },
+    { name: "Nomad copy", source: "server n" },
+    {},
+    {},
+  ]);
+});
+
+test("deleting removes a diagram for good, and says what to open in the open one's place", async () => {
+  const { diagrams, open, saved } = opened();
+  const demo = { name: "Untitled", source: "server demo", renderer: "" };
+  open.show({ name: "One", source: "", renderer: "" });
+  open.change("server one", "");
+  await saved();
+  const [one] = await diagrams.list();
+  const older = await diagrams.create({ name: "Older", source: "server older", renderer: "" });
+  const newer = await diagrams.create({ name: "Newer", source: "server newer", renderer: "" });
+
+  // Left with a write still to make, which must not bring it back.
+  open.show(older);
+  open.change("server older, again", "");
+  open.show(newer);
+  await expect(open.delete(older.id, demo)).resolves.toBeUndefined();
+
+  open.show(one!);
+  open.change("server one, again", "");
+  await expect(open.delete(one!.id, demo)).resolves.toMatchObject({ id: newer.id });
+  open.flush();
+  open.leave();
+  await expect(saved()).resolves.toMatchObject([{ name: "Newer" }]);
+
+  open.show(newer);
+  await expect(open.delete(newer.id, demo)).resolves.toBe(demo);
+  await expect(saved()).resolves.toEqual([]);
+});
+
+test("deleting takes what a closed page left too, and a delete that fails loses nothing", async () => {
+  const storage = memory();
+  const left = webStorage();
+  let broken = true;
+  const { diagrams, open, saved, problems } = opened(
+    { ...storage, delete: (id) => (broken ? Promise.reject(new Error("broken")) : storage.delete(id)) },
+    left,
+  );
+  const demo = { name: "Untitled", source: "server demo", renderer: "" };
+  const one = await diagrams.create({ name: "One", source: "server one", renderer: "" });
+  open.show(one);
+  open.change("server one, again", "");
+  await expect(open.delete(one.id, demo)).resolves.toBeUndefined();
+  expect(problems).toHaveLength(1);
+  await expect(saved()).resolves.toMatchObject([{ source: "server one, again" }]);
+  expect(open.current().id).toBe(one.id);
+
+  broken = false;
+  open.change("server one, once more", "");
+  // The page is put away, leaving the change, and then the diagram is deleted.
+  open.leave();
+  await open.delete(one.id, demo);
+  await recover(diagrams, left);
+  await expect(saved()).resolves.toEqual([]);
 });

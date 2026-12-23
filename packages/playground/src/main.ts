@@ -180,6 +180,14 @@ const refresh = (source: string, options: { fresh?: boolean } = {}) => (drawing 
 let unframed = false;
 /** The latest `refresh`. */
 let drawing: Promise<void> = Promise.resolve();
+/** Resolves once no `refresh` is under way, counting any begun meanwhile. */
+const allDrawn = async () => {
+  let last: Promise<void>;
+  do {
+    last = drawing;
+    await last;
+  } while (last !== drawing);
+};
 
 const draw = async (source: string, { fresh = false }) => {
   const run = ++latest;
@@ -191,7 +199,7 @@ const draw = async (source: string, { fresh = false }) => {
     if (stale()) return;
     if (view) view.setMap(map, toolbar.settings());
     else {
-      view = await render(source, element("view"), { ...toolbar.settings(), editable: true });
+      view = await render(map, element("view"), { ...toolbar.settings(), editable: true });
       view?.on("edit", apply);
       view?.on("live", infra.refresh);
       // `?updates=<the reference server's /events>` shows what a poller sends to that server.
@@ -343,7 +351,8 @@ const openDiagram = createOpenDiagram(diagrams, {
   changed: () => void listDiagrams(),
   failed: cantSave,
   async picture(source, renderer) {
-    const map = await parse(source);
+    await allDrawn();
+    const map = shown && shownText === source ? shown : await parse(source);
     return studio.takeMap(map, renderer ? { renderer } : {}, () => true);
   },
 });

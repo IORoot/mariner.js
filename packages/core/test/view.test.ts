@@ -6,6 +6,7 @@ import {
   highlighted,
   type MarinerMap,
   parse,
+  parseTimings,
   registerEntities,
   type Renderer,
   type Theme,
@@ -153,6 +154,7 @@ test("collapsing by double-click hides a container's contents and re-attaches it
   const open = (id: string) => renderer.emit("doubleClick", { kind: "node", id });
   const drawn = () => renderer.map!.nodes.map((node) => node.id);
   const links = () => renderer.map!.links.map(({ from, to }) => `${from}>${to}`);
+  const searched = () => parseTimings(renderer.map!)!.statesSearched;
 
   // `[collapsed]` sets the starting state: a block in the middle of where the platform was.
   expect(view.getViewState().collapsed).toEqual(["v"]);
@@ -163,6 +165,7 @@ test("collapsing by double-click hides a container's contents and re-attaches it
   expect(block.position.x).toBe(platform.position.x + Math.floor((platform.size.width - block.size.width) / 2));
   // Links into it end on its edge, under their own ids; those inside it are gone.
   expect(links()).toEqual(["out>v", "v>c", "v>v"]);
+  expect(searched()).toBeGreaterThan(0);
   expect(renderer.map!.links[0]).toMatchObject({ id: "out>a", label: "in" });
   const end = renderer.map!.links[0]!.path.at(-1)!;
   const { position, size } = block;
@@ -176,6 +179,10 @@ test("collapsing by double-click hides a container's contents and re-attaches it
 
   // At any depth; a container inside a collapsed one keeps its own state.
   open("v");
+  // Its Routes are known from the first time.
+  expect(links()).toEqual(["out>v", "v>c", "v>v"]);
+  expect(renderer.map!.links[0]!.path.at(-1)).toEqual(end);
+  expect(searched()).toBe(0);
   open("r");
   expect(drawn()).toEqual(["r", "out"]);
   expect(links()).toEqual(["out>r"]);

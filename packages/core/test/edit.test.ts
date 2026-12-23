@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   type Edit,
   editSource,
+  type MarinerMap,
   parse,
+  parseTimings,
   previousFor,
   sourceSpans,
   registerEntities,
@@ -10,6 +12,7 @@ import {
   bump,
   moveCorner,
   removeCorner,
+  createLiveStore,
   refit,
   unfit,
 } from "../src/index.ts";
@@ -278,6 +281,8 @@ api --> db
     const edit = { type: "rename", id: "web-vpc", to: "main" } as const;
     const after = await parse(editSource(source, before, edit), { previous: previousFor(before, edit) });
     expect(after.nodes.map((n) => n.position)).toEqual(before.nodes.map((n) => n.position));
+    expect(after.links.map((link) => link.path)).toEqual(before.links.map((link) => link.path));
+    expect(parseTimings(after)!.statesSearched).toBe(0);
   });
 });
 
@@ -523,6 +528,28 @@ describe("lines", () => {
     expect(fitted.links[0]!.path[0]).toMatchObject({ x: 4 });
     // 2 along the wider object is as far along as 1 along the written one.
     expect(unfit({ id: "a>b", fromSide: "bottom", fromAt: 2 }, map, fitted).fromAt).toBe(1);
+  });
+
+  it("routes nothing for a footprint used lately, whatever else about the Map has changed", async () => {
+    const text = `${source}a --> b\nb --> 30,40\n`;
+    const map = await parse(text);
+    const drawn = (from: MarinerMap, width: number, depth: number) => {
+      const fitted = refit(from, () => ({ width, depth }));
+      return { paths: fitted.links.map((link) => link.path), searched: parseTimings(fitted)!.statesSearched };
+    };
+    const first = drawn(map, 6, 4);
+    expect(first.searched).toBeGreaterThan(0);
+    expect(drawn(map, 4, 6).searched).toBeGreaterThan(0);
+    // Back to the renderer before, with a value arriving.
+    const live = createLiveStore();
+    live.apply({ a: { up: false }, "a>b": { "bw-up": { value: 90, unit: "%" } } });
+    expect(live.applyTo(map).links[0]!.bandwidth).toBeDefined();
+    expect(drawn(live.applyTo(map), 6, 4)).toEqual({ paths: first.paths, searched: 0 });
+    // Other lines between the same nodes, or a node elsewhere, are routed.
+    const fewer = await parse(`${source}a --> b\n`, { previous: map });
+    expect(drawn(fewer, 6, 4).paths).toHaveLength(1);
+    const moved = editSource(text, map, { type: "move", id: "a", dx: 0, dy: 3 });
+    expect(drawn(await parse(moved, { previous: map }), 6, 4).searched).toBeGreaterThan(0);
   });
 
   it("resizes an object by units about its middle, keeping its proportions", async () => {

@@ -1,6 +1,12 @@
 import { expect, test, vi } from "vitest";
 import { type MarinerMap, parse, toCopy } from "mariner-js/parsing";
-import { createBackgroundParse, NOTE_MS, type ParseWorker } from "../src/background-parse.ts";
+import {
+  createBackgroundParse,
+  createParseInTurn,
+  NOTE_MS,
+  PICTURE_MS,
+  type ParseWorker,
+} from "../src/background-parse.ts";
 import { type Answer, answerTo, type Question, READY } from "../src/parse-messages.ts";
 
 const noMemory = { nudges: new Map(), shifts: new Map(), anchors: new Map() };
@@ -13,6 +19,7 @@ const standIn = () => {
     ended: false,
     onmessage: null as ((event: { data: unknown }) => void) | null,
     onerror: null as ((event: { message: string }) => void) | null,
+    onmessageerror: null as (() => void) | null,
     postMessage: (question: Question) => void asked.push(structuredClone(question)),
     terminate: () => void (worker.ended = true),
     say: (data: Answer | typeof READY) => worker.onmessage!({ data: structuredClone(data) }),
@@ -135,8 +142,41 @@ test("a worker that fails at a layout rejects it, and another takes the next", a
   workers[1]!.ready();
   await workers[1]!.answer();
   expect((await next)!.nodes[0]!.id).toBe("a");
+
+  // An answer that can't be read is as good as none.
+  const garbled = ask("server b");
+  workers[1]!.onmessageerror!();
+  await expect(garbled).rejects.toThrow("The layout stopped");
+  const after = ask("server b");
+  workers[2]!.ready();
+  await workers[2]!.answer();
+  expect((await after)!.nodes[0]!.id).toBe("b");
   // What stopped a worker could stop the page.
   expect(onPage).not.toHaveBeenCalled();
+});
+
+test("a picture whose worker dies without a word is given up on, and the next goes ahead", async () => {
+  vi.useFakeTimers();
+  const { workers, start, onPage } = setUp();
+  const inTurn = createParseInTurn({ start, onPage });
+  const wanted = () => true;
+  // One stuck at its layout, and one that never starts.
+  const stuck = [inTurn("server a", wanted), inTurn("server b", wanted)].map((parsed) => parsed.catch(String));
+  const unwanted = inTurn("server c", () => false);
+  const last = inTurn("server d", wanted);
+  await vi.advanceTimersByTimeAsync(0);
+  workers[0]!.ready();
+  await vi.advanceTimersByTimeAsync(PICTURE_MS - 1);
+  expect(workers).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(workers.map(({ ended }) => ended)).toEqual([true, false]);
+  await vi.advanceTimersByTimeAsync(PICTURE_MS);
+  expect(await Promise.all(stuck)).toEqual([expect.stringContaining("too long"), expect.stringContaining("too long")]);
+  expect(await unwanted).toBeUndefined();
+  vi.useRealTimers();
+  workers[2]!.ready();
+  await workers[2]!.answer();
+  expect((await last)!.nodes[0]!.id).toBe("d");
 });
 
 test("only a wait of some length is told of, once, however often the text changes in it", async () => {

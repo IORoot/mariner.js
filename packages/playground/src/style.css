@@ -71,6 +71,11 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 #library img { width: 100%; aspect-ratio: 128 / 104; object-fit: contain; }
 #library .template-tile { aspect-ratio: 1; cursor: pointer; touch-action: auto; min-width: 0; }
 #library .template-tile img { min-height: 0; flex: 1; }
+/* A Saved diagram: its picture over its name. */
+.diagram-tile { @apply btn h-auto flex-col flex-nowrap gap-1 bg-base-100 p-2 text-xs font-normal; aspect-ratio: 1; min-width: 0; }
+.diagram-tile:hover, .diagram-tile[aria-current="true"] { border-color: var(--color-primary); }
+.diagram-tile > :first-child { width: 100%; min-height: 0; flex: 1; object-fit: contain; }
+.diagram-tile > :last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The bar reaches the panel's edges, and a tile a lesson scrolls to stops short of it. */
 .library-search { margin-inline: -0.75rem; }
 #library .tile { scroll-margin-top: 3.5rem; }

@@ -164,6 +164,13 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
 
   return {
     pick,
+    /** The renderer picked, empty for the one the text asks for. */
+    renderer: () => renderer.value,
+    /** Puts a diagram's own choice back, which is not a pick: `onPick` isn't called. A name not listed shows none. */
+    restore(name: string) {
+      renderer.value = name;
+      if (renderer.selectedIndex < 0) renderer.value = "";
+    },
     /** Whether a press on empty ground draws a connection at all. */
     drawOnBackground: () => drawOnBackground.checked,
     /** Whether a connection is drawn by press, drag and release rather than two clicks. */

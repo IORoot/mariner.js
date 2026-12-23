@@ -1,7 +1,7 @@
 /**
  * The Library: collapsible sections, in the order `librarySections` gives. Entity types,
  * pictured, are dragged onto the diagram as new nodes; the six Connections looks, drawn as
- * lines, are dragged onto the ground; a pictured template replaces the diagram when clicked.
+ * lines, are dragged onto the ground; a pictured template makes a new diagram when clicked.
  * Which sections are open is kept in localStorage. While there is text in the search box, only
  * the tiles it finds are listed, those in closed sections too, and nothing is kept.
  * Only the tiles listed, by an open section or a search, are pictured, those in sight first. That
@@ -145,8 +145,8 @@ export interface LibraryOptions {
   readonly diagram: HTMLElement;
   view(): View | undefined;
   add(edit: Edit): void;
-  /** Replaces the diagram with a complete template. */
-  load(source: string): void;
+  /** Opens a complete template as a new diagram. */
+  load(template: { readonly name: string; readonly source: string }): void;
   /** Takes the pictures. */
   readonly studio: Studio;
   /** Keeps them for later. */
@@ -289,7 +289,7 @@ export const createLibrary = ({
     item.type = "button";
     item.className = "tile template-tile";
     item.dataset["template"] = template.id;
-    item.title = `Load ${template.name}`;
+    item.title = `New diagram from ${template.name}`;
     const image = blankPicture();
     pictures.push({
       image,
@@ -297,7 +297,7 @@ export const createLibrary = ({
       take: async (options, wanted) => studio.takeMap(await parse(template.source), options, wanted),
     });
     item.append(image, template.name);
-    item.addEventListener("click", () => load(template.source));
+    item.addEventListener("click", () => load(template));
     return item;
   };
 

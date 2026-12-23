@@ -22,6 +22,10 @@ _Avoid_: style, theme, view type
 The measure of every position and size in a **Map**, always a whole number.
 _Avoid_: voxel, pixel, grid square
 
+**Saved diagram**:
+A diagram the playground keeps in the browser: its **Source**, a name, the **Renderer** picked for it, a picture and when it was made and last edited. The name and Renderer are beside the Source, not in it.
+_Avoid_: project, file, document
+
 ### What is in a diagram
 
 **Node**:

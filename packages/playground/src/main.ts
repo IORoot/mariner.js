@@ -1,7 +1,7 @@
 import { isolateHistory, redo, undo } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
-import { type Annotation } from "@codemirror/state";
+import { type Annotation, EditorState } from "@codemirror/state";
 import {
   type Camera,
   connectUpdates,
@@ -27,8 +27,11 @@ import { createLiveData } from "./live-data.ts";
 import { rememberTicks } from "./live-ticks.ts";
 import { platformsHiding } from "./infra-rows.ts";
 import { createLibrary } from "./library.ts";
+import { createDiagramStorage } from "./diagram-storage.ts";
+import { createDiagramTiles } from "./diagram-tiles.ts";
 import { createDrawConnection } from "./draw-connection.ts";
 import { createSavedPictures } from "./saved-pictures.ts";
+import { createDiagrams, createOpenDiagram, diagramToOpen, type OpenedDiagram, recover } from "./saved-diagrams.ts";
 import { createStudio, frameMap } from "./studio.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
@@ -161,12 +164,13 @@ const report = (error?: unknown) => {
  * On error the last diagram that worked stays on screen. `fresh` lays the whole
  * diagram out again instead of leaving nodes where they are.
  */
-const refresh = (source: string, options: { fresh?: boolean; frame?: boolean } = {}) =>
-  (drawing = draw(source, options));
+const refresh = (source: string, options: { fresh?: boolean } = {}) => (drawing = draw(source, options));
+/** A diagram has been switched to and not drawn yet: it is framed when it is. */
+let unframed = false;
 /** The latest `refresh`. */
 let drawing: Promise<void> = Promise.resolve();
 
-const draw = async (source: string, { fresh = false, frame = false }) => {
+const draw = async (source: string, { fresh = false }) => {
   const run = ++latest;
   // Stale once a newer run starts, or the text moves on while this one is parsing.
   const stale = () => run !== latest || editor.state.doc.toString() !== source;
@@ -193,7 +197,8 @@ const draw = async (source: string, { fresh = false, frame = false }) => {
         if (!fromRows) infra.reveal();
       });
     }
-    if (frame && view) view.setCamera(frameMap(map, element("view")));
+    if (unframed && view) view.setCamera(map.header?.camera ?? frameMap(map, element("view")));
+    unframed = false;
     shown = map;
     infra.show(map);
     labelSettings.show(map.header?.look);
@@ -274,12 +279,7 @@ const apply = (edit: Edit) => {
 };
 
 /** Changes the text as one step, and shows it at once. */
-const replaceText = (
-  next: string,
-  userEvent: string,
-  annotations: Annotation<unknown>[] = [],
-  options: { fresh?: boolean; frame?: boolean } = {},
-) => {
+const replaceText = (next: string, userEvent: string, annotations: Annotation<unknown>[] = []) => {
   const text = editor.state.doc.toString();
   // Only the part that differs, so the cursor and the scroll position stay.
   let from = 0;
@@ -291,7 +291,7 @@ const replaceText = (
   // No need to wait for more typing.
   clearTimeout(timer);
   void publish(next);
-  void refresh(next, options);
+  void refresh(next);
 };
 
 /** Keeps the address a share link to the text. */
@@ -307,9 +307,32 @@ const unreadableLink = () => report(new Error("Couldn't read the shared link"));
 let linkIsBad = false;
 const shared = await sharedText(location.hash).catch(() => void (linkIsBad = true));
 
-/** Source loaded without user edits; differs after typing or editing in the View. */
-let loadedText = shared ?? initial;
-const versions = createHistory(loadedText);
+/** What is opened where nothing is saved: the demo, or the diagram `?nodes=` asks for. */
+const demo = { name: "Untitled", source: initial, renderer: "" };
+/** Where this tab keeps its diagram's name, and id if it is saved, for a reload. */
+const TAB_KEY = "mariner.diagram";
+const diagrams = createDiagrams(createDiagramStorage());
+const cantSave = (error: unknown) => {
+  element("unsaved").hidden = false;
+  console.warn("Couldn't save diagrams", error);
+};
+await recover(diagrams, localStorage).catch(cantSave);
+const openDiagrams = await diagrams.list().catch((error: unknown) => (cantSave(error), []));
+const first = diagramToOpen(
+  {
+    // A generated diagram is asked for like a shared one.
+    shared: shared ?? (generated > 0 ? initial : undefined),
+    // Not for a link followed or typed in this tab, which asks for its own.
+    tab: performance
+      .getEntriesByType("navigation")
+      .some((entry) => (entry as PerformanceNavigationTiming).type !== "navigate")
+      ? (JSON.parse(sessionStorage.getItem(TAB_KEY) ?? "null") ?? undefined)
+      : undefined,
+  },
+  openDiagrams,
+  demo,
+);
+let versions = createHistory(first.source);
 let versionTimer: ReturnType<typeof setTimeout> | undefined;
 const historyList = element("history");
 const undoButton = element("undo") as HTMLButtonElement;
@@ -353,42 +376,66 @@ const goTo = (index: number) => {
   showHistory();
 };
 
-const editor = new EditorView({
-  doc: shared ?? initial,
-  parent: element("editor"),
-  extensions: [
-    basicSetup,
-    marked,
-    EditorView.updateListener.of((update) => {
-      if (!update.docChanged) return;
-      lastKeystroke = performance.now();
-      // Typing is one version per pause; anything else is one at once.
-      const typed = update.transactions.some((t) => t.isUserEvent("input") || t.isUserEvent("delete"));
-      clearTimeout(versionTimer);
-      if (typed) versionTimer = setTimeout(remember, VERSION_MS);
-      else {
-        versions.record(update.state.doc.toString());
-        showHistory();
-      }
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        const text = update.state.doc.toString();
-        void publish(text);
-        void refresh(text);
-      }, DELAY_MS);
-    }),
-  ],
-});
+const extensions = [
+  basicSetup,
+  marked,
+  EditorView.updateListener.of((update) => {
+    if (!update.docChanged) return;
+    openDiagram.change(update.state.doc.toString(), toolbar.renderer());
+    lastKeystroke = performance.now();
+    // Typing is one version per pause; anything else is one at once.
+    const typed = update.transactions.some((t) => t.isUserEvent("input") || t.isUserEvent("delete"));
+    clearTimeout(versionTimer);
+    if (typed) versionTimer = setTimeout(remember, VERSION_MS);
+    else {
+      versions.record(update.state.doc.toString());
+      showHistory();
+    }
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const text = update.state.doc.toString();
+      void publish(text);
+      void refresh(text);
+    }, DELAY_MS);
+  }),
+];
+const editor = new EditorView({ doc: first.source, parent: element("editor"), extensions });
+
+/** Switches to another diagram, saving this one first. */
+const open = (next: OpenedDiagram) => {
+  clearTimeout(timer);
+  clearTimeout(versionTimer);
+  openDiagram.show(next);
+  toolbar.restore(next.renderer);
+  // A new state, so that the editor's own undo can't bring back the diagram before.
+  editor.setState(EditorState.create({ doc: next.source, extensions }));
+  const text = editor.state.doc.toString();
+  versions = createHistory(text);
+  showHistory();
+  // Another diagram, not an edit: nothing of the last one is kept, on screen or off.
+  layouts.clear();
+  shown = shownText = linksBeforeDrawn = undefined;
+  unframed = true;
+  latest++;
+  report();
+  if (view) {
+    view.pick([]);
+    view.setFlipped(false);
+    // An empty Map first, so that what was closed isn't carried over to nodes with the same ids.
+    const empty: MarinerMap = { version: 1, nodes: [], links: [] };
+    view.setMap(empty, toolbar.settings());
+    infra.show(empty);
+  }
+  void publish(text);
+  void refresh(text);
+};
 
 /** A share link opened in this tab changes only the fragment, so nothing reloads. */
 window.addEventListener("hashchange", () => {
-  sharedText(location.hash).then((text) => {
+  sharedText(location.hash).then(async (text) => {
     if (text === undefined || text === editor.state.doc.toString()) return;
-    // Another diagram, not an edit: lay it out from scratch.
-    loadedText = text;
-    shown = undefined;
-    layouts.clear();
-    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } });
+    openDiagram.flush();
+    open(diagramToOpen({ shared: text }, await diagrams.list().catch(() => []), demo));
   }, unreadableLink);
 });
 
@@ -413,6 +460,7 @@ showHistory();
 
 const toolbar = createToolbar({
   onPick() {
+    openDiagram.change(editor.state.doc.toString(), toolbar.renderer());
     // Restyle what is on screen even if the text is currently broken.
     try {
       if (view && shown) {
@@ -472,19 +520,7 @@ const library = createLibrary({
   studio,
   // The entry's file name has a hash of all the code it can load. The development server's has not.
   saved: createSavedPictures(import.meta.env.DEV ? undefined : import.meta.url),
-  load(source) {
-    const text = editor.state.doc.toString();
-    if (text === source) return;
-    if (text !== loadedText && !window.confirm("Replace your edited diagram with this template? You can undo this."))
-      return;
-    remember();
-    view?.pick([]);
-    if (view) view.setCollapsed(view.getViewState().collapsed, false);
-    linksBeforeDrawn = undefined;
-    layouts.clear();
-    loadedText = source;
-    replaceText(source, "template", [isolateHistory.of("full")], { fresh: true, frame: true });
-  },
+  load: ({ name, source }) => open({ name, source, renderer: "" }),
   add(edit) {
     if (editor.state.doc.toString() === shownText) apply(edit);
     else report(new Error(BEHIND));
@@ -602,6 +638,38 @@ element("save-view").addEventListener("click", () => {
   if (editor.state.doc.toString() === shownText) apply({ type: "save-view", camera, collapsed });
   else report(new Error(BEHIND));
 });
+const diagramTiles = createDiagramTiles(element("diagram-tiles"), async (id) => {
+  if (id === openDiagram.current().id) return;
+  const saved = await diagrams.get(id).catch(cantSave);
+  if (saved) open(saved);
+});
+/** Only the latest listing is shown. */
+let listing = 0;
+const listDiagrams = async () => {
+  const run = ++listing;
+  const { id, name } = openDiagram.current();
+  element("diagram-name").textContent = name;
+  sessionStorage.setItem(TAB_KEY, JSON.stringify({ id, name }));
+  const list = await diagrams.list().catch(() => undefined);
+  if (list && run === listing) diagramTiles.show(list, openDiagram.current().id);
+};
+const openDiagram = createOpenDiagram(diagrams, {
+  left: localStorage,
+  changed: () => void listDiagrams(),
+  failed: cantSave,
+  async picture(source, renderer) {
+    const map = await parse(source);
+    return studio.takeMap(map, renderer ? { renderer } : {}, () => true);
+  },
+});
+toolbar.restore(first.renderer);
+openDiagram.show({ ...first, renderer: toolbar.renderer() });
+// What is left unsaved is written as the page goes, or is put away.
+window.addEventListener("pagehide", openDiagram.leave);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") openDiagram.flush();
+});
+element("new-diagram").addEventListener("click", () => open({ name: "Untitled", source: "", renderer: "" }));
 // Which sections of the settings are open is remembered between visits.
 for (const section of element("settings").querySelectorAll<HTMLDetailsElement>(":scope > details")) {
   const key = `mariner.settings.${section.dataset["section"]}`;

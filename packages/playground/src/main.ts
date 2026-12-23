@@ -8,19 +8,18 @@ import {
   DEFAULT_CAMERA,
   type Edit,
   type ElementRef,
-  editSource,
   type MarinerMap,
   ParseError,
   getEntityType,
-  previousFor,
   render,
   sourceSpans,
   splitAlpha,
   type View,
 } from "mariner-js";
 import { parse } from "mariner-js/parsing";
-import { createBackgroundParse } from "./background-parse.ts";
+import { createBackgroundParse, createParseInTurn } from "./background-parse.ts";
 import { showCamera, viewedAs } from "./viewpoint.ts";
+import { createFollowText } from "./follow-text.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createImporting } from "./importing.ts";
@@ -138,17 +137,10 @@ const liveData = import.meta.env.DEV
 
 let view: View | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let latest = 0;
-/** The Map on screen, which the next layout keeps close to. */
+/** The Map on screen. Not there while another diagram is being opened. */
 let shown: MarinerMap | undefined;
 /** The text `shown` was laid out from. */
 let shownText: string | undefined;
-/**
- * The latest Map of each recent text, so that undo and redo put nodes back where
- * they were: the text alone doesn't say where an unplaced node sat.
- */
-const layouts = new Map<string, MarinerMap>();
-const REMEMBERED = 100;
 let lastKeystroke = -Infinity;
 /** The same, for a key pressed in any box and not only the editor. */
 let lastKeyAnywhere = -Infinity;
@@ -166,10 +158,28 @@ const diagnostic = ({ message, line, column }: ParseError): Diagnostic => {
   return { ...range, severity: "error", message };
 };
 
+let problem = "";
+/** What is said of edits left out, which stays through the next layout: until something else is changed. */
+let leftOut = "";
+const showStatus = () => (status.textContent = [problem, leftOut].filter(Boolean).join(". "));
+
+/** Shows an error, or that there is none. */
 const report = (error?: unknown) => {
-  status.textContent = error instanceof Error ? error.message : String(error ?? "");
+  problem = error instanceof Error ? error.message : String(error ?? "");
+  showStatus();
   const diagnostics = error instanceof ParseError ? [diagnostic(error)] : [];
   editor.dispatch(setDiagnostics(editor.state, diagnostics));
+};
+
+/** Says that edits made in the view were not written into the text. */
+const leaveOut = (count: number) => {
+  const edits = count === 1 ? "an edit made in it was" : `${count} edits made in it were`;
+  leftOut = `The diagram was behind the text, so ${edits} left out`;
+  showStatus();
+  // Puts back what was dragged. Later, as this may be in the middle of a change to the editor.
+  queueMicrotask(() => {
+    if (shown) view?.setMap(shown);
+  });
 };
 
 const startWorker = () => new Worker(new URL("./parse-worker.ts", import.meta.url), { type: "module" });
@@ -183,90 +193,74 @@ const parseLatest = createBackgroundParse({
     if (on) report();
   },
 });
-const parseForPicture = createBackgroundParse({ start: startWorker, onPage: parse });
-let pictureParses: Promise<unknown> = Promise.resolve();
-/** For pictures of other diagrams, each after those asked for before it. `undefined` if it is no longer `wanted` in its turn. */
-const parseInTurn = (source: string, wanted: () => boolean): Promise<MarinerMap | undefined> => {
-  const parsed = pictureParses.then(() => (wanted() ? parseForPicture(source) : undefined));
-  pictureParses = parsed.catch(() => {});
-  return parsed;
-};
+/** For pictures of other diagrams. */
+const parseInTurn = createParseInTurn({ start: startWorker, onPage: parse });
 
-/**
- * On error the last diagram that worked stays on screen. `fresh` lays the whole
- * diagram out again instead of leaving nodes where they are.
- */
-const refresh = (source: string, options: { fresh?: boolean } = {}) => (drawing = draw(source, options));
 /** A diagram has been switched to and not drawn yet: it is framed when it is. */
 let unframed = false;
-/** The latest `refresh`. */
-let drawing: Promise<void> = Promise.resolve();
-/** Resolves once no `refresh` is under way, counting any begun meanwhile. */
-const allDrawn = async () => {
-  let last: Promise<void>;
-  do {
-    last = drawing;
-    await last;
-  } while (last !== drawing);
-};
-
-const draw = async (source: string, { fresh = false }) => {
-  const run = ++latest;
-  // Stale once a newer run starts, or the text moves on while this one is parsing.
-  const stale = () => run !== latest || editor.state.doc.toString() !== source;
-  try {
-    const previous = layouts.get(source) ?? shown;
-    const map = await parseLatest(source, fresh ? undefined : previous);
-    if (!map || stale()) return;
+const following = createFollowText({
+  text: () => editor.state.doc.toString(),
+  shown: () => shown && { map: shown, text: shownText! },
+  parse: parseLatest,
+  draw(map, text) {
     if (unframed) clearView();
-    if (view) view.setMap(map, toolbar.settings());
-    else {
-      view = await render(map, element("view"), { ...toolbar.settings(), editable: true });
-      view?.on("edit", apply);
-      view?.on("live", infra.refresh);
-      // `?updates=<the reference server's /events>` shows what a poller sends to that server.
-      const updates = params.get("updates");
-      if (view && updates) connectUpdates(view, updates);
-      if (view) {
-        rememberTicks(view, () => [...(shown?.nodes ?? []), ...(shown?.links ?? [])].map(({ id }) => id), localStorage);
-        liveData?.attach(view);
-      }
-      view?.on("camera", showView);
-      // A double click closes a platform, which leaves nothing selected.
-      view?.on("select", () => {
-        showSelected();
-        if (!fromRows) infra.reveal();
-      });
-    }
-    if (unframed && view) view.setCamera(map.header?.camera ?? frameMap(map, element("view")));
-    unframed = false;
-    // Together, so that a throw below can't leave a Map beside another's text.
-    shown = map;
-    shownText = source;
-    infra.show(map);
-    labelSettings.show(map.header?.look);
-    if (view) showView();
-    // A line drawn on the ground is selected once the text has drawn it.
-    if (linksBeforeDrawn) {
-      const before = linksBeforeDrawn;
-      linksBeforeDrawn = undefined;
-      const drawn = map.links.find(({ id }) => !before.has(id));
-      if (drawn) view?.pick([{ kind: "link", id: drawn.id }]);
-    }
-    layouts.delete(source);
-    layouts.set(source, map);
-    if (layouts.size > REMEMBERED) layouts.delete(layouts.keys().next().value!);
-    report();
-    // The text may have asked for another look.
-    library.refresh();
-    // The code of what is selected may have moved with the text.
-    showSelected();
-  } catch (error) {
-    if (stale()) return;
+    if (!view) return startView(map).then(() => afterDrawing(map, text));
+    view.setMap(map, toolbar.settings());
+    return afterDrawing(map, text);
+  },
+  failed(error) {
     // What is on screen is another diagram's.
     if (unframed) clearView();
     report(error);
+  },
+  write(next, edit) {
+    if (drawnLines.has(edit)) linksBeforeDrawn = new Set(shown?.links.map(({ id }) => id));
+    replaceText(next, "view.edit");
+  },
+  lost: leaveOut,
+});
+
+const startView = async (map: MarinerMap) => {
+  view = await render(map, element("view"), { ...toolbar.settings(), editable: true });
+  view?.on("edit", editInView);
+  view?.on("live", infra.refresh);
+  // `?updates=<the reference server's /events>` shows what a poller sends to that server.
+  const updates = params.get("updates");
+  if (view && updates) connectUpdates(view, updates);
+  if (view) {
+    rememberTicks(view, () => [...(shown?.nodes ?? []), ...(shown?.links ?? [])].map(({ id }) => id), localStorage);
+    liveData?.attach(view);
   }
+  view?.on("camera", showView);
+  // A double click closes a platform, which leaves nothing selected.
+  view?.on("select", () => {
+    showSelected();
+    if (!fromRows) infra.reveal();
+  });
+};
+
+/** Brings everything beside the diagram into step with it. */
+const afterDrawing = (map: MarinerMap, text: string) => {
+  if (unframed && view) view.setCamera(map.header?.camera ?? frameMap(map, element("view")));
+  unframed = false;
+  // Together, so that a throw below can't leave a Map beside another's text.
+  shown = map;
+  shownText = text;
+  infra.show(map);
+  labelSettings.show(map.header?.look);
+  if (view) showView();
+  // A line drawn on the ground is selected once the text has drawn it.
+  if (linksBeforeDrawn) {
+    const before = linksBeforeDrawn;
+    linksBeforeDrawn = undefined;
+    const drawn = map.links.find(({ id }) => !before.has(id));
+    if (drawn) view?.pick([{ kind: "link", id: drawn.id }]);
+  }
+  report();
+  // The text may have asked for another look.
+  library.refresh();
+  // The code of what is selected may have moved with the text.
+  showSelected();
 };
 
 /** Takes the last diagram off the screen, once there is something to show of the one switched to. */
@@ -300,6 +294,7 @@ const showSelected = () => {
 const BEHIND = "The diagram is behind the text: wait for its layout, or fix the text";
 const PROPERTY_EDITS: readonly Edit["type"][] = [
   "rename",
+  "entity-type",
   "label",
   "color",
   "icon",
@@ -310,25 +305,30 @@ const PROPERTY_EDITS: readonly Edit["type"][] = [
   "reset-style",
 ];
 
-/** Writes an edit made in the view into the text, as one step of the editor's history. */
-const apply = (edit: Edit) => {
+/** Writes an edit into the text, as one step of the editor's history: now, or once the layout under way is drawn. False if the diagram is behind. */
+const take = (edit: Edit) => {
+  leftOut = "";
   const text = editor.state.doc.toString();
-  // Text that has moved on from what is on screen is left alone.
-  const stale = !shown || text !== shownText;
-  const next = stale ? text : editSource(text, shown!, edit);
-  if (next === text) {
-    // Nothing drawn, so nothing to select once the text draws a line.
-    linksBeforeDrawn = undefined;
-    // An emptied route is the panel's "Reset route"; a dragged one just springs back.
-    if (stale && (PROPERTY_EDITS.includes(edit.type) || (edit.type === "reshape" && edit.via?.length === 0))) {
-      throw new Error(BEHIND);
-    }
-    if (shown) view?.setMap(shown);
-    return;
+  const taken = following.edit(edit);
+  // Nothing was changed: a dropped node goes back.
+  if (taken && shown && text === shownText && editor.state.doc.toString() === text) view?.setMap(shown);
+  return taken;
+};
+
+/** For whoever shows why an edit can't be made: it is thrown. */
+const apply = (edit: Edit) => {
+  if (!take(edit)) throw new Error(BEHIND);
+};
+
+/** For edits made in the view: the properties panel shows what is thrown, and of any other it is said here. */
+const editInView = (edit: Edit) => {
+  // An emptied route is the panel's "Reset route".
+  if (PROPERTY_EDITS.includes(edit.type) || (edit.type === "reshape" && edit.via?.length === 0)) return apply(edit);
+  try {
+    if (!take(edit)) leaveOut(1);
+  } catch (error) {
+    report(error);
   }
-  // A renamed node is a new one to the layout unless it is told.
-  if (!layouts.has(next)) layouts.set(next, previousFor(shown!, edit));
-  replaceText(next, "view.edit");
 };
 
 /** Changes the text as one step, and shows it at once. */
@@ -344,7 +344,7 @@ const replaceText = (next: string, userEvent: string, annotations: Annotation<un
   // No need to wait for more typing.
   clearTimeout(timer);
   void publish(next);
-  void refresh(next);
+  void following.refresh();
 };
 
 /** Keeps the address a share link to the text. */
@@ -385,7 +385,7 @@ const openDiagram = createOpenDiagram(diagrams, {
   changed: () => void listDiagrams(),
   failed: cantSave,
   async picture(source, renderer, wanted) {
-    await allDrawn();
+    await following.allDrawn();
     const map = shown && shownText === source ? shown : await parseInTurn(source, wanted);
     return map && studio.takeMap(map, renderer ? { renderer } : {}, wanted);
   },
@@ -460,6 +460,8 @@ const extensions = [
   EditorView.updateListener.of((update) => {
     if (!update.docChanged) return;
     openDiagram.change(update.state.doc.toString(), toolbar.renderer());
+    if (!update.transactions.some((t) => t.isUserEvent("view"))) leftOut = "";
+    following.changed();
     lastKeystroke = performance.now();
     // Typing is one version per pause; anything else is one at once.
     const typed = update.transactions.some((t) => t.isUserEvent("input") || t.isUserEvent("delete"));
@@ -471,9 +473,8 @@ const extensions = [
     }
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const text = update.state.doc.toString();
-      void publish(text);
-      void refresh(text);
+      void publish(update.state.doc.toString());
+      void following.refresh();
     }, DELAY_MS);
   }),
 ];
@@ -491,10 +492,10 @@ const open = (next: OpenedDiagram) => {
   versions = createHistory(text);
   showHistory();
   // Another diagram, not an edit: nothing of the last one is kept, on screen or off.
-  layouts.clear();
   shown = shownText = linksBeforeDrawn = undefined;
+  leftOut = "";
+  following.clear();
   unframed = true;
-  latest++;
   report();
   if (view) {
     view.pick([]);
@@ -503,7 +504,7 @@ const open = (next: OpenedDiagram) => {
     element("view").inert = true;
   }
   void publish(text);
-  void refresh(text);
+  void following.refresh();
 };
 
 /** A share link opened in this tab changes only the fragment, so nothing reloads. */
@@ -549,10 +550,12 @@ const toolbar = createToolbar({
       // The refresh below reports it.
     }
     clearTimeout(timer);
-    void refresh(editor.state.doc.toString());
+    void following.refresh();
   },
   async exportPng() {
-    if (!view) throw new Error("There is no diagram to export");
+    // While another diagram is being opened, the last one is still on screen.
+    const why = shown ? undefined : await settle();
+    if (!view || !shown) throw new Error(`There is no diagram to export${why ? `: ${why}` : ""}`);
     return view.exportPng();
   },
   onError: report,
@@ -560,19 +563,17 @@ const toolbar = createToolbar({
 
 const relayout = () => {
   clearTimeout(timer);
-  void refresh(editor.state.doc.toString(), { fresh: true });
+  void following.relayout();
 };
 
 /** Draws any text not yet on screen, without waiting for more typing. Says why if it can't be. */
-const settle = async () => {
-  await drawing;
+const settle = () => {
   const text = editor.state.doc.toString();
   if (text !== shownText) {
     clearTimeout(timer);
     void publish(text);
-    await refresh(text);
   }
-  return editor.state.doc.toString() === shownText ? undefined : (status.textContent ?? "");
+  return following.settle();
 };
 
 const auto = createAutoRelayout({
@@ -601,11 +602,10 @@ const library = createLibrary({
   saved: savedPictures,
   parse: parseInTurn,
   load: ({ name, source }) => open(newDiagram(name, source)),
-  add(edit) {
-    if (editor.state.doc.toString() === shownText) apply(edit);
-    else report(new Error(BEHIND));
-  },
+  add: editInView,
 });
+/** Those that drew a line on the ground. */
+const drawnLines = new WeakSet<Edit>();
 /** The links the Map had before a line drawn on the ground, which is selected once the text draws it. */
 let linksBeforeDrawn: Set<string> | undefined;
 const drawConnection = createDrawConnection({
@@ -614,9 +614,8 @@ const drawConnection = createDrawConnection({
   dragToDraw: toolbar.dragToDraw,
   view: () => view,
   add(edit) {
-    if (editor.state.doc.toString() !== shownText) return report(new Error(BEHIND));
-    linksBeforeDrawn = new Set(shown?.links.map(({ id }) => id));
-    apply(edit);
+    drawnLines.add(edit);
+    editInView(edit);
   },
 });
 const onLibrary = () => !element("library").hidden;
@@ -693,7 +692,6 @@ createColourThemes(element("colour-themes"), element("add-theme"), ({ colors, op
 /** For the settings that change the whole diagram's labels. */
 const applyToLabels = (edit: Edit) => {
   if (!shown) return;
-  if (editor.state.doc.toString() !== shownText) return report(new Error(BEHIND));
   try {
     apply(edit);
   } catch (error) {
@@ -721,8 +719,7 @@ element("reset-colours").addEventListener("click", () => {
 element("pin-view").addEventListener("click", () => {
   if (!view) return;
   const { camera, collapsed } = view.getViewState();
-  if (editor.state.doc.toString() === shownText) apply({ type: "save-view", camera, collapsed });
-  else report(new Error(BEHIND));
+  editInView({ type: "save-view", camera, collapsed });
 });
 const openSaved = async (id: string) => {
   if (id === openDiagram.current().id) return;
@@ -791,7 +788,7 @@ interval.addEventListener("change", () => auto.every(Number(interval.value) * 10
 // The browser may restore the choice on reload.
 auto.every(Number(interval.value) * 1000);
 
-void refresh(editor.state.doc.toString()).then(() => {
+void following.refresh().then(() => {
   if (linkIsBad) unreadableLink();
 });
 

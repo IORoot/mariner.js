@@ -120,6 +120,9 @@ At weight 3 the Routes' total length grew by 0.6%. Four copies of the diagram, 3
 - The playground parses in a background worker. The library's `parse` stays as it is, so sites need no worker.
 - What a layout remembers is kept beside the Map and is lost when a Map is copied between threads. It has to travel with the Map in both directions, or nudged Nodes will jump on the next edit.
 - A running layout can't be interrupted, so newer text ends the worker and starts another. The existing rule that only the latest text is drawn stays.
+- Edits made in the view during a layout wait for it, and are then made in order, a layout for each. If the text changes some other way meanwhile, or what an edit is of has gone, it is left out and the author is told.
+- A Re-layout stays a fresh layout until it is drawn, whatever is typed or picked meanwhile.
+- Pictures of other diagrams have a time limit, so that one can't hold up the rest. The open diagram has none.
 - A note that layout is under way shows only after a short delay, so that small diagrams don't flicker.
 - Errors come back as the same `ParseError`, with its position.
 - If a worker can't be started, the playground parses on the page as it does now.

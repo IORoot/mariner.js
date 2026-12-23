@@ -10,7 +10,6 @@ import {
   type ElementRef,
   editSource,
   type MarinerMap,
-  parse,
   ParseError,
   getEntityType,
   previousFor,
@@ -19,6 +18,8 @@ import {
   splitAlpha,
   type View,
 } from "mariner-js";
+import { parse } from "mariner-js/parsing";
+import { createBackgroundParse } from "./background-parse.ts";
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
@@ -171,6 +172,26 @@ const report = (error?: unknown) => {
   editor.dispatch(setDiagnostics(editor.state, diagnostics));
 };
 
+const startWorker = () => new Worker(new URL("./parse-worker.ts", import.meta.url), { type: "module" });
+/** For the text in the editor, of which only the latest is of use. */
+const parseLatest = createBackgroundParse({
+  start: startWorker,
+  onPage: parse,
+  waiting(on) {
+    element("laying-out").hidden = !on;
+    // A mistake would have been found by now, so what is said of older text no longer holds.
+    if (on) report();
+  },
+});
+const parseForPicture = createBackgroundParse({ start: startWorker, onPage: parse });
+let pictureParses: Promise<unknown> = Promise.resolve();
+/** For pictures of other diagrams, each after those asked for before it. `undefined` if it is no longer `wanted` in its turn. */
+const parseInTurn = (source: string, wanted: () => boolean): Promise<MarinerMap | undefined> => {
+  const parsed = pictureParses.then(() => (wanted() ? parseForPicture(source) : undefined));
+  pictureParses = parsed.catch(() => {});
+  return parsed;
+};
+
 /**
  * On error the last diagram that worked stays on screen. `fresh` lays the whole
  * diagram out again instead of leaving nodes where they are.
@@ -195,8 +216,9 @@ const draw = async (source: string, { fresh = false }) => {
   const stale = () => run !== latest || editor.state.doc.toString() !== source;
   try {
     const previous = layouts.get(source) ?? shown;
-    const map = await parse(source, previous && !fresh ? { previous } : {});
-    if (stale()) return;
+    const map = await parseLatest(source, fresh ? undefined : previous);
+    if (!map || stale()) return;
+    if (unframed) clearView();
     if (view) view.setMap(map, toolbar.settings());
     else {
       view = await render(map, element("view"), { ...toolbar.settings(), editable: true });
@@ -218,11 +240,12 @@ const draw = async (source: string, { fresh = false }) => {
     }
     if (unframed && view) view.setCamera(map.header?.camera ?? frameMap(map, element("view")));
     unframed = false;
+    // Together, so that a throw below can't leave a Map beside another's text.
     shown = map;
+    shownText = source;
     infra.show(map);
     labelSettings.show(map.header?.look);
     if (view) showView();
-    shownText = source;
     // A line drawn on the ground is selected once the text has drawn it.
     if (linksBeforeDrawn) {
       const before = linksBeforeDrawn;
@@ -239,8 +262,19 @@ const draw = async (source: string, { fresh = false }) => {
     // The code of what is selected may have moved with the text.
     showSelected();
   } catch (error) {
-    if (!stale()) report(error);
+    if (stale()) return;
+    // What is on screen is another diagram's.
+    if (unframed) clearView();
+    report(error);
   }
+};
+
+/** Takes the last diagram off the screen, once there is something to show of the one switched to. */
+const clearView = () => {
+  element("view").inert = false;
+  view?.setFlipped(false);
+  // So that what was closed isn't carried over to nodes with the same ids.
+  view?.setMap({ version: 1, nodes: [], links: [] }, toolbar.settings());
 };
 
 /** What is selected in the diagram: only what was picked, not what it lights. */
@@ -263,7 +297,7 @@ const showSelected = () => {
 };
 
 /** Those the properties panel asks for, which shows why one can't be made. */
-const BEHIND = "The diagram is behind the text: fix or finish the text first";
+const BEHIND = "The diagram is behind the text: wait for its layout, or fix the text";
 const PROPERTY_EDITS: readonly Edit["type"][] = [
   "rename",
   "label",
@@ -350,10 +384,10 @@ const openDiagram = createOpenDiagram(diagrams, {
   unsaved: localStorage,
   changed: () => void listDiagrams(),
   failed: cantSave,
-  async picture(source, renderer) {
+  async picture(source, renderer, wanted) {
     await allDrawn();
-    const map = shown && shownText === source ? shown : await parse(source);
-    return studio.takeMap(map, renderer ? { renderer } : {}, () => true);
+    const map = shown && shownText === source ? shown : await parseInTurn(source, wanted);
+    return map && studio.takeMap(map, renderer ? { renderer } : {}, wanted);
   },
 });
 await recover(diagrams, localStorage).catch(cantSave);
@@ -464,11 +498,9 @@ const open = (next: OpenedDiagram) => {
   report();
   if (view) {
     view.pick([]);
-    view.setFlipped(false);
-    // An empty Map first, so that what was closed isn't carried over to nodes with the same ids.
-    const empty: MarinerMap = { version: 1, nodes: [], links: [] };
-    view.setMap(empty, toolbar.settings());
-    infra.show(empty);
+    infra.show({ version: 1, nodes: [], links: [] });
+    // The last diagram stays until this one is laid out, only to be looked at.
+    element("view").inert = true;
   }
   void publish(text);
   void refresh(text);
@@ -567,6 +599,7 @@ const library = createLibrary({
   busy: () => dragging || (!onLibrary() && performance.now() - lastKeyAnywhere < TYPING_MS),
   studio,
   saved: savedPictures,
+  parse: parseInTurn,
   load: ({ name, source }) => open(newDiagram(name, source)),
   add(edit) {
     if (editor.state.doc.toString() === shownText) apply(edit);
@@ -719,6 +752,7 @@ const welcome = createWelcome({
   dialog: element("welcome") as HTMLDialogElement,
   studio,
   saved: savedPictures,
+  parse: parseInTurn,
   pick: openSaved,
   create: openNew,
 });

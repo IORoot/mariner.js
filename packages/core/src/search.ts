@@ -1,5 +1,5 @@
 /**
- * The search for a cable's way over the unit grid: A* over the grid's points,
+ * The search for a Link's way over the grid of Units: A* over the grid's points,
  * each taken with the direction it was entered in. The arrays it needs have a
  * place for every point of the ground, so they are made once for a layout, and
  * a search clears only what the last one touched.
@@ -10,7 +10,7 @@
  */
 import type { MapNode, Position } from "./map.ts";
 
-/** How far outside the outermost nodes a cable may run. */
+/** How far outside the outermost Nodes a Link may run. */
 const MARGIN = 2;
 const TURN_COST = 2;
 /**
@@ -19,11 +19,11 @@ const TURN_COST = 2;
  */
 const END_CLEARANCE = 4;
 const CRAMPED_TURN_COST = 3;
-/** Extra cost for running along another cable, so parallel links separate. */
+/** Extra cost for running along another Link, so that parallel ones separate. */
 const SHARED_COST = 3;
 /** Extra cost for running along a platform's edge, half hanging off it. */
 const EDGE_COST = 3;
-/** Extra cost per unit over a container that neither end of the link is in. */
+/** Extra cost per Unit over a Platform that neither end of the Link is in. */
 const TRESPASS_COST = 4;
 /**
  * How far a search goes, in states and not in time, so that every computer finds
@@ -65,10 +65,10 @@ const STEPS = [
 export type Point = Pick<Position, "x" | "y">;
 
 export interface End {
-  /** Where the cable meets the node's edge. */
+  /** Where the Link meets the Node's edge. */
   readonly x: number;
   readonly y: number;
-  /** Direction (index into STEPS) the cable leaves in; -1 for any. */
+  /** Direction (index into STEPS) the Link leaves in; -1 for any. */
   readonly out: number;
   /** Units from here to where the search starts or stops. */
   readonly lead: 0 | 1;
@@ -76,18 +76,20 @@ export interface End {
 
 /** What the search is over: what stands on the ground, and the ground points that links start or end at. */
 export interface Ground {
-  readonly entities: readonly MapNode[];
-  readonly containers: readonly MapNode[];
+  /** What a Link goes round: an empty Platform too. */
+  readonly objects: readonly MapNode[];
+  /** Those with something on them. */
+  readonly platforms: readonly MapNode[];
   readonly loose: readonly Point[];
 }
 
-/** One link's search. A container in neither set is free to cross. */
+/** One Link's search. A Platform in neither set is free to cross. */
 export interface Trip {
   readonly starts: readonly End[];
   readonly goals: readonly End[];
-  /** Containers it may not cross. */
+  /** Platforms it may not cross. */
   readonly solid: ReadonlySet<MapNode>;
-  /** Containers it crosses at `TRESPASS_COST`. */
+  /** Platforms it crosses at `TRESPASS_COST`. */
   readonly trespassed: ReadonlySet<MapNode>;
 }
 
@@ -250,16 +252,16 @@ const SEGMENT_COST = FLAGS.map((flags) => (flags & EDGE ? EDGE_COST : 0) + (flag
 /** The same for straightening, which may not lay a link along another that it was clear of. */
 const STRAIGHTEN_COST = SEGMENT_COST.map((cost, flags) => (flags & USED && !(flags & OWN) ? BARRED : cost));
 
-/** What a set of containers is to one link. */
+/** What a set of Platforms is to one Link. */
 const FREE = 0;
 const TRESPASS = 1;
 const SOLID = 2;
 
 /** Searches the ground for one link after another. Each keeps off the ways found before it. */
-export const createSearch = ({ entities, containers, loose }: Ground): Search => {
+export const createSearch = ({ objects, platforms, loose }: Ground): Search => {
   // Every ground point of a link is in the grid, a start as much as an end, or the search starts outside it.
   const corners = [
-    ...[...entities, ...containers].flatMap(({ position: { x, y }, size }) => [
+    ...[...objects, ...platforms].flatMap(({ position: { x, y }, size }) => [
       { x, y },
       { x: x + size.width, y: y + size.depth },
     ]),
@@ -285,7 +287,7 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
   for (const {
     position: { x, y },
     size: { width, depth },
-  } of containers) {
+  } of platforms) {
     for (let at = x; at < x + width; at++) {
       for (const side of [y, y + depth]) segments[segment(cellAt(at, side), cellAt(at + 1, side))] = EDGE;
     }
@@ -294,22 +296,22 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
     }
   }
 
-  // The containers over a cell are one of a few sets, so a link looks at each set once and not at each cell.
+  // The Platforms over a cell are one of a few sets, so a Link looks at each set once and not at each cell.
   const sets: (readonly MapNode[])[] = [[]];
   /** Index into `sets`, by cell. */
   const covering = new Int32Array(columns * rows);
-  for (const container of containers) {
-    /** From a set's index to that of the same set with this container in it. */
+  for (const platform of platforms) {
+    /** From a set's index to that of the same set with this Platform in it. */
     const joined = new Map<number, number>();
-    footprint(container, (cell) => {
+    footprint(platform, (cell) => {
       const set = covering[cell]!;
-      if (!joined.has(set)) joined.set(set, sets.push([...sets[set]!, container]) - 1);
+      if (!joined.has(set)) joined.set(set, sets.push([...sets[set]!, platform]) - 1);
       covering[cell] = joined.get(set)!;
     });
   }
-  /** The index of what covers a cell an entity stands on, whatever is under it. */
+  /** The index of what covers a cell an Object stands on, whatever is under it. */
   const occupied = sets.length;
-  for (const entity of entities) footprint(entity, (cell) => (covering[cell] = occupied));
+  for (const object of objects) footprint(object, (cell) => (covering[cell] = occupied));
 
   // A search state is a cell plus the direction it was entered from.
   const cost = new Int32Array(columns * rows * 4);
@@ -405,7 +407,7 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
     const starting = new Map<number, End>();
     for (const end of starts) {
       const [x, y] = beyond(end);
-      // An end on the edge itself is on the node's own footprint, not in an entity's way.
+      // An end on the edge itself is on the node's own footprint, not in an Object's way.
       if (end.lead && passage[covering[cellAt(x, y)]!] === SOLID) continue;
       const state = cellAt(x, y) * 4 + end.out;
       reach(state, 1, START);

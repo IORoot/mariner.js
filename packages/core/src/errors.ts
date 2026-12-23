@@ -6,6 +6,8 @@ export class ParseError extends Error {
   readonly _tag: "ParseError" | "UnknownEntityError" = "ParseError";
   override readonly name: string = "ParseError";
 
+  /** The message without its position. */
+  readonly problem: string;
   /** 1-based. */
   readonly line: number;
   /** 1-based. */
@@ -14,6 +16,7 @@ export class ParseError extends Error {
   // Fields, not parameter properties: Node runs the update server from this TypeScript and can't strip those.
   constructor(message: string, line: number, column: number) {
     super(`${line}:${column}: ${message}`);
+    this.problem = message;
     this.line = line;
     this.column = column;
   }

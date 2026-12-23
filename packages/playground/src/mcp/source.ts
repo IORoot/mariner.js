@@ -28,8 +28,7 @@ export const checkSource = async (source: string): Promise<void> => {
     await check(source);
   } catch (error) {
     if (!(error instanceof ParseError)) throw error;
-    const message = error.message.slice(`${error.line}:${error.column}: `.length);
-    throw new Error(`Not written. Line ${error.line}, column ${error.column}: ${message}`);
+    throw new Error(`Not written. Line ${error.line}, column ${error.column}: ${error.problem}`);
   }
 };
 

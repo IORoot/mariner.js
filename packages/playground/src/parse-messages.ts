@@ -15,9 +15,9 @@ export interface Question {
   readonly previous?: MapCopy;
 }
 
-/** A `ParseError`, whose message is without its position. */
-interface Problem {
-  readonly message: string;
+/** What a `ParseError` says. */
+interface Mistake {
+  readonly problem: string;
   readonly line: number;
   readonly column: number;
   readonly entityType?: string;
@@ -25,7 +25,7 @@ interface Problem {
 
 export type Answer =
   | { readonly map: MapCopy }
-  | { readonly problem: Problem }
+  | { readonly mistake: Mistake }
   /** Any other error's message: a bug, or a diagram too large. */
   | { readonly failure: string };
 
@@ -43,10 +43,9 @@ export const answerTo = async ({ source, previous }: Question): Promise<Answer> 
     return { map: toCopy(await parse(source, previous ? { previous: fromCopy(previous) } : {})) };
   } catch (error) {
     if (!(error instanceof ParseError)) return { failure: error instanceof Error ? error.message : String(error) };
-    const { line, column } = error;
-    const message = error.message.slice(`${line}:${column}: `.length);
+    const { problem, line, column } = error;
     return {
-      problem: { message, line, column, ...(error instanceof UnknownEntityError && { entityType: error.entityType }) },
+      mistake: { problem, line, column, ...(error instanceof UnknownEntityError && { entityType: error.entityType }) },
     };
   }
 };
@@ -55,8 +54,8 @@ export const answerTo = async ({ source, previous }: Question): Promise<Answer> 
 export const mapIn = (answer: Answer): MarinerMap => {
   if ("map" in answer) return fromCopy(answer.map);
   if ("failure" in answer) throw new Error(answer.failure);
-  const { message, line, column, entityType } = answer.problem;
+  const { problem, line, column, entityType } = answer.mistake;
   throw entityType === undefined
-    ? new ParseError(message, line, column)
+    ? new ParseError(problem, line, column)
     : new UnknownEntityError(entityType, line, column);
 };

@@ -1,7 +1,8 @@
 /**
  * Keeps the diagram on screen in step with the text, where a layout takes a while and both can be
  * changed meanwhile. Only the latest text is drawn. Edits made in the view during a layout wait for
- * it, and are then made one after another. If they no longer can be, that is told.
+ * it, and are then made one after another. If it isn't sure what they would then be made to, they are
+ * left out, and that is told.
  */
 import { type Edit, editSource, type MarinerMap, ParseError, previousFor } from "mariner-js";
 import { carried } from "./carry-edit.ts";
@@ -48,8 +49,10 @@ export const createFollowText = ({ text, shown, parse, draw, failed, write, lost
   let drawing: Promise<void> = Promise.resolve();
   /** Why the latest layout came to nothing. */
   let failure: { readonly text: string; readonly message: string } | undefined;
-  /** The last edit made, and the text it gave. */
-  let made: { readonly text: string; readonly edit: Edit } | undefined;
+  /** The edit that gave the text there is now, and the Map it was made on: absent if the text has changed in any other way since. */
+  let made: { readonly edit: Edit; readonly on: MarinerMap } | undefined;
+  /** An edit is being written, so a change of the text is its doing. */
+  let writing = false;
   /** Edits yet to be made, in terms of the Map on screen. */
   let waiting: Edit[] = [];
 
@@ -68,15 +71,29 @@ export const createFollowText = ({ text, shown, parse, draw, failed, write, lost
     if (next === on.text) return;
     // A renamed node is a new one to the layout unless it is told.
     if (!layouts.has(next)) layouts.set(next, previousFor(on.map, edit));
-    made = { text: next, edit };
-    write(next, edit);
+    made = { edit, on: on.map };
+    writing = true;
+    try {
+      write(next, edit);
+    } finally {
+      writing = false;
+    }
+  };
+
+  /** Moves of the same Nodes, one after the other, become one: each would have a layout of its own. */
+  const wait = (edit: Edit) => {
+    const last = waiting.at(-1);
+    const moved = ({ id, also = [] }: Edit & { type: "move" }) => [id, ...also].sort().join("\n");
+    if (edit.type === "move" && last?.type === "move" && moved(edit) === moved(last)) {
+      waiting[waiting.length - 1] = { ...last, dx: last.dx + edit.dx, dy: last.dy + edit.dy };
+    } else waiting.push(edit);
   };
 
   /** Puts the edits that wait in terms of the Map just drawn, and makes those that can be until the text changes. */
   const goOn = (before: MarinerMap | undefined, fresh: boolean) => {
     const now = shown();
     if (!waiting.length || !now || !before) return;
-    const by = made?.text === now.text ? made.edit : undefined;
+    const by = made?.on === before ? made.edit : undefined;
     const kept = waiting.map((edit) => carried(edit, { before, after: now.map, by, fresh }));
     let gone = kept.filter((edit) => edit === "gone").length;
     waiting = kept.filter((edit) => typeof edit === "object");
@@ -98,7 +115,7 @@ export const createFollowText = ({ text, shown, parse, draw, failed, write, lost
     follow();
     // Stale once a newer run starts, or the text moves on while this one is parsing.
     const stale = () => run !== latest || text() !== source;
-    const before = shown()?.map;
+    let before: MarinerMap | undefined;
     try {
       const map = await parse(source, fresh ? undefined : near).catch((error: unknown) => {
         // The text will be put right, and laid out afresh then. A layout that can't be made would fail at every edit.
@@ -106,6 +123,7 @@ export const createFollowText = ({ text, shown, parse, draw, failed, write, lost
         throw error;
       });
       if (!map || stale()) return;
+      before = shown()?.map;
       // Only the first drawing is awaited, so that nothing comes between any other and what follows it.
       const drawn = draw(map, source);
       if (drawn) await drawn;
@@ -150,7 +168,9 @@ export const createFollowText = ({ text, shown, parse, draw, failed, write, lost
     /** To be called at every change of the text. */
     changed() {
       follow();
-      if (text() !== made?.text) drop();
+      if (writing) return;
+      made = undefined;
+      drop();
     },
     /** Another diagram is being opened: nothing of the last one is kept. */
     clear() {
@@ -161,17 +181,22 @@ export const createFollowText = ({ text, shown, parse, draw, failed, write, lost
       latest++;
     },
     /**
-     * Writes an edit made in the view into the text, now or once the layout under way is drawn.
-     * False if it can't be, as the diagram is behind the text. Throws if the edit can't be made.
+     * Writes an edit made in the view into the text: it is "made", or "waits" for the layout under way to be
+     * drawn. It can't be if the diagram is "behind" the text. Throws if the edit can't be made.
      */
-    edit(edit: Edit): boolean {
+    edit(edit: Edit): "made" | "waits" | "behind" {
       const now = shown();
-      const current = text();
-      if (!now) return false;
-      if (laying && (current === now.text || current === made?.text)) waiting.push(edit);
-      else if (current === now.text) make(edit, now);
-      else return false;
-      return true;
+      if (!now) return "behind";
+      const current = text() === now.text;
+      // A Re-layout is let finish: an edit that moves something places every Node, and would leave it nothing to do.
+      if (current && !(laying && afresh)) {
+        make(edit, now);
+        return "made";
+      }
+      // The corners and sides of a Route on screen are not those of the one being found.
+      if (!laying || !(current || made?.on === now.map) || edit.type === "reshape") return "behind";
+      wait(edit);
+      return "waits";
     },
     /** Draws any text not yet on screen, however often it changes meanwhile. Resolves to why, if it can't be drawn. */
     async settle(): Promise<string | undefined> {

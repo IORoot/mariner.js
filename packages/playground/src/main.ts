@@ -317,9 +317,9 @@ const take = (edit: Edit) => {
   leftOut = "";
   const text = editor.state.doc.toString();
   const taken = following.edit(edit);
-  // Nothing was changed: a dropped node goes back.
-  if (taken && shown && text === shownText && editor.state.doc.toString() === text) view?.setMap(shown);
-  return taken;
+  // Nothing was changed: a dropped node goes back. One whose edit waits stays where it was dropped.
+  if (taken === "made" && shown && editor.state.doc.toString() === text) view?.setMap(shown);
+  return taken !== "behind";
 };
 
 /** For whoever shows why an edit can't be made: it is thrown. */

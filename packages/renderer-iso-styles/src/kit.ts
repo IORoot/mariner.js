@@ -18,6 +18,7 @@ import {
   LatheGeometry,
   type Material,
   Mesh,
+  type Object3D,
   Shape,
   TorusGeometry,
   TubeGeometry,
@@ -156,8 +157,8 @@ const strokes = (segments: readonly number[], { wobble = 0, passes = 1 }: Ink): 
   return out;
 };
 
-/** Ink over flat `x,y,z` pairs of segments, drawn by hand if the ink says. Never picked. */
-export const inkLines = (
+/** Ink over flat `x,y,z` pairs of segments, drawn by hand if the ink says. Never picked. Each call gives another such object. */
+const inkings = (
   segments: readonly number[],
   ink: Ink,
   { colour, width } = ink as { colour: string; width: number },
@@ -165,18 +166,30 @@ export const inkLines = (
   const geometry = new LineSegmentsGeometry().setPositions(strokes(segments, ink));
   const opacity = ink.opacity ?? 1;
   const material = new LineMaterial({ color: colour, linewidth: width, opacity, transparent: opacity < 1 });
-  const lines = new LineSegments2(geometry, material);
-  // Picking is by the surfaces; a line would take what is behind it.
-  lines.raycast = () => {};
-  return lines;
+  return () => {
+    const lines = new LineSegments2(geometry, material);
+    // Picking is by the surfaces; a line would take what is behind it.
+    lines.raycast = () => {};
+    return lines;
+  };
 };
 
+/** One object of `inkings`. */
+export const inkLines = (...ink: Parameters<typeof inkings>) => inkings(...ink)();
+
 /** Builds what `draw` adds into an object, in the finish's materials and ink. */
-export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
+export const build = (finish: Finish, draw: (kit: Kit) => void): Group => mould(finish, draw)();
+
+/**
+ * `build` for something drawn many times over: each call gives another object,
+ * which moves by itself but shares its shapes and materials with the others.
+ */
+export const mould = (finish: Finish, draw: (kit: Kit) => void): (() => Group) => {
   const parts: Record<Surface, BufferGeometry[]> = { solid: [], glow: [], glass: [] };
   const inked: number[] = [];
   const drawn: number[] = [];
-  const group = new Group();
+  /** Each makes one part of the object. */
+  const pieces: (() => Object3D)[] = [];
 
   const add = (colour: string, shape: BufferGeometry, { surface = "solid", edges = true, fade }: Options = {}) => {
     const geometry = shape.index ? shape.toNonIndexed() : shape;
@@ -275,45 +288,57 @@ export const build = (finish: Finish, draw: (kit: Kit) => void): Group => {
       for (let i = 1; i < points.length; i++) drawn.push(...points[i - 1]!, ...points[i]!);
     },
     animate(motion, pivot, moving, { period = 2, by = [1, 0, 0] } = {}) {
-      const part = build(finish, moving);
-      const holder = new Group();
-      part.position.set(-pivot[0], -pivot[1], -pivot[2]);
-      holder.position.set(...pivot);
-      holder.add(part);
-      holder.userData.animate = (seconds: number) => {
-        const turn = (seconds / period) % 1;
-        if (motion === "spin") holder.rotation.y = turn * Math.PI * 2;
-        else if (motion === "roll") holder.rotation.z = -turn * Math.PI * 2;
-        else if (motion === "bob") holder.position.y = pivot[1] + Math.sin(turn * Math.PI * 2) * 0.25;
-        else if (motion === "slide")
-          holder.position.set(pivot[0] + by[0] * turn, pivot[1] + by[1] * turn, pivot[2] + by[2] * turn);
-        else if (motion === "throb") holder.scale.setScalar(1 + Math.sin(turn * Math.PI * 2) * 0.1);
-        else if (motion === "sweep") holder.rotation.y = Math.sin(turn * Math.PI * 2) * 0.5;
-        else holder.visible = turn < 0.6;
-      };
-      group.add(holder);
+      const cast = mould(finish, moving);
+      pieces.push(() => {
+        const part = cast();
+        const holder = new Group();
+        part.position.set(-pivot[0], -pivot[1], -pivot[2]);
+        holder.position.set(...pivot);
+        holder.add(part);
+        holder.userData.animate = (seconds: number) => {
+          const turn = (seconds / period) % 1;
+          if (motion === "spin") holder.rotation.y = turn * Math.PI * 2;
+          else if (motion === "roll") holder.rotation.z = -turn * Math.PI * 2;
+          else if (motion === "bob") holder.position.y = pivot[1] + Math.sin(turn * Math.PI * 2) * 0.25;
+          else if (motion === "slide")
+            holder.position.set(pivot[0] + by[0] * turn, pivot[1] + by[1] * turn, pivot[2] + by[2] * turn);
+          else if (motion === "throb") holder.scale.setScalar(1 + Math.sin(turn * Math.PI * 2) * 0.1);
+          else if (motion === "sweep") holder.rotation.y = Math.sin(turn * Math.PI * 2) * 0.5;
+          else holder.visible = turn < 0.6;
+        };
+        return holder;
+      });
     },
   };
   draw(kit);
 
   for (const surface of SURFACES) {
     if (!parts[surface].length) continue;
-    const mesh = new Mesh(mergeGeometries(parts[surface])!, finish.material(surface));
-    mesh.castShadow = surface === "solid";
-    mesh.receiveShadow = surface !== "glass";
-    mesh.userData.glass = surface === "glass";
-    group.add(mesh);
-    if (surface === "solid" && finish.shell) {
-      const shell = new Mesh(mesh.geometry, finish.shell);
-      shell.raycast = () => {};
-      group.add(shell);
+    const [geometry, material, { shell }] = [mergeGeometries(parts[surface])!, finish.material(surface), finish];
+    pieces.push(() => {
+      const mesh = new Mesh(geometry, material);
+      mesh.castShadow = surface === "solid";
+      mesh.receiveShadow = surface !== "glass";
+      mesh.userData.glass = surface === "glass";
+      return mesh;
+    });
+    if (surface === "solid" && shell) {
+      pieces.push(() => {
+        const behind = new Mesh(geometry, shell);
+        behind.raycast = () => {};
+        return behind;
+      });
     }
     for (const geometry of parts[surface]) geometry.dispose();
   }
   const { ink } = finish;
-  if (ink && inked.length) group.add(inkLines(inked, ink));
-  if (ink && drawn.length) group.add(inkLines(drawn, ink, ink.fine));
-  return group;
+  if (ink && inked.length) pieces.push(inkings(inked, ink));
+  if (ink && drawn.length) pieces.push(inkings(drawn, ink, ink.fine));
+  return () => {
+    const group = new Group();
+    for (const piece of pieces) group.add(piece());
+    return group;
+  };
 };
 
 /** A kit that draws `scale` times as large, moved to `at`: for a drawing made in its own units. */

@@ -85,34 +85,48 @@ Prototypes, each compared with the original's Routes:
 | Near-best, weight 1.5 | 4.8 s | 243 | 3,954 |
 | Near-best, weight 3 | 1.8 s | 253 | 4,516 |
 
-At weight 3 the Routes' total length grew by 0.6%. Four copies of the diagram, 3,401 lines, laid out in 6.4 s in Node using about 1 GB of memory.
+What was built, on the same diagram and the same M4, version 0.4.0 included:
+
+| | 849 lines | 3,401 lines |
+| --- | --- | --- |
+| Layout, in Node | 2.1 s | 8.0 s |
+| Pasted to drawn, in the playground | 2.4 s | 7.6 s |
+| Label edit to drawn, in the playground | 0.24 s | not timed |
+| States searched | 11.9 million | 43.6 million |
+
+In the 849-line diagram 163 of 319 Routes changed, with 3,145 corners where the original has 3,101, and the same total length to within 0.01%.
+
+In the prototype at weight 3 the Routes' total length grew by 0.6%. Four copies of the diagram, 3,401 lines, laid out in 6.4 s in Node using about 1 GB of memory.
 
 ### 1. The same search, cheaper to run
 
 - What a search needs is made once for a layout and reused by each Link. Only what the last Link touched is cleared.
-- The queue is flat number arrays, with the same order among equals as now. That order is what keeps Routes identical.
+- The queue is flat number arrays, with the same order among equals as before. That order is what keeps Routes identical, so it holds for the exact search. The searches of step 2 use a faster queue with an order of its own.
 - Each cell records which set of Platforms covers it, found once. A Link then decides which sets are solid to it, or cost extra, not which cells.
 - This step changes no Route in any diagram.
 
 ### 2. A near-best search for expensive Links
 
-- Each Link is searched exactly up to a limit on states searched. Past it, that Link is searched again with its distance estimate multiplied by a weight, which finds a good Route much sooner.
-- The limit counts states and never time, so that every computer gives the same Routes.
-- It is for each Link by itself, so that one more Link elsewhere doesn't switch the whole diagram over.
-- The limit and weight are fixed constants, not a Setting. Choose them by measuring: every example diagram in the repository must stay under the limit, and the targets must be met. Prefer the lowest weight that meets them, for fewer corners.
-- The near-best search has a limit too, for a Link that is walled in. Past it, the Link takes the single bend that walled-in Links take today.
-- The prototype used one weight for all Links. The limit for each Link is not yet measured.
+- Each Link is searched exactly, up to 40,000 states. Past that, it is searched again with its distance estimate multiplied by a weight, which finds a good Route much sooner.
+- There are two weights: 1.1 up to 100,000 states, then 3 up to 1,000,000. The low one keeps Routes close to the best where it is enough; the high one is for the Links it isn't enough for.
+- A near-best Route takes needless steps to the side. So it is straightened: the Link is searched once more for its best Route, turning only on the lines where the near-best one turns, and not laid along another Link that it was clear of. That search has a limit of 100,000 states, past which the near-best Route is kept as it is.
+- The limits count states and never time, so that every computer gives the same Routes.
+- They are for each Link by itself, so that one more Link elsewhere doesn't switch the whole diagram over.
+- Limits and weights are fixed constants, not a Setting, chosen by measuring. Every example diagram in the repository stays under the first limit, so its Routes are as they were. The last is over three times what any Link of the 3,401-line diagram needed.
+- A Link that reaches the last limit is taken to be walled in, and takes the single bend that walled-in Links have always taken.
 
 ### 3. No layout for an edit that moves nothing
 
 - A layout remembers what decided it: each Node's id, type, parent, size, turn and placement, and each Link's ends, sides and hand-made corners. When a parse is given a previous Map and these are the same, it keeps that Map's positions and Routes and changes only the rest.
 - A parse with no previous Map is always a fresh layout.
 - Routes are likewise remembered by what decides them, for the few most recent. This serves Renderers with their own footprints, Collapsed Platforms and live values, which each route again today.
+- A Label edit still draws the whole diagram again, which took 0.7 s for 390 Nodes in the style Renderers, nearly all of it making the same few shapes for each Object. Objects that look the same now share their shapes and materials within one drawing. Each still moves by itself.
 - Routing only the Links near a moved Node is left out unless the targets are missed without it. Links avoid one another, so a partial result can differ from a full one.
 
 ### 4. One layout where there are now two
 
 - `render` accepts a Map as well as Source. The playground gives it the Map it has just parsed.
+- `run` parses each diagram once too, and gives `render` the Map.
 - A Saved diagram's picture uses the Map on screen when it is of the same Source.
 
 ### 5. Layout off the page's thread
@@ -120,7 +134,16 @@ At weight 3 the Routes' total length grew by 0.6%. Four copies of the diagram, 3
 - The playground parses in a background worker. The library's `parse` stays as it is, so sites need no worker.
 - What a layout remembers is kept beside the Map and is lost when a Map is copied between threads. It has to travel with the Map in both directions, or nudged Nodes will jump on the next edit.
 - A running layout can't be interrupted, so newer text ends the worker and starts another. The existing rule that only the latest text is drawn stays.
+- An edit made in the view during a layout is made to the thing the author meant, or left out with a message. Where that can't be known for sure, it is left out.
+  - Edits wait for the layout and are then made in order, a layout for each. Moves of the same Nodes, one after the other, are made as one if nothing is in the way of any of them, as they then end where they would one at a time.
+  - If only the same text is being laid out again, as when another Renderer is picked, the edit is made at once. A Re-layout is let finish first, as an edit that moves something writes down every Node's place and would leave it nothing to do.
+  - What waits is matched to the edit it follows, never by comparing texts: the same text can come back by undo.
+  - If the text changes in any way but by an edit in the view, all that waits is left out.
+  - Also left out: anything done to what has gone; what is put on a Platform (added, moved, copied, or the end of a new Link) that an edit still being laid out moves, resizes, turns or deletes; shaping a Route by hand; an edit to an Icon of a Node that is losing another; a new Link or a resize behind a turn; an edit to a Link once a Node has gone to another Platform or a Link has been copied; and after a Re-layout that moved anything, what was put at a spot, drags included.
+- A Re-layout stays a fresh layout until it is drawn, whatever is typed or picked meanwhile, mistakes in the text included. One that fails in any other way, such as by a worker crash, is forgotten: it would most likely fail again at every edit. The author can ask for it again.
+- Pictures of other diagrams have a time limit, so that one can't hold up the rest. The open diagram has none.
 - A note that layout is under way shows only after a short delay, so that small diagrams don't flicker.
+- A write by an AI through MCP is checked for mistakes before it is made, but not laid out: the playground lays out the text it then has, as for any other change.
 - Errors come back as the same `ParseError`, with its position.
 - If a worker can't be started, the playground parses on the page as it does now.
 - Collapsing a Platform, and a Renderer with its own footprints, still route on the page's thread. Steps 1 to 3 make that short, not nothing.
@@ -132,7 +155,9 @@ Steps 1 to 4 are independent of the worker and come first; each is useful alone.
 ## Testing Decisions
 
 - A good test here looks at the Map that `parse` returns, not at the router's insides.
-- One seam: the public `parse`. This was agreed with the user.
+- For layout and Routes, one seam: the public `parse`. This was agreed with the user.
+- What the playground does around a layout has two more, both without a browser: `createBackgroundParse` and `createParseInTurn`, given a stand-in for the worker, and `createFollowText`, given an editor and view with nothing to see and layouts that finish when told. Both use the real `parse` and `editSource`.
+- `render` given a Map, and the shapes Objects share, are tested through `render` and the style Renderers' drawing.
 - **Routes unchanged.** The one existing Map JSON snapshot is of a small diagram, too little to show this. Before the router is touched, add one of a mid-sized example with nested Platforms, Links that share a way and Links to Platforms. Neither may be updated by this work.
 - **Work limited.** A large diagram, generated in the test, must stay under a set number of states searched. The count is reported beside the Map with the existing parse timings. A count is steady from run to run, where a time is not.
 - **Nothing moves.** Extend an existing test: after a Label edit, positions and Routes equal those before, and no states were searched.
@@ -150,5 +175,5 @@ Steps 1 to 4 are independent of the worker and come first; each is useful alone.
 
 ## Further Notes
 
-- The playground itself hasn't been timed. The figures are from Node and from Mariner Viewer in headless Chromium.
-- At 3,400 lines the target is close: the prototype suggests 9 to 10 s from load to drawn with one layout. If it is missed, elk and drawing are the next places to look.
+- The playground was timed in headless Chromium, on a first paste: a text laid out before is quicker.
+- At 3,401 lines layout takes about 1.3 GB of memory in Node. If more speed is needed, elk and drawing are the next places to look.

@@ -33,6 +33,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./markdown-it": "./src/markdown-it.ts",
+    "./parsing": "./src/parsing.ts",
     "./remark": "./src/remark.ts",
     "./update-server": "./src/update-server.ts"
   },

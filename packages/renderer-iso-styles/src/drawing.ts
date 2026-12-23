@@ -23,7 +23,7 @@ import {
 } from "@mariner/renderer-three-base";
 import { BoxGeometry, Color, Group, MeshBasicMaterial } from "three";
 import { standing } from "./devices.ts";
-import { build } from "./kit.ts";
+import { build, mould } from "./kit.ts";
 import type { Model, Style } from "./style.ts";
 import { hexFor } from "./themes.ts";
 
@@ -91,21 +91,31 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
       icons.reset();
       const group = new Group();
       const finish = style.finish(theme);
+      /** What each look of an object has been drawn as: a large diagram has a few, many times over. */
+      const moulds = new Map<string, () => Group>();
       for (const placed of map.nodes) {
         const isContainer = placed.childCount !== undefined || isPlatform(map, placed);
         const node = isContainer ? placed : unturned(placed);
         const colours = coloursOf(node, theme);
         /** As the style draws it, before any resizing by the text. */
         const size = isContainer ? node.size : (sizeFor(style, node.type) ?? node.size);
-        const mesh = build(finish, (kit) => {
-          if (isContainer) style.platform(kit, size, colours.body!, theme, node);
-          else {
-            const own = modelOf(style, node.type);
-            const shape = own ? undefined : primitive(node.type, size);
-            if (shape) kit.mesh(colours.body!, shape);
-            else (own ?? plain)(kit, colours, theme, size);
+        const draw = () => {
+          // A platform may be drawn by any of its node.
+          if (isContainer) return build(finish, (kit) => style.platform(kit, size, colours.body!, theme, node));
+          const look = JSON.stringify([node.type, size.width, size.height, size.depth, colours]);
+          let cast = moulds.get(look);
+          if (!cast) {
+            cast = mould(finish, (kit) => {
+              const own = modelOf(style, node.type);
+              const shape = own ? undefined : primitive(node.type, size);
+              if (shape) kit.mesh(colours.body!, shape);
+              else (own ?? plain)(kit, colours, theme, size);
+            });
+            moulds.set(look, cast);
           }
-        });
+          return cast();
+        };
+        const mesh = draw();
         mesh.userData.outline = outline(size.width, size.height, size.depth);
         if (isContainer && style.scenery) {
           const around = build(finish, (kit) => style.scenery!(kit, size, node, map, colours.body!));

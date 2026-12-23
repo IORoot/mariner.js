@@ -21,14 +21,13 @@ import {
   type View as CoreView,
   type CoreViewEvents,
 } from "@mariner/core";
-import { basicEntities } from "@mariner/entities-basic";
-import { catalogue } from "@mariner/entities-catalogue";
 import { createIsoLowpolyRenderer, hexFor, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
 import { createIsoPixelRenderer, gameboy, paintOf, pico8 } from "@mariner/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
 import { createLiveView } from "./live-view.ts";
+import "./packs.ts";
 import { createPropertiesPanel, type PropertiesPanel } from "./properties-panel.ts";
 
 export {
@@ -106,11 +105,7 @@ export { connectUpdates } from "./update-stream.ts";
 export { createUpdateHandler, type UpdateHandlerOptions } from "./update-api.ts";
 export { TOKEN_HEADER } from "@mariner/core/protocol";
 
-// A Pack registered here also needs a line in `sections.ts`, or its types are listed under Standard.
-// One in `catalogue` already says its section.
-registerEntities(basicEntities);
 registerEntities(lowpolyModels);
-for (const pack of Object.values(catalogue)) registerEntities(pack);
 
 /** A renderer without a performance meter, animation or labels can ignore these. */
 type CreateRenderer = (options?: {
@@ -254,18 +249,20 @@ export const linkColours = (
 };
 
 /**
- * Draws Source into `element`, which needs a size. Never rejects: if the diagram
- * can't be drawn, `element` shows an error box and the result is `undefined`.
- * Use `parse` to get the error itself.
+ * Draws a diagram into `element`, which needs a size. `diagram` is its Source, or
+ * the Map `parse` made of it, which is drawn as it is and not laid out again.
+ * Never rejects: if the diagram can't be drawn, `element` shows an error box and
+ * the result is `undefined`. Use `parse` to get the error itself.
  */
 export const render = async (
-  source: string,
+  diagram: string | MarinerMap,
   element: HTMLElement,
   options: RenderOptions = {},
 ): Promise<View | undefined> => {
   let renderer: Renderer | undefined;
   try {
-    const map = await parse(source);
+    // A Map is passed on as the same object: what `parse` remembers of its layout is kept beside it.
+    const map = typeof diagram === "string" ? await parse(diagram) : diagram;
     removeErrorBox(element);
     let settings = options;
     const initial = rendererFor(map, settings);

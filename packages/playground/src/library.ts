@@ -16,6 +16,7 @@ import {
   librarySections,
   type LinkOperator,
   type MapLink,
+  type MarinerMap,
   parse,
   type Point,
   roundPoint,
@@ -152,6 +153,8 @@ export interface LibraryOptions {
   readonly studio: Studio;
   /** Keeps them for later. */
   readonly saved: SavedPictures;
+  /** Parses a template in its turn; `undefined` if it is no longer `wanted` then. */
+  parse(source: string, wanted: () => boolean): Promise<MarinerMap | undefined>;
   /** What the diagram is drawn with, which the pictures follow. */
   look(): RenderOptions;
   /** Whether the author is in the middle of something that taking a picture would interrupt. */
@@ -187,6 +190,7 @@ export const createLibrary = ({
   busy,
   studio,
   saved,
+  parse: parseTemplate,
 }: LibraryOptions) => {
   /** The diagram's view at a point on screen, if the point is on the drawing. */
   const locate = (x: number, y: number) => {
@@ -269,6 +273,7 @@ export const createLibrary = ({
       image,
       source,
       async take(options, wanted) {
+        // One Node is nothing to lay out, so it needs no worker.
         const [node] = (await parse(source)).nodes;
         return studio.take(node!, options, wanted);
       },
@@ -296,7 +301,10 @@ export const createLibrary = ({
     pictures.push({
       image,
       source: template.source,
-      take: async (options, wanted) => studio.takeMap(await parse(template.source), options, wanted),
+      async take(options, wanted) {
+        const map = await parseTemplate(template.source, wanted);
+        return map && studio.takeMap(map, options, wanted);
+      },
     });
     item.append(image, template.name);
     item.addEventListener("click", () => load(template));

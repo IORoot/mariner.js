@@ -63,3 +63,23 @@ it.each(["standard", "tech", "duotone"])("%s draws a busy Link wider, in its ban
   expect(quiet.colours).not.toContain(band.slice(1));
   expect(busy.colours).toContain(band.slice(1));
 });
+
+it("shapes objects that look the same once, and moves each by itself", async () => {
+  const style = styles.find((one) => one.name === "standard")!;
+  const map = await parse("cloud a\ncloud b\ncloud c [color: red]");
+  const shapes = createStyleDrawing(style)
+    .build(map, style.theme)
+    .children.map((object) => {
+      const [parts, moving]: [unknown[], unknown[]] = [[], []];
+      object.traverse((part: any) => {
+        if (part.geometry) parts.push(part.geometry);
+        if (part.userData.animate) moving.push(part.userData.animate);
+      });
+      return { parts, moving };
+    });
+  const [a, b, c] = shapes;
+  expect(a!.parts.length).toBeGreaterThan(0);
+  expect(b!.parts.every((part, i) => part === a!.parts[i])).toBe(true);
+  expect(c!.parts.some((part) => a!.parts.includes(part))).toBe(false);
+  expect(b!.moving.some((move) => a!.moving.includes(move))).toBe(false);
+});

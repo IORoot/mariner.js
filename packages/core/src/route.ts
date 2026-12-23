@@ -1,49 +1,18 @@
 /**
- * Right-angle cable routing on the unit grid: an A* search over the grid's
- * points that keeps clear of every entity's footprint, edges included.
- * Containers are platforms, not obstacles: a cable lies on whatever is under it
- * and climbs or drops where it crosses a platform's edge.
+ * Right-angle Routes on the grid of Units: which ends each Link may use and
+ * what stands in its way, the search between them (`search.ts`), and the path
+ * that makes. A Platform is no obstacle: a Link lies on whatever is under it,
+ * and climbs or drops where it crosses a Platform's edge. The last few results
+ * asked for by `routeAgain` are kept, for Maps drawn over and over.
  */
 import { type Anchor, getEntityType, type Side } from "./entities.ts";
 import type { MapLink, MapNode, Position } from "./map.ts";
 import { axisOf, sideOf, sidePoint, squared } from "./lines.ts";
 import type { NodeSide } from "./renderer.ts";
+import { createSearch, type End, type Point, type Search } from "./search.ts";
 import { turnSize, turnsOf } from "./turn.ts";
 
-/** How far outside the outermost nodes a cable may run. */
-const MARGIN = 2;
-const TURN_COST = 2;
-/**
- * Extra cost for turning this close to an end. A jog has to go somewhere, and
- * against a node it reads as a zigzag past the arrowhead.
- */
-const END_CLEARANCE = 4;
-const CRAMPED_TURN_COST = 3;
-/** Extra cost for running along another cable, so parallel links separate. */
-const SHARED_COST = 3;
-/** Extra cost for running along a platform's edge, half hanging off it. */
-const EDGE_COST = 3;
-/** Extra cost per unit over a container that neither end of the link is in. */
-const TRESPASS_COST = 4;
-/** +x, +y, -x, -y. */
-const STEPS = [
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-  [0, -1],
-] as const;
-
-interface End {
-  /** Where the cable meets the node's edge. */
-  readonly x: number;
-  readonly y: number;
-  /** Direction (index into STEPS) the cable leaves in. */
-  readonly out: number;
-  /** Units from here to where the search starts or stops. */
-  readonly lead: 0 | 1;
-}
-
-/** The STEPS index pointing away from each side. */
+/** The direction pointing away from each side, as an `End` has it. */
 const OUTWARDS: Record<Side, number> = { right: 0, front: 1, left: 2, back: 3 };
 
 /** Anchors for a node whose type names none, and for every platform: the middle of each side. */
@@ -86,45 +55,10 @@ const ends = ({ position: { x, y }, size }: MapNode, anchors: readonly Anchor[],
   }));
 };
 
-const beyond = ({ x, y, out, lead }: End) =>
-  lead ? ([x + STEPS[out]![0] * lead, y + STEPS[out]![1] * lead] as const) : ([x, y] as const);
-
 const FACING: Record<NodeSide, Side> = { left: "left", top: "back", right: "right", bottom: "front" };
 
 const covers = ({ position, size }: MapNode, x: number, y: number) =>
   x >= position.x && x <= position.x + size.width && y >= position.y && y <= position.y + size.depth;
-
-/** A binary min-heap of [priority, value] pairs. */
-const createQueue = () => {
-  const items: [number, number][] = [];
-  const swap = (a: number, b: number) => ([items[a], items[b]] = [items[b]!, items[a]!]);
-  return {
-    push(priority: number, value: number) {
-      let at = items.push([priority, value]) - 1;
-      for (let parent = (at - 1) >> 1; at > 0 && items[parent]![0] > priority; parent = (at - 1) >> 1) {
-        swap(at, parent);
-        at = parent;
-      }
-    },
-    pop(): number | undefined {
-      const top = items[0];
-      const last = items.pop();
-      if (!top || !last || items.length === 0) return top?.[1];
-      items[0] = last;
-      for (let at = 0; ; ) {
-        let least = at;
-        for (const child of [2 * at + 1, 2 * at + 2]) {
-          if (child < items.length && items[child]![0] < items[least]![0]) least = child;
-        }
-        if (least === at) return top[1];
-        swap(at, least);
-        at = least;
-      }
-    },
-  };
-};
-
-type Point = Pick<Position, "x" | "y">;
 
 /** Drops repeated points and those where the cable carries straight on. */
 const corners = (points: Position[]) =>
@@ -137,28 +71,35 @@ const corners = (points: Position[]) =>
       return [same("x"), same("y"), same("z")].filter(Boolean).length < 2;
     });
 
-/** Every unit point along the legs between these. */
-const unitSteps = (points: readonly Point[]): Point[] =>
-  points.flatMap((to, index) => {
-    const from = points[index - 1];
-    if (!from) return [to];
-    const length = Math.abs(to.x - from.x) + Math.abs(to.y - from.y);
-    return Array.from({ length }, (_, step) => ({
-      x: from.x + Math.sign(to.x - from.x) * (step + 1),
-      y: from.y + Math.sign(to.y - from.y) * (step + 1),
-    }));
-  });
-
 /**
  * Raises a ground-plane path onto the platforms under it. Where the height
  * changes, the vertical leg stands at the higher point: on the platform's edge.
  */
 const drape = (points: readonly Point[], platforms: readonly MapNode[]): Position[] => {
-  const lifted = unitSteps(points).map(({ x, y }) => ({
-    x,
-    y,
-    z: Math.max(0, ...platforms.filter((p) => covers(p, x, y)).map((p) => p.position.z + p.size.height)),
-  }));
+  const lifted = points.flatMap((to, index) => {
+    const from = points[index - 1] ?? to;
+    const [left, right, back, front] = [
+      Math.min(from.x, to.x),
+      Math.max(from.x, to.x),
+      Math.min(from.y, to.y),
+      Math.max(from.y, to.y),
+    ];
+    const under = platforms.filter(
+      ({ position: { x, y }, size }) => right >= x && left <= x + size.width && front >= y && back <= y + size.depth,
+    );
+    const raise = (x: number, y: number) => {
+      let z = 0;
+      for (const platform of under) {
+        if (covers(platform, x, y)) z = Math.max(z, platform.position.z + platform.size.height);
+      }
+      return { x, y, z };
+    };
+    if (index === 0) return [raise(to.x, to.y)];
+    // Every unit point of the leg after its first, which ends the leg before.
+    return Array.from({ length: right - left + front - back }, (_, step) =>
+      raise(from.x + Math.sign(to.x - from.x) * (step + 1), from.y + Math.sign(to.y - from.y) * (step + 1)),
+    );
+  });
   return corners(
     lifted.flatMap((point, index) => {
       const before = lifted[index - 1];
@@ -179,29 +120,34 @@ const reach = (path: Position[], from: MapNode | undefined, to: MapNode | undefi
 };
 
 /** What of a link decides where it runs. */
-export type Routed = Pick<
-  MapLink,
-  "from" | "fromPoint" | "to" | "toPoint" | "fromSide" | "toSide" | "fromAt" | "toAt" | "via"
->;
+const ROUTED = ["from", "fromPoint", "to", "toPoint", "fromSide", "toSide", "fromAt", "toAt", "via"] as const;
+export type Routed = Pick<MapLink, (typeof ROUTED)[number]>;
 
-/** One path per link, in order. */
+/**
+ * What decides these links' routes, to be compared as JSON. Nodes go by their
+ * place in the list, so that a new name alone is no difference.
+ */
+export const decidingLinks = (links: readonly Routed[], indexOf: ReadonlyMap<string, number>): unknown[] =>
+  links.map((link) =>
+    ROUTED.map((key) => (key === "from" || key === "to" ? indexOf.get(link[key] ?? "") : link[key]) ?? null),
+  );
+
+export interface Routes {
+  /** One per link, in order. */
+  readonly paths: readonly Position[][];
+  /** What finding them took, in steps of the search: the same on any computer, where a time is not. */
+  readonly statesSearched: number;
+}
+
+/** Finds every link's path. Earlier links have first choice of the way. */
 export const route = (
   nodes: readonly MapNode[],
   links: readonly Routed[],
   anchorsOf: (type: string) => readonly Anchor[] | undefined,
-): Position[][] => {
-  if (links.length === 0) return [];
+): Routes => {
+  if (links.length === 0) return { paths: [], statesSearched: 0 };
 
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  // Every ground point of a link is in the grid, a start as much as an end, or the search starts outside it.
-  const loose = links.flatMap(({ fromPoint, toPoint }) => [fromPoint, toPoint].flatMap((p) => (p ? [p] : [])));
-  const left = Math.min(...nodes.map((n) => n.position.x), ...loose.map((p) => p.x)) - MARGIN;
-  const top = Math.min(...nodes.map((n) => n.position.y), ...loose.map((p) => p.y)) - MARGIN;
-  const columns =
-    Math.max(...nodes.map((n) => n.position.x + n.size.width), ...loose.map((p) => p.x)) + MARGIN - left + 1;
-  const rows = Math.max(...nodes.map((n) => n.position.y + n.size.depth), ...loose.map((p) => p.y)) + MARGIN - top + 1;
-  const cellAt = (x: number, y: number) => (y - top) * columns + (x - left);
-
   const parents = new Set(nodes.map((node) => node.parent));
   const containers = nodes.filter((node) => parents.has(node.id));
   // A platform is sized by its contents, so its type's anchors don't apply.
@@ -222,33 +168,18 @@ export const route = (
     for (let at = byId.get(id)!.parent; at !== undefined; at = byId.get(at)!.parent) if (at === container) return true;
     return false;
   };
-  /** Calls `visit` with each grid point on a node's footprint. */
-  const footprint = ({ position, size }: MapNode, visit: (cell: number) => void) => {
-    for (let y = position.y; y <= position.y + size.depth; y++) {
-      for (let x = position.x; x <= position.x + size.width; x++) visit(cellAt(x, y));
-    }
+
+  // Made for the first link that needs it: its arrays are large, and links shaped by hand need no search.
+  let made: Search | undefined;
+  const search: Search = (trip) => {
+    made ??= createSearch({
+      objects: nodes.filter((node) => !parents.has(node.id)),
+      platforms: containers,
+      loose: links.flatMap(({ fromPoint, toPoint }) => [fromPoint, toPoint].flatMap((p) => (p ? [p] : []))),
+    });
+    return made(trip);
   };
-
-  const entities = new Uint8Array(columns * rows);
-  for (const node of nodes) if (!parents.has(node.id)) footprint(node, (cell) => (entities[cell] = 1));
-
-  /** Grid segments already carrying a cable, keyed by their two cells. */
-  const used = new Set<number>();
-  const segment = (a: number, b: number) => Math.min(a, b) * 2 + (Math.abs(a - b) === 1 ? 0 : 1);
-
-  /** Grid segments that lie along a platform's edge. */
-  const edges = new Set<number>();
-  for (const {
-    position: { x, y },
-    size: { width, depth },
-  } of containers) {
-    for (let at = x; at < x + width; at++) {
-      for (const side of [y, y + depth]) edges.add(segment(cellAt(at, side), cellAt(at + 1, side)));
-    }
-    for (let at = y; at < y + depth; at++) {
-      for (const side of [x, x + width]) edges.add(segment(cellAt(side, at), cellAt(side, at + 1)));
-    }
-  }
+  let statesSearched = 0;
 
   /** The node's ends, or just those on `side` if the link says, at `at` along it if it says that too. */
   const endsOf = (node: MapNode, side: NodeSide | undefined, inward: boolean, at?: number) => {
@@ -281,7 +212,7 @@ export const route = (
     return reach(drape(corners, containers), source, target);
   };
 
-  return links.map((link) => {
+  const paths = links.map((link) => {
     const { from, fromPoint, to, toPoint, fromSide, toSide, fromAt, toAt } = link;
     const [source, target] = [
       from === undefined ? undefined : byId.get(from)!,
@@ -300,93 +231,63 @@ export const route = (
     const selfLink = from !== undefined && from === to;
     const starts = selfLink ? [sourceEnds[0]!] : sourceEnds;
     const goals = selfLink ? [targetEnds[1] ?? targetEnds[0]!] : targetEnds;
-    const goalAt = new Map(goals.map((end) => [cellAt(...beyond(end)), end]));
 
     // A container this link meets from outside is solid to it, and no platform to climb.
-    const solid = containers.filter(
-      ({ id }) => (id === from && !(to !== undefined && isInside(to, from))) || (id === to && !isInside(from, id)),
+    const solid = new Set(
+      containers.filter(
+        ({ id }) => (id === from && !(to !== undefined && isInside(to, from))) || (id === to && !isInside(from, id)),
+      ),
     );
-    const platforms = containers.filter((container) => !solid.includes(container));
-    const blocked = entities.slice();
-    for (const node of solid) footprint(node, (cell) => (blocked[cell] = 1));
-    const trespass = new Uint8Array(columns * rows);
-    for (const container of platforms) {
-      const { id } = container;
-      if (id === from || id === to || isInside(from, id) || (to !== undefined && isInside(to, id))) continue;
-      footprint(container, (cell) => (trespass[cell] = 1));
-    }
-    const estimate = (x: number, y: number) =>
-      Math.min(...goals.map((end) => Math.abs(end.x - x) + Math.abs(end.y - y)));
+    const platforms = containers.filter((container) => !solid.has(container));
+    const trespassed = new Set(
+      platforms.filter(
+        ({ id }) => id !== from && id !== to && !isInside(from, id) && !(to !== undefined && isInside(to, id)),
+      ),
+    );
+    const found = search({ starts, goals, solid, trespassed });
+    statesSearched += found.statesSearched;
+    if (found.points) return reach(drape(found.points, platforms), source, target);
 
-    const turnCost = (x: number, y: number) =>
-      TURN_COST +
-      ([...starts, ...goals].some((end) => Math.abs(end.x - x) + Math.abs(end.y - y) < END_CLEARANCE)
-        ? CRAMPED_TURN_COST
-        : 0);
-
-    // A search state is a cell plus the direction it was entered from. Queued as
-    // `~state`, it is a path ready to turn into its goal.
-    const cost = new Float64Array(columns * rows * 4).fill(Infinity);
-    const previous = new Int32Array(columns * rows * 4).fill(-1);
-    const queue = createQueue();
-    const starting = new Map<number, End>();
-    for (const end of starts) {
-      const [x, y] = beyond(end);
-      // An end on the edge itself is on the node's own footprint, not in an entity's way.
-      if (blocked[cellAt(x, y)] && end.lead) continue;
-      const state = cellAt(x, y) * 4 + end.out;
-      cost[state] = 1;
-      starting.set(state, end);
-      queue.push(1 + estimate(x, y), state);
-    }
-
-    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-      const turned = next < 0;
-      const state = turned ? ~next : next;
-      const cell = state >> 2;
-      const heading = state & 3;
-      const goal = goalAt.get(cell);
-      // Arriving must not mean doubling back into the node.
-      const [x, y] = [(cell % columns) + left, Math.floor(cell / columns) + top];
-      // The turn into the node is a turn too, so such a path waits its turn.
-      const anyWay = goal?.out === -1;
-      if (goal && !anyWay && !turned && goal.out !== heading && heading !== (goal.out ^ 2)) {
-        queue.push(cost[state]! + turnCost(x, y) + estimate(x, y), ~state);
-      } else if (goal && (anyWay || goal.out !== heading)) {
-        const cells = [cell];
-        let first = state;
-        for (; previous[first]! >= 0; first = previous[first]!) cells.push(previous[first]! >> 2);
-        cells.reverse();
-        cells.slice(1).forEach((next, index) => used.add(segment(cells[index]!, next)));
-        const start = starting.get(first)!;
-        const between = cells.map((c) => ({ x: (c % columns) + left, y: Math.floor(c / columns) + top }));
-        return reach(drape([start, ...between, goal], platforms), source, target);
-      }
-
-      if (turned) continue;
-      STEPS.forEach(([dx, dy], direction) => {
-        const [nextX, nextY] = [x + dx, y + dy];
-        if (direction === (heading ^ 2)) return;
-        if (nextX < left || nextY < top || nextX >= left + columns || nextY >= top + rows) return;
-        const beside = cellAt(nextX, nextY);
-        if (blocked[beside]) return;
-        const step = segment(cell, beside);
-        const total =
-          cost[state]! +
-          1 +
-          (direction === heading ? 0 : turnCost(x, y)) +
-          (used.has(step) ? SHARED_COST : 0) +
-          (edges.has(step) ? EDGE_COST : 0) +
-          (trespass[beside] ? TRESPASS_COST : 0);
-        if (total >= cost[beside * 4 + direction]!) return;
-        cost[beside * 4 + direction] = total;
-        previous[beside * 4 + direction] = state;
-        queue.push(total + estimate(nextX, nextY), beside * 4 + direction);
-      });
-    }
-
-    // Walled in (only possible once nodes can be placed by hand): one bend, through whatever is there.
+    // Walled in (only possible once nodes can be placed by hand), or taken to be: one bend, through whatever is there.
     const [start, end] = [starts[0]!, goals[0]!];
     return reach(drape([start, { x: end.x, y: start.y }, end], platforms), source, target);
   });
+  return { paths, statesSearched };
+};
+
+const registeredAnchors = (type: string) => getEntityType(type)?.anchors;
+
+/** All that `route` reads, as text. */
+const decidingRoutes = (nodes: readonly MapNode[], links: readonly Routed[]): string => {
+  const indexOf = new Map(nodes.map(({ id }, index) => [id, index]));
+  const types = [...new Set(nodes.map(({ type }) => type))];
+  return JSON.stringify([
+    // Packs can arrive at any time, and replace a type.
+    types.map((type) => [type, getEntityType(type)?.size, registeredAnchors(type)]),
+    nodes.map(({ type, parent, position: { x, y, z }, size: { width, depth, height }, rotate, childCount }) => [
+      type,
+      parent === undefined ? null : indexOf.get(parent),
+      [x, y, z, width, depth, height],
+      rotate,
+      childCount !== undefined,
+    ]),
+    decidingLinks(links, indexOf),
+  ]);
+};
+
+/** Enough for a diagram with a Platform opened and closed in a renderer or two. */
+const REMEMBERED = 8;
+/** The paths found lately by what decided them, the latest used last. */
+const recent = new Map<string, Routes["paths"]>();
+
+/** `route` for a Map changed only for show: the same again costs no search. */
+export const routeAgain = (nodes: readonly MapNode[], links: readonly Routed[]): Routes => {
+  if (links.length === 0) return { paths: [], statesSearched: 0 };
+  const key = decidingRoutes(nodes, links);
+  const known = recent.get(key);
+  const found = known ? { paths: known, statesSearched: 0 } : route(nodes, links, registeredAnchors);
+  recent.delete(key);
+  recent.set(key, found.paths);
+  if (recent.size > REMEMBERED) recent.delete(recent.keys().next().value!);
+  return found;
 };

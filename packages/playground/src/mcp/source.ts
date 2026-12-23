@@ -2,7 +2,7 @@
  * The rules for reading and writing Source, wherever it is kept: a file, or
  * the editor in a browser tab. So nothing here may need Node or the DOM.
  */
-import { parse, ParseError } from "mariner-js";
+import { check, ParseError } from "mariner-js/parsing";
 
 /** Where one diagram's Source is kept. */
 export interface SourceHolder {
@@ -25,11 +25,10 @@ export const revisionOf = (source: string): string => {
 /** Throws, saying where, if the Source does not parse. */
 export const checkSource = async (source: string): Promise<void> => {
   try {
-    await parse(source);
+    await check(source);
   } catch (error) {
     if (!(error instanceof ParseError)) throw error;
-    const message = error.message.slice(`${error.line}:${error.column}: `.length);
-    throw new Error(`Not written. Line ${error.line}, column ${error.column}: ${message}`);
+    throw new Error(`Not written. Line ${error.line}, column ${error.column}: ${error.problem}`);
   }
 };
 

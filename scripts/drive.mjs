@@ -1,7 +1,8 @@
 /**
  * A developer tool, not a test: drives the playground in headless Chrome.
  *
- *   pnpm drive smoke        every renderer in turn; fails on any console error or warning
+ *   pnpm drive smoke        every renderer in turn; fails on any console error or warning,
+ *                           or a layout that doesn't come
  *   pnpm drive library      times the Library's pictures in a production build, opened as soon as the
  *                           diagram appears and again 3 seconds later, each on a first visit, and
  *                           on later visits, with the pictures saved
@@ -201,6 +202,7 @@ try {
       await sleep(800);
       const status = await evaluate("document.querySelector('#status').textContent");
       if (status) problems.push(status);
+      if (!(await evaluate("document.querySelector('#laying-out').hidden"))) problems.push(`${name}: never laid out`);
       console.log(`${problems.length === before ? "ok  " : "FAIL"} ${name}`);
     }
   } else if (task === "library") {

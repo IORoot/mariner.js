@@ -43,7 +43,7 @@ export const refit = (map: MarinerMap, footprint: Footprint): MarinerMap => {
   const parents = new Set(map.nodes.map((node) => node.parent));
   const nodes = map.nodes.map((node) => (parents.has(node.id) ? node : resized(node, footprint)));
   if (nodes.every((node, i) => node === map.nodes[i])) return map;
-  const paths = route(nodes, map.links, (type) => getEntityType(type)?.anchors);
+  const { paths } = route(nodes, map.links, (type) => getEntityType(type)?.anchors);
   return { ...map, nodes, links: map.links.map((link, i) => ({ ...link, path: paths[i]! })) };
 };
 

@@ -222,7 +222,7 @@ export const layout = async (document: Document, registry: Registry, previous?: 
   const { nodes, shifts, anchors } = await placeNodes(document, registry, previous);
 
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
-  const paths = route(
+  const { paths, statesSearched } = route(
     nodes,
     document.links.map(({ from, fromPoint, to, point, fromSide, toSide, fromAt, toAt, via }) => ({
       ...(fromPoint ? { fromPoint } : { from: from.text }),
@@ -333,5 +333,5 @@ export const layout = async (document: Document, registry: Registry, previous?: 
 
   const { header } = document;
   const map: MarinerMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
-  return { map, shifts, anchors };
+  return { map, shifts, anchors, statesSearched };
 };

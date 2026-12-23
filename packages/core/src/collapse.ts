@@ -57,7 +57,7 @@ export const collapse = (map: MarinerMap, collapsed: readonly string[]): Mariner
     if (from !== undefined && from === to) return [];
     return [{ ...rest, ...(from !== undefined && { from }), ...(to !== undefined && { to }) }];
   });
-  const paths = route(nodes, links, (type) => getEntityType(type)?.anchors);
+  const { paths } = route(nodes, links, (type) => getEntityType(type)?.anchors);
 
   const result = { ...map, nodes, links: links.map((link, index) => ({ ...link, path: paths[index]! })) };
   keepTimings(map, result);

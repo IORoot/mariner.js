@@ -98,6 +98,7 @@ test.each([
   expect(map).toEqual(expected);
   // Kept beside the Map, not in it, for the performance meter.
   expect(parseTimings(map)!.layoutMs).toBeGreaterThan(0);
+  expect(parseTimings(map)!.statesSearched).toBeGreaterThan(0);
   expect(parseTimings(structuredClone(map))).toBeUndefined();
 });
 

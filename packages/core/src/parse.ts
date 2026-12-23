@@ -5,10 +5,12 @@ import type { MarinerMap } from "./map.ts";
 import { parseDocument } from "./parser.ts";
 import { MapSchema } from "./schema.ts";
 
-/** How long the two steps of one `parse` took, in ms. */
+/** What the two steps of one `parse` took: ms, and the work of finding Routes. */
 export interface ParseTimings {
   readonly parseMs: number;
   readonly layoutMs: number;
+  /** Steps of the search for Routes, over all Links. Steady from run to run, where a time is not. */
+  readonly statesSearched: number;
 }
 
 // Beside the Map rather than in it: the Map is public JSON about the diagram only.
@@ -54,7 +56,7 @@ const pipeline = (source: string, { previous }: ParseOptions) =>
     const map: MarinerMap = yield* Effect.orDie(Schema.decodeUnknownEffect(MapSchema)(laidOut.map));
     const nudged = document.nodes.flatMap(({ id, placement: { nudge } }) => (nudge ? [[id.text, nudge] as const] : []));
     memories.set(map, { nudges: new Map(nudged), shifts: laidOut.shifts, anchors: laidOut.anchors });
-    timings.set(map, { parseMs, layoutMs });
+    timings.set(map, { parseMs, layoutMs, statesSearched: laidOut.statesSearched });
     return map;
   });
 

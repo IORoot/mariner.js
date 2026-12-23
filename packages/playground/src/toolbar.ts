@@ -123,12 +123,11 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
   const animate = element("animate") as HTMLInputElement;
   animate.addEventListener("change", onPick);
   const background = backgroundControls(onPick);
-  /** Empty for the renderer the text asks for. */
+  /** Picks a renderer by name: empty for the one the text asks for. */
   const pick = (name: string) => {
     renderer.value = name;
     onPick();
   };
-  element("reset-style").addEventListener("click", () => pick(""));
   const meter = element("meter") as HTMLInputElement;
   meter.checked = (localStorage.getItem(METER_KEY) ?? localStorage.getItem("inframap.meter")) !== "off";
   const keepMeter = () => localStorage.setItem(METER_KEY, meter.checked ? "on" : "off");

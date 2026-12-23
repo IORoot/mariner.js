@@ -653,12 +653,25 @@ element("save-view").addEventListener("click", () => {
   if (editor.state.doc.toString() === shownText) apply({ type: "save-view", camera, collapsed });
   else report(new Error(BEHIND));
 });
+/** Asks for a diagram's new name. `id` is none for the open one before it is saved. */
+const renameDiagram = (id: string | undefined, name: string) => {
+  const to = window.prompt("Name this diagram", name);
+  if (to !== null) void openDiagram.rename(id, to);
+};
 const openSaved = async (id: string) => {
   if (id === openDiagram.current().id) return;
   const saved = await diagrams.get(id).catch(cantSave);
   if (saved) open(saved);
 };
-const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved);
+const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved, {
+  rename: ({ id, name }) => renameDiagram(id, name),
+  duplicate: ({ id }) => void openDiagram.duplicate(id),
+  async remove({ id, name }) {
+    if (!window.confirm(`Delete "${name}"? This can't be undone.`)) return;
+    const next = await openDiagram.delete(id, demo);
+    if (next) open(next);
+  },
+});
 const newDiagram = (name = "Untitled", source = "") => open({ name, source, renderer: "" });
 const welcome = createWelcome({
   dialog: element("welcome") as HTMLDialogElement,
@@ -695,6 +708,11 @@ window.addEventListener("pagehide", openDiagram.leave);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") openDiagram.flush();
 });
+element("rename-diagram").addEventListener("click", () => {
+  const { id, name } = openDiagram.current();
+  renameDiagram(id, name);
+});
+element("copy-diagram").addEventListener("click", () => void openDiagram.duplicate(openDiagram.current().id));
 element("new-diagram").addEventListener("click", () => newDiagram());
 element("diagrams").addEventListener("click", () => {
   // What is waiting to be saved is listed once it is.

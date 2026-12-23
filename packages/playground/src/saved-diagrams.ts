@@ -1,7 +1,8 @@
 /**
- * Saved diagrams: the list of them, the one that is open and when it is saved, and which one opens
- * on load, with the welcome modal over it or not. Takes its storage as a parameter, so it runs without a browser; `diagram-storage.ts` is
- * the browser's. Nothing here removes a diagram.
+ * Saved diagrams: the list of them, renaming, copying and deleting them, the one that is open and
+ * when it is saved, and which one opens on load, with the welcome modal over it or not. Takes its
+ * storage as a parameter, so it runs without a browser; `diagram-storage.ts` is the browser's. A
+ * diagram is only removed when the user asks.
  */
 import { isShareLink } from "./share.ts";
 
@@ -21,30 +22,47 @@ export interface DiagramStorage {
   all(): Promise<SavedDiagram[]>;
   get(id: string): Promise<SavedDiagram | undefined>;
   add(diagram: SavedDiagram): Promise<void>;
+  delete(id: string): Promise<void>;
   /** Replaces one with what `change` makes of it, as one step. `undefined` if there is none. */
   update(id: string, change: (was: SavedDiagram) => SavedDiagram): Promise<SavedDiagram | undefined>;
 }
 
 export type NewDiagram = Pick<SavedDiagram, "name" | "source" | "renderer">;
 
-export const createDiagrams = (storage: DiagramStorage, now: () => number = Date.now) => ({
-  /** Newest edit first. */
-  list: async (): Promise<SavedDiagram[]> => (await storage.all()).sort((a, b) => b.edited - a.edited),
-  get: (id: string) => storage.get(id),
-  async create({ name, source, renderer }: NewDiagram, id: string = crypto.randomUUID()): Promise<SavedDiagram> {
+export const createDiagrams = (storage: DiagramStorage, now: () => number = Date.now) => {
+  const create = async (
+    { name, source, renderer, picture }: NewDiagram & Pick<SavedDiagram, "picture">,
+    id: string = crypto.randomUUID(),
+  ): Promise<SavedDiagram> => {
     const time = now();
-    const diagram = { id, name, source, renderer, made: time, edited: time };
+    const diagram = { id, name, source, renderer, ...(picture && { picture }), made: time, edited: time };
     await storage.add(diagram);
     return diagram;
-  },
-  /** Writes these changes into a diagram. `undefined` if it is no longer there. */
-  save: (id: string, changes: Partial<Pick<SavedDiagram, "source" | "renderer" | "picture">>) =>
-    storage.update(id, (was) => {
-      const { source = was.source, renderer = was.renderer } = changes;
-      const edited = source !== was.source || renderer !== was.renderer ? now() : was.edited;
-      return { ...was, ...changes, edited };
-    }),
-});
+  };
+  /** A separate diagram like this one, named after it. */
+  const copy = ({ name, ...of }: NewDiagram & Pick<SavedDiagram, "picture">) => create({ ...of, name: `${name} copy` });
+  return {
+    /** Newest edit first. */
+    list: async (): Promise<SavedDiagram[]> => (await storage.all()).sort((a, b) => b.edited - a.edited),
+    get: (id: string) => storage.get(id),
+    create,
+    copy,
+    /** `undefined` if it is no longer there. */
+    async duplicate(id: string): Promise<SavedDiagram | undefined> {
+      const of = await storage.get(id);
+      return of && copy(of);
+    },
+    delete: (id: string) => storage.delete(id),
+    rename: (id: string, name: string) => storage.update(id, (was) => ({ ...was, name })),
+    /** Writes these changes into a diagram. `undefined` if it is no longer there. */
+    save: (id: string, changes: Partial<Pick<SavedDiagram, "source" | "renderer" | "picture">>) =>
+      storage.update(id, (was) => {
+        const { source = was.source, renderer = was.renderer } = changes;
+        const edited = source !== was.source || renderer !== was.renderer ? now() : was.edited;
+        return { ...was, ...changes, edited };
+      }),
+  };
+};
 
 export type Diagrams = ReturnType<typeof createDiagrams>;
 
@@ -98,7 +116,7 @@ export const createOpenDiagram = (diagrams: Diagrams, { left, changed, failed, p
     id: string | undefined;
     /** Whether a diagram of that id has been made. */
     made: boolean;
-    readonly name: string;
+    name: string;
     /** As on screen. */
     source: string;
     renderer: string;
@@ -112,20 +130,31 @@ export const createOpenDiagram = (diagrams: Diagrams, { left, changed, failed, p
   /** Writes are made one at a time, so that a new diagram is only made once. */
   let writes: Promise<unknown> = Promise.resolve();
 
-  const photograph = async (of: Held, source: string, renderer: string) => {
+  /** Takes a diagram's picture, which is dropped if it is not `wanted` by then. */
+  const photograph = async (id: string, source: string, renderer: string, wanted = () => true) => {
     try {
       const shot = await picture(source, renderer);
-      // A later change has a picture of its own coming.
-      if (!shot || of.source !== source || of.renderer !== renderer) return;
-      await diagrams.save(of.id!, { picture: shot });
+      if (!shot || !wanted()) return;
+      await diagrams.save(id, { picture: shot });
       changed();
     } catch {
       // The last picture stays.
     }
   };
+  /** A later change has a picture of its own coming. */
+  const photographHeld = (of: Held, source: string, renderer: string) =>
+    photograph(of.id!, source, renderer, () => of.source === source && of.renderer === renderer);
+
+  /** Drops what a page left of a diagram. */
+  const forget = (id: string) => {
+    const rest = readLeft(left);
+    if (!rest[id]) return;
+    delete rest[id];
+    writeLeft(left, rest);
+  };
 
   const write = (of: Held) => {
-    const { source, renderer, kept, name } = of;
+    const { source, renderer, kept } = of;
     if (kept?.source === source && kept.renderer === renderer) return;
     of.kept = { source, renderer };
     writes = writes.then(async () => {
@@ -133,25 +162,24 @@ export const createOpenDiagram = (diagrams: Diagrams, { left, changed, failed, p
         // One deleted elsewhere is made again, rather than lose what is being typed.
         if (!of.made || !(await diagrams.save(of.id!, { source, renderer }))) {
           of.id ??= crypto.randomUUID();
-          await diagrams.create({ name, source, renderer }, of.id);
+          await diagrams.create({ name: of.name, source, renderer }, of.id);
           of.made = true;
         }
         if (of.source === source && of.renderer === renderer) {
           unwritten.delete(of);
-          const rest = readLeft(left);
-          if (rest[of.id!]) {
-            delete rest[of.id!];
-            writeLeft(left, rest);
-          }
+          forget(of.id!);
         }
         changed();
-        void photograph(of, source, renderer);
+        void photographHeld(of, source, renderer);
       } catch (error) {
         of.kept = undefined;
         failed(error);
       }
     });
   };
+
+  /** Runs `work` after the writes so far, reporting what goes wrong. */
+  const queue = (work: () => Promise<void>) => (writes = writes.then(work).catch(failed));
 
   /** Saves any change now. */
   const flush = () => {
@@ -178,7 +206,7 @@ export const createOpenDiagram = (diagrams: Diagrams, { left, changed, failed, p
       flush();
       held = { id, made: id !== undefined, name, source, renderer, kept: { source, renderer } };
       // Left without one: the page was closed before it could be taken.
-      if (id !== undefined && !had) void photograph(held, source, renderer);
+      if (id !== undefined && !had) void photographHeld(held, source, renderer);
       changed();
     },
     /** The Source or the renderer may have changed. */
@@ -193,6 +221,73 @@ export const createOpenDiagram = (diagrams: Diagrams, { left, changed, failed, p
       timer = setTimeout(flush, PAUSE_MS);
     },
     current: () => ({ id: held?.id, name: held?.name ?? "" }),
+    /**
+     * Removes a diagram, with any change of it still to be written, which would make it again. If it was
+     * the open one, resolves to the one to `show` in its place: the last edited of the rest, or `demo`.
+     * Nothing is saved in the meantime.
+     */
+    async delete(id: string, demo: OpenedDiagram): Promise<OpenedDiagram | undefined> {
+      const open = held?.id === id ? held : undefined;
+      if (open) {
+        clearTimeout(timer);
+        held = undefined;
+      }
+      const pending = [...unwritten].filter((of) => of.id === id);
+      for (const of of pending) unwritten.delete(of);
+      let next: OpenedDiagram | undefined;
+      // After the writes already under way.
+      writes = writes.then(async () => {
+        try {
+          await diagrams.delete(id);
+        } catch (error) {
+          for (const of of pending) unwritten.add(of);
+          held ??= open;
+          flush();
+          failed(error);
+          return;
+        }
+        forget(id);
+        // Unless another has been opened since.
+        if (open && !held) next = (await diagrams.list().catch(() => []))[0] ?? demo;
+        else changed();
+      });
+      await writes;
+      return next;
+    },
+    /** Copies a diagram: the open one as it is on screen, which is "Save a copy". */
+    duplicate(id: string | undefined) {
+      const open = held?.id === id ? held : undefined;
+      // As it is now, not as it may be by the time of the write.
+      const asShown = open && { name: open.name, source: open.source, renderer: open.renderer };
+      return queue(async () => {
+        if (asShown) {
+          const made = await diagrams.copy(asShown);
+          void photograph(made.id, made.source, made.renderer);
+        } else if (id !== undefined) await diagrams.duplicate(id);
+        changed();
+      });
+    },
+    /** `id` is the open one's `current().id`, which one not yet saved hasn't: naming it saves it. */
+    rename(id: string | undefined, to: string) {
+      const name = to.trim();
+      if (!name) return Promise.resolve();
+      const open = held?.id === id ? held : undefined;
+      for (const of of unwritten) if (of.id === id && id !== undefined) of.name = name;
+      if (open) {
+        open.name = name;
+        if (!open.made) {
+          open.kept = undefined;
+          unwritten.add(open);
+          flush();
+        }
+      }
+      return queue(async () => {
+        // A new one has its id by now.
+        const target = open ? open.id : id;
+        if (target !== undefined) await diagrams.rename(target, name);
+        changed();
+      });
+    },
   };
 };
 

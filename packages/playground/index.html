@@ -71,11 +71,15 @@
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="diagrams" open>
             <summary class="collapse-title">
               <span class="block text-sm font-semibold">Diagrams</span>
-              <span class="block text-xs opacity-60">Open, export, view and clear</span>
+              <span class="block text-xs opacity-60">Open, manage, export, view and clear</span>
             </summary>
             <div class="collapse-content grid grid-cols-2 gap-2">
-              <p id="diagram-name" class="col-span-2 truncate text-sm font-semibold"></p>
-              <button id="new-diagram" type="button" class="btn btn-sm col-span-2">New</button>
+              <div class="col-span-2 flex items-center gap-2">
+                <p id="diagram-name" class="min-w-0 flex-1 truncate text-sm font-semibold"></p>
+                <button id="rename-diagram" type="button" class="btn btn-sm btn-ghost" aria-label="Rename the open diagram">Rename</button>
+              </div>
+              <button id="new-diagram" type="button" class="btn btn-sm">New</button>
+              <button id="copy-diagram" type="button" class="btn btn-sm" title="Keep a copy of this diagram as it is now">Save a copy</button>
               <button id="export" type="button" class="btn btn-sm">Export PNG</button>
               <button id="save-view" type="button" class="btn btn-sm" title="Write the camera and what is closed into the text">Save view</button>
               <button id="reset" type="button" class="btn btn-sm">Reset view</button>

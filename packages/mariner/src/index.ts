@@ -101,7 +101,7 @@ export { richText } from "@mariner/renderer-three-base";
 export { canListFonts, fontMenu, installedFonts, loadInstalledFonts } from "./system-fonts.ts";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
-export { librarySections, type LibrarySection, type SectionName } from "./sections.ts";
+export { librarySections, type LibrarySection, type SectionGroup, type SectionName } from "./sections.ts";
 export { connectUpdates } from "./update-stream.ts";
 export { createUpdateHandler, type UpdateHandlerOptions } from "./update-api.ts";
 export { TOKEN_HEADER } from "@mariner/core/protocol";

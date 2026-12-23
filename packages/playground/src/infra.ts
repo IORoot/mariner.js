@@ -11,6 +11,7 @@
  * on show, and alike Nodes share one; a Link's is a sample of its line.
  */
 import {
+  ago,
   type Edit,
   type ElementRef,
   linkColours,
@@ -25,6 +26,7 @@ import {
   type Column,
   columnsOf,
   isOn,
+  latest,
   METRIC,
   nextSort,
   type Sort,
@@ -79,6 +81,9 @@ interface Row {
   /** Set once a redraw has taken away what the box was for: why it can no longer save, under it. */
   refusal?: HTMLElement | undefined;
 }
+
+/** How often the ages are rewritten while the tab is on show. */
+const TICK_MS = 1000;
 
 const COLUMNS_KEY = "mariner:infra-columns";
 const SORT_KEY = "mariner:infra-sort";
@@ -436,8 +441,14 @@ export const createInfra = (options: InfraOptions) => {
       return made;
     };
 
+    /** A row's Checked or Updated time: the latest of any of its metrics. */
+    const ageOf = (row: InfraRow, key: string) =>
+      latest([...values.get(row.id)!.values()].map((metric) => (key === "checked" ? metric.at : metric.changedAt)));
+
+    /** What a cell sorts by: a time for the ages, so that their order holds as the words change. */
     const cellValue = (row: InfraRow, key: string): Cell => {
       if (key.startsWith(METRIC)) return values.get(row.id)!.get(key.slice(METRIC.length))?.value;
+      if (key === "checked" || key === "updated") return ageOf(row, key);
       const { inside, from, to } = row as Partial<NodeRow & LinkRow>;
       return { id: row.id, label: row.label, inside, from, to }[key];
     };
@@ -467,7 +478,11 @@ export const createInfra = (options: InfraOptions) => {
         const value = cellValue(row, column);
         const metric = column.startsWith(METRIC) ? values.get(row.id)!.get(column.slice(METRIC.length)) : undefined;
         const word = typeof value === "boolean" ? (value ? "yes" : "no") : (value ?? "");
-        write(cell, `${word}${metric?.unit === undefined ? "" : ` ${metric.unit}`}`);
+        const age = column === "checked" || column === "updated";
+        write(
+          cell,
+          age && value !== undefined ? ago(value as number) : `${word}${metric?.unit ? ` ${metric.unit}` : ""}`,
+        );
         cell.style.color = metric?.colour ?? "";
         return cell;
       });
@@ -542,6 +557,10 @@ export const createInfra = (options: InfraOptions) => {
   };
 
   search.addEventListener("input", draw);
+  // The ages count on while someone is looking; a box being typed in is left alone.
+  setInterval(() => {
+    if (visible() && ![...rows.values(), ...lost].some((row) => row.box)) draw();
+  }, TICK_MS);
   // The menu closes on a click anywhere else.
   document.addEventListener("click", (event) => {
     if (!menu.contains(event.target as Node)) menu.open = false;

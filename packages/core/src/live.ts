@@ -83,6 +83,8 @@ export interface LiveMetric {
   readonly shown: boolean;
   /** When it last arrived, in milliseconds since the epoch. */
   readonly at: number;
+  /** When its value or unit last changed, which a reading that repeats them leaves alone. */
+  readonly changedAt: number;
   readonly stale: boolean;
   /** For a percentage: the colour bands it is drawn in, and whether they are its own rather than the defaults. */
   readonly bands?: readonly Band[];
@@ -110,10 +112,11 @@ export interface LiveStore {
   remove(id: string, metric: string): void;
 }
 
-/** A value and when it arrived. */
+/** A value, when it arrived, and when it last changed. */
 interface Held {
   readonly live: LiveValue;
   readonly at: number;
+  readonly changedAt: number;
 }
 
 export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: LiveOptions = {}): LiveStore => {
@@ -169,8 +172,11 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
     apply(batch) {
       for (const [id, metrics] of Object.entries(batch)) {
         const held = values.get(id) ?? new Map<string, Held>();
-        for (const [metric, input] of Object.entries(metrics))
-          held.set(metric, { live: typeof input === "object" ? input : { value: input }, at: now() });
+        for (const [metric, input] of Object.entries(metrics)) {
+          const [live, before, at] = [typeof input === "object" ? input : { value: input }, held.get(metric), now()];
+          const same = before?.live.value === live.value && before.live.unit === live.unit;
+          held.set(metric, { live, at, changedAt: same ? before.changedAt : at });
+        }
         values.set(id, held);
       }
     },
@@ -210,7 +216,7 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
     },
     metrics(id) {
       return [...(values.get(id) ?? [])].map(([metric, held]) => {
-        const { live, at } = held;
+        const { live, at, changedAt } = held;
         const bands = thresholds.get(id)?.get(metric);
         // `up` is a dot rather than text, so its colour isn't on the drawn value.
         const dot = metric === UP && typeof live.value === "boolean" && !isStale(held);
@@ -222,6 +228,7 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
           ...(colour !== undefined && { colour }),
           shown: isShown(id, metric),
           at,
+          changedAt,
           stale: isStale(held),
           ...(isPercent(live) && { bands: bands ?? DEFAULT_BANDS, ownBands: bands !== undefined }),
         };

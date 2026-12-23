@@ -1,0 +1,11 @@
+/** How long ago a time was, in the largest unit that fits: `just now`, `12 s ago`, `3 min ago`, `2 h ago`, `1 d ago`. */
+export const ago = (at: number, now = Date.now()): string => {
+  const seconds = Math.max(0, Math.round((now - at) / 1000));
+  if (seconds < 5) return "just now";
+  if (seconds < 60) return `${seconds} s ago`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} d ago`;
+};

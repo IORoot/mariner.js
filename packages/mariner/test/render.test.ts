@@ -102,21 +102,30 @@ test("tells the host every metric of an id, and when one arrives, goes stale or 
   ]);
   expect(view.metrics("a")[2]).not.toHaveProperty("colour");
 
+  // A reading sent again is checked again, but only a changed value counts as updated.
+  const [checked, updated] = [view.metrics("a")[0]!.at, view.metrics("a")[0]!.changedAt];
+  vi.advanceTimersByTime(500);
+  view.update({ a: { cpu: { value: 95, unit: "%" } } });
+  expect(view.metrics("a")[0]).toMatchObject({ at: checked + 500, changedAt: updated });
+  view.update({ a: { cpu: { value: 96, unit: "%" } } });
+  expect(view.metrics("a")[0]).toMatchObject({ at: checked + 500, changedAt: checked + 500 });
+
+  // `up` and `host` were not sent again, so they go stale before `cpu` does: two events.
   vi.advanceTimersByTime(1001);
-  expect(told).toBe(2);
+  expect(told).toBe(5);
   expect(view.metrics("a").map(({ colour, stale }) => [colour, stale])).toEqual(Array(3).fill(["#868e96", true]));
 
   view.removeMetric("a", "cpu");
-  expect(told).toBe(3);
+  expect(told).toBe(6);
   view.update({ nobody: { cpu: 1 } });
   view.removeMetric("nobody", "cpu");
-  expect(told).toBe(3);
+  expect(told).toBe(6);
   view.setThresholds("a", "up", []);
-  expect(told).toBe(4);
+  expect(told).toBe(7);
 
   off();
   view.update({ a: { cpu: 1 } });
-  expect(told).toBe(4);
+  expect(told).toBe(7);
   view.dispose();
   vi.useRealTimers();
 });

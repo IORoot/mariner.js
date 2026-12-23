@@ -41,14 +41,27 @@ const FIRST: Readonly<Record<TableName, readonly string[]>> = {
 /** Off until switched on: the percentages say again what the speeds say. */
 const OFF = [`${METRIC}bw-up`, `${METRIC}bw-down`];
 
-/** Every column of a table: its fields, then a column for each of `metrics`, the names any of its rows has. */
+/** How long ago a row's data was checked and updated, once any row has a metric. */
+const AGES: readonly Column[] = [
+  { key: "checked", title: "Checked" },
+  { key: "updated", title: "Updated" },
+];
+
+/** The latest of `times`, or nothing if there are none. */
+export const latest = (times: readonly number[]): number | undefined => (times.length ? Math.max(...times) : undefined);
+
+/** Every column of a table: its fields, the ages once there are metrics, then a column for each of `metrics`, the names any of its rows has. */
 export const columnsOf = (table: TableName, metrics: Iterable<string>): Column[] => {
   const rank = (name: string) => {
     const at = FIRST[table].indexOf(name);
     return at < 0 ? FIRST[table].length : at;
   };
   const names = [...new Set(metrics)].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  return [...FIELDS[table], ...names.map((name) => ({ key: `${METRIC}${name}`, title: name }))];
+  return [
+    ...FIELDS[table],
+    ...(names.length ? AGES : []),
+    ...names.map((name) => ({ key: `${METRIC}${name}`, title: name })),
+  ];
 };
 
 /** Whether a column is on, given what has been chosen by hand. The ID always is. */

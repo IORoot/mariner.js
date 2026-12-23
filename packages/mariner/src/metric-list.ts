@@ -1,10 +1,13 @@
 /**
  * The metrics list for the selected Object or Link: each metric it has had, with
- * when it last arrived, a checkbox that shows or hides it, a button that removes
+ * how long ago it was checked and updated, a checkbox that shows or hides it, a button that removes
  * it and, for a percentage, where each of its colour bands starts. Shown only
  * while something with metrics is selected.
  */
-import { type Band, type LiveMetric, UP } from "@mariner/core";
+import { ago, type Band, type LiveMetric, UP } from "@mariner/core";
+
+/** How often the ages are rewritten while the list is on show. */
+const TICK_MS = 1000;
 
 export interface MetricList {
   /** Lists `metrics` for the Object or Link `id`, or hides the list when there is none. */
@@ -114,7 +117,7 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
       const word = typeof next.value === "boolean" ? (next.value ? "yes" : "no") : next.value;
       value.textContent = `${word}${unit === undefined ? "" : ` ${unit}`}`;
       value.style.color = next.colour ?? "";
-      arrived.textContent = `${new Date(next.at).toLocaleTimeString()}${next.stale ? " stale" : ""}`;
+      arrived.textContent = `checked ${ago(next.at)} · updated ${ago(next.changedAt)}${next.stale ? " · stale" : ""}`;
       inputs.forEach((input, index) => {
         if (input !== document.activeElement) input.value = String(next.bands![index + 1]!.from);
       });
@@ -125,9 +128,15 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
   let rows: ReturnType<typeof rowFor>[] = [];
   /** What the rows were made for: while it holds, they are only brought up to date. */
   let made = "";
+  /** What the list last showed, to fill it again as the ages count on. */
+  let last: [string | undefined, readonly LiveMetric[]] = [undefined, []];
+  const tick = setInterval(() => {
+    if (box.style.display !== "none") rows.forEach(({ fill }, index) => fill(last[1][index]!));
+  }, TICK_MS);
 
   return {
     show(id, metrics) {
+      last = [id, metrics];
       const visible = id !== undefined && metrics.length > 0;
       box.style.display = visible ? "block" : "none";
       // The properties panel is above the list, and gives up the room it takes.
@@ -147,6 +156,7 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
       rows.forEach(({ fill }, index) => fill(metrics[index]!));
     },
     dispose() {
+      clearInterval(tick);
       box.remove();
     },
   };

@@ -1,6 +1,6 @@
 import { parse } from "mariner-js";
 import { expect, test } from "vitest";
-import { columnsOf, isOn, nextSort, sorted } from "../src/infra-columns.ts";
+import { columnsOf, isOn, latest, nextSort, sorted } from "../src/infra-columns.ts";
 import { clickedRows, infraRows, type InfraRow, platformsHiding, sameThing } from "../src/infra-rows.ts";
 
 const map = () =>
@@ -40,10 +40,15 @@ test("a table has a column per metric, the usual ones first, and a header click 
     "ID",
     "Label",
     "Inside",
+    "Checked",
+    "Updated",
     "up",
     "cpu",
     "disk.data",
   ]);
+  // A row with no metrics has no time to sort the ages by.
+  expect(latest([])).toBeUndefined();
+  expect(latest([3, 9, 5])).toBe(9);
   expect(["id", "metric:cpu", "metric:bw-up"].map((key) => isOn(key, { id: false }))).toEqual([true, true, false]);
   const up = nextSort(undefined, "id");
   const down = nextSort(up, "id");

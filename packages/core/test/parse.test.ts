@@ -343,6 +343,7 @@ test("an edit leaves the nodes it doesn't touch where they were", async () => {
   const same = await parse(lines.join("\n"), { previous: before });
   expect(same).toEqual(before);
   expect(await parse(lines.join("\n"), { previous: same })).toEqual(before);
+  expect(parseTimings(same)!.statesSearched).toBe(0);
 
   // Each of these reshuffles a fresh layout, or would without the old positions.
   for (const source of [
@@ -372,6 +373,96 @@ test("an edit leaves the nodes it doesn't touch where they were", async () => {
   );
   const old = positions(before);
   expect(moved).toEqual({ ...old, b: { ...old.b!, x: old.b!.x + 1 }, pin: { ...old.pin!, x: 41 } });
+});
+
+test("an edit that moves nothing routes nothing, and one that can move something lays out again", async () => {
+  registerEntities({ types: { gate: entity(4, 4, 3), wide: entity(8, 4, 3) } });
+  const source = [
+    "server a",
+    "gate b [nudge: 2,3]",
+    "region r [rotate: 90] {",
+    "  server c",
+    "  server d [at: 9,9]",
+    "  vpc v {",
+    "    server e [right-of: f]",
+    "    server f",
+    "  }",
+    "}",
+    "a --> c [via: 1,-9]",
+    "c --> e [from: top 1]",
+    "e --> 60,60",
+    "70,1 --> b",
+  ].join("\n");
+  const before = await parse(source);
+  const after = (from: string, to: string, previous = before) => {
+    expect(source).toContain(from);
+    return parse(source.replace(from, to), { previous });
+  };
+  const places = ({ nodes, links }: MarinerMap) => [
+    nodes.map(({ position, size, rotate }) => ({ position, size, rotate })),
+    links.map(({ path }) => path),
+  ];
+
+  const relabelled = await after("server a", 'server a "A longer name"');
+  expect(relabelled.nodes[0]!.label).toBe("A longer name");
+  // Text before what is hand-made moves it along the Source, which decides nothing either.
+  for (const [from, to] of [
+    ["server a", "%% a note\n\nserver a [color: red, opacity: 0.5, icon: x.svg on top]"],
+    ["server a", "server a [also-in: v]"],
+    ["region r [rotate: 90]", "region r [rotate: 90, collapsed]"],
+    ["c --> e [from: top 1]", "c <--> e : hi [from: top 1, id: up, color: red, line: dashed, thickness: 2]"],
+    ["e --> 60,60", "e ||--o{ 60,60 [arrowheads: end, start-head: diamond, traffic: none]"],
+  ] as const) {
+    const map = await after(from, to, relabelled);
+    expect([to, parseTimings(map)!.statesSearched]).toEqual([to, 0]);
+    expect(places(map)).toEqual(places(before));
+    expect(map).not.toEqual(before);
+  }
+
+  // Everything that decides a place or a Route.
+  for (const [from, to] of [
+    ["server a", "wide a"],
+    ["server a", "server a [size: 6x6]"],
+    ["server a", "server a [z: 2]"],
+    ["server a", "server a [at: 0,0]"],
+    ["server a\ngate b [nudge: 2,3]", "gate b [nudge: 2,3]\nserver a"],
+    ["nudge: 2,3", "nudge: 2,4"],
+    ["rotate: 90", "rotate: 180"],
+    ["at: 9,9", "at: 9,10"],
+    ["right-of: f", "below: f"],
+    ["right-of: f", "right-of: f, gap: 5"],
+    ["region r [rotate: 90] {\n  server c", "server c\nregion r [rotate: 90] {"],
+    ["via: 1,-9", "via: 1,-10"],
+    ["from: top 1", "from: top 2"],
+    ["from: top 1", "from: left 1"],
+    ["from: top 1", "from: top 1, to: left"],
+    ["60,60", "60,61"],
+    ["70,1", "71,1"],
+    ["c --> e", "e --> c"],
+    ["e --> 60,60\n70,1 --> b", "70,1 --> b\ne --> 60,60"],
+  ] as const) {
+    const map = await after(from, to);
+    expect([to, parseTimings(map)!.statesSearched > 0]).toEqual([to, true]);
+  }
+
+  const renamed = await parse(source.replaceAll(/\ba\b/g, "other"), { previous: before });
+  expect(parseTimings(renamed)!.statesSearched).toBeGreaterThan(0);
+
+  // What is remembered beside the Map goes on to the next one: a move is the same after a Label edit.
+  const move = ["nudge: 2,3", "nudge: 4,3"] as const;
+  expect(places(await after(...move, relabelled))).toEqual(places(await after(...move)));
+  const pin = ["at: 9,9", "at: 12,9"] as const;
+  expect(places(await after(...pin, relabelled))).toEqual(places(await after(...pin)));
+
+  // A type may be registered again, with other places for links to attach.
+  registerEntities({ types: { gate: { ...entity(4, 4, 3), anchors: [{ side: "back", offset: 1 }] } } });
+  const attached = await parse(source, { previous: before });
+  expect(attached.links[3]!.path.at(-1)!.y).toBe(before.nodes[1]!.position.y);
+
+  // With no previous Map it is a fresh layout, wherever things had got to.
+  const strayed = await parse(source, { previous: await after("server a", "server a [at: 90,90]") });
+  expect(strayed.nodes[0]!.position).toMatchObject({ x: 90, y: 90 });
+  expect((await parse(source)).nodes[0]!.position).toEqual(before.nodes[0]!.position);
 });
 
 test.each([

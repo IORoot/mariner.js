@@ -286,6 +286,19 @@ test("limits the work of a large diagram's Routes, which still keep clear of Obj
   expect(walk(walledIn).every(({ x, y }) => y === first.y || x === last.x)).toBe(true);
 }, 20_000);
 
+test("keeps the best Route of a Link that is only just cheap enough to search for it", async () => {
+  // Over open ground with many equally good ways, which are counted differently by the order they are tried in.
+  const { links } = await parse(
+    "server a [at: 0,0]\nserver b [at: 233,134]\nserver c [at: 22,-2]\nserver d [at: 50,132]\na --> b",
+  );
+  expect(links[0]!.path).toEqual([
+    { x: 2, y: 4, z: 0 },
+    { x: 2, y: 130, z: 0 },
+    { x: 235, y: 130, z: 0 },
+    { x: 235, y: 134, z: 0 },
+  ]);
+});
+
 test("places nodes by hand: at, beside another node, nudged and raised", async () => {
   const source = (hand: (attributes: string) => string) =>
     [

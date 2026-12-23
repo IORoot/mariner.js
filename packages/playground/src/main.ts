@@ -31,7 +31,15 @@ import { createDiagramStorage } from "./diagram-storage.ts";
 import { createDiagramTiles } from "./diagram-tiles.ts";
 import { createDrawConnection } from "./draw-connection.ts";
 import { createSavedPictures } from "./saved-pictures.ts";
-import { createDiagrams, createOpenDiagram, diagramToOpen, type OpenedDiagram, recover } from "./saved-diagrams.ts";
+import {
+  createDiagrams,
+  createOpenDiagram,
+  diagramToOpen,
+  type OpenedDiagram,
+  recover,
+  showsWelcome,
+  type TabDiagram,
+} from "./saved-diagrams.ts";
 import { createStudio, frameMap } from "./studio.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
@@ -43,6 +51,7 @@ import { createCollapse } from "./collapse.ts";
 import { createSplitter } from "./splitter.ts";
 import { createTabs } from "./tabs.ts";
 import { createToolbar } from "./toolbar.ts";
+import { createWelcome } from "./welcome.ts";
 import "./style.css";
 
 /** Quiet time after the last keystroke before re-parsing. */
@@ -318,16 +327,19 @@ const cantSave = (error: unknown) => {
 };
 await recover(diagrams, localStorage).catch(cantSave);
 const openDiagrams = await diagrams.list().catch((error: unknown) => (cantSave(error), []));
+/** Not for a link followed or typed in this tab, which asks for its own. */
+const tab: TabDiagram | undefined = performance
+  .getEntriesByType("navigation")
+  .some((entry) => (entry as PerformanceNavigationTiming).type !== "navigate")
+  ? (JSON.parse(sessionStorage.getItem(TAB_KEY) ?? "null") ?? undefined)
+  : undefined;
+/** Asked before the address is made a share link to what opens. */
+const welcomed = showsWelcome(location, tab);
 const first = diagramToOpen(
   {
     // A generated diagram is asked for like a shared one.
     shared: shared ?? (generated > 0 ? initial : undefined),
-    // Not for a link followed or typed in this tab, which asks for its own.
-    tab: performance
-      .getEntriesByType("navigation")
-      .some((entry) => (entry as PerformanceNavigationTiming).type !== "navigate")
-      ? (JSON.parse(sessionStorage.getItem(TAB_KEY) ?? "null") ?? undefined)
-      : undefined,
+    tab,
   },
   openDiagrams,
   demo,
@@ -434,6 +446,7 @@ const open = (next: OpenedDiagram) => {
 window.addEventListener("hashchange", () => {
   sharedText(location.hash).then(async (text) => {
     if (text === undefined || text === editor.state.doc.toString()) return;
+    welcome.close();
     openDiagram.flush();
     open(diagramToOpen({ shared: text }, await diagrams.list().catch(() => []), demo));
   }, unreadableLink);
@@ -443,7 +456,7 @@ window.addEventListener("hashchange", () => {
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (!(event.metaKey || event.ctrlKey) || (key !== "z" && key !== "y")) return;
-  if ((event.target as Element).closest("#editor, input:not([type=checkbox]), textarea")) return;
+  if ((event.target as Element).closest("#editor, input:not([type=checkbox]), textarea, dialog")) return;
   event.preventDefault();
   (key === "y" || event.shiftKey ? redo : undo)(editor);
 });
@@ -508,6 +521,9 @@ for (const id of ["view", "splitter"])
 window.addEventListener("keydown", () => (lastKeyAnywhere = performance.now()), { capture: true });
 for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => (dragging = false));
 element("relayout").addEventListener("click", relayout);
+/** The pictures of the Library and the welcome modal, kept between visits. */
+// The entry's file name has a hash of all the code it can load. The development server's has not.
+const savedPictures = createSavedPictures(import.meta.env.DEV ? undefined : import.meta.url);
 const library = createLibrary({
   list: element("library"),
   search: element("library-search") as HTMLInputElement,
@@ -518,8 +534,7 @@ const library = createLibrary({
   // The keys can wait once the Library is on show: the author has turned to it.
   busy: () => dragging || (!onLibrary() && performance.now() - lastKeyAnywhere < TYPING_MS),
   studio,
-  // The entry's file name has a hash of all the code it can load. The development server's has not.
-  saved: createSavedPictures(import.meta.env.DEV ? undefined : import.meta.url),
+  saved: savedPictures,
   load: ({ name, source }) => open({ name, source, renderer: "" }),
   add(edit) {
     if (editor.state.doc.toString() === shownText) apply(edit);
@@ -638,10 +653,19 @@ element("save-view").addEventListener("click", () => {
   if (editor.state.doc.toString() === shownText) apply({ type: "save-view", camera, collapsed });
   else report(new Error(BEHIND));
 });
-const diagramTiles = createDiagramTiles(element("diagram-tiles"), async (id) => {
+const openSaved = async (id: string) => {
   if (id === openDiagram.current().id) return;
   const saved = await diagrams.get(id).catch(cantSave);
   if (saved) open(saved);
+};
+const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved);
+const newDiagram = (name = "Untitled", source = "") => open({ name, source, renderer: "" });
+const welcome = createWelcome({
+  dialog: element("welcome") as HTMLDialogElement,
+  studio,
+  saved: savedPictures,
+  pick: openSaved,
+  create: newDiagram,
 });
 /** Only the latest listing is shown. */
 let listing = 0;
@@ -651,7 +675,9 @@ const listDiagrams = async () => {
   element("diagram-name").textContent = name;
   sessionStorage.setItem(TAB_KEY, JSON.stringify({ id, name }));
   const list = await diagrams.list().catch(() => undefined);
-  if (list && run === listing) diagramTiles.show(list, openDiagram.current().id);
+  if (!list || run !== listing) return;
+  diagramTiles.show(list, openDiagram.current().id);
+  welcome.show(list, openDiagram.current().id);
 };
 const openDiagram = createOpenDiagram(diagrams, {
   left: localStorage,
@@ -669,7 +695,13 @@ window.addEventListener("pagehide", openDiagram.leave);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") openDiagram.flush();
 });
-element("new-diagram").addEventListener("click", () => open({ name: "Untitled", source: "", renderer: "" }));
+element("new-diagram").addEventListener("click", () => newDiagram());
+element("diagrams").addEventListener("click", () => {
+  // What is waiting to be saved is listed once it is.
+  openDiagram.flush();
+  welcome.open();
+});
+if (welcomed) welcome.open();
 // Which sections of the settings are open is remembered between visits.
 for (const section of element("settings").querySelectorAll<HTMLDetailsElement>(":scope > details")) {
   const key = `mariner.settings.${section.dataset["section"]}`;

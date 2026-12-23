@@ -1,8 +1,9 @@
 /**
  * Saved diagrams: the list of them, the one that is open and when it is saved, and which one opens
- * on load. Takes its storage as a parameter, so it runs without a browser; `diagram-storage.ts` is
+ * on load, with the welcome modal over it or not. Takes its storage as a parameter, so it runs without a browser; `diagram-storage.ts` is
  * the browser's. Nothing here removes a diagram.
  */
+import { isShareLink } from "./share.ts";
 
 export interface SavedDiagram {
   readonly id: string;
@@ -195,6 +196,21 @@ export const createOpenDiagram = (diagrams: Diagrams, { left, changed, failed, p
   };
 };
 
+/** What a reloaded tab had open. */
+export type TabDiagram = { readonly id?: string | undefined; readonly name: string };
+
+/**
+ * Whether the welcome modal is shown on load: not over a share link, a reloaded tab, or the
+ * developer's `nodes` and `updates` parameters.
+ */
+export const showsWelcome = (
+  { search, hash }: { readonly search: string; readonly hash: string },
+  tab: TabDiagram | undefined,
+) => {
+  const params = new URLSearchParams(search);
+  return !tab && !isShareLink(hash) && !params.has("nodes") && !params.has("updates");
+};
+
 /**
  * Which diagram opens: `tab` is what a reloaded tab had open, `shared` the text of a share link,
  * `list` the saved ones, newest edit first.
@@ -205,7 +221,7 @@ export const diagramToOpen = (
     tab,
   }: {
     readonly shared?: string | undefined;
-    readonly tab?: { readonly id?: string | undefined; readonly name: string } | undefined;
+    readonly tab?: TabDiagram | undefined;
   },
   list: readonly SavedDiagram[],
   demo: OpenedDiagram,

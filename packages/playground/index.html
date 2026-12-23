@@ -23,6 +23,7 @@
             </a>
           </div>
           <button id="ai" type="button" class="btn btn-sm" title="An AI can read and change this tab. Click to disconnect it until you reload." hidden>AI</button>
+          <button id="diagrams" type="button" class="btn btn-sm" aria-haspopup="dialog">Diagrams</button>
         </header>
 
         <div id="toolbar" class="flex flex-wrap items-center gap-2 px-3 pt-3">
@@ -276,6 +277,28 @@
         <span data-lesson="canvas:right" class="lesson-spot" style="left: 70%"></span>
       </section>
     </main>
+    <dialog id="welcome" class="modal" aria-labelledby="welcome-title">
+      <div class="modal-box flex w-11/12 max-w-3xl flex-col gap-4">
+        <form method="dialog" class="absolute top-3 right-3">
+          <button class="btn btn-sm btn-circle btn-ghost" aria-label="Close" title="Close">✕</button>
+        </form>
+        <div class="flex items-center justify-center gap-3">
+          <img src="/logo.svg" alt="" width="56" height="56" class="size-14" />
+          <h2 id="welcome-title" class="text-2xl font-semibold">mariner.js</h2>
+        </div>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button id="welcome-new" type="button" class="btn btn-primary" autofocus>New</button>
+        </div>
+        <section id="welcome-recent" aria-labelledby="welcome-recent-title" hidden>
+          <h3 id="welcome-recent-title" class="mb-2 text-xs font-semibold uppercase opacity-60">Recent</h3>
+          <div id="welcome-diagrams" class="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2"></div>
+        </section>
+        <section aria-labelledby="welcome-templates-title">
+          <h3 id="welcome-templates-title" class="mb-2 text-xs font-semibold uppercase opacity-60">Templates</h3>
+          <div id="welcome-templates" class="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2"></div>
+        </section>
+      </div>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

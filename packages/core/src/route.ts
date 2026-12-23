@@ -71,29 +71,34 @@ const corners = (points: Position[]) =>
       return [same("x"), same("y"), same("z")].filter(Boolean).length < 2;
     });
 
-/** Every unit point along the legs between these. */
-const unitSteps = (points: readonly Point[]): Point[] =>
-  points.flatMap((to, index) => {
-    const from = points[index - 1];
-    if (!from) return [to];
-    const length = Math.abs(to.x - from.x) + Math.abs(to.y - from.y);
-    return Array.from({ length }, (_, step) => ({
-      x: from.x + Math.sign(to.x - from.x) * (step + 1),
-      y: from.y + Math.sign(to.y - from.y) * (step + 1),
-    }));
-  });
-
 /**
  * Raises a ground-plane path onto the platforms under it. Where the height
  * changes, the vertical leg stands at the higher point: on the platform's edge.
  */
 const drape = (points: readonly Point[], platforms: readonly MapNode[]): Position[] => {
-  const lifted = unitSteps(points).map(({ x, y }) => {
-    let z = 0;
-    for (const platform of platforms) {
-      if (covers(platform, x, y)) z = Math.max(z, platform.position.z + platform.size.height);
-    }
-    return { x, y, z };
+  const lifted = points.flatMap((to, index) => {
+    const from = points[index - 1] ?? to;
+    const [left, right, back, front] = [
+      Math.min(from.x, to.x),
+      Math.max(from.x, to.x),
+      Math.min(from.y, to.y),
+      Math.max(from.y, to.y),
+    ];
+    const under = platforms.filter(
+      ({ position: { x, y }, size }) => right >= x && left <= x + size.width && front >= y && back <= y + size.depth,
+    );
+    const raise = (x: number, y: number) => {
+      let z = 0;
+      for (const platform of under) {
+        if (covers(platform, x, y)) z = Math.max(z, platform.position.z + platform.size.height);
+      }
+      return { x, y, z };
+    };
+    if (index === 0) return [raise(to.x, to.y)];
+    // Every unit point of the leg after its first, which ends the leg before.
+    return Array.from({ length: right - left + front - back }, (_, step) =>
+      raise(from.x + Math.sign(to.x - from.x) * (step + 1), from.y + Math.sign(to.y - from.y) * (step + 1)),
+    );
   });
   return corners(
     lifted.flatMap((point, index) => {

@@ -4,8 +4,8 @@
  * place for every point of the ground, so they are made once for a layout, and
  * a search clears only what the last one touched.
  *
- * The best way is looked for first. A link for which that takes too long is
- * searched again for a way that is only near the best, which is found much sooner.
+ * A link gets its best way, unless finding it takes too long: then it is searched
+ * again for a way that is only near the best, which is found much sooner.
  */
 import type { MapNode, Position } from "./map.ts";
 
@@ -25,19 +25,28 @@ const EDGE_COST = 3;
 /** Extra cost per unit over a container that neither end of the link is in. */
 const TRESPASS_COST = 4;
 /**
- * The searches a link is given in turn, each for when the one before reached its
- * limit. The first is exact. The others multiply the estimate of the distance
- * left by `weight`: the higher it is, the sooner a way is found and the more
- * corners it has. Limits count states, not time, so that every computer finds
- * the same ways. Chosen by measuring: every example diagram stays under the
- * first limit, and the last is over twice what any link of a 3,400-line diagram
- * needed. A link that reaches that one is taken to be walled in.
+ * How far a search goes, in states and not in time, so that every computer finds
+ * the same ways. `weight` multiplies the estimate of the distance left: at 1 the
+ * way found is the best, and the higher it is, the sooner one is found and the
+ * more corners it has. It has one decimal at most (see `PARTS`).
  */
-const PASSES = [
-  { weight: 1, limit: 40_000 },
+interface Pass {
+  readonly weight: number;
+  readonly limit: number;
+}
+/** Every example diagram's links stay under this limit, and so keep to the best way. */
+const EXACT: Pass = { weight: 1, limit: 40_000 };
+/**
+ * For a link past that limit, each for when the one before reached its own.
+ * Chosen by measuring: the last limit is over three times what any link of a
+ * 3,400-line diagram needed. A link that reaches it is taken to be walled in.
+ */
+const NEAR_BEST: readonly Pass[] = [
   { weight: 1.1, limit: 100_000 },
   { weight: 3, limit: 1_000_000 },
-] as const;
+];
+/** Priorities are whole numbers of these parts of a unit, whatever the weight. */
+const PARTS = 10;
 /** +x, +y, -x, -y. */
 const STEPS = [
   [1, 0],
@@ -76,7 +85,7 @@ export interface Trip {
 }
 
 export interface Found {
-  /** Every unit point from a start to a goal. Absent if the link is walled in. */
+  /** The corners from a start to a goal, both included. Absent if the link is walled in. */
   readonly points?: readonly Point[];
   /** Over all the searches the link was given. */
   readonly statesSearched: number;
@@ -88,28 +97,38 @@ export type Search = (trip: Trip) => Found;
 const beyond = ({ x, y, out, lead }: End) =>
   lead ? ([x + STEPS[out]![0] * lead, y + STEPS[out]![1] * lead] as const) : ([x, y] as const);
 
+/** Gives back the value of lowest priority first. Priorities are whole numbers from 0. */
+interface Queue {
+  clear(): void;
+  push(priority: number, value: number): void;
+  pop(): number | undefined;
+}
+
+/** A longer array that starts with what is in this one. */
+const grown = (array: Int32Array<ArrayBuffer>, length: number) => {
+  const longer = new Int32Array(length);
+  longer.set(array);
+  return longer;
+};
+
 /**
  * A binary min-heap, its priorities and values in two flat arrays that grow as
  * needed. The order it gives equal priorities decides between equally good
  * routes, so another kind of queue would change them.
  */
-const createQueue = () => {
-  let priorities = new Float64Array(1024);
+const createHeap = (): Queue => {
+  let priorities = new Int32Array(1024);
   let values = new Int32Array(1024);
   let length = 0;
-  const grow = () => {
-    const [before, held] = [priorities, values];
-    priorities = new Float64Array(length * 2);
-    priorities.set(before);
-    values = new Int32Array(length * 2);
-    values.set(held);
-  };
   return {
     clear() {
       length = 0;
     },
     push(priority: number, value: number) {
-      if (length === values.length) grow();
+      if (length === values.length) {
+        priorities = grown(priorities, length * 2);
+        values = grown(values, length * 2);
+      }
       let at = length++;
       while (at > 0) {
         const parent = (at - 1) >> 1;
@@ -146,10 +165,63 @@ const createQueue = () => {
   };
 };
 
-/** The cost of a state no path has reached yet. */
-const UNREACHED = 2 ** 31 - 1;
+/**
+ * A list for each priority, the newest of equals first. Faster than the heap,
+ * for when which of two equally good routes is found doesn't matter.
+ */
+const createBuckets = (): Queue => {
+  /** By priority: one more than the index of its newest entry, or 0 for none. */
+  let newest = new Int32Array(1024);
+  let values = new Int32Array(1024);
+  /** By entry: the one before it in its list, as in `newest`. */
+  let older = new Int32Array(1024);
+  let entries = 0;
+  let left = 0;
+  let least = 0;
+  let most = 0;
+  return {
+    clear() {
+      newest.fill(0, 0, most + 1);
+      entries = left = least = most = 0;
+    },
+    push(priority: number, value: number) {
+      if (priority >= newest.length) newest = grown(newest, priority * 2);
+      if (entries === values.length) {
+        values = grown(values, entries * 2);
+        older = grown(older, entries * 2);
+      }
+      values[entries] = value;
+      older[entries] = newest[priority]!;
+      newest[priority] = ++entries;
+      left++;
+      if (priority < least) least = priority;
+      if (priority > most) most = priority;
+    },
+    pop(): number | undefined {
+      if (left === 0) return undefined;
+      while (newest[least] === 0) least++;
+      const entry = newest[least]! - 1;
+      newest[least] = older[entry]!;
+      left--;
+      return values[entry]!;
+    },
+  };
+};
+
+/** One pass of a link's search. */
+interface Attempt {
+  /** Absent if it found no way. Only good until the next attempt. */
+  readonly way?: () => readonly Point[];
+  readonly statesSearched: number;
+}
+
+/** The cost of a state no path has reached yet. As new arrays are 0, ground no search comes to takes no memory. */
+const UNREACHED = 0;
 /** Put in place of the cost of a state already searched from, so that no path reaches it again. */
 const SEARCHED = -1;
+
+/** In place of a direction, for a state that a path starts in. */
+const START = 4;
 
 /** What lies along a grid segment, as flags. */
 const EDGE = 1;
@@ -219,18 +291,39 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
   for (const entity of entities) footprint(entity, (cell) => (covering[cell] = occupied));
 
   // A search state is a cell plus the direction it was entered from.
-  const cost = new Int32Array(columns * rows * 4).fill(UNREACHED);
-  const previous = new Int32Array(columns * rows * 4);
+  const cost = new Int32Array(columns * rows * 4);
+  /** The way the state before was heading, or `START`. That state's cell is one step back. */
+  const previous = new Uint8Array(columns * rows * 4);
+  /** From a cell to the next, by direction. */
+  const strides = [1, columns, -1, -columns] as const;
+  /** From twice a cell to the segment that leaves it, by direction: as `segment` has it. */
+  const leaving = [0, 1, -2, 1 - 2 * columns] as const;
   /** The states to clear before the next search. */
   const reached: number[] = [];
-  const queue = createQueue();
+  const heap = createHeap();
+  const buckets = createBuckets();
   const reach = (state: number, total: number, from: number) => {
     if (cost[state] === UNREACHED) reached.push(state);
     cost[state] = total;
     previous[state] = from;
   };
 
-  const attempt = ({ starts, goals, solid, trespassed }: Trip, { weight, limit }: (typeof PASSES)[number]): Found => {
+  /** The corners of the path to a state and on to its goal. Links after this one keep off it. */
+  const trace = (last: number, starting: ReadonlyMap<number, End>, goal: End): readonly Point[] => {
+    const corners = [last >> 2];
+    let state = last;
+    for (let before = previous[state]!; before !== START; before = previous[state]!) {
+      const [to, direction] = [state >> 2, state & 3];
+      const from = to - strides[direction]!;
+      segments[segment(from, to)]! |= USED;
+      if (before !== direction) corners.push(from);
+      state = from * 4 + before;
+    }
+    corners.push(state >> 2);
+    return [starting.get(state)!, ...corners.reverse().map(pointAt), goal];
+  };
+
+  const attempt = ({ starts, goals, solid, trespassed }: Trip, { weight, limit }: Pass, queue: Queue): Attempt => {
     for (const state of reached) cost[state] = UNREACHED;
     reached.length = 0;
     queue.clear();
@@ -244,21 +337,29 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
 
     const goalXs = Int32Array.from(goals, (goal) => goal.x);
     const goalYs = Int32Array.from(goals, (goal) => goal.y);
-    const estimate = (x: number, y: number) => {
-      let least = UNREACHED;
+    const weightParts = Math.round(weight * PARTS);
+    const priorityOf = (total: number, x: number, y: number) => {
+      let least = Infinity;
       for (let index = 0; index < goalXs.length; index++) {
         const away = Math.abs(goalXs[index]! - x) + Math.abs(goalYs[index]! - y);
         if (away < least) least = away;
       }
-      return weight * least;
+      return total * PARTS + least * weightParts;
     };
-    const ends = [...starts, ...goals];
-    const endXs = Int32Array.from(ends, (end) => end.x);
-    const endYs = Int32Array.from(ends, (end) => end.y);
+    const near = [starts, goals].map((ends) => ({
+      ends,
+      left: Math.min(...ends.map((end) => end.x)) - END_CLEARANCE,
+      right: Math.max(...ends.map((end) => end.x)) + END_CLEARANCE,
+      top: Math.min(...ends.map((end) => end.y)) - END_CLEARANCE,
+      bottom: Math.max(...ends.map((end) => end.y)) + END_CLEARANCE,
+    }));
     const turnCost = (x: number, y: number) => {
-      for (let index = 0; index < endXs.length; index++) {
-        if (Math.abs(endXs[index]! - x) + Math.abs(endYs[index]! - y) < END_CLEARANCE)
-          return TURN_COST + CRAMPED_TURN_COST;
+      for (const box of near) {
+        // Most of the ground is nowhere near either end, which this finds out at once.
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
+        for (const end of box.ends) {
+          if (Math.abs(end.x - x) + Math.abs(end.y - y) < END_CLEARANCE) return TURN_COST + CRAMPED_TURN_COST;
+        }
       }
       return TURN_COST;
     };
@@ -270,9 +371,9 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
       // An end on the edge itself is on the node's own footprint, not in an entity's way.
       if (end.lead && passage[covering[cellAt(x, y)]!] === SOLID) continue;
       const state = cellAt(x, y) * 4 + end.out;
-      reach(state, 1, -1);
+      reach(state, 1, START);
       starting.set(state, end);
-      queue.push(1 + estimate(x, y), state);
+      queue.push(priorityOf(1, x, y), state);
     }
 
     let statesSearched = 0;
@@ -293,14 +394,9 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
       const anyWay = goal?.out === -1;
       // Arriving must not mean doubling back into the node.
       if (goal && !anyWay && !turned && goal.out !== heading && heading !== (goal.out ^ 2)) {
-        queue.push(cost[state]! + turnCost(x, y) + estimate(x, y), ~state);
+        queue.push(priorityOf(cost[state]! + turnCost(x, y), x, y), ~state);
       } else if (goal && (anyWay || goal.out !== heading)) {
-        const cells = [cell];
-        let first = state;
-        for (; previous[first]! >= 0; first = previous[first]!) cells.push(previous[first]! >> 2);
-        cells.reverse();
-        for (const [index, to] of cells.slice(1).entries()) segments[segment(cells[index]!, to)]! |= USED;
-        return { points: [starting.get(first)!, ...cells.map(pointAt), goal], statesSearched };
+        return { way: () => trace(state, starting, goal), statesSearched };
       }
 
       if (turned) continue;
@@ -313,17 +409,18 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
         const step = STEPS[direction]!;
         const [nextX, nextY] = [x + step[0], y + step[1]];
         if (nextX < left || nextY < top || nextX >= left + columns || nextY >= top + rows) continue;
-        const beside = cellAt(nextX, nextY);
+        const beside = cell + strides[direction]!;
         const over = passage[covering[beside]!]!;
         if (over === SOLID) continue;
         const total =
           (direction === heading ? straight : bent) +
-          SEGMENT_COST[segments[segment(cell, beside)]!]! +
+          SEGMENT_COST[segments[cell * 2 + leaving[direction]!]!]! +
           (over === TRESPASS ? TRESPASS_COST : 0);
         const reaching = beside * 4 + direction;
-        if (total >= cost[reaching]!) continue;
-        reach(reaching, total, state);
-        queue.push(total + estimate(nextX, nextY), reaching);
+        const known = cost[reaching]!;
+        if (known !== UNREACHED && total >= known) continue;
+        reach(reaching, total, heading);
+        queue.push(priorityOf(total, nextX, nextY), reaching);
       }
     }
     return { statesSearched };
@@ -331,11 +428,20 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
 
   return (trip) => {
     let statesSearched = 0;
-    for (const pass of PASSES) {
-      const found = attempt(trip, pass);
+    const search = (pass: Pass, queue: Queue) => {
+      const found = attempt(trip, pass, queue);
       statesSearched += found.statesSearched;
-      // Under its limit without a way, it has been everywhere the link can go.
-      if (found.points || found.statesSearched < pass.limit) return { ...found, statesSearched };
+      return found;
+    };
+    // Whether the best way is within the limit is learnt from the faster queue. The heap then picks between equals.
+    const quick = search(EXACT, buckets);
+    const exact = quick.way && search(EXACT, heap);
+    if (exact?.way) return { points: exact.way(), statesSearched };
+    // Under the limit without a way, it has been everywhere the link can go.
+    if (!quick.way && quick.statesSearched < EXACT.limit) return { statesSearched };
+    for (const pass of NEAR_BEST) {
+      const { way } = search(pass, buckets);
+      if (way) return { points: way(), statesSearched };
     }
     return { statesSearched };
   };

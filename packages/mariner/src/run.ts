@@ -1,5 +1,5 @@
 /** Draws the diagrams already on a web page, as Mermaid's `run()` does. */
-import { type Edit, editSource, parse, previousFor } from "@mariner/core";
+import { type Edit, editSource, type MarinerMap, parse, previousFor } from "@mariner/core";
 import { render, type RenderOptions, type View } from "./index.ts";
 
 /** What the Markdown plugins emit, and what a plain Markdown renderer makes of a fence. */
@@ -19,9 +19,15 @@ export interface RunOptions extends RenderOptions {
 }
 
 /** Keeps a diagram and its text in step with the edits made in it. */
-const follow = async (view: View, source: string, element: HTMLElement, onChange: RunOptions["onChange"]) => {
+const follow = (
+  view: View,
+  source: string,
+  parsed: MarinerMap,
+  element: HTMLElement,
+  onChange: RunOptions["onChange"],
+) => {
   let text = source;
-  let map = await parse(source);
+  let map = parsed;
   let busy = false;
   /** Edits made while the one before was being laid out. */
   const waiting: Edit[] = [];
@@ -80,8 +86,10 @@ export const run = async ({
   });
   const views = await Promise.all(
     diagrams.map(async ({ source, element }) => {
-      const view = await render(source, element, options);
-      if (view && options.editable) await follow(view, source, element, onChange);
+      // Laid out once. A Source that can't be is for `render`, which shows what is wrong.
+      const map = await parse(source).catch(() => undefined);
+      const view = await render(map ?? source, element, options);
+      if (view && map && options.editable) follow(view, source, map, element, onChange);
       return view;
     }),
   );

@@ -19,7 +19,7 @@ import {
 import { parse } from "mariner-js/parsing";
 import { createBackgroundParse, createParseInTurn } from "./background-parse.ts";
 import { showCamera, viewedAs } from "./viewpoint.ts";
-import { createFollowText } from "./follow-text.ts";
+import { createFollowText, type Shown } from "./follow-text.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createImporting } from "./importing.ts";
@@ -77,7 +77,7 @@ createTabs(element("tabs"));
 const studio = createStudio();
 /** What the diagram is drawn with, which the pictures in the tabs follow. */
 const pictureLook = () => {
-  const { renderer = shown?.header?.renderer } = toolbar.settings();
+  const { renderer = shown?.map.header?.renderer } = toolbar.settings();
   return renderer === undefined ? {} : { renderer };
 };
 const infra = createInfra({
@@ -101,7 +101,7 @@ const infra = createInfra({
   },
   focus(ref) {
     // A Link is gone to by the end it starts from.
-    const id = ref.kind === "node" ? ref.id : shown?.links.find((link) => link.id === ref.id)?.from;
+    const id = ref.kind === "node" ? ref.id : shown?.map.links.find((link) => link.id === ref.id)?.from;
     if (!view || id === undefined) return;
     expandPlatformsHiding([{ kind: "node", id }]);
     view.focus(id);
@@ -139,10 +139,8 @@ const liveData = import.meta.env.DEV
 
 let view: View | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
-/** The Map on screen. Not there while another diagram is being opened. */
-let shown: MarinerMap | undefined;
-/** The text `shown` was laid out from. */
-let shownText: string | undefined;
+/** Not there while another diagram is being opened. */
+let shown: Shown | undefined;
 let lastKeystroke = -Infinity;
 /** The same, for a key pressed in any box and not only the editor. */
 let lastKeyAnywhere = -Infinity;
@@ -180,7 +178,7 @@ const leaveOut = (count: number) => {
   showStatus();
   // Puts back what was dragged. Later, as this may be in the middle of a change to the editor.
   queueMicrotask(() => {
-    if (shown) view?.setMap(shown);
+    if (shown) view?.setMap(shown.map);
   });
 };
 
@@ -202,7 +200,7 @@ const parseInTurn = createParseInTurn({ start: startWorker, onPage: parse });
 let unframed = false;
 const following = createFollowText({
   text: () => editor.state.doc.toString(),
-  shown: () => shown && { map: shown, text: shownText! },
+  shown: () => shown,
   parse: parseLatest,
   draw(map, text) {
     if (unframed) clearView();
@@ -216,7 +214,7 @@ const following = createFollowText({
     report(error);
   },
   write(next, edit) {
-    if (drawnLines.has(edit)) linksBeforeDrawn = new Set(shown?.links.map(({ id }) => id));
+    if (drawnLines.has(edit)) linksBeforeDrawn = new Set(shown?.map.links.map(({ id }) => id));
     replaceText(next, "view.edit");
   },
   lost: leaveOut,
@@ -235,7 +233,11 @@ const startView = async (map: MarinerMap) => {
   const updates = params.get("updates");
   if (view && updates) connectUpdates(view, updates);
   if (view) {
-    rememberTicks(view, () => [...(shown?.nodes ?? []), ...(shown?.links ?? [])].map(({ id }) => id), localStorage);
+    rememberTicks(
+      view,
+      () => [...(shown?.map.nodes ?? []), ...(shown?.map.links ?? [])].map(({ id }) => id),
+      localStorage,
+    );
     liveData?.attach(view);
   }
   view?.on("camera", showView);
@@ -250,9 +252,7 @@ const startView = async (map: MarinerMap) => {
 const afterDrawing = (map: MarinerMap, text: string) => {
   if (unframed && view) view.setCamera(map.header?.camera ?? frameMap(map, element("view")));
   unframed = false;
-  // Together, so that a throw below can't leave a Map beside another's text.
-  shown = map;
-  shownText = text;
+  shown = { map, text };
   infra.show(map);
   labelSettings.show(map.header?.look);
   if (view) showView();
@@ -284,7 +284,7 @@ const selectedRefs = () => view?.selected() ?? [];
 /** Expands the Collapsed Platforms hiding any of these. */
 const expandPlatformsHiding = (refs: readonly ElementRef[]) => {
   if (!view || !shown) return;
-  const hiding = platformsHiding(shown, refs, view.getViewState().collapsed);
+  const hiding = platformsHiding(shown.map, refs, view.getViewState().collapsed);
   if (hiding.length) view.setCollapsed(hiding, false);
 };
 
@@ -293,8 +293,8 @@ const showSelected = () => {
   const selected = selectedRefs();
   infra.mark(selected);
   // Text ahead of the diagram may not match it, so nothing is marked rather than the last thing.
-  const current = shown && editor.state.doc.toString() === shownText;
-  mark(editor, current ? selected.flatMap((ref) => sourceSpans(shownText!, shown!, ref)) : []);
+  const current = editor.state.doc.toString() === shown?.text ? shown : undefined;
+  mark(editor, current ? selected.flatMap((ref) => sourceSpans(current.text, current.map, ref)) : []);
 };
 
 /** Those the properties panel asks for, which shows why one can't be made. */
@@ -318,7 +318,7 @@ const take = (edit: Edit) => {
   const text = editor.state.doc.toString();
   const taken = following.edit(edit);
   // Nothing was changed: a dropped node goes back. One whose edit waits stays where it was dropped.
-  if (taken === "made" && shown && editor.state.doc.toString() === text) view?.setMap(shown);
+  if (taken === "made" && shown && editor.state.doc.toString() === text) view?.setMap(shown.map);
   return taken !== "behind";
 };
 
@@ -393,7 +393,7 @@ const openDiagram = createOpenDiagram(diagrams, {
   failed: cantSave,
   async picture(source, renderer, wanted) {
     await following.allDrawn();
-    const map = shown && shownText === source ? shown : await parseInTurn(source, wanted);
+    const map = shown?.text === source ? shown.map : await parseInTurn(source, wanted);
     return map && studio.takeMap(map, renderer ? { renderer } : {}, wanted);
   },
 });
@@ -499,7 +499,7 @@ const open = (next: OpenedDiagram) => {
   versions = createHistory(text);
   showHistory();
   // Another diagram, not an edit: nothing of the last one is kept, on screen or off.
-  shown = shownText = linksBeforeDrawn = undefined;
+  shown = linksBeforeDrawn = undefined;
   leftOut = "";
   following.clear();
   unframed = true;
@@ -549,8 +549,8 @@ const toolbar = createToolbar({
     // Restyle what is on screen even if the text is currently broken.
     try {
       if (view && shown) {
-        view.setMap(shown, toolbar.settings());
-        infra.show(shown);
+        view.setMap(shown.map, toolbar.settings());
+        infra.show(shown.map);
         library.refresh();
       }
     } catch {
@@ -576,7 +576,7 @@ const relayout = () => {
 /** Draws any text not yet on screen, without waiting for more typing. Says why if it can't be. */
 const settle = () => {
   const text = editor.state.doc.toString();
-  if (text !== shownText) {
+  if (text !== shown?.text) {
     clearTimeout(timer);
     void publish(text);
   }
@@ -660,10 +660,10 @@ element("view-rotate").addEventListener("click", () => {
 });
 element("recentre-view").addEventListener("click", () => look(DEFAULT_CAMERA));
 element("clear-view").addEventListener("click", () => {
-  if (!shown || (!shown.nodes.length && !shown.links.length)) return;
-  if (editor.state.doc.toString() !== shownText) return report(new Error(BEHIND));
-  const nodes = shown.nodes.map(({ id }) => id);
-  const links = shown.links.map(({ id }) => id);
+  if (!shown || (!shown.map.nodes.length && !shown.map.links.length)) return;
+  if (editor.state.doc.toString() !== shown.text) return report(new Error(BEHIND));
+  const nodes = shown.map.nodes.map(({ id }) => id);
+  const links = shown.map.links.map(({ id }) => id);
   if (
     !window.confirm(
       "Are you sure you want to clear this diagram? Every object and connection is removed. You can undo this.",
@@ -683,17 +683,17 @@ createColourThemes(element("colour-themes"), element("add-theme"), ({ colors, op
   const { selection, group } = view.getViewState();
   // All objects, not the platforms under them; one picked out may be either.
   // A platform is one by its type, or by having something on it, shown or closed up.
-  const holding = new Set(shown.nodes.map((node) => node.parent));
+  const holding = new Set(shown.map.nodes.map((node) => node.parent));
   const ids =
     scope === "all"
-      ? shown.nodes
+      ? shown.map.nodes
           .filter(
             (node) => !getEntityType(node.type)?.platform && !holding.has(node.id) && node.childCount === undefined,
           )
           .map((node) => node.id)
       : (group ?? (selection?.kind === "node" ? [selection.id] : []));
   if (!ids.length) report(new Error("Select an object on the diagram first"));
-  else if (editor.state.doc.toString() !== shownText) report(new Error(BEHIND));
+  else if (editor.state.doc.toString() !== shown.text) report(new Error(BEHIND));
   else apply({ type: "paint", ids, colors, ...(opacity !== undefined && { opacity }) });
 });
 /** For the settings that change the whole diagram's labels. */
@@ -720,8 +720,8 @@ const labelSettings = createLabelSettings(element("label-settings"), {
 });
 element("reset-colours").addEventListener("click", () => {
   if (!shown) return;
-  if (editor.state.doc.toString() !== shownText) report(new Error(BEHIND));
-  else apply({ type: "paint", ids: shown.nodes.map((node) => node.id) });
+  if (editor.state.doc.toString() !== shown.text) report(new Error(BEHIND));
+  else apply({ type: "paint", ids: shown.map.nodes.map((node) => node.id) });
 });
 element("pin-view").addEventListener("click", () => {
   if (!view) return;

@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import {
+  check,
+  fromCopy,
   type MarinerMap,
   type MapNode,
   parse,
@@ -10,6 +12,7 @@ import {
   registerIcons,
   resolveIcon,
   setIconUrlLoading,
+  toCopy,
   UnknownEntityError,
 } from "../src/index.ts";
 import medium from "./examples/medium.map.json";
@@ -415,6 +418,12 @@ test("an edit that moves nothing routes nothing, and one that can move something
   expect(places(await after(...move, relabelled))).toEqual(places(await after(...move)));
   const pin = ["at: 9,9", "at: 12,9"] as const;
   expect(places(await after(...pin, relabelled))).toEqual(places(await after(...pin)));
+  // So it does by way of another thread, there and back.
+  const abroad = () => fromCopy(structuredClone(toCopy(relabelled)));
+  expect(abroad()).toEqual(relabelled);
+  expect(parseTimings(abroad())).toEqual(parseTimings(relabelled));
+  expect(places(await after(...move, abroad()))).toEqual(places(await after(...move)));
+  expect(parseTimings(await after("server a", "server a [color: red]", abroad()))!.statesSearched).toBe(0);
 
   // A type may be registered again, with other places for links to attach.
   registerEntities({ types: { gate: { ...entity(4, 4, 3), anchors: [{ side: "back", offset: 1 }] } } });
@@ -454,6 +463,7 @@ test.each([
 ])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);
+  expect(await check(text).catch((thrown: unknown) => thrown)).toEqual(error);
   expect(error).toMatchObject({ line, column, message: `${line}:${column}: ${message}` });
 });
 

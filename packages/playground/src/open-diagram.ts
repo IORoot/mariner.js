@@ -55,8 +55,8 @@ export interface OpenDiagramOptions {
   changed(): void;
   /** A save could not be made. */
   failed(error: unknown): void;
-  /** A picture of a Source drawn by `renderer`; `undefined`, or a rejection, if it can't be drawn. */
-  picture(source: string, renderer: string): Promise<Blob | undefined>;
+  /** A picture of a Source drawn by `renderer`; `undefined`, or a rejection, if it can't be drawn or is no longer `wanted`. */
+  picture(source: string, renderer: string, wanted: () => boolean): Promise<Blob | undefined>;
 }
 
 export const createOpenDiagram = (diagrams: Diagrams, { unsaved, changed, failed, picture }: OpenDiagramOptions) => {
@@ -95,7 +95,7 @@ export const createOpenDiagram = (diagrams: Diagrams, { unsaved, changed, failed
   /** Takes a diagram's picture, which is dropped if it is not `wanted` by then. */
   const photograph = async (id: string, source: string, renderer: string, wanted = () => true) => {
     try {
-      const shot = await picture(source, renderer);
+      const shot = await picture(source, renderer, wanted);
       if (!shot || !wanted()) return;
       await diagrams.save(id, { picture: shot });
       changed();

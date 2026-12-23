@@ -1,0 +1,14 @@
+%% One of each thing Python is made of.
+zone python "Python" {
+  python-package python-package
+  python-module python-module
+  python-class python-class
+  python-dataclass python-dataclass
+  python-function python-function
+  python-method python-method
+  python-attribute python-attribute
+  python-constant python-constant
+  python-variable python-variable
+  python-decorator python-decorator
+  python-generator python-generator
+}

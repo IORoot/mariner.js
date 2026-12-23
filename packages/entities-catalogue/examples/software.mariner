@@ -1,0 +1,124 @@
+%% One of each piece of software, a zone to each file group in src/software.
+zone operating-systems-zone "Operating systems" {
+  linux linux
+  ubuntu ubuntu
+  debian debian
+  alpine alpine
+  red-hat red-hat
+  fedora fedora
+  freebsd freebsd
+  windows-server windows-server
+}
+zone web-servers-zone "Web servers and proxies" {
+  apache apache
+  nginx nginx
+  litespeed litespeed
+  iis iis
+  caddy caddy
+  traefik traefik
+  haproxy haproxy
+  envoy envoy
+  varnish varnish
+  tomcat tomcat
+}
+zone languages-zone "Languages and runtimes" {
+  php php
+  nodejs nodejs
+  bun bun
+  deno deno
+  javascript javascript
+  typescript typescript
+  python python
+  java java
+  dotnet dotnet
+  golang golang
+  rust rust
+  ruby ruby
+  perl perl
+}
+zone databases-zone "Databases" {
+  mysql mysql
+  mariadb mariadb
+  postgresql postgresql
+  sqlite sqlite
+  sql-server sql-server
+  oracle-database oracle-database
+  mongodb mongodb
+  cassandra cassandra
+  clickhouse clickhouse
+  neo4j neo4j
+  couchdb couchdb
+  influxdb influxdb
+}
+zone data-services-zone "Cache, search and messaging" {
+  redis redis
+  valkey valkey
+  memcached memcached
+  elasticsearch elasticsearch
+  opensearch opensearch
+  kafka kafka
+  rabbitmq rabbitmq
+  nats nats
+  mosquitto mosquitto
+  etcd etcd
+}
+zone frameworks-zone "Frameworks" {
+  laravel laravel
+  symfony symfony
+  django django
+  flask flask
+  fastapi fastapi
+  express express
+  nestjs nestjs
+  spring-boot spring-boot
+  rails rails
+  react react
+  nextjs nextjs
+  vue vue
+  nuxt nuxt
+  angular angular
+  svelte svelte
+  jquery jquery
+}
+zone applications-zone "Applications" {
+  wordpress wordpress
+  drupal drupal
+  joomla joomla
+  magento magento
+  ghost ghost
+  nextcloud nextcloud
+  moodle moodle
+  keycloak keycloak
+}
+zone operations-zone "Operations" {
+  docker-engine docker-engine
+  podman podman
+  kubernetes kubernetes
+  helm helm
+  terraform terraform
+  ansible ansible
+  jenkins jenkins
+  gitlab gitlab
+  github-actions github-actions
+  argo-cd argo-cd
+  nomad nomad
+  airflow airflow
+  prometheus prometheus
+  grafana grafana
+  loki loki
+  opentelemetry opentelemetry
+  sentry sentry
+  vault vault
+  consul consul
+  minio minio
+  proxmox proxmox
+  vmware vmware
+  portainer portainer
+}
+zone parts-zone "Generic parts" {
+  virtual-host virtual-host
+  table table
+  application application
+  scheduled-job scheduled-job
+  config-file config-file
+}

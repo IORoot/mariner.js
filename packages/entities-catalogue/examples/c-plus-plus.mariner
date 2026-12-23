@@ -1,0 +1,16 @@
+%% One of each thing C++ is made of.
+zone c-plus-plus "C++" {
+  cpp-namespace cpp-namespace
+  cpp-header cpp-header
+  cpp-class cpp-class
+  cpp-struct cpp-struct
+  cpp-template cpp-template
+  cpp-enum cpp-enum
+  cpp-function cpp-function
+  cpp-method cpp-method
+  cpp-field cpp-field
+  cpp-pointer cpp-pointer
+  cpp-constant cpp-constant
+  cpp-variable cpp-variable
+  cpp-macro cpp-macro
+}

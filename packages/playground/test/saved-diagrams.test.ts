@@ -3,6 +3,7 @@ import { diagramsInFile } from "../src/diagram-files.ts";
 import { createOpenDiagram, PAUSE_MS, recover } from "../src/open-diagram.ts";
 import {
   createDiagrams,
+  diagramNamed,
   diagramToOpen,
   showsWelcome,
   type DiagramStorage,
@@ -425,4 +426,17 @@ test("Export all imports back with the same names and Sources, as they are on sc
   full = true;
   open.change("server unsaveable", "");
   await expect(read()).resolves.toContainEqual({ name: "# 3 #", source: "server unsaveable" });
+});
+
+test("a label opens the saved diagram of its name, the last edited of several, else a new one from the template", () => {
+  const saved = (id: string, name: string) => ({ id, name, source: "", renderer: "" });
+  const templates = [{ name: "Shop code", source: "server a" }];
+  const list = [saved("new", "Shop Code "), saved("old", "Shop code"), saved("other", "Stack")];
+  expect(diagramNamed("shop code", list, templates)?.id).toBe("new");
+  expect(diagramNamed("Shop code", list.slice(2), templates)).toEqual({
+    name: "Shop code",
+    source: "server a",
+    renderer: "",
+  });
+  expect(diagramNamed("Shop", list, templates)).toBeUndefined();
 });

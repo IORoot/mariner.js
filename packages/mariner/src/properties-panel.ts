@@ -193,6 +193,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
 
       return [
         field("Link", text("href", "https://…")),
+        field("Opens diagram", text("opens", "its name")),
         field("Position", position),
         field("Offset right", shift("x")),
         field("Offset down", shift("y")),

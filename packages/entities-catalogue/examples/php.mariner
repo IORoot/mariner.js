@@ -1,0 +1,16 @@
+%% One of each thing PHP is made of.
+zone php "PHP" {
+  php-namespace php-namespace
+  php-class php-class
+  php-abstract-class php-abstract-class
+  php-interface php-interface
+  php-trait php-trait
+  php-enum php-enum
+  php-function php-function
+  php-method php-method
+  php-property php-property
+  php-constant php-constant
+  php-variable php-variable
+  php-event php-event
+  php-listener php-listener
+}

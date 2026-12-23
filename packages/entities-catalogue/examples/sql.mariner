@@ -1,0 +1,13 @@
+%% One of each thing SQL is made of.
+zone sql "SQL" {
+  sql-schema sql-schema
+  sql-table sql-table
+  sql-view sql-view
+  sql-column sql-column
+  sql-index sql-index
+  sql-constraint sql-constraint
+  sql-stored-procedure sql-stored-procedure
+  sql-function sql-function
+  sql-trigger sql-trigger
+  sql-sequence sql-sequence
+}

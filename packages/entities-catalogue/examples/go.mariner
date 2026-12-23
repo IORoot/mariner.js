@@ -1,0 +1,14 @@
+%% One of each thing Go is made of.
+zone go "Go" {
+  go-package go-package
+  go-struct go-struct
+  go-interface go-interface
+  go-function go-function
+  go-method go-method
+  go-field go-field
+  go-constant go-constant
+  go-variable go-variable
+  go-pointer go-pointer
+  go-goroutine go-goroutine
+  go-channel go-channel
+}

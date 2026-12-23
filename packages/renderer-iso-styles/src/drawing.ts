@@ -7,6 +7,8 @@ import {
   paintedHeads,
   cable,
   drawnAs,
+  emblem,
+  emblemOf,
   createThreeRenderer,
   isPlatform,
   platformOverlaps,
@@ -111,6 +113,15 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
           // Inside the platform, so that selecting it traces the slab alone.
           mesh.add(around);
         }
+        const badge = isContainer ? emblemOf(node) : undefined;
+        const gadget = badge && sharedDrawing(badge.type);
+        if (gadget)
+          mesh.add(
+            emblem(
+              node,
+              build(finish, (kit) => standing(style, gadget)(kit, colours, theme, badge.size)),
+            ),
+          );
         let object = mesh;
         if (!isContainer) {
           const { width, depth, height } = node.size;
@@ -141,16 +152,16 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
           holder.add(iconed);
           // Icons are placed on the node's own size.
         } else icons.add(iconed, node, isContainer, theme, redraw);
-        const standing = isContainer ? holder : (turned(placed, holder) as Group);
+        const stood = isContainer ? holder : (turned(placed, holder) as Group);
         // Out of step with its neighbours.
         const phase = group.children.length * 0.618;
-        standing.traverse((part) => {
+        stood.traverse((part) => {
           const move = part.userData.animate as ((seconds: number) => void) | undefined;
           if (move) part.userData.animate = (seconds: number) => move(seconds + phase);
         });
-        standing.position.set(placed.position.x, placed.position.z, placed.position.y);
-        standing.userData.ref = { kind: "node", id: placed.id };
-        group.add(standing);
+        stood.position.set(placed.position.x, placed.position.z, placed.position.y);
+        stood.userData.ref = { kind: "node", id: placed.id };
+        group.add(stood);
       }
       const bodyOf = (node: MapNode) => coloursOf(node, theme).body!;
       for (const patch of platformOverlaps(map, bodyOf, (colour: Color) => new MeshBasicMaterial({ color: colour }))) {

@@ -7,7 +7,9 @@ test("every registered type is in exactly one section, and one that no section c
   const sections = librarySections();
   expect(sections.map(({ name }) => name)).toEqual([
     ...["Standard", "Devices", "Shapes", "Connections"],
-    ...["Azure", "AWS", "Google Cloud", "Templates"],
+    ...["Azure", "AWS", "Google Cloud", "Templates", "Software"],
+    ...["JavaScript", "Python", "Java", "PHP", "C#", "TypeScript", "C++", "Ruby", "C", "Swift"],
+    ...["Go", "R", "Shell", "Kotlin", "Scala", "PowerShell", "Dart", "Objective-C", "Rust", "SQL"],
   ]);
   expect(sections.flatMap(({ types }) => types).sort()).toEqual(entityTypeNames().sort());
 

@@ -3,6 +3,8 @@ import { getSkin, type MapLink, type MapNode, type Renderer, splitAlpha, type Th
 import {
   boxName,
   cable,
+  emblem,
+  emblemOf,
   paintedHeads,
   createThreeRenderer,
   isPlatform,
@@ -75,6 +77,13 @@ const stacked = ({ colours, layers }: VoxelSkin, height: number): VoxelSkin => (
   layers: Array.from({ length: height }, () => layers[0]!),
 });
 
+/** The model that stands on a platform as its emblem. */
+const emblemMesh = (node: MapNode, skin: VoxelSkin, theme: Theme) =>
+  new Mesh(
+    voxelGeometry(skin, (key) => faceColours(theme, roleColour(theme, node, skin.colours[key]!))),
+    new MeshBasicMaterial({ vertexColors: true }),
+  );
+
 /** How iso-pixel draws a Map, separate from the canvas so it can run without WebGL. */
 export const createIsoPixelDrawing = (): ThreeDrawing => {
   let outline: ReturnType<typeof createOutlinePass> | undefined;
@@ -119,6 +128,9 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
           const painted = icons.mesh(node, model, icon, isContainer, theme, redraw);
           if (painted) mesh.add(painted);
         }
+        const badge = flat ? undefined : emblemOf(placed);
+        const voxels = badge && getSkin("iso-pixel", badge.type);
+        if (badge && voxels) mesh.add(emblem(placed, emblemMesh(badge, voxels as VoxelSkin, theme)));
         const object = flat ? turned(placed, scaled(unturned(placed), mesh)) : mesh;
         object.position.set(node.position.x, node.position.z, node.position.y);
         object.userData.ref = { kind: "node", id: node.id };

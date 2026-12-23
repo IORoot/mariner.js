@@ -324,6 +324,24 @@ server1 --> v
   });
 });
 
+describe("adding to an object that holds others", () => {
+  it("puts the first one inside, wherever on it that was dropped, and only for such a type", async () => {
+    registerEntities({
+      types: { mysql: { size: { width: 4, depth: 4, height: 6 }, holds: true, colourRoles: ["body"] } },
+    });
+    const drop = (type: string) =>
+      edited(`${type} m [at: 0,0]\n`, { type: "add", entity: "database", parent: "m", at: { x: 1, y: 1 } });
+    const inside = await drop("mysql");
+    expect(await nodeIn(inside, "database1")).toMatchObject({ parent: "m" });
+    // It is hardly larger than the first, so it grows for the next, wherever that is dropped.
+    for (const at of [undefined, { x: 2, y: 2 }]) {
+      const next = await edited(inside, { type: "add", entity: "database", parent: "m", ...(at && { at }) });
+      expect(await nodeIn(next, "database2")).toMatchObject({ parent: "m" });
+    }
+    expect((await nodeIn(await drop("server"), "database1")).parent).toBeUndefined();
+  });
+});
+
 describe("lines", () => {
   it("writes a link of the chosen type after the others", async () => {
     const source = "server a\nserver b\n\na --> b : x  %% first\n\n%% end\n";

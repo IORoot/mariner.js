@@ -3,6 +3,8 @@ import { getEntityType, getSkin, type MapNode, type Renderer, type Theme } from 
 import {
   boxName,
   cable,
+  emblem,
+  emblemOf,
   paintedHeads,
   edgeRibbon,
   outerLook,
@@ -205,6 +207,9 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
         const mesh = isContainer
           ? shadowed(platform(node, theme))
           : (skinned(node, theme) ?? shaped(node, theme) ?? shadowed(box(node, theme)));
+        const badge = isContainer ? emblemOf(node) : undefined;
+        const badged = badge && skinned(badge, theme);
+        if (badged) mesh.add(emblem(node, badged));
         animateParts(mesh, index);
         icons.add(mesh, node, isContainer, theme, redraw);
         const object = isContainer ? mesh : turned(placed, scaled(unturned(placed), mesh));

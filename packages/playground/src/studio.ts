@@ -6,6 +6,8 @@ import { type Camera, type MapNode, type MarinerMap, render, type RenderOptions,
 
 /** A picture's size in CSS px, and what of it the model may fill. */
 const PICTURE = { width: 128, height: 104, fit: 0.86 };
+/** A whole diagram's picture, larger: its tiles fill a good part of the screen. */
+const MAP_PICTURE = { ...PICTURE, width: 384, height: 312 };
 /** CSS px per unit at zoom 1. */
 const UNIT_PX = 8;
 
@@ -39,7 +41,7 @@ export const frameMap = (map: MarinerMap, element: HTMLElement): Camera => {
 
 export const createStudio = () => {
   const stage = document.createElement("div");
-  stage.style.cssText = `position:fixed;left:-10000px;width:${PICTURE.width}px;height:${PICTURE.height}px`;
+  stage.style.cssText = "position:fixed;left:-10000px";
   let view: View | undefined;
   let queue: Promise<unknown> = Promise.resolve();
   let shots = 0;
@@ -51,10 +53,12 @@ export const createStudio = () => {
       nodes: [{ ...node, id: `shot-${++shots}`, position: { x: 0, y: 0, z: 0 } }],
       links: [],
     };
-    return shootMap(map, options, framing(node.size));
+    return shootMap(map, options, PICTURE, framing(node.size));
   };
 
-  const shootMap = async (map: MarinerMap, options: RenderOptions, camera?: Camera) => {
+  const shootMap = async (map: MarinerMap, options: RenderOptions, size: typeof PICTURE, camera?: Camera) => {
+    // The view draws at whatever size the stage is when it is given something to draw.
+    Object.assign(stage.style, { width: `${size.width}px`, height: `${size.height}px` });
     const settings = { ...options, labels: false, animate: false };
     if (!view) {
       document.body.append(stage);
@@ -80,7 +84,7 @@ export const createStudio = () => {
   return {
     /** A PNG of a complete Map, drawn as `options` say, if still `wanted` in its turn. */
     takeMap: (map: MarinerMap, options: RenderOptions, wanted: () => boolean) =>
-      inTurn(wanted, () => shootMap(map, options)),
+      inTurn(wanted, () => shootMap(map, options, MAP_PICTURE)),
     /** A PNG of `node` alone, drawn as `options` say, if still `wanted` in its turn. */
     take: (node: MapNode, options: RenderOptions, wanted: () => boolean) => inTurn(wanted, () => shoot(node, options)),
   };

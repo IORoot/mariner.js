@@ -23,29 +23,34 @@
             </a>
           </div>
           <button id="ai" type="button" class="btn btn-sm" title="An AI can read and change this tab. Click to disconnect it until you reload." hidden>AI</button>
-          <button id="diagrams" type="button" class="btn btn-sm" aria-haspopup="dialog">Diagrams</button>
+          <button id="diagrams" type="button" class="btn btn-sm" aria-haspopup="dialog" title="Open, start or import a diagram">Diagrams</button>
         </header>
 
         <div id="toolbar" class="flex flex-wrap items-center gap-2 px-3 pt-3">
-          <select id="renderer" class="select select-sm w-36" aria-label="Renderer" title="Renderer"><option value="">from text</option></select>
+          <select id="renderer" class="select select-sm w-28" aria-label="Renderer" title="Renderer"><option value="">from text</option></select>
           <div class="join" role="group" aria-label="View">
-            <button id="view-iso" type="button" class="btn btn-sm join-item btn-active" aria-pressed="true">Iso</button>
-            <button id="view-top" type="button" class="btn btn-sm join-item" aria-pressed="false">Top</button>
-            <button id="view-flip" type="button" class="btn btn-sm join-item" aria-pressed="false" hidden>Flip</button>
+            <button id="view-iso" type="button" class="btn btn-sm join-item btn-active" aria-pressed="true" title="Isometric view">Iso</button>
+            <button id="view-top" type="button" class="btn btn-sm join-item" aria-pressed="false" title="View from above">Top</button>
+            <button id="view-flip" type="button" class="btn btn-sm join-item" aria-pressed="false" hidden title="Flip the view over">Flip</button>
             <button id="view-rotate" type="button" class="btn btn-sm join-item" aria-label="Rotate 90°" title="Rotate 90°" hidden><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
           </div>
           <div class="join ml-auto">
             <button id="undo" type="button" class="btn btn-sm btn-square join-item" aria-label="Undo" title="Undo"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
             <button id="redo" type="button" class="btn btn-sm btn-square join-item" aria-label="Redo" title="Redo"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
           </div>
+          <div class="join" role="group" aria-label="This diagram">
+            <button id="pin-view" type="button" class="btn btn-sm btn-square join-item" aria-label="Pin view" title="Pin view: the diagram opens at this angle and zoom, with the same platforms closed"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 7 3 4v3H7v-3l3-4z"/></svg></button>
+            <button id="recentre-view" type="button" class="btn btn-sm btn-square join-item" aria-label="Re-centre view" title="Re-centre view: back to the starting angle and zoom"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+            <button id="clear-view" type="button" class="btn btn-sm btn-square join-item" aria-label="Clear" title="Clear: remove every object and connection"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3a2 2 0 0 1 0-2.8l10-10a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L13 21"/><path d="M22 21H7M5 11l9 9"/></svg></button>
+          </div>
         </div>
 
         <div id="tabs" role="tablist" class="tabs tabs-box mx-3 mt-3 bg-base-300/60">
-          <button id="tab-editor" data-lesson="tab:editor" type="button" role="tab" class="tab flex-1" aria-controls="editor" aria-selected="true">Code</button>
-          <button id="tab-library" data-lesson="tab:library" type="button" role="tab" class="tab flex-1" aria-controls="library" aria-selected="false">Library</button>
-          <button id="tab-infra" data-lesson="tab:infra" type="button" role="tab" class="tab flex-1" aria-controls="infra" aria-selected="false">Infra</button>
-          <button id="tab-history" data-lesson="tab:history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false">History</button>
-          <button id="tab-settings" data-lesson="tab:settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false">Settings</button>
+          <button id="tab-editor" data-lesson="tab:editor" type="button" role="tab" class="tab flex-1" aria-controls="editor" aria-selected="true" title="The diagram's code">Code</button>
+          <button id="tab-library" data-lesson="tab:library" type="button" role="tab" class="tab flex-1" aria-controls="library" aria-selected="false" title="Things to drag onto the diagram">Library</button>
+          <button id="tab-infra" data-lesson="tab:infra" type="button" role="tab" class="tab flex-1" aria-controls="infra" aria-selected="false" title="Everything in the diagram, as a list">Infra</button>
+          <button id="tab-history" data-lesson="tab:history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false" title="Earlier versions of this diagram">History</button>
+          <button id="tab-settings" data-lesson="tab:settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false" title="Diagrams and settings">Settings</button>
         </div>
         <div id="editor" data-lesson="editor" role="tabpanel" class="panel"></div>
         <div id="library" role="tabpanel" class="panel px-3 pb-3" hidden>
@@ -58,7 +63,7 @@
           <div class="infra-search flex items-center gap-2">
             <input id="infra-search" type="search" class="input input-sm min-w-0 flex-1" placeholder="Search id, type or label" aria-label="Search the diagram" />
             <details id="infra-columns" class="dropdown dropdown-end">
-              <summary class="btn btn-sm btn-ghost shrink-0">Columns</summary>
+              <summary class="btn btn-sm btn-ghost shrink-0" title="Choose which columns show">Columns</summary>
               <ul class="dropdown-content menu menu-xs z-20 mt-1 max-h-72 w-48 flex-nowrap overflow-auto rounded-box border border-base-300 bg-base-100 shadow-lg"></ul>
             </details>
           </div>
@@ -71,29 +76,21 @@
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="diagrams" open>
             <summary class="collapse-title">
               <span class="block text-sm font-semibold">Diagrams</span>
-              <span class="block text-xs opacity-60">Open, manage, export, view and clear</span>
+              <span class="block text-xs opacity-60">Open, manage and export</span>
             </summary>
             <div class="collapse-content grid grid-cols-2 gap-2">
-              <div class="col-span-2 flex items-center gap-2">
-                <p id="diagram-name" class="min-w-0 flex-1 truncate text-sm font-semibold"></p>
-                <button id="rename-diagram" type="button" class="btn btn-sm btn-ghost" aria-label="Rename the open diagram">Rename</button>
+              <div id="diagram-tiles" class="col-span-2 grid grid-cols-[repeat(auto-fill,minmax(max(140px,calc((100%-1.5rem)/4)),1fr))] gap-2" role="group" aria-label="Saved diagrams"></div>
+              <div class="col-span-2 grid grid-cols-4 gap-1">
+                <button id="import-diagram" type="button" class="btn btn-sm h-auto min-h-8 min-w-0 gap-1 px-1 py-1 leading-tight" title="Import diagrams from .mariner or Markdown files"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import</button>
+                <button id="export-diagram" type="button" class="btn btn-sm h-auto min-h-8 min-w-0 gap-1 px-1 py-1 leading-tight" title="This diagram's code, as a .mariner file"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Export</button>
+                <button id="export-all" type="button" class="btn btn-sm h-auto min-h-8 min-w-0 gap-1 px-1 py-1 leading-tight" title="Every saved diagram, as one Markdown file"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v13H3zM1 3h22v4H1zM10 12h4"/></svg>Export all</button>
+                <button id="export-png" type="button" class="btn btn-sm h-auto min-h-8 min-w-0 gap-1 px-1 py-1 leading-tight" title="A picture of the diagram as it is on screen"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Export PNG</button>
               </div>
-              <button id="new-diagram" type="button" class="btn btn-sm">New</button>
-              <button id="import-diagram" type="button" class="btn btn-sm" title="From .mariner or Markdown files">Import</button>
-              <button id="paste-diagram" type="button" class="btn btn-sm">Paste code</button>
-              <button id="download-diagram" type="button" class="btn btn-sm" title="This diagram's code, as a .mariner file">Download</button>
-              <button id="download-all" type="button" class="btn btn-sm" title="Every saved diagram, as one Markdown file">Download all</button>
-              <button id="copy-diagram" type="button" class="btn btn-sm" title="Keep a copy of this diagram as it is now">Save a copy</button>
-              <button id="export" type="button" class="btn btn-sm">Export PNG</button>
-              <button id="save-view" type="button" class="btn btn-sm" title="Write the camera and what is closed into the text">Save view</button>
-              <button id="reset" type="button" class="btn btn-sm">Reset view</button>
-              <button id="clear-view" type="button" class="btn btn-sm" title="Remove every object and connection">Clear</button>
-              <div id="diagram-tiles" class="col-span-2 grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2" role="group" aria-label="Saved diagrams"></div>
             </div>
           </details>
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="diagram" open>
             <summary class="collapse-title">
-              <span class="block text-sm font-semibold">Diagram</span>
+              <span class="block text-sm font-semibold">Config</span>
               <span class="block text-xs opacity-60">Performance, animation, layout and connections</span>
             </summary>
             <div class="collapse-content">
@@ -109,7 +106,7 @@
               <div class="mt-4 flex items-center justify-between gap-2 text-sm">
                 Re-layout
                 <div class="join">
-                  <button id="relayout" type="button" class="btn btn-sm join-item">Now</button>
+                  <button id="relayout" type="button" class="btn btn-sm join-item" title="Lay the whole diagram out again now">Now</button>
                   <select id="interval" class="select select-sm join-item w-28" aria-label="Re-layout automatically">
                     <option value="0">manually</option>
                     <option value="3">every 3s</option>
@@ -205,8 +202,8 @@
             </summary>
             <div class="collapse-content">
               <ul id="colour-themes" class="flex flex-col gap-2"></ul>
-              <button id="add-theme" type="button" class="btn btn-sm btn-block mt-2">New theme</button>
-              <button id="reset-colours" type="button" class="btn btn-sm btn-block mt-2">Reset all objects to default</button>
+              <button id="add-theme" type="button" class="btn btn-sm btn-block mt-2" title="Make a new colour theme">New theme</button>
+              <button id="reset-colours" type="button" class="btn btn-sm btn-block mt-2" title="Take every object's own colours off">Reset all objects to default</button>
               <p class="mt-2 text-xs opacity-60">Applying writes the colours into the code. Undo or Reset style takes them off.</p>
             </div>
           </details>
@@ -286,40 +283,33 @@
       </section>
     </main>
     <dialog id="welcome" class="modal" aria-labelledby="welcome-title">
-      <div class="modal-box flex w-11/12 max-w-3xl flex-col gap-4">
-        <form method="dialog" class="absolute top-3 right-3">
-          <button class="btn btn-sm btn-circle btn-ghost" aria-label="Close" title="Close">✕</button>
+      <div class="modal-box flex h-[85vh] max-h-[85vh] w-[90vw] max-w-none flex-col overflow-hidden p-0">
+        <form method="dialog" class="absolute top-3 right-3 z-10 flex gap-2">
+          <button type="button" class="intro-replay intro-close btn btn-sm btn-circle" aria-label="Replay" title="Replay"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+          <button class="intro-close btn btn-sm btn-circle" aria-label="Close" title="Close">✕</button>
         </form>
-        <div class="flex items-center justify-center gap-3">
-          <img src="/logo.svg" alt="" width="56" height="56" class="size-14" />
-          <h2 id="welcome-title" class="text-2xl font-semibold">mariner.js</h2>
-        </div>
-        <output class="unsaved alert alert-warning alert-soft text-xs" hidden>This browser can't save your diagrams. Download all, in Settings, keeps a copy of them.</output>
-        <div class="flex flex-wrap justify-center gap-2">
-          <button id="welcome-new" type="button" class="btn btn-primary" autofocus>New</button>
-          <button id="welcome-import" type="button" class="btn" title="From .mariner or Markdown files">Import</button>
-          <button id="welcome-paste" type="button" class="btn">Paste code</button>
-        </div>
-        <section id="welcome-recent" aria-labelledby="welcome-recent-title" hidden>
+        <div class="min-h-0 flex-1 overflow-y-auto">
+        <header id="intro" class="intro">
+          <div class="intro-diagram" aria-hidden="true" inert></div>
+          <div class="intro-words">
+            <svg class="intro-logo" viewBox="24 18 152 164" aria-hidden="true"><mask id="intro-slats"><rect width="200" height="200" fill="#fff"/><path d="M0 26h200M0 38h200M0 50h200M0 62h200M0 74h200M0 86h200M0 98h200M0 110h200M0 122h200M0 134h200" stroke="#000" stroke-width="4"/></mask><g mask="url(#intro-slats)"><path fill="currentColor" d="M48 140V30L96 140Z"/><path fill="#ff5a48" d="M152 140V30L104 140Z"/></g><path fill="currentColor" d="M36 150H164L148 170H52Z"/></svg>
+            <h2 id="welcome-title" class="intro-name">mariner<span>.js</span></h2>
+            <p class="intro-line">Infrastructure diagrams, written as code</p>
+          </div>
+          <div class="intro-editor" aria-hidden="true"><div class="intro-code"></div></div>
+        </header>
+        <div class="flex flex-col gap-6 p-6">
+        <output class="unsaved alert alert-warning alert-soft text-xs" hidden>This browser can't save your diagrams. Export all, in Settings, keeps a copy of them.</output>
+        <section id="welcome-recent" aria-labelledby="welcome-recent-title">
           <h3 id="welcome-recent-title" class="mb-2 text-xs font-semibold uppercase opacity-60">Recent</h3>
-          <div id="welcome-diagrams" class="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2"></div>
+          <div id="welcome-diagrams" class="grid grid-cols-[repeat(auto-fill,minmax(clamp(160px,17vw,300px),1fr))] gap-3"></div>
         </section>
         <section aria-labelledby="welcome-templates-title">
           <h3 id="welcome-templates-title" class="mb-2 text-xs font-semibold uppercase opacity-60">Templates</h3>
-          <div id="welcome-templates" class="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2"></div>
+          <div id="welcome-templates" class="grid grid-cols-[repeat(auto-fill,minmax(clamp(160px,17vw,300px),1fr))] gap-3"></div>
         </section>
-      </div>
-    </dialog>
-    <dialog id="paste" class="modal" aria-labelledby="paste-title">
-      <div class="modal-box flex w-11/12 max-w-2xl flex-col gap-3">
-        <form method="dialog" class="absolute top-3 right-3">
-          <button class="btn btn-sm btn-circle btn-ghost" aria-label="Close" title="Close">✕</button>
-        </form>
-        <h2 id="paste-title" class="text-lg font-semibold">Paste code</h2>
-        <form id="paste-form" class="flex flex-col gap-3">
-          <textarea class="textarea h-64 w-full font-mono text-xs" aria-label="Mariner code" spellcheck="false" required autofocus></textarea>
-          <button type="submit" class="btn btn-primary self-end">Create diagram</button>
-        </form>
+        </div>
+        </div>
       </div>
     </dialog>
     <input id="import-files" type="file" accept=".mariner,.md,.markdown" multiple hidden />

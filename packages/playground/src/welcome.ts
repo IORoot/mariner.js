@@ -1,10 +1,12 @@
 /**
- * The welcome modal: New, Import, Paste code, the most recently edited Saved diagrams and the
- * templates, each tile opening on a click. Its X, Escape and a click outside close it and change nothing. Templates are
- * pictured while it is open, and their pictures kept with the Library's.
+ * The welcome modal: the intro panel, then a "+" tile for New with the most recently edited Saved
+ * diagrams, then the templates, each tile opening on a click. Its X, Escape and a click outside
+ * close it and change nothing. Templates are pictured while it is open, and their pictures kept
+ * with the Library's.
  */
 import { parse } from "mariner-js";
 import { createDiagramTiles, createTile } from "./diagram-tiles.ts";
+import { createIntro } from "./intro/intro.ts";
 import type { ListedDiagram } from "./saved-diagrams.ts";
 import { pictureName, type SavedPictures } from "./saved-pictures.ts";
 import type { Studio } from "./studio.ts";
@@ -21,35 +23,31 @@ export interface WelcomeOptions {
   pick(id: string): void;
   /** Opens a new diagram: blank, or a template's. */
   create(name?: string, source?: string): void;
-  /** Asks for files to import. */
-  importFiles(): void;
-  /** Opens the paste box. */
-  paste(): void;
 }
 
-export const createWelcome = ({ dialog, studio, saved, pick, create, importFiles, paste }: WelcomeOptions) => {
+export const createWelcome = ({ dialog, studio, saved, pick, create }: WelcomeOptions) => {
   const element = (id: string) => dialog.querySelector<HTMLElement>(`#${id}`)!;
   const close = () => dialog.close();
-  const recent = createDiagramTiles(element("welcome-diagrams"), (id) => {
-    close();
-    pick(id);
-  });
-  element("welcome-new").addEventListener("click", () => {
-    close();
-    create();
-  });
-  element("welcome-import").addEventListener("click", () => {
-    close();
-    importFiles();
-  });
-  element("welcome-paste").addEventListener("click", () => {
-    close();
-    paste();
-  });
+  const intro = createIntro(element("intro"));
+  const recent = createDiagramTiles(
+    element("welcome-diagrams"),
+    (id) => {
+      close();
+      pick(id);
+    },
+    () => {
+      close();
+      create();
+    },
+  );
+  // There at once, for the keyboard to start on.
+  recent.show([], undefined);
   // Only the backdrop is the dialog itself.
   dialog.addEventListener("click", ({ target }) => {
     if (target === dialog) close();
   });
+
+  dialog.addEventListener("close", intro.stop);
 
   const tiles = templates.map(({ name, source }) => {
     const image = document.createElement("img");
@@ -88,12 +86,14 @@ export const createWelcome = ({ dialog, studio, saved, pick, create, importFiles
     open() {
       if (dialog.open) return;
       dialog.showModal();
+      // The New tile, rather than the X.
+      element("welcome-diagrams").querySelector("button")?.focus({ preventScroll: true });
+      intro.play();
       void picture();
     },
     close,
-    /** Lists these as recent, newest edit first; with none that part is left out. */
+    /** Lists these as recent, newest edit first. */
     show(diagrams: readonly ListedDiagram[], current: string | undefined) {
-      element("welcome-recent").hidden = !diagrams.length;
       recent.show(diagrams.slice(0, RECENT), current);
     },
   };

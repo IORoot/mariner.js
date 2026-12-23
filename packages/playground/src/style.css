@@ -233,3 +233,27 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
   #learn .tiles { display: none; }
   #learn .narrow-note { display: block; }
 }
+
+/* The welcome modal's intro panel: the ground is the renderer's own, so that the drawing has no edge. */
+.intro { --ground: 17 25 54; container-type: inline-size; position: relative; isolation: isolate; overflow: hidden; height: clamp(240px, 36vh, 400px); color: #f6f7f2; background: rgb(var(--ground)); }
+.intro-diagram { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
+.intro-diagram button { display: none !important; }
+/* The labels' layer, which lies beside the drawing's. */
+.intro-diagram > div + div { opacity: var(--labels, 1); }
+/* The ground's colour over both sides, for the words and the text to be read on. */
+.intro::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(var(--ground) / 0.86) 0, rgb(var(--ground) / 0.74) 24%, rgb(var(--ground) / 0) 44%), linear-gradient(270deg, rgb(var(--ground) / 0.9) 0, rgb(var(--ground) / 0.8) 26%, rgb(var(--ground) / 0) 40%); }
+.intro-words { position: absolute; inset: 0 auto 0 0; display: grid; grid-template-columns: auto auto; align-content: center; align-items: center; column-gap: clamp(8px, 1.15cqw, 22px); padding-left: clamp(20px, 4cqw, 76px); pointer-events: none; }
+.intro-logo { width: clamp(36px, 4.9cqw, 95px); }
+.intro-name { font-size: clamp(38px, 5.2cqw, 100px); font-weight: 700; line-height: 1; letter-spacing: -0.055em; }
+.intro-name span { color: #ff5a48; }
+.intro-line { grid-column: 1 / -1; margin-top: 1em; font-size: clamp(12px, 1.25cqw, 22px); color: #a9b6cf; }
+.intro-editor { position: absolute; inset: 0 0 0 auto; width: clamp(236px, 31%, 580px); overflow: hidden; pointer-events: none; font: clamp(10px, 0.98cqw, 17px) / 1.62 ui-monospace, "SF Mono", Menlo, Consolas, monospace; mask: linear-gradient(transparent 0, #000 22%, #000 88%, transparent); }
+.intro-code { position: absolute; top: 14%; left: 0; white-space: pre; font-variant-ligatures: none; color: #8291b5; }
+.intro-code div { height: 1.62em; }
+.intro-code span { visibility: hidden; }
+.intro-code i { position: absolute; top: 0.22em; left: 1px; width: 2px; height: 1.2em; background: #ff5a48; }
+.intro-type { color: #ff8f7d; }
+.intro-id { color: #f6f7f2; }
+.intro-text { color: #ffd98a; }
+.intro-link { color: #58d6c4; }
+.intro-close { border: 1px solid rgb(246 247 242 / 0.25); background: rgb(5 13 18 / 0.55); color: #f6f7f2; backdrop-filter: blur(6px); }

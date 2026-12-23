@@ -62,11 +62,12 @@ export const createColourThemes = (
   /** The pickers left open, so that picking a colour doesn't close one. */
   const open = new Set<string>();
 
-  const button = (text: string, style: string, onClick: () => void) => {
+  const button = (text: string, title: string, style: string, onClick: () => void) => {
     const made = document.createElement("button");
     made.type = "button";
     made.className = `btn btn-xs ${style}`;
     made.textContent = text;
+    made.title = title;
     made.addEventListener("click", onClick);
     return made;
   };
@@ -85,7 +86,7 @@ export const createColourThemes = (
           theme.name = name.value;
           keep();
         });
-        const remove = button("×", "btn-ghost btn-square", () => {
+        const remove = button("×", "Delete this theme", "btn-ghost btn-square", () => {
           themes.splice(index, 1);
           open.clear();
           keep();
@@ -142,8 +143,8 @@ export const createColourThemes = (
         const actions = document.createElement("div");
         actions.className = "mt-1 grid grid-cols-2 gap-1";
         actions.append(
-          button("Apply to selected", "", () => apply(theme, "selected")),
-          button("Apply to all", "btn-primary", () => apply(theme, "all")),
+          button("Apply to selected", "Colour the selected objects", "", () => apply(theme, "selected")),
+          button("Apply to all", "Colour every object", "btn-primary", () => apply(theme, "all")),
         );
         card.append(row, actions);
         return card;

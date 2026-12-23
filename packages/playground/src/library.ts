@@ -1,5 +1,5 @@
 /**
- * The Library: collapsible sections, in the order `librarySections` gives. Entity types,
+ * The Library: collapsible sections, Connections first and the rest as `librarySections` orders them. Entity types,
  * pictured, are dragged onto the diagram as new nodes; the six Connections looks, drawn as
  * lines, are dragged onto the ground; a pictured template makes a new diagram when clicked.
  * Which sections are open is kept in localStorage. While there is text in the search box, only
@@ -97,6 +97,7 @@ const createSection = (name: SectionName, items: readonly LibraryItem[], opened:
   toggle.className = "library-heading";
   toggle.innerHTML = CHEVRON;
   toggle.append(name);
+  toggle.title = `Show or hide ${name}`;
   heading.append(toggle);
   const grid = document.createElement("div");
   grid.className = "tiles";
@@ -218,6 +219,7 @@ export const createLibrary = ({
     item.className = "tile";
     if (lessonName) item.dataset["lesson"] = `library-item:${lessonName}`;
     item.append(label);
+    item.title = `Drag ${label} onto the diagram`;
     item.addEventListener("pointerdown", (down) => {
       if (down.button !== 0) return;
       down.preventDefault();
@@ -306,7 +308,9 @@ export const createLibrary = ({
     Connections: () => CONNECTION_LOOKS.map((look) => ({ tile: connectionTile(look), names: [look.name] })),
     Templates: () => templates.map((template) => ({ tile: templateTile(template), names: [template.name] })),
   };
-  const sections = librarySections().flatMap(({ name, types }) => {
+  const onTop = ({ name }: { name: SectionName }) => Number(name === "Connections");
+  const inOrder = librarySections().sort((a, b) => onTop(b) - onTop(a));
+  const sections = inOrder.flatMap(({ name, types }) => {
     const items = [
       ...types.map((entity) => ({ tile: entityTile(entity), names: typeNames(entity) })),
       ...(others[name]?.() ?? []),

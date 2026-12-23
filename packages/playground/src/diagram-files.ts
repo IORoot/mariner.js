@@ -1,6 +1,6 @@
 /**
  * The files diagrams come from and go to: a `.mariner` file is one diagram, and a Markdown file has
- * one in each `mariner` block, which is also how "Download all" writes them.
+ * one in each `mariner` block, which is also how "Export all" writes them.
  */
 import { lines, type NewDiagram, newDiagram, type SavedDiagram } from "./saved-diagrams.ts";
 

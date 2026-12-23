@@ -332,7 +332,6 @@ let listing = 0;
 const listDiagrams = async () => {
   const run = ++listing;
   const { id, name } = openDiagram.current();
-  element("diagram-name").textContent = name;
   sessionStorage.setItem(TAB_KEY, JSON.stringify({ id, name }));
   const list = await openDiagram.list();
   if (run !== listing) return;
@@ -382,6 +381,7 @@ const showHistory = () => {
         const entry = document.createElement("button");
         entry.type = "button";
         entry.textContent = label;
+        entry.title = "Go back to this version";
         if (index === versions.at()) entry.classList.add("menu-active");
         entry.setAttribute("aria-current", `${index === versions.at()}`);
         entry.addEventListener("click", () => {
@@ -610,12 +610,18 @@ element("view-rotate").addEventListener("click", () => {
   const { camera } = view.getViewState();
   look({ ...camera, yaw: (((camera.yaw + 90) % 360) + 360) % 360 });
 });
-element("reset").addEventListener("click", () => look(DEFAULT_CAMERA));
+element("recentre-view").addEventListener("click", () => look(DEFAULT_CAMERA));
 element("clear-view").addEventListener("click", () => {
   if (!shown || (!shown.nodes.length && !shown.links.length)) return;
   if (editor.state.doc.toString() !== shownText) return report(new Error(BEHIND));
   const nodes = shown.nodes.map(({ id }) => id);
   const links = shown.links.map(({ id }) => id);
+  if (
+    !window.confirm(
+      "Are you sure you want to clear this diagram? Every object and connection is removed. You can undo this.",
+    )
+  )
+    return;
   const [id, ...also] = [...nodes, ...links];
   apply({ type: "delete", kind: nodes.length ? "node" : "link", id: id!, also });
 });
@@ -670,24 +676,22 @@ element("reset-colours").addEventListener("click", () => {
   if (editor.state.doc.toString() !== shownText) report(new Error(BEHIND));
   else apply({ type: "paint", ids: shown.nodes.map((node) => node.id) });
 });
-element("save-view").addEventListener("click", () => {
+element("pin-view").addEventListener("click", () => {
   if (!view) return;
   const { camera, collapsed } = view.getViewState();
   if (editor.state.doc.toString() === shownText) apply({ type: "save-view", camera, collapsed });
   else report(new Error(BEHIND));
 });
-/** Asks for a diagram's new name. `id` is none for the open one before it is saved. */
-const renameDiagram = (id: string | undefined, name: string) => {
-  const to = window.prompt("Name this diagram", name);
-  if (to !== null) void openDiagram.rename(id, to);
-};
 const openSaved = async (id: string) => {
   if (id === openDiagram.current().id) return;
   const picked = (await openDiagram.list()).find((diagram) => diagram.id === id);
   if (picked) open(picked);
 };
-const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved, {
-  rename: ({ id, name }) => renameDiagram(id, name),
+const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved, () => openNew(), {
+  rename({ id, name }) {
+    const to = window.prompt("Name this diagram", name);
+    if (to !== null) void openDiagram.rename(id, to);
+  },
   duplicate: ({ id }) => void openDiagram.duplicate(id),
   async remove({ id, name }) {
     if (!window.confirm(`Delete "${name}"? This can't be undone.`)) return;
@@ -698,11 +702,8 @@ const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved, {
 const openNew = (name?: string, source?: string) => open(newDiagram(name, source));
 const importing = createImporting({
   input: element("import-files") as HTMLInputElement,
-  dialog: element("paste") as HTMLDialogElement,
   async keep(found: readonly NewDiagram[]) {
-    const { first, safe } = await openDiagram.keep(found);
-    open(first);
-    return safe;
+    open(await openDiagram.keep(found));
   },
 });
 const welcome = createWelcome({
@@ -711,8 +712,6 @@ const welcome = createWelcome({
   saved: savedPictures,
   pick: openSaved,
   create: openNew,
-  importFiles: importing.files,
-  paste: importing.paste,
 });
 toolbar.restore(first.renderer);
 openDiagram.show({ ...first, renderer: toolbar.renderer() });
@@ -721,21 +720,14 @@ window.addEventListener("pagehide", openDiagram.leave);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") openDiagram.flush();
 });
-element("rename-diagram").addEventListener("click", () => {
-  const { id, name } = openDiagram.current();
-  renameDiagram(id, name);
-});
-element("copy-diagram").addEventListener("click", () => void openDiagram.duplicate(openDiagram.current().id));
-element("new-diagram").addEventListener("click", () => openNew());
 element("import-diagram").addEventListener("click", importing.files);
-element("paste-diagram").addEventListener("click", importing.paste);
 const textFile = (text: string, name: string) => download(new Blob([text], { type: "text/plain" }), name);
-element("download-diagram").addEventListener("click", () => {
+element("export-diagram").addEventListener("click", () => {
   textFile(editor.state.doc.toString(), `${openDiagram.current().name}.mariner`);
 });
-element("download-all").addEventListener("click", async () => {
+element("export-all").addEventListener("click", async () => {
   const all = await openDiagram.backup();
-  if (all === undefined) window.alert("There are no saved diagrams to download yet.");
+  if (all === undefined) window.alert("There are no saved diagrams to export yet.");
   else textFile(all, "mariner-diagrams.md");
 });
 element("diagrams").addEventListener("click", () => {

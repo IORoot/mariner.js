@@ -158,7 +158,7 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
     onPick();
   });
   dragDraw.addEventListener("change", () => localStorage.setItem(DRAG_DRAW_KEY, dragDraw.checked ? "on" : "off"));
-  element("export").addEventListener("click", () => {
+  element("export-png").addEventListener("click", () => {
     exportPng().then((blob) => download(blob, "diagram.png"), onError);
   });
 

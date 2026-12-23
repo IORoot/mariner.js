@@ -335,6 +335,7 @@ export const createInfra = (options: InfraOptions) => {
     const button = part("sort", "button");
     button.type = "button";
     button.textContent = `${title}${sort ? (sort.down ? " ▼" : " ▲") : ""}`;
+    button.title = `Sort by ${title}`;
     button.addEventListener("click", () => {
       const next = nextSort(sorts[name], key);
       if (next) sorts[name] = next;

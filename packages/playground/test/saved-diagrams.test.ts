@@ -255,18 +255,12 @@ test("any diagram can be renamed, which is not an edit, and the open one keeps i
   open.show({ name: "Untitled", source: "server a", renderer: "" });
   open.change("server ab", "");
   // Before it has been written the first time.
-  await open.rename(open.current().id, " Edge ");
+  await open.rename(open.current().id!, " Edge ");
   await open.rename(other.id, "Core");
   await open.rename(other.id, "  ");
   expect(open.current().name).toBe("Edge");
   await expect(saved()).resolves.toMatchObject([{ name: "Edge" }, { name: "Core" }]);
   await expect(diagrams.get(other.id)).resolves.toMatchObject({ name: "Core", edited: other.edited });
-
-  // One not yet saved is kept by naming it.
-  open.show({ name: "Nomad", source: "server n", renderer: "" });
-  await open.rename(undefined, "Mine");
-  await expect(saved()).resolves.toMatchObject([{ name: "Mine", source: "server n" }, {}, {}]);
-  expect(open.current()).toMatchObject({ name: "Mine", id: expect.any(String) });
 });
 
 test("a duplicate is a separate copy, and the open one is copied as it is on screen", async () => {
@@ -279,23 +273,15 @@ test("a duplicate is a separate copy, and the open one is copied as it is on scr
     { name: "Core", source: "server o", renderer: "sketch", picture: "drawn" },
   ]);
 
-  // Save a copy of one not yet saved, which stays so, and open.
-  open.show({ name: "Nomad", source: "server n", renderer: "" });
-  await open.duplicate(open.current().id);
+  // The open one, with a change not yet written; later changes leave the copy alone.
+  open.show(other);
+  open.change("server oo", "sketch");
+  await open.duplicate(other.id);
+  open.change("server ooo", "sketch");
   await expect(saved()).resolves.toMatchObject([
-    { name: "Nomad copy", source: "server n", picture: "server n" },
-    {},
-    {},
-  ]);
-  expect(open.current()).toEqual({ id: undefined, name: "Nomad" });
-
-  // Changes to the original after it leave the copy alone.
-  open.change("server nn", "");
-  await expect(saved()).resolves.toMatchObject([
-    { name: "Nomad", source: "server nn" },
-    { name: "Nomad copy", source: "server n" },
-    {},
-    {},
+    { name: "Core", source: "server ooo" },
+    { name: "Core copy", source: "server oo", picture: "server oo" },
+    { name: "Core copy", source: "server o" },
   ]);
 });
 
@@ -356,22 +342,18 @@ test("deleting takes what a closed page left too, and a delete that fails loses 
 test("a .mariner file is one diagram named after it, errors and all, and is saved at once", async () => {
   const { open, saved } = opened();
   const found = diagramsInFile("Edge v1.2.mariner", "\uFEFFserver a\r\nbroken [\r\n");
-  await expect(open.keep(found)).resolves.toMatchObject({
-    first: { id: expect.any(String), name: "Edge v1.2" },
-    safe: true,
-  });
+  await expect(open.keep(found)).resolves.toMatchObject({ id: expect.any(String), name: "Edge v1.2" });
   await expect(saved()).resolves.toMatchObject([{ name: "Edge v1.2", source: "server a\nbroken [\n", renderer: "" }]);
   expect(() => diagramsInFile("photo.png", "server a")).toThrow("photo.png");
 });
 
-test("imports that can't be saved are all kept, and safe only if left for the next load", async () => {
+test("imports that can't be saved are all kept, for this page and the next", async () => {
   const storage = memory();
   const full = () => Promise.reject(new Error("full"));
   const left = webStorage();
   const { diagrams, open } = opened({ ...storage, add: full }, left);
   const found = diagramsInFile("two.md", "# One\n```mariner\nserver a\n```\n# Two\n```mariner\nserver b\n```\n");
-  const { first, safe } = await open.keep(found);
-  expect(safe).toBe(true);
+  const first = await open.keep(found);
   expect(open.show(first)).toMatchObject({ name: "One", source: "server a" });
 
   // Switching away loses neither: both are listed, to go back to, and downloadable.
@@ -381,15 +363,6 @@ test("imports that can't be saved are all kept, and safe only if left for the ne
 
   await recover(createDiagrams(storage, clock()), left);
   await expect(diagrams.list()).resolves.toHaveLength(2);
-
-  // Nowhere to put them: the paste box is to keep its text.
-  const nowhere = {
-    ...webStorage(),
-    setItem() {
-      throw new Error("full");
-    },
-  };
-  await expect(opened({ ...storage, add: full }, nowhere).open.keep(found)).resolves.toMatchObject({ safe: false });
 });
 
 test("each mariner or inframap block of a Markdown file is a diagram, named by the heading above it", () => {
@@ -425,7 +398,7 @@ test("each mariner or inframap block of a Markdown file is a diagram, named by t
   expect(() => diagramsInFile("readme.md", "# Title\n```sh\nls\n```\n")).toThrow("no mariner block");
 });
 
-test("Download all imports back with the same names and Sources, as they are on screen", async () => {
+test("Export all imports back with the same names and Sources, as they are on screen", async () => {
   const storage = memory();
   let full = false;
   const { diagrams, open } = opened({

@@ -147,7 +147,7 @@ _Avoid_: agent, collector, scraper
 ### Looking and changing
 
 **View state**:
-How a diagram is being looked at: the **Camera**, what is **Collapsed** and what is selected. It is not part of the **Source** until the view is saved.
+How a diagram is being looked at: the **Camera**, what is **Collapsed** and what is selected. It is not part of the **Source** until the view is pinned.
 
 **Camera**:
 The pan, zoom and angle a diagram is seen from.

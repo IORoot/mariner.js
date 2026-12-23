@@ -1,6 +1,6 @@
 /**
  * The diagram on screen, and when it is saved. Work that can't be saved, or not yet, is held as
- * unsaved: it is listed and reopened as it was left, goes into "Download all", and is left in
+ * unsaved: it is listed and reopened as it was left, goes into "Export all", and is left in
  * `localStorage` for the next load. There is one record of it for each diagram.
  */
 import { markdownOf } from "./diagram-files.ts";
@@ -168,7 +168,7 @@ export const createOpenDiagram = (diagrams: Diagrams, { unsaved, changed, failed
   return {
     flush,
     list,
-    /** "Download all": every diagram as one Markdown file. `undefined` if there are none. */
+    /** "Export all": every diagram as one Markdown file. `undefined` if there are none. */
     async backup(): Promise<string | undefined> {
       flush();
       await writes;
@@ -215,11 +215,8 @@ export const createOpenDiagram = (diagrams: Diagrams, { unsaved, changed, failed
       timer = setTimeout(flush, PAUSE_MS);
     },
     current: () => ({ id: held?.id, name: held?.name ?? "" }),
-    /**
-     * Saves imported or pasted diagrams, the first as the newest. Resolves to the first, to `show`,
-     * and whether every one is `safe`: saved, or else left for the next load.
-     */
-    async keep(found: readonly NewDiagram[]): Promise<{ first: OpenedDiagram; safe: boolean }> {
+    /** Saves imported diagrams, the first as the newest. Resolves to the first, to `show`. */
+    async keep(found: readonly NewDiagram[]): Promise<OpenedDiagram> {
       flush();
       const entries = found.map(({ name, source, renderer }) => ({
         id: crypto.randomUUID(),
@@ -234,12 +231,8 @@ export const createOpenDiagram = (diagrams: Diagrams, { unsaved, changed, failed
         write(entry);
       }
       await writes;
-      const leftBehind = readUnsaved(unsaved);
       const { id, name, source, renderer } = entries[0]!;
-      return {
-        first: { id, name, source, renderer },
-        safe: entries.every((entry) => !unwritten.has(entry) || entry.id in leftBehind),
-      };
+      return { id, name, source, renderer };
     },
     /**
      * Removes a diagram, with any change of it still to be written, which would make it again. If it was
@@ -278,8 +271,8 @@ export const createOpenDiagram = (diagrams: Diagrams, { unsaved, changed, failed
       await writes;
       return next;
     },
-    /** Copies a diagram: the open one as it is on screen, which is "Save a copy". */
-    duplicate(id: string | undefined) {
+    /** Copies a diagram: the open one as it is on screen. */
+    duplicate(id: string) {
       const entry = held?.id === id ? held : unwrittenOf(id);
       // As it is now, not as it may be by the time of the write.
       const asShown = entry && { name: entry.name, source: entry.source, renderer: entry.renderer };
@@ -287,29 +280,18 @@ export const createOpenDiagram = (diagrams: Diagrams, { unsaved, changed, failed
         if (asShown) {
           const made = await diagrams.copy(asShown);
           void photograph(made.id, made.source, made.renderer);
-        } else if (id !== undefined) await diagrams.duplicate(id);
+        } else await diagrams.duplicate(id);
         changed();
       });
     },
-    /** `id` is the open one's `current().id`, which one not yet saved hasn't: naming it saves it. */
-    rename(id: string | undefined, to: string) {
+    rename(id: string, to: string) {
       const name = to.trim();
       if (!name) return Promise.resolve();
-      const open = held?.id === id ? held : undefined;
       const pending = unwrittenOf(id);
       if (pending) pending.name = name;
-      if (open) {
-        open.name = name;
-        if (!open.made) {
-          open.written = undefined;
-          unwritten.add(open);
-          flush();
-        }
-      }
+      if (held?.id === id) held.name = name;
       return queue(async () => {
-        // A new one has its id by now.
-        const target = open ? open.id : id;
-        if (target !== undefined) await diagrams.rename(target, name);
+        await diagrams.rename(id, name);
         changed();
       });
     },

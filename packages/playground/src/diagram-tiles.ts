@@ -1,7 +1,7 @@
 /**
- * Saved diagrams as a grid of pictured, named tiles, each opening its diagram on a click. Given
- * `actions`, each tile has buttons under it to rename, duplicate and delete its diagram. The
- * welcome modal's templates are tiles of the same make.
+ * Saved diagrams as a grid of pictured, named tiles, each opening its diagram on a click, behind a
+ * "+" tile that starts a new one. Given `actions`, each has buttons under it to rename, duplicate
+ * and delete its diagram. The welcome modal's templates are tiles of the same make.
  */
 import type { ListedDiagram } from "./saved-diagrams.ts";
 
@@ -39,7 +39,12 @@ export const createTile = (name: string, title: string, image: HTMLElement, clic
   return tile;
 };
 
-export const createDiagramTiles = (grid: HTMLElement, pick: (id: string) => void, actions?: DiagramActions) => {
+export const createDiagramTiles = (
+  grid: HTMLElement,
+  pick: (id: string) => void,
+  create: () => void,
+  actions?: DiagramActions,
+) => {
   let urls: string[] = [];
   return {
     /** Lists these, in this order, marking the one that is open. */
@@ -48,7 +53,15 @@ export const createDiagramTiles = (grid: HTMLElement, pick: (id: string) => void
       const { diagram: had, action } = focused?.dataset ?? {};
       for (const url of urls) URL.revokeObjectURL(url);
       urls = [];
+      const mark = document.createElement("span");
+      mark.className = "flex items-center justify-center text-4xl font-light";
+      mark.textContent = "+";
+      mark.setAttribute("aria-hidden", "true");
+      const plus = createTile("New", "New diagram", mark, create);
+      // No diagram's id, so that it keeps the keyboard when the tiles are redrawn.
+      plus.dataset["diagram"] = "";
       grid.replaceChildren(
+        plus,
         ...diagrams.map((diagram) => {
           const { id, name, picture } = diagram;
           // One that has never been drawn has a plain tile.

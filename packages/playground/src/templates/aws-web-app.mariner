@@ -1,0 +1,47 @@
+%% AWS web application: CloudFront and WAF in front of ECS, RDS and S3.
+cloud aw-users "Users"
+aws-route-53 aw-dns "Route 53" [below: aw-users, gap: 10]
+aws-cloudfront aw-cdn "CloudFront" [right-of: aw-dns, gap: 8]
+aws-account aw-account "Production account" [below: aw-dns, gap: 12] {
+  aws-region aw-region "eu-west-1" {
+    aws-vpc aw-vpc "Application VPC" {
+      aws-internet-gateway aw-igw "Internet gateway"
+      aws-subnet aw-public "Public subnet" [below: aw-igw, gap: 8] {
+        aws-waf aw-waf "WAF"
+        aws-load-balancer aw-alb "Application Load Balancer" [right-of: aw-waf, gap: 8]
+        aws-nat-gateway aw-nat "NAT gateway" [right-of: aw-alb, gap: 8]
+      }
+      aws-subnet aw-app "Private application subnet" [below: aw-public, gap: 10] {
+        aws-ecs aw-ecs "ECS / Fargate"
+        aws-elasticache aw-cache "ElastiCache" [right-of: aw-ecs, gap: 8]
+      }
+      aws-subnet aw-data "Private data subnet" [below: aw-app, gap: 10] {
+        aws-rds aw-db "RDS Postgres"
+      }
+    }
+    aws-s3 aw-assets "S3 assets" [right-of: aw-vpc, gap: 12]
+    aws-s3 aw-backups "S3 backups" [below: aw-assets, gap: 10]
+    aws-secrets-manager aw-secrets "Secrets Manager" [below: aw-backups, gap: 10]
+    aws-cloudwatch aw-logs "CloudWatch" [below: aw-secrets, gap: 10]
+  }
+}
+
+%% DNS, CDN and the VPC edge.
+aw-users --> aw-dns : DNS [id: aw-dns-lookup]
+aw-dns --> aw-cdn : Alias [id: aw-dns-cdn]
+aw-users --> aw-cdn : HTTPS [id: aw-user-https]
+aw-cdn --> aw-waf : HTTPS [id: aw-cdn-waf]
+aw-waf --> aw-alb : HTTPS [id: aw-waf-alb]
+aw-igw --- aw-alb : Public subnet [id: aw-igw-alb]
+aw-alb --- aw-ecs : Target group [id: aw-alb-ecs]
+aw-ecs --- aw-nat : Private egress [id: aw-ecs-nat]
+aw-nat --- aw-igw : NAT to Internet [id: aw-nat-igw]
+
+%% Application data, secrets, logs and backups.
+aw-ecs --> aw-cache : Redis [id: aw-ecs-cache]
+aw-ecs --> aw-db : Postgres / TLS [id: aw-ecs-database]
+aw-ecs --> aw-assets : HTTPS / objects [id: aw-ecs-assets]
+aw-ecs --> aw-secrets : Get secret [id: aw-ecs-secrets]
+aw-ecs --> aw-logs : Logs / metrics [id: aw-ecs-logs]
+aw-alb --> aw-logs : Access logs [id: aw-alb-logs]
+aw-db --> aw-backups : Automated snapshots [id: aw-database-backup]

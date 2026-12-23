@@ -1,0 +1,21 @@
+%% Web server: DNS, a TLS reverse proxy, the application and its database.
+cloud ws-visitors "Visitors"
+dns ws-dns "Public DNS" [below: ws-visitors, gap: 10]
+zone ws-host "Web host" [below: ws-dns, gap: 12] {
+  firewall ws-firewall "Host firewall"
+  proxy ws-proxy "Nginx / TLS" [below: ws-firewall, gap: 8]
+  server ws-app "Application" [below: ws-proxy, gap: 8]
+  database ws-db "Postgres" [right-of: ws-app, gap: 8]
+}
+bucket ws-backups "Nightly backups" [right-of: ws-host, gap: 12]
+
+%% Visitors reach the host; DNS is a lookup, not a cable.
+ws-visitors --- ws-firewall : WAN [id: ws-wan]
+ws-visitors --> ws-dns : DNS [id: ws-dns-lookup]
+ws-dns --> ws-proxy : A record [id: ws-dns-record]
+
+%% Requests, then the nightly dump.
+ws-visitors --> ws-proxy : HTTPS / 443 [id: ws-public-https]
+ws-proxy --> ws-app : HTTP / 8080 [id: ws-proxy-app]
+ws-app --> ws-db : Postgres / 5432 [id: ws-app-database]
+ws-db --> ws-backups : Encrypted dump [id: ws-database-backup]

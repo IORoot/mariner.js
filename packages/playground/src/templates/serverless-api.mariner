@@ -1,0 +1,27 @@
+%% Serverless API: CDN, gateway, functions, a queue and managed data. No servers.
+cloud sl-clients "Clients"
+cdn sl-cdn "CDN" [below: sl-clients, gap: 10]
+region sl-region "API region" [below: sl-cdn, gap: 12] {
+  gateway sl-gateway "API gateway"
+  function sl-read "Read function" [below: sl-gateway, gap: 10]
+  function sl-write "Write function" [right-of: sl-read, gap: 10]
+  function sl-worker "Worker function" [right-of: sl-write, gap: 10]
+  queue sl-queue "Work queue" [below: sl-write, gap: 10]
+  database sl-db "Managed database" [below: sl-queue, gap: 10]
+  bucket sl-assets "Object storage" [right-of: sl-db, gap: 10]
+}
+
+%% Edge path, then function invocations and data access.
+sl-clients --- sl-cdn : HTTPS edge [id: sl-cdn-edge]
+sl-cdn --- sl-gateway : Origin [id: sl-cdn-origin]
+sl-clients --> sl-cdn : HTTPS [id: sl-client-https]
+sl-cdn --> sl-gateway : HTTPS [id: sl-cdn-gateway]
+sl-gateway --> sl-read : Invoke / GET [id: sl-gateway-read]
+sl-gateway --> sl-write : Invoke / POST [id: sl-gateway-write]
+sl-read --> sl-db : Query [id: sl-read-database]
+sl-read --> sl-assets : Read object [id: sl-read-assets]
+sl-write --> sl-db : Write [id: sl-write-database]
+sl-write --> sl-queue : Enqueue job [id: sl-write-queue]
+sl-queue --> sl-worker : Invoke worker [id: sl-queue-worker]
+sl-worker --> sl-assets : Write object [id: sl-worker-assets]
+sl-worker --> sl-db : Update status [id: sl-worker-database]

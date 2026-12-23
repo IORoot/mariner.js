@@ -1,0 +1,44 @@
+%% Site-to-site VPN: an office and a hosted network joined by an encrypted tunnel.
+cloud vpn-internet "Internet"
+zone vpn-office "Office" [below: vpn-internet, gap: 12] {
+  subnet vpn-office-edge "Office edge" {
+    firewall vpn-office-fw "Office firewall"
+    vpn vpn-office-vpn "Office VPN gateway" [right-of: vpn-office-fw, gap: 8]
+    switch vpn-office-switch "Office switch" [below: vpn-office-fw, gap: 8]
+  }
+  subnet vpn-staff "Staff" [below: vpn-office-edge, gap: 10] {
+    laptop vpn-laptop "Staff laptop"
+    client vpn-desktop "Staff desktop" [right-of: vpn-laptop, gap: 8]
+  }
+}
+region vpn-hosted "Hosted network" [right-of: vpn-office, gap: 14] {
+  vpc vpn-vpc "Application VPC" {
+    subnet vpn-hosted-edge "Hosted edge" {
+      vpn vpn-hosted-vpn "Hosted VPN gateway"
+      firewall vpn-hosted-fw "Hosted firewall" [right-of: vpn-hosted-vpn, gap: 8]
+    }
+    subnet vpn-apps "Private workloads" [below: vpn-hosted-edge, gap: 10] {
+      server vpn-app "Internal app"
+      database vpn-db "App database" [right-of: vpn-app, gap: 8]
+    }
+  }
+}
+tunnel vpn-tunnel "IPsec tunnel" [below: vpn-office, gap: 12]
+
+%% Internet uplinks, then the LAN on each side.
+vpn-internet --- vpn-office-fw : Office ISP [id: vpn-office-wan]
+vpn-office-fw --- vpn-office-vpn : VPN LAN [id: vpn-office-vpn-lan]
+vpn-office-fw --- vpn-office-switch : Ethernet [id: vpn-office-uplink]
+vpn-office-switch --- vpn-laptop : Ethernet [id: vpn-laptop-cable]
+vpn-office-switch --- vpn-desktop : Ethernet [id: vpn-desktop-cable]
+vpn-internet --- vpn-hosted-fw : Hosted WAN [id: vpn-hosted-wan]
+vpn-hosted-fw --- vpn-hosted-vpn : VPN LAN [id: vpn-hosted-vpn-lan]
+vpn-hosted-vpn --- vpn-app : Private LAN [id: vpn-app-lan]
+vpn-hosted-vpn --- vpn-db : Private LAN [id: vpn-db-lan]
+
+%% The tunnel, and staff reaching the hosted app through it.
+vpn-office-vpn --- vpn-tunnel : IPsec [id: vpn-office-tunnel]
+vpn-hosted-vpn --- vpn-tunnel : IPsec [id: vpn-hosted-tunnel]
+vpn-laptop --> vpn-app : HTTPS / over VPN [id: vpn-laptop-app]
+vpn-desktop --> vpn-app : HTTPS / over VPN [id: vpn-desktop-app]
+vpn-app --> vpn-db : Postgres / TLS [id: vpn-app-database]

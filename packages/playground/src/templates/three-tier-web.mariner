@@ -1,0 +1,36 @@
+%% Three-tier web: CDN, load balancer, two app servers, cache and a replicated database.
+cloud tt-users "Users / Internet"
+cdn tt-cdn "CDN" [below: tt-users, gap: 10]
+region tt-region "Production" [below: tt-cdn, gap: 12] {
+  vpc tt-vpc "Application VPC" {
+    subnet tt-public "Public subnet" {
+      load-balancer tt-lb "HTTPS load balancer"
+    }
+    subnet tt-app "Application subnet" [below: tt-public, gap: 10] {
+      server tt-web-a "Web A"
+      server tt-web-b "Web B" [right-of: tt-web-a, gap: 8]
+    }
+    subnet tt-data "Data subnet" [below: tt-app, gap: 10] {
+      cache tt-cache "Redis"
+      database tt-primary "Postgres primary" [right-of: tt-cache, gap: 8]
+      database tt-standby "Postgres standby" [right-of: tt-primary, gap: 8]
+    }
+  }
+  bucket tt-backups "Database backups" [right-of: tt-vpc, gap: 12]
+}
+
+%% Edge and VPC paths.
+tt-users --- tt-cdn : HTTPS edge [id: tt-cdn-edge]
+tt-cdn --- tt-lb : Origin fetch [id: tt-cdn-origin]
+
+%% Requests, cache, replication and backups.
+tt-users --> tt-cdn : HTTPS [id: tt-user-https]
+tt-cdn --> tt-lb : HTTPS [id: tt-cdn-lb]
+tt-lb --> tt-web-a : HTTP / replica A [id: tt-lb-web-a]
+tt-lb --> tt-web-b : HTTP / replica B [id: tt-lb-web-b]
+tt-web-a --> tt-cache : Redis [id: tt-web-a-cache]
+tt-web-b --> tt-cache : Redis [id: tt-web-b-cache]
+tt-web-a --> tt-primary : Postgres / TLS [id: tt-web-a-database]
+tt-web-b --> tt-primary : Postgres / TLS [id: tt-web-b-database]
+tt-primary --> tt-standby : Streaming replication [id: tt-database-replication]
+tt-primary --> tt-backups : Encrypted snapshots [id: tt-database-backup]

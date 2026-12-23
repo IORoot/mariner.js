@@ -1,0 +1,35 @@
+%% Microservices: an API gateway, three services, a queue, a cache and per-service data.
+cloud ms-clients "Clients"
+region ms-hosting "Service hosting" [below: ms-clients, gap: 12] {
+  vpc ms-vpc "Services VPC" {
+    subnet ms-edge "Public edge" {
+      gateway ms-gateway "API gateway"
+    }
+    cluster ms-services "Service mesh" [below: ms-edge, gap: 10] {
+      container ms-users "User service"
+      container ms-orders "Order service" [right-of: ms-users, gap: 8]
+      container ms-payments "Payment service" [right-of: ms-orders, gap: 8]
+    }
+    subnet ms-async "Async and cache" [below: ms-services, gap: 10] {
+      queue ms-queue "Order events"
+      cache ms-cache "Session cache" [right-of: ms-queue, gap: 8]
+    }
+    subnet ms-data "Data" [below: ms-async, gap: 10] {
+      database ms-user-db "Users database"
+      database ms-order-db "Orders database" [right-of: ms-user-db, gap: 8]
+    }
+  }
+}
+
+%% Public entry, then service calls. Each service talks only to the data it owns.
+ms-clients --- ms-gateway : HTTPS [id: ms-public-https]
+ms-clients --> ms-gateway : HTTPS / API [id: ms-client-api]
+ms-gateway --> ms-users : HTTP [id: ms-gateway-users]
+ms-gateway --> ms-orders : HTTP [id: ms-gateway-orders]
+ms-users --> ms-user-db : SQL / TLS [id: ms-users-database]
+ms-users --> ms-cache : Redis / sessions [id: ms-users-cache]
+ms-orders --> ms-order-db : SQL / TLS [id: ms-orders-database]
+ms-orders --> ms-users : HTTP / customer [id: ms-orders-users]
+ms-orders --> ms-queue : Publish order placed [id: ms-orders-queue]
+ms-queue --> ms-payments : Consume order placed [id: ms-queue-payments]
+ms-payments --> ms-order-db : SQL / payment status [id: ms-payments-database]

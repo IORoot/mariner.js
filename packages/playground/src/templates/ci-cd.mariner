@@ -1,0 +1,29 @@
+%% CI/CD pipeline: commit, build, registry, staging, then production.
+laptop cd-developer "Developer"
+server cd-git "Git" [right-of: cd-developer, gap: 12]
+server cd-ci "CI runner" [right-of: cd-git, gap: 12]
+bucket cd-registry "Container registry" [below: cd-ci, gap: 10]
+zone cd-staging "Staging" [below: cd-git, gap: 12] {
+  load-balancer cd-stage-lb "Staging ingress"
+  container cd-stage-app "Staging app" [below: cd-stage-lb, gap: 10]
+  database cd-stage-db "Staging database" [right-of: cd-stage-app, gap: 8]
+}
+zone cd-production "Production" [right-of: cd-staging, gap: 14] {
+  load-balancer cd-prod-lb "Production ingress"
+  container cd-prod-app "Production app" [below: cd-prod-lb, gap: 10]
+  database cd-prod-db "Production database" [right-of: cd-prod-app, gap: 8]
+}
+
+%% The promote path is a sequence of requests, not a shared LAN.
+cd-developer --> cd-git : git push [id: cd-push]
+cd-git --> cd-ci : Webhook [id: cd-webhook]
+cd-ci --> cd-registry : Push image [id: cd-push-image]
+cd-ci --> cd-stage-app : Deploy staging [id: cd-deploy-staging]
+cd-registry --> cd-stage-app : Pull image [id: cd-stage-pull]
+cd-stage-lb --> cd-stage-app : HTTP [id: cd-stage-http]
+cd-stage-app --> cd-stage-db : SQL [id: cd-stage-database]
+cd-developer --> cd-stage-lb : HTTPS / check staging [id: cd-check-staging]
+cd-ci --> cd-prod-app : Promote production [id: cd-promote]
+cd-registry --> cd-prod-app : Pull image [id: cd-prod-pull]
+cd-prod-lb --> cd-prod-app : HTTP [id: cd-prod-http]
+cd-prod-app --> cd-prod-db : SQL [id: cd-prod-database]

@@ -1,0 +1,45 @@
+%% Azure web application: Front Door and App Service, with SQL, Redis and Key Vault.
+cloud az-users "Users"
+azure-dns az-dns "Azure DNS" [below: az-users, gap: 10]
+azure-front-door az-front "Front Door" [right-of: az-dns, gap: 8]
+azure-subscription az-sub "Production subscription" [below: az-dns, gap: 12] {
+  azure-resource-group az-rg "web-prod" {
+    azure-entra-id az-entra "Entra ID"
+    azure-vnet az-vnet "Application VNet" [below: az-entra, gap: 10] {
+      azure-subnet az-edge "Gateway subnet" {
+        azure-app-gateway az-gateway "Application Gateway"
+        azure-nsg az-nsg "Gateway NSG" [right-of: az-gateway, gap: 10]
+      }
+      azure-subnet az-apps "Application subnet" [below: az-edge, gap: 10] {
+        azure-app-service az-app "App Service"
+        azure-redis az-cache "Azure Cache for Redis" [right-of: az-app, gap: 10]
+      }
+      azure-subnet az-data "Data subnet" [below: az-apps, gap: 10] {
+        azure-postgresql az-db "Azure Database for PostgreSQL"
+        azure-private-endpoint az-pe "Database private endpoint" [right-of: az-db, gap: 10]
+      }
+    }
+    azure-storage-account az-assets "Storage account" [right-of: az-vnet, gap: 12]
+    azure-key-vault az-vault "Key Vault" [below: az-assets, gap: 10]
+    azure-monitor az-monitor "Azure Monitor" [below: az-vault, gap: 10]
+  }
+}
+
+%% DNS and the public edge.
+az-users --> az-dns : DNS [id: az-dns-lookup]
+az-dns --> az-front : CNAME [id: az-dns-front]
+az-users --> az-front : HTTPS [id: az-user-https]
+az-front --> az-gateway : HTTPS [id: az-front-gateway]
+az-nsg --- az-gateway : NSG on subnet [id: az-nsg-gateway]
+az-gateway --> az-app : HTTPS [id: az-gateway-app]
+az-app --> az-entra : Managed identity [id: az-app-entra]
+
+%% Application data, secrets and monitoring.
+az-app --> az-cache : Redis [id: az-app-cache]
+az-app --> az-pe : Private Link [id: az-app-private]
+az-pe --> az-db : Postgres / TLS [id: az-private-database]
+az-app --> az-assets : HTTPS / blobs [id: az-app-assets]
+az-app --> az-vault : Get secret [id: az-app-vault]
+az-app --> az-monitor : Logs / metrics [id: az-app-monitor]
+az-gateway --> az-monitor : Diagnostics [id: az-gateway-monitor]
+az-db --> az-assets : Automated backups [id: az-database-backup]

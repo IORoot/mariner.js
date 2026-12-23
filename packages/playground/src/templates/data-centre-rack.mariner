@@ -1,0 +1,32 @@
+%% Data centre rack: power, patching, switching, two servers and shared storage.
+cloud dc-wan "Data centre uplink"
+rack dc-rack "Rack A" [below: dc-wan, gap: 12] {
+  firewall dc-firewall "Top-of-rack firewall"
+  patch-panel dc-patch "Patch panel" [below: dc-firewall, gap: 8]
+  switch dc-switch-a "Switch A" [below: dc-patch, gap: 8]
+  switch dc-switch-b "Switch B" [right-of: dc-switch-a, gap: 8]
+  ups dc-ups "Rack UPS" [right-of: dc-firewall, gap: 8]
+  dell-poweredge dc-web "Web / API" [below: dc-switch-a, gap: 10]
+  hpe-proliant dc-db "Database host" [right-of: dc-web, gap: 8]
+  synology-nas dc-nas "Shared storage" [below: dc-web, gap: 8]
+}
+
+%% Power and the dual-homed LAN.
+dc-wan --- dc-firewall : WAN [id: dc-wan-uplink]
+dc-ups --- dc-firewall : Power [id: dc-ups-firewall]
+dc-ups --- dc-switch-a : Power [id: dc-ups-switch-a]
+dc-firewall --- dc-patch : Uplink [id: dc-firewall-patch]
+dc-patch --- dc-switch-a : Patch A [id: dc-patch-switch-a]
+dc-patch --- dc-switch-b : Patch B [id: dc-patch-switch-b]
+dc-switch-a --- dc-switch-b : Switch interconnect [id: dc-switch-interconnect]
+dc-switch-a --- dc-web : Ethernet A [id: dc-web-lan-a]
+dc-switch-b --- dc-web : Ethernet B [id: dc-web-lan-b]
+dc-switch-a --- dc-db : Ethernet A [id: dc-db-lan-a]
+dc-switch-b --- dc-db : Ethernet B [id: dc-db-lan-b]
+dc-switch-a --- dc-nas : Storage LAN [id: dc-nas-lan]
+
+%% Application traffic inside the rack.
+dc-wan --> dc-web : HTTPS [id: dc-public-https]
+dc-web --> dc-db : Postgres / TLS [id: dc-web-database]
+dc-web --> dc-nas : NFS / files [id: dc-web-files]
+dc-db --> dc-nas : Snapshot backup [id: dc-database-backup]

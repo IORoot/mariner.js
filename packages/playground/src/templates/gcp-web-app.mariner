@@ -1,0 +1,41 @@
+%% Google Cloud application: Cloud CDN and Cloud Run, with Cloud SQL and Memorystore.
+cloud gc-users "Users"
+gcp-cloud-dns gc-dns "Cloud DNS" [below: gc-users, gap: 10]
+gcp-cloud-cdn gc-cdn "Cloud CDN" [right-of: gc-dns, gap: 8]
+gcp-project gc-project "Production project" [below: gc-dns, gap: 12] {
+  gcp-cloud-armor gc-armor "Cloud Armor"
+  gcp-vpc gc-vpc "Application VPC" [below: gc-armor, gap: 10] {
+    gcp-load-balancing gc-lb "Cloud Load Balancing"
+    gcp-cloud-nat gc-nat "Cloud NAT" [right-of: gc-lb, gap: 10]
+    gcp-subnet gc-app "Application subnet" [below: gc-lb, gap: 10] {
+      gcp-cloud-run gc-run "Cloud Run"
+      gcp-memorystore gc-cache "Memorystore" [right-of: gc-run, gap: 10]
+    }
+    gcp-subnet gc-data "Data subnet" [below: gc-app, gap: 10] {
+      gcp-cloud-sql gc-db "Cloud SQL"
+    }
+  }
+  gcp-cloud-storage gc-assets "Cloud Storage" [right-of: gc-vpc, gap: 12]
+  gcp-secret-manager gc-secrets "Secret Manager" [below: gc-assets, gap: 10]
+  gcp-cloud-monitoring gc-monitor "Cloud Monitoring" [below: gc-secrets, gap: 10]
+  gcp-iam gc-iam "IAM" [right-of: gc-secrets, gap: 10]
+}
+
+%% DNS, CDN and Armor in front of the load balancer.
+gc-users --> gc-dns : DNS [id: gc-dns-lookup]
+gc-dns --> gc-cdn : A record [id: gc-dns-cdn]
+gc-users --> gc-cdn : HTTPS [id: gc-user-https]
+gc-cdn --> gc-armor : HTTPS [id: gc-cdn-armor]
+gc-armor --> gc-lb : HTTPS [id: gc-armor-lb]
+gc-lb --> gc-run : HTTPS [id: gc-lb-run]
+gc-run --- gc-nat : Private egress [id: gc-run-nat]
+
+%% Application data, secrets, identity and monitoring.
+gc-run --> gc-cache : Redis [id: gc-run-cache]
+gc-run --> gc-db : Postgres / TLS [id: gc-run-database]
+gc-run --> gc-assets : HTTPS / objects [id: gc-run-assets]
+gc-run --> gc-secrets : Access secret [id: gc-run-secrets]
+gc-run --> gc-iam : Service account [id: gc-run-iam]
+gc-run --> gc-monitor : Logs / metrics [id: gc-run-monitor]
+gc-lb --> gc-monitor : Load balancer logs [id: gc-lb-monitor]
+gc-db --> gc-assets : Automated backups [id: gc-database-backup]

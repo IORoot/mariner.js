@@ -22,6 +22,7 @@ import {
 import { showCamera, viewedAs } from "./viewpoint.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
+import { createImporting } from "./importing.ts";
 import { createInfra } from "./infra.ts";
 import { createLiveData } from "./live-data.ts";
 import { rememberTicks } from "./live-ticks.ts";
@@ -35,6 +36,7 @@ import {
   createDiagrams,
   createOpenDiagram,
   diagramToOpen,
+  type NewDiagram,
   type OpenedDiagram,
   recover,
   showsWelcome,
@@ -50,7 +52,7 @@ import { shareHash, sharedText } from "./share.ts";
 import { createCollapse } from "./collapse.ts";
 import { createSplitter } from "./splitter.ts";
 import { createTabs } from "./tabs.ts";
-import { createToolbar } from "./toolbar.ts";
+import { createToolbar, download } from "./toolbar.ts";
 import { createWelcome } from "./welcome.ts";
 import "./style.css";
 
@@ -673,12 +675,28 @@ const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved, {
   },
 });
 const newDiagram = (name = "Untitled", source = "") => open({ name, source, renderer: "" });
+const importing = createImporting({
+  input: element("import-files") as HTMLInputElement,
+  dialog: element("paste") as HTMLDialogElement,
+  async keep(found: readonly NewDiagram[]) {
+    try {
+      const [first] = await diagrams.keep(found);
+      open(first!);
+    } catch (error) {
+      cantSave(error);
+      // Shown all the same, so that nothing pasted is lost.
+      open(found[0]!);
+    }
+  },
+});
 const welcome = createWelcome({
   dialog: element("welcome") as HTMLDialogElement,
   studio,
   saved: savedPictures,
   pick: openSaved,
   create: newDiagram,
+  importFiles: importing.files,
+  paste: importing.paste,
 });
 /** Only the latest listing is shown. */
 let listing = 0;
@@ -714,6 +732,17 @@ element("rename-diagram").addEventListener("click", () => {
 });
 element("copy-diagram").addEventListener("click", () => void openDiagram.duplicate(openDiagram.current().id));
 element("new-diagram").addEventListener("click", () => newDiagram());
+element("import-diagram").addEventListener("click", importing.files);
+element("paste-diagram").addEventListener("click", importing.paste);
+const textFile = (text: string, name: string) => download(new Blob([text], { type: "text/plain" }), name);
+element("download-diagram").addEventListener("click", () => {
+  textFile(editor.state.doc.toString(), `${openDiagram.current().name}.mariner`);
+});
+element("download-all").addEventListener("click", async () => {
+  const all = await openDiagram.backup();
+  if (all === undefined) window.alert("There are no saved diagrams to download yet.");
+  else textFile(all, "mariner-diagrams.md");
+});
 element("diagrams").addEventListener("click", () => {
   // What is waiting to be saved is listed once it is.
   openDiagram.flush();

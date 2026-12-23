@@ -1,7 +1,7 @@
 /**
- * Saved diagrams: the list of them, renaming, copying and deleting them, the one that is open and
- * when it is saved, and which one opens on load, with the welcome modal over it or not. Takes its
- * storage as a parameter, so it runs without a browser; `diagram-storage.ts` is the browser's. A
+ * Saved diagrams: the list of them, renaming, copying and deleting them, importing them from files
+ * and writing them all to one, the one that is open and when it is saved, and which one opens on
+ * load, with the welcome modal over it or not. Takes its storage as a parameter, so it runs without a browser; `diagram-storage.ts` is the browser's. A
  * diagram is only removed when the user asks.
  */
 import { isShareLink } from "./share.ts";
@@ -29,6 +29,63 @@ export interface DiagramStorage {
 
 export type NewDiagram = Pick<SavedDiagram, "name" | "source" | "renderer">;
 
+/** The editor keeps `\n` only, so that is what is saved. */
+const lines = (text: string) => text.replace(/\r\n?/g, "\n");
+
+/** A line that opens or closes a code block: its indent, the fence and what follows. */
+const FENCE = /^([ \t]*)(`{3,}(?=[^`]*$)|~{3,})[ \t]*(.*?)[ \t]*$/;
+
+/** Each `mariner` block of a Markdown text, named by the last heading above it, or else `untitled`. */
+const blocksIn = (markdown: string, untitled: string) => {
+  const found: NewDiagram[] = [];
+  let name = untitled;
+  /** The code block the line is in; `source` is kept only for one of ours. */
+  let block: { indent: number; fence: string; source: string[] | undefined } | undefined;
+  const end = () => {
+    if (block?.source) found.push({ name, source: block.source.join("\n"), renderer: "" });
+    block = undefined;
+  };
+  for (const line of markdown.split("\n")) {
+    const [, indent = "", fence, info = ""] = FENCE.exec(line) ?? [];
+    if (!block) {
+      if (fence) {
+        // `inframap` is what the project was called.
+        const ours = /^(mariner|inframap)(\s|$)/.test(info);
+        block = { indent: indent.length, fence, source: ours ? [] : undefined };
+      } else name = /^ {0,3}#{1,6}[ \t]+(.*\S)/.exec(line)?.[1] ?? name;
+    } else if (fence?.startsWith(block.fence) && !info) end();
+    // A block indented in a list loses that indent.
+    else block.source?.push(line.slice(Math.min(block.indent, line.length - line.trimStart().length)));
+  }
+  // One never closed runs to the end.
+  end();
+  return found;
+};
+
+/** One Markdown file of these diagrams, which `diagramsInFile` reads back. */
+const markdownOf = (diagrams: readonly Pick<SavedDiagram, "name" | "source">[]) =>
+  diagrams
+    .map(({ name, source }) => {
+      // Longer than any fence in the Source, so that nothing in it ends the block.
+      const runs = source.match(/^[ \t]*`{3,}/gm) ?? [];
+      const fence = "`".repeat(Math.max(3, ...runs.map((run) => run.trim().length + 1)));
+      return `# ${name}\n\n${fence}mariner\n${source}\n${fence}\n`;
+    })
+    .join("\n");
+
+/** The diagrams an imported file holds. Throws, saying why, if it holds none. */
+export const diagramsInFile = (file: string, text: string): NewDiagram[] => {
+  const [, name, extension] = /^(.*)\.([^.]*)$/.exec(file) ?? [];
+  const source = lines(text.replace(/^\uFEFF/, ""));
+  if (extension?.toLowerCase() === "mariner") return [{ name: name!.trim() || "Untitled", source, renderer: "" }];
+  if (/^(md|markdown)$/i.test(extension ?? "")) {
+    const found = blocksIn(source, name!.trim() || "Untitled");
+    if (found.length) return found;
+    throw new Error(`${file} has no mariner block`);
+  }
+  throw new Error(`${file} isn't a .mariner or Markdown file`);
+};
+
 export const createDiagrams = (storage: DiagramStorage, now: () => number = Date.now) => {
   const create = async (
     { name, source, renderer, picture }: NewDiagram & Pick<SavedDiagram, "picture">,
@@ -46,6 +103,13 @@ export const createDiagrams = (storage: DiagramStorage, now: () => number = Date
     list: async (): Promise<SavedDiagram[]> => (await storage.all()).sort((a, b) => b.edited - a.edited),
     get: (id: string) => storage.get(id),
     create,
+    /** Saves imported or pasted diagrams, the first as the newest, and resolves to them in the order given. */
+    async keep(found: readonly NewDiagram[]): Promise<SavedDiagram[]> {
+      const kept: SavedDiagram[] = [];
+      for (const diagram of [...found].reverse())
+        kept.unshift(await create({ ...diagram, source: lines(diagram.source) }));
+      return kept;
+    },
     copy,
     /** `undefined` if it is no longer there. */
     async duplicate(id: string): Promise<SavedDiagram | undefined> {
@@ -189,6 +253,20 @@ export const createOpenDiagram = (diagrams: Diagrams, { left, changed, failed, p
 
   return {
     flush,
+    /**
+     * "Download all": every Saved diagram as one Markdown file, with any change still to be written, or
+     * that couldn't be. `undefined` if there are none.
+     */
+    async backup(): Promise<string | undefined> {
+      flush();
+      await writes;
+      const list = await diagrams.list().catch((error: unknown) => (failed(error), []));
+      const all = new Map<string | undefined, Pick<SavedDiagram, "name" | "source">>(
+        list.map((diagram) => [diagram.id, diagram]),
+      );
+      for (const of of unwritten) all.set(of.id, of);
+      return all.size ? markdownOf([...all.values()]) : undefined;
+    },
     /** The page is going, and may not wait for a write: what is not yet written is left where `recover` finds it. */
     leave() {
       flush();
@@ -324,8 +402,7 @@ export const diagramToOpen = (
   const reloaded = list.find(({ id }) => id === tab?.id);
   if (reloaded) return reloaded;
   if (shared === undefined) return list[0] ?? demo;
-  // The editor keeps `\n` only, so that is what was saved.
-  const source = shared.replace(/\r\n?/g, "\n");
+  const source = lines(shared);
   return (
     list.find((diagram) => diagram.source === source) ?? { name: tab?.name ?? "Untitled", source: shared, renderer: "" }
   );

@@ -79,6 +79,10 @@
                 <button id="rename-diagram" type="button" class="btn btn-sm btn-ghost" aria-label="Rename the open diagram">Rename</button>
               </div>
               <button id="new-diagram" type="button" class="btn btn-sm">New</button>
+              <button id="import-diagram" type="button" class="btn btn-sm" title="From .mariner or Markdown files">Import</button>
+              <button id="paste-diagram" type="button" class="btn btn-sm">Paste code</button>
+              <button id="download-diagram" type="button" class="btn btn-sm" title="This diagram's code, as a .mariner file">Download</button>
+              <button id="download-all" type="button" class="btn btn-sm" title="Every saved diagram, as one Markdown file">Download all</button>
               <button id="copy-diagram" type="button" class="btn btn-sm" title="Keep a copy of this diagram as it is now">Save a copy</button>
               <button id="export" type="button" class="btn btn-sm">Export PNG</button>
               <button id="save-view" type="button" class="btn btn-sm" title="Write the camera and what is closed into the text">Save view</button>
@@ -292,6 +296,8 @@
         </div>
         <div class="flex flex-wrap justify-center gap-2">
           <button id="welcome-new" type="button" class="btn btn-primary" autofocus>New</button>
+          <button id="welcome-import" type="button" class="btn" title="From .mariner or Markdown files">Import</button>
+          <button id="welcome-paste" type="button" class="btn">Paste code</button>
         </div>
         <section id="welcome-recent" aria-labelledby="welcome-recent-title" hidden>
           <h3 id="welcome-recent-title" class="mb-2 text-xs font-semibold uppercase opacity-60">Recent</h3>
@@ -303,6 +309,19 @@
         </section>
       </div>
     </dialog>
+    <dialog id="paste" class="modal" aria-labelledby="paste-title">
+      <div class="modal-box flex w-11/12 max-w-2xl flex-col gap-3">
+        <form method="dialog" class="absolute top-3 right-3">
+          <button class="btn btn-sm btn-circle btn-ghost" aria-label="Close" title="Close">✕</button>
+        </form>
+        <h2 id="paste-title" class="text-lg font-semibold">Paste code</h2>
+        <form id="paste-form" class="flex flex-col gap-3">
+          <textarea class="textarea h-64 w-full font-mono text-xs" aria-label="Mariner code" spellcheck="false" required autofocus></textarea>
+          <button type="submit" class="btn btn-primary self-end">Create diagram</button>
+        </form>
+      </div>
+    </dialog>
+    <input id="import-files" type="file" accept=".mariner,.md,.markdown" multiple hidden />
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

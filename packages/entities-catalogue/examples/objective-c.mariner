@@ -1,0 +1,14 @@
+%% One of each thing Objective-C is made of.
+zone objective-c "Objective-C" {
+  objc-header objc-header
+  objc-class objc-class
+  objc-protocol objc-protocol
+  objc-category objc-category
+  objc-method objc-method
+  objc-property objc-property
+  objc-constant objc-constant
+  objc-variable objc-variable
+  objc-pointer objc-pointer
+  objc-block objc-block
+  objc-macro objc-macro
+}

@@ -1,0 +1,12 @@
+%% One of each thing Scala is made of.
+zone scala "Scala" {
+  scala-package scala-package
+  scala-class scala-class
+  scala-case-class scala-case-class
+  scala-object scala-object
+  scala-trait scala-trait
+  scala-enum scala-enum
+  scala-method scala-method
+  scala-value scala-value
+  scala-variable scala-variable
+}

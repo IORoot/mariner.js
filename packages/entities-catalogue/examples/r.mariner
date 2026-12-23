@@ -1,0 +1,10 @@
+%% One of each thing R is made of.
+zone r "R" {
+  r-package r-package
+  r-script r-script
+  r-data-frame r-data-frame
+  r-function r-function
+  r-vector r-vector
+  r-list r-list
+  r-variable r-variable
+}

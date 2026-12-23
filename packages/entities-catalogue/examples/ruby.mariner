@@ -1,0 +1,11 @@
+%% One of each thing Ruby is made of.
+zone ruby "Ruby" {
+  ruby-module ruby-module
+  ruby-class ruby-class
+  ruby-method ruby-method
+  ruby-attribute ruby-attribute
+  ruby-constant ruby-constant
+  ruby-variable ruby-variable
+  ruby-block ruby-block
+  ruby-symbol ruby-symbol
+}

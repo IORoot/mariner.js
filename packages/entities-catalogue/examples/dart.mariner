@@ -1,0 +1,15 @@
+%% One of each thing Dart is made of.
+zone dart "Dart" {
+  dart-library dart-library
+  dart-class dart-class
+  dart-mixin dart-mixin
+  dart-extension dart-extension
+  dart-enum dart-enum
+  dart-function dart-function
+  dart-method dart-method
+  dart-field dart-field
+  dart-constant dart-constant
+  dart-variable dart-variable
+  dart-future dart-future
+  dart-stream dart-stream
+}

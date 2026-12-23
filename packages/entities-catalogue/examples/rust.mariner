@@ -1,0 +1,16 @@
+%% One of each thing Rust is made of.
+zone rust "Rust" {
+  rust-crate rust-crate
+  rust-module rust-module
+  rust-struct rust-struct
+  rust-enum rust-enum
+  rust-trait rust-trait
+  rust-impl rust-impl
+  rust-function rust-function
+  rust-method rust-method
+  rust-field rust-field
+  rust-constant rust-constant
+  rust-static rust-static
+  rust-variable rust-variable
+  rust-macro rust-macro
+}

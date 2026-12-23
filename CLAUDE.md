@@ -8,6 +8,8 @@ The project was called inframap: ` ```inframap ` blocks and settings saved under
 
 **A real product** (device or cloud service) goes in a Pack in `packages/entities-catalogue`: one file `src/<pack>/<group>/<type>.ts` calling `product` (size, colours, name, shared drawing, voxel skin; copy `devices/apple/mac-mini.ts`), or for a cloud product `azureProduct`, `awsProduct` or `googleCloudProduct` from `src/cloud.ts`, which add the provider's stand and colours, a line in that group's `index.ts`, and a line in the group's zone of `examples/<section>.mariner`. A platform is one `platform(name, colour)` line in the group's `index.ts`, plus the example. Every renderer and test picks it up: don't touch their code. A new Pack is a line in `src/index.ts` under its Library section's name, and its own example.
 
+**Software and code** are drawn from flat outlines with `src/symbol.ts`, which makes both the model and the voxels. Software: one file `src/software/<group>/<type>.ts` calling `software`, then as for a product. Code: `src/code/shapes.ts` has each idea once, and `src/code/languages.ts` says which language has it and in what colours; add it to `examples/<language>.mariner` (`c-sharp`, `c-plus-plus`). A new language is also a line in `packages/mariner/src/sections.ts` and its test.
+
 **A generic type** goes in the starter Pack. It also needs: a voxel skin beside it in `entities-basic`, a place in `entities-basic/examples/all-entities.mariner`, and the lists in the `entities-basic` and `renderer-iso-lowpoly` tests. An object (not a platform) needs a model in `renderer-iso-lowpoly` and in every style of `renderer-iso-styles`, unless it is a plain shape built by `renderer-three-base/src/primitives.ts`.
 
 ## Adding a render option

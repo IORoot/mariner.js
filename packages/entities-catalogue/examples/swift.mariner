@@ -1,0 +1,16 @@
+%% One of each thing Swift is made of.
+zone swift "Swift" {
+  swift-module swift-module
+  swift-class swift-class
+  swift-struct swift-struct
+  swift-protocol swift-protocol
+  swift-extension swift-extension
+  swift-enum swift-enum
+  swift-actor swift-actor
+  swift-function swift-function
+  swift-method swift-method
+  swift-property swift-property
+  swift-constant swift-constant
+  swift-variable swift-variable
+  swift-closure swift-closure
+}

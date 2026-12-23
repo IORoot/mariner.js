@@ -28,6 +28,7 @@ import { createLiveData } from "./live-data.ts";
 import { rememberTicks } from "./live-ticks.ts";
 import { platformsHiding } from "./infra-rows.ts";
 import { createLibrary } from "./library.ts";
+import { templates } from "./templates.ts";
 import { createDiagramStorage } from "./diagram-storage.ts";
 import { createDiagramTiles } from "./diagram-tiles.ts";
 import { createDrawConnection } from "./draw-connection.ts";
@@ -35,6 +36,7 @@ import { createSavedPictures } from "./saved-pictures.ts";
 import { createOpenDiagram, recover } from "./open-diagram.ts";
 import {
   createDiagrams,
+  diagramNamed,
   diagramToOpen,
   newDiagram,
   type NewDiagram,
@@ -224,6 +226,11 @@ const startView = async (map: MarinerMap) => {
   view = await render(map, element("view"), { ...toolbar.settings(), editable: true });
   view?.on("edit", editInView);
   view?.on("live", infra.refresh);
+  view?.on("open", async (name) => {
+    const next = diagramNamed(name, await openDiagram.list(), templates);
+    if (!next) report(new Error(`There is no diagram called "${name}"`));
+    else if (next.id === undefined || next.id !== openDiagram.current().id) open(next);
+  });
   // `?updates=<the reference server's /events>` shows what a poller sends to that server.
   const updates = params.get("updates");
   if (view && updates) connectUpdates(view, updates);

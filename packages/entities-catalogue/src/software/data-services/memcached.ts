@@ -1,0 +1,40 @@
+import { poly, software, tile } from "../../symbol.ts";
+
+export const memcached = software({
+  name: "Memcached",
+  colours: ["#2d9c90", "#11463f", "#c9fff6"],
+  parts: [
+    ["body", tile(0.3, 0.3, 9.7, 9.7, 2)],
+    [
+      "light",
+      poly(
+        1.8,
+        1.8,
+        2.4,
+        8,
+        3.8,
+        8,
+        5,
+        4.6,
+        6.2,
+        8,
+        7.6,
+        8,
+        8.2,
+        1.8,
+        6.6,
+        1.8,
+        6.4,
+        5,
+        5.6,
+        2.6,
+        4.4,
+        2.6,
+        3.6,
+        5,
+        3.4,
+        1.8,
+      ),
+    ],
+  ],
+});

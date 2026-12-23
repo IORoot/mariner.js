@@ -28,13 +28,29 @@ interface Entry {
   readonly drawing?: Gadget;
 }
 
+/** A skin made when it is first looked at: with hundreds of products, making all of them would hold up every page. */
+const later = (make: () => Skin): Skin => {
+  let made: Skin | undefined;
+  const skin = () => (made ??= make());
+  return {
+    get colours() {
+      return skin().colours;
+    },
+    get layers() {
+      return skin().layers;
+    },
+  };
+};
+
 export const product = ({ name, size, colours, iconSlots, draw, voxels: fill }: Product): Entry => {
   const { width, depth, height } = size;
-  const grid = voxels(width, depth, height);
-  fill(grid);
   return {
     type: { name, size, colourRoles: Object.keys(colours), colours, iconSlots },
-    skin: grid.skin(),
+    skin: later(() => {
+      const grid = voxels(width, depth, height);
+      fill(grid);
+      return grid.skin();
+    }),
     drawing: { size: [width, height, depth], draw },
   };
 };

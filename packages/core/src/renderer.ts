@@ -230,6 +230,8 @@ export interface RendererEvents {
   lasso: readonly string[];
   /** Follows the two `click`s of a double-click. */
   doubleClick: ElementRef | null;
+  /** A label that `opens` another diagram was clicked: the name written there. */
+  open: string;
   /** Fires when the hovered element changes; `null` when nothing is. */
   hover: ElementRef | null;
   /** The user moved the camera through the renderer's own controls. */

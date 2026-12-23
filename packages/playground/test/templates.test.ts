@@ -22,6 +22,8 @@ test("every template parses, with unique IDs, finite positions, named Link ends,
     "aws-web-app",
     "azure-web-app",
     "gcp-web-app",
+    "lamp-stack",
+    "shop-code",
   ]);
 
   for (const { id, source } of templates) {
@@ -40,6 +42,10 @@ test("every template parses, with unique IDs, finite positions, named Link ends,
       expect(Number.isFinite(node.position.y), `${id} ${node.id} y`).toBe(true);
       expect(Number.isFinite(node.position.z), `${id} ${node.id} z`).toBe(true);
     }
+
+    // A label that opens another diagram has one to open.
+    const names = templates.map(({ name }) => name);
+    for (const { look } of map.nodes) if (look?.opens) expect(names, id).toContain(look.opens);
 
     const parents = new Set(map.nodes.flatMap((node) => (node.parent ? [node.parent] : [])));
     const ends = new Set(map.links.flatMap((link) => [link.from, link.to].filter((end) => end !== undefined)));

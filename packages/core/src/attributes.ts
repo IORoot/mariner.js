@@ -7,7 +7,17 @@
 import type { Change, Edit, PropertyEdit } from "./edit-types.ts";
 import { type EntityType, getEntityType, type Registry } from "./entities.ts";
 import { EditError } from "./errors.ts";
-import { COLOUR, LOOK_ATTRIBUTES, lookKey, lookOf, lookProblem, type LookKey, type SharedLookKey } from "./look.ts";
+import {
+  COLOUR,
+  leads,
+  LOOK_ATTRIBUTES,
+  lookKey,
+  lookOf,
+  lookProblem,
+  type LookKey,
+  type SharedLookKey,
+  writtenLook,
+} from "./look.ts";
 import type { MapLink, MapNode } from "./map.ts";
 import {
   ARROW_SIZE_WORDS,
@@ -277,6 +287,7 @@ const LOOK_EXAMPLES: Readonly<Record<LookKey, { text: string; expect: NonNullabl
   position: { text: "text-position: top", expect: { position: "top" } },
   offset: { text: "text-offset: 0,-12", expect: { offset: [0, -12] } },
   href: { text: "href: https://example.dev", expect: { href: "https://example.dev" } },
+  opens: { text: 'opens: "Shop, code"', expect: { opens: "Shop, code" } },
 };
 
 const LOOK_KEYS = Object.keys(LOOK_ATTRIBUTES) as LookKey[];
@@ -286,7 +297,7 @@ const LOOKS = LOOK_KEYS.map((key) => ({
   key,
   name: LOOK_ATTRIBUTES[key],
   // All but where a label leads can be set for every label in the Header.
-  places: (key === "href" ? ["node", "link"] : ["node", "link", "header"]) as readonly Place[],
+  places: (leads(key) ? ["node", "link"] : ["node", "link", "header"]) as readonly Place[],
   ...LOOK_EXAMPLES[key],
 }));
 
@@ -562,6 +573,7 @@ export const setLook = (source: string, node: NodeStatement, key: LookKey | unde
     const all = node.attributes.filter((a) => lookKey(a.key.text));
     return all.length ? dropAttributes(source, node, all) : [];
   }
+  value = writtenLook(key, value);
   const problem = value && lookProblem(key, value);
   if (problem) throw new EditError(problem);
   const attribute = node.attributes.find((a) => a.key.text === LOOK_ATTRIBUTES[key]);
@@ -571,7 +583,7 @@ export const setLook = (source: string, node: NodeStatement, key: LookKey | unde
 
 /** Takes away how a node's label looks, but not where it leads. */
 export const unstyled = (source: string, node: NodeStatement): Change[] => {
-  const all = node.attributes.filter((a) => lookKey(a.key.text) && a.key.text !== LOOK_ATTRIBUTES.href);
+  const all = node.attributes.filter((a) => lookKey(a.key.text) && !leads(lookKey(a.key.text)));
   return all.length ? dropAttributes(source, node, all) : [];
 };
 

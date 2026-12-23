@@ -1,0 +1,16 @@
+%% One of each thing TypeScript is made of.
+zone typescript "TypeScript" {
+  ts-namespace ts-namespace
+  ts-module ts-module
+  ts-class ts-class
+  ts-interface ts-interface
+  ts-type-alias ts-type-alias
+  ts-enum ts-enum
+  ts-function ts-function
+  ts-method ts-method
+  ts-property ts-property
+  ts-constant ts-constant
+  ts-variable ts-variable
+  ts-event ts-event
+  ts-listener ts-listener
+}

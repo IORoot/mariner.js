@@ -94,9 +94,9 @@ export const RICH_CSS = `
 [data-mariner="label"] h2 { font-size: 1.35em; line-height: 1.3; }
 [data-mariner="label"] :is(h3, h4) { font-size: 1.15em; line-height: 1.3; }
 [data-mariner="label"] hr { margin: 2px 0; border: 0; border-top: 1px solid; }
-[data-mariner="label"] a[href] { color: inherit; pointer-events: auto; cursor: pointer; }
+[data-mariner="label"] :is(a[href], [data-mariner="label-link"]) { color: inherit; pointer-events: auto; cursor: pointer; }
 [data-mariner="label-link"] { display: block; text-decoration: underline; text-underline-offset: 2px; }
-[data-mariner="label"] a[href]:hover { text-decoration-thickness: 2px; filter: brightness(1.25); outline: 2px solid currentColor; }
+[data-mariner="label"] :is(a[href], [data-mariner="label-link"]):hover { text-decoration-thickness: 2px; filter: brightness(1.25); outline: 2px solid currentColor; }
 `;
 
 interface Spot {
@@ -133,7 +133,8 @@ export const paintText = (context: CanvasRenderingContext2D, label: HTMLElement,
       const baseline = y + (rect.height - ascent - descent) / 2 + ascent;
       context.fillText(word[0], x, baseline);
       // A decoration isn't inherited, so ask what the word is inside.
-      if (node.parentElement!.closest("a[href], u")) context.fillRect(x, baseline + 2, rect.width, 1);
+      if (node.parentElement!.closest('a[href], [data-mariner="label-link"], u'))
+        context.fillRect(x, baseline + 2, rect.width, 1);
     }
   }
 };

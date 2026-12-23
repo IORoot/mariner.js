@@ -1,0 +1,42 @@
+%% Shop code: the PHP application behind the LAMP stack's shop.
+%% Extends and implements have a hollow head; events are dashed.
+php-namespace sc-http "App\Http" {
+  php-abstract-class sc-controller "Controller" {
+    php-method sc-render "render()"
+  }
+  php-class sc-orders "OrderController" [right-of: sc-controller, gap: 14] {
+    php-method sc-store "store()"
+    php-property sc-repo "$orders" [right-of: sc-store, gap: 6]
+  }
+}
+php-namespace sc-domain "App\Domain" [below: sc-http, gap: 16] {
+  php-class sc-order "Order" {
+    php-property sc-items "$items"
+    php-method sc-total "total()" [right-of: sc-items, gap: 6]
+    php-constant sc-vat "VAT_RATE" [right-of: sc-total, gap: 6]
+  }
+  php-enum sc-status "OrderStatus" [right-of: sc-order, gap: 14]
+  php-interface sc-orders-api "OrderRepository" [right-of: sc-status, gap: 14]
+}
+php-namespace sc-infra "App\Infrastructure" [below: sc-domain, gap: 16] {
+  php-class sc-mysql "MysqlOrders" {
+    php-method sc-save "save()"
+    php-property sc-pdo "$pdo" [right-of: sc-save, gap: 6]
+  }
+  php-event sc-placed "OrderPlaced" [right-of: sc-mysql, gap: 14]
+  php-listener sc-email "SendReceipt" [right-of: sc-placed, gap: 14]
+}
+application sc-stack "**Runs on**\nLAMP stack" [left-of: sc-http, gap: 16, opens: "LAMP stack"]
+
+sc-orders --> sc-controller : extends [id: sc-extends, end-head: triangle]
+sc-mysql -.-> sc-orders-api : implements [id: sc-implements, end-head: triangle]
+sc-store --> sc-total : calls [id: sc-calls-total]
+sc-store --> sc-render : calls [id: sc-calls-render]
+sc-repo --> sc-orders-api : is a [id: sc-repo-type]
+sc-total --> sc-items : reads [id: sc-reads-items]
+sc-total --> sc-vat : reads [id: sc-reads-vat]
+sc-order --> sc-status : has [id: sc-has-status]
+sc-save --> sc-pdo : uses [id: sc-uses-pdo]
+sc-save -.-> sc-placed : emits [id: sc-emits]
+sc-placed -.-> sc-email : heard by [id: sc-heard]
+sc-stack --> sc-http : serves [id: sc-serves]

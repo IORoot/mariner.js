@@ -232,6 +232,44 @@ test("routes cables at right angles, node to node, around entities and over plat
   expect([climb[0], climb.at(-1)]).toEqual([0, 1]);
 });
 
+test("limits the work of a large diagram's Routes, which still keep clear of Objects", async () => {
+  const [regions, each] = [12, 9];
+  // Most run between regions far apart, which is what makes a Link expensive to search.
+  const links = Array.from(
+    { length: 150 },
+    (_, n) => `n${n % (regions * each)} --> n${(n * 5 + 54) % (regions * each)}`,
+  );
+  // Nothing can reach a server with others on all sides of it.
+  const ring = [0, 4, 8].flatMap((x) => [0, 4, 8].map((y) => ({ x, y })));
+  const map = await parse(
+    [
+      ...Array.from({ length: regions }, (_, region) => [
+        `region r${region} {`,
+        ...Array.from({ length: each }, (_, n) => `  server n${region * each + n}`),
+        "}",
+      ]).flat(),
+      ...ring.map(({ x, y }) => `server ring${x}${y} [at: ${x - 200},${y - 200}]`),
+      ...links,
+      "n0 --> ring44",
+    ].join("\n"),
+  );
+
+  // Without a limit this is over 18 million.
+  expect(parseTimings(map)!.statesSearched).toBeLessThan(10_000_000);
+  const objects = map.nodes.filter((node) => !map.nodes.some((child) => child.parent === node.id));
+  const walledIn = map.links.at(-1)!;
+  for (const link of map.links) {
+    if (link === walledIn) continue;
+    const others = objects.filter(({ id }) => id !== link.from && id !== link.to);
+    const points = walk(link);
+    expect(others.filter((node) => points.some((point) => covers(node, point)))).toEqual([]);
+  }
+  // One bend on the ground, whatever is in the way.
+  const { path } = walledIn;
+  const [first, last] = [path[0]!, path.at(-1)!];
+  expect(walk(walledIn).every(({ x, y }) => y === first.y || x === last.x)).toBe(true);
+}, 20_000);
+
 test("places nodes by hand: at, beside another node, nudged and raised", async () => {
   const source = (hand: (attributes: string) => string) =>
     [

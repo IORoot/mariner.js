@@ -490,12 +490,10 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
       return straighter ?? way;
     };
 
-    // Whether the best way is within the limit is learnt from the faster queue. The heap then picks between equals.
-    const quick = search(EXACT, buckets);
-    const exact = quick.way && search(EXACT, heap);
-    if (exact?.way) return take(exact.way());
+    const exact = search(EXACT, heap);
+    if (exact.way) return take(exact.way());
     // Under the limit without a way, it has been everywhere the link can go.
-    if (!quick.way && quick.statesSearched < EXACT.limit) return { statesSearched };
+    if (exact.statesSearched < EXACT.limit) return { statesSearched };
     for (const pass of NEAR_BEST) {
       const { way } = search(pass, buckets);
       if (way) return take(straightened(way()));

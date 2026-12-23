@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   createDiagrams,
   createOpenDiagram,
+  diagramsInFile,
   diagramToOpen,
   recover,
   showsWelcome,
@@ -316,4 +317,74 @@ test("deleting takes what a closed page left too, and a delete that fails loses 
   await open.delete(one.id, demo);
   await recover(diagrams, left);
   await expect(saved()).resolves.toEqual([]);
+});
+
+test("a .mariner file is one diagram named after it, errors and all, and is saved at once", async () => {
+  const { diagrams, saved } = opened();
+  const found = diagramsInFile("Edge v1.2.mariner", "\uFEFFserver a\r\nbroken [\r\n");
+  await expect(diagrams.keep(found)).resolves.toMatchObject([{ id: expect.any(String), name: "Edge v1.2" }]);
+  await expect(saved()).resolves.toMatchObject([{ name: "Edge v1.2", source: "server a\nbroken [\n", renderer: "" }]);
+  expect(() => diagramsInFile("photo.png", "server a")).toThrow("photo.png");
+});
+
+test("each mariner or inframap block of a Markdown file is a diagram, named by the heading above it", () => {
+  const file = [
+    "Intro",
+    "```mariner",
+    "server a",
+    "```",
+    "## The edge",
+    "```sh",
+    "# not a heading",
+    "```",
+    "- in a list:",
+    "",
+    "    ~~~inframap title",
+    "    server b",
+    "      label",
+    "    ~~~",
+    "````md",
+    "```mariner",
+    "server quoted",
+    "```",
+    "````",
+    "# Unclosed",
+    "```mariner",
+    "server c [",
+  ].join("\r\n");
+  expect(diagramsInFile("notes.MD", file).map(({ name, source }) => [name, source])).toEqual([
+    ["notes", "server a"],
+    ["The edge", "server b\n  label"],
+    ["Unclosed", "server c ["],
+  ]);
+  expect(() => diagramsInFile("readme.md", "# Title\n```sh\nls\n```\n")).toThrow("no mariner block");
+});
+
+test("Download all imports back with the same names and Sources, as they are on screen", async () => {
+  const storage = memory();
+  let full = false;
+  const { diagrams, open } = opened({
+    ...storage,
+    update: (id, change) => (full ? Promise.reject(new Error("full")) : storage.update(id, change)),
+  });
+  await expect(open.backup()).resolves.toBeUndefined();
+
+  const sources = ["", "server a\n", 'server b "```\n```mariner\n  ````\n"', "broken [\n\n"];
+  for (const [index, source] of sources.entries())
+    await diagrams.create({ name: `# ${index} #`, source, renderer: "sketch" });
+  const list = await diagrams.list();
+  const names = list.map(({ name, source }) => ({ name, source }));
+  const read = async () =>
+    diagramsInFile("backup.md", (await open.backup())!).map(({ name, source }) => ({ name, source }));
+  await expect(read()).resolves.toEqual(names);
+
+  // Typed a moment ago, and not saved yet.
+  open.show(list[0]!);
+  open.change("server typed", "");
+  await expect(read()).resolves.toEqual([{ name: "# 3 #", source: "server typed" }, ...names.slice(1)]);
+
+  // Even where it can't be saved.
+  full = true;
+  open.change("server unsaveable", "");
+  await expect(read()).resolves.toContainEqual({ name: "# 3 #", source: "server unsaveable" });
 });

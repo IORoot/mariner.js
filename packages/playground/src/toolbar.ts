@@ -1,4 +1,4 @@
-/** The renderer picker, the animation, performance panel and connection drawing switches, and PNG export. */
+/** The renderer picker, the animation, performance panel and connection drawing switches, PNG export and saving a file. */
 import { type Backdrop, type BackdropGrid, rendererNames, type RenderOptions } from "mariner-js";
 
 const element = (id: string) => document.getElementById(id)!;
@@ -25,7 +25,7 @@ const isTyping = (target: EventTarget | null) => {
   return !!at && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName));
 };
 
-const download = (blob: Blob, name: string) => {
+export const download = (blob: Blob, name: string) => {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = name;

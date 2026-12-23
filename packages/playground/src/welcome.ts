@@ -1,6 +1,6 @@
 /**
- * The welcome modal: New, the most recently edited Saved diagrams and the templates, each tile
- * opening on a click. Its X, Escape and a click outside close it and change nothing. Templates are
+ * The welcome modal: New, Import, Paste code, the most recently edited Saved diagrams and the
+ * templates, each tile opening on a click. Its X, Escape and a click outside close it and change nothing. Templates are
  * pictured while it is open, and their pictures kept with the Library's.
  */
 import { parse } from "mariner-js";
@@ -21,9 +21,13 @@ export interface WelcomeOptions {
   pick(id: string): void;
   /** Opens a new diagram: blank, or a template's. */
   create(name?: string, source?: string): void;
+  /** Asks for files to import. */
+  importFiles(): void;
+  /** Opens the paste box. */
+  paste(): void;
 }
 
-export const createWelcome = ({ dialog, studio, saved, pick, create }: WelcomeOptions) => {
+export const createWelcome = ({ dialog, studio, saved, pick, create, importFiles, paste }: WelcomeOptions) => {
   const element = (id: string) => dialog.querySelector<HTMLElement>(`#${id}`)!;
   const close = () => dialog.close();
   const recent = createDiagramTiles(element("welcome-diagrams"), (id) => {
@@ -33,6 +37,14 @@ export const createWelcome = ({ dialog, studio, saved, pick, create }: WelcomeOp
   element("welcome-new").addEventListener("click", () => {
     close();
     create();
+  });
+  element("welcome-import").addEventListener("click", () => {
+    close();
+    importFiles();
+  });
+  element("welcome-paste").addEventListener("click", () => {
+    close();
+    paste();
   });
   // Only the backdrop is the dialog itself.
   dialog.addEventListener("click", ({ target }) => {

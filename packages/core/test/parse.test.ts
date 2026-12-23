@@ -12,8 +12,10 @@ import {
   setIconUrlLoading,
   UnknownEntityError,
 } from "../src/index.ts";
-import expected from "./examples/small.map.json";
-import source from "./examples/small.mariner?raw";
+import medium from "./examples/medium.map.json";
+import mediumSource from "./examples/medium.mariner?raw";
+import small from "./examples/small.map.json";
+import smallSource from "./examples/small.mariner?raw";
 
 const entity = (width: number, depth: number, height: number) => ({
   size: { width, depth, height },
@@ -88,7 +90,10 @@ test("puts icons on a node's slots and faces, from registered names or URLs", as
   setIconUrlLoading(true);
 });
 
-test("parses a small diagram into a laid-out Map", async () => {
+test.each([
+  { size: "small", source: smallSource, expected: small },
+  { size: "mid-sized", source: mediumSource, expected: medium },
+])("parses a $size diagram into a laid-out Map", async ({ source, expected }) => {
   const map = await parse(source);
   expect(map).toEqual(expected);
   // Kept beside the Map, not in it, for the performance meter.

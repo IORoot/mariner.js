@@ -6,6 +6,7 @@
  */
 import { type Edit, editSource, type MarinerMap, ParseError, previousFor } from "mariner-js";
 import { carried } from "./carry-edit.ts";
+import { joined } from "./join-moves.ts";
 
 /** How many recent texts have their layouts kept. */
 const REMEMBERED = 100;
@@ -42,7 +43,7 @@ export const createFollowText = ({ text, shown, parse, draw, failed, write, lost
   /** What the next layout keeps close to: of the texts there have been, the latest with a Map. */
   let near: MarinerMap | undefined;
   let latest = 0;
-  /** Whether the latest layout is still under way. */
+  /** Whether the latest layout is still under way, or the text has moved on and its own is about to begin. */
   let laying = false;
   /** A Re-layout has been asked for, and not drawn yet. */
   let afresh = false;
@@ -80,15 +81,6 @@ export const createFollowText = ({ text, shown, parse, draw, failed, write, lost
     }
   };
 
-  /** Moves of the same Nodes, one after the other, become one: each would have a layout of its own. */
-  const wait = (edit: Edit) => {
-    const last = waiting.at(-1);
-    const moved = ({ id, also = [] }: Edit & { type: "move" }) => [id, ...also].sort().join("\n");
-    if (edit.type === "move" && last?.type === "move" && moved(edit) === moved(last)) {
-      waiting[waiting.length - 1] = { ...last, dx: last.dx + edit.dx, dy: last.dy + edit.dy };
-    } else waiting.push(edit);
-  };
-
   /** Puts the edits that wait in terms of the Map just drawn, and makes those that can be until the text changes. */
   const goOn = (before: MarinerMap | undefined, fresh: boolean) => {
     const now = shown();
@@ -98,10 +90,12 @@ export const createFollowText = ({ text, shown, parse, draw, failed, write, lost
     let gone = kept.filter((edit) => edit === "gone").length;
     waiting = kept.filter((edit) => typeof edit === "object");
     while (waiting.length && text() === now.text) {
+      const { edit, count } = joined(waiting, now.map);
+      waiting.splice(0, count);
       try {
-        make(waiting.shift()!, now);
+        make(edit, now);
       } catch {
-        gone++;
+        gone += count;
       }
     }
     if (gone) lost(gone);
@@ -140,7 +134,7 @@ export const createFollowText = ({ text, shown, parse, draw, failed, write, lost
       failed(error);
       return;
     } finally {
-      if (run === latest) laying = false;
+      if (!stale()) laying = false;
     }
     goOn(before, fresh);
   };
@@ -195,7 +189,7 @@ export const createFollowText = ({ text, shown, parse, draw, failed, write, lost
       }
       // The corners and sides of a Route on screen are not those of the one being found.
       if (!laying || !(current || made?.on === now.map) || edit.type === "reshape") return "behind";
-      wait(edit);
+      waiting.push(edit);
       return "waits";
     },
     /** Draws any text not yet on screen, however often it changes meanwhile. Resolves to why, if it can't be drawn. */

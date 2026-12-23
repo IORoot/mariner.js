@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { Edit, MarinerMap } from "mariner-js";
 import { parse, ParseError } from "mariner-js/parsing";
 import { createFollowText } from "../src/follow-text.ts";
+import { joined } from "../src/join-moves.ts";
 
 /** An editor and a view with nothing to see, and layouts that finish only when told to. */
 const setUp = async (source: string) => {
@@ -98,8 +99,7 @@ test("an edit that can't wait is told of: the text has moved on some other way, 
   for (let i = 0; i < 3; i++) following.edit(right("c"));
   // Undo.
   type(before);
-  // Moves that wait are one.
-  expect(lost).toEqual([1]);
+  expect(lost).toEqual([2]);
   await finish();
   expect(xOf("c")).toBe(from);
   type(`${before}\nserver e`);
@@ -111,20 +111,20 @@ test("an edit that can't wait is told of: the text has moved on some other way, 
   // Asked for twice, it is done.
   following.edit({ type: "delete", kind: "node", id: "c" });
   await finish();
-  expect(lost).toEqual([1, 1]);
+  expect(lost).toEqual([2, 1]);
 
   // The second of two like Links takes the first one's id, so the id is no longer to be trusted.
   following.edit({ type: "delete", kind: "link", id: "a>b" });
   following.edit({ type: "restyle", id: "a>b", label: "wrong" });
   await finish();
-  expect(lost).toEqual([1, 1, 1]);
+  expect(lost).toEqual([2, 1, 1]);
   expect(text()).not.toContain("wrong");
 
   following.edit(right("a"));
   following.edit(right("a"));
   await crash(new Error("The layout stopped"));
   expect(failures).toHaveLength(1);
-  expect(lost).toEqual([1, 1, 1, 1]);
+  expect(lost).toEqual([2, 1, 1, 1]);
 });
 
 test("a renamed Node stays where it was, however the text changes before it is drawn", async () => {
@@ -258,17 +258,97 @@ test("an Icon or Link that waits is still the one meant when one before it goes,
   expect(lost).toEqual([1]);
 });
 
-test("moves of the same Nodes that wait are made as one", async () => {
-  const { following, finish, xOf, asked, shown, lost } = await setUp(SOURCE);
-  const from = xOf("c")!;
-  const before = asked.length;
-  for (let i = 0; i < 7; i++) following.edit(right("c"));
+test("moves of the same Nodes that wait are made as one, but only where one at a time would end the same", async () => {
+  /** Where `id` ends up, and in how many layouts. */
+  const moved = async (source: string, id: string, times: number, atOnce: boolean) => {
+    const { following, finish, asked, shown, text, lost } = await setUp(source);
+    const before = asked.length;
+    for (let i = 0; i < times; i++) {
+      following.edit(right(id));
+      if (!atOnce) await finish();
+    }
+    while (shown()!.text !== text()) await finish();
+    expect(lost).toEqual([]);
+    return { text: text(), layouts: asked.length - before };
+  };
+  const clear = "server a [at: 2,0]\nserver b [at: 40,0]";
+  expect((await moved(clear, "a", 12, true)).layouts).toBe(2);
+  for (const [source, id] of [
+    [clear, "a"],
+    // Something would stop it on the way.
+    ["server a [at: 2,0]\nserver b [at: 12,0]", "a"],
+    // On its way a Platform takes along what it comes under, be it an Object, a Platform or a Loose end.
+    ["region p [size: 10x10, at: 0,0]\nserver z [at: 0,90]\nserver b [at: 14,2]", "p"],
+    ["region p [size: 10x10, at: 0,0]\nserver z [at: 0,90]\nregion q [size: 4x4, at: 13,2]", "p"],
+    ["region p [size: 10x10, at: 0,0]\nserver z [at: 0,90]\nserver a [at: 0,30]\na --> 13,5", "p"],
+    // Onto a Platform, and off the one it is on.
+    ["region p [size: 10x10, at: 0,0] {\n  server a [at: 2,2]\n}\nregion q [size: 20x10, at: 11,0]", "a"],
+  ] as const) {
+    expect((await moved(source, id, 12, true)).text).toBe((await moved(source, id, 12, false)).text);
+  }
+});
+
+test("moves that come back to where they began are not joined into none", () => {
+  const map = { version: 1, nodes: [], links: [] } as const;
+  const back: Edit = { type: "move", id: "a", dx: -1, dy: 0 };
+  expect(joined([right("a"), back], map).count).toBe(1);
+  expect(joined([right("a"), back, back], map)).toEqual({ edit: back, count: 3 });
+});
+
+test("what is put on a Platform that is itself being changed is left out", async () => {
+  const source = `region p [size: 30x30, at: 0,0] {
+  server in [at: 2,2]
+}
+region q [size: 30x30, at: 60,0]
+server out [at: 0,50]`;
+  const onto: Edit[] = [
+    { type: "add", entity: "server", parent: "p", at: { x: 15, y: 15 } },
+    { type: "move", id: "out", dx: 15, dy: -35 },
+    { type: "duplicate", id: "in" },
+    { type: "link", operator: "-->", from: "out", to: { x: 15, y: 15 } },
+  ];
+  for (const change of [
+    { type: "move", id: "p", dx: 0, dy: 100 },
+    { type: "resize", id: "p", side: "right", by: -15 },
+    { type: "rotate", id: "p", by: 90 },
+    { type: "delete", kind: "node", id: "p" },
+  ] as const) {
+    for (const edit of onto) {
+      const { following, finish, lost, text } = await setUp(source);
+      following.edit(change);
+      const changed = text();
+      following.edit(edit);
+      await finish();
+      expect([change.type, edit.type, lost, text()]).toEqual([change.type, edit.type, [1], changed]);
+    }
+  }
+
+  // Bare ground that a Platform comes to is no longer what was meant either. The other Platform is as it was.
+  const { following, finish, lost, text } = await setUp(source);
+  following.edit({ type: "move", id: "p", dx: 0, dy: 100 });
+  following.edit({ type: "add", entity: "server", at: { x: 15, y: 115 } });
+  following.edit({ type: "add", entity: "server", parent: "q", at: { x: 75, y: 15 } });
+  following.edit({ type: "add", entity: "server", parent: "q", at: { x: 65, y: 5 } });
   await finish();
   await finish();
-  expect(xOf("c")).toBe(from + 7);
-  expect(asked.length - before).toBe(2);
-  expect(shown()!.text).toBe(asked.at(-1)!.source);
-  expect(lost).toEqual([]);
+  await finish();
+  expect(lost).toEqual([1]);
+  expect(text()).toContain("server server1 [at: 15,15]");
+  expect(text()).toContain("server server2 [at: 5,5]");
+});
+
+test("edits are made in the order they were given, though a layout ends before the next is begun", async () => {
+  const { following, finish, text, type, change } = await setUp(SOURCE);
+  type(`${SOURCE}\nserver d`);
+  void following.relayout();
+  // Undo, which is laid out a moment later.
+  change(SOURCE);
+  following.edit({ type: "label", id: "a", label: "first" });
+  await finish();
+  following.edit({ type: "label", id: "a", label: "second" });
+  void following.refresh();
+  for (let i = 0; i < 3; i++) await finish();
+  expect(text()).toContain('server a "second"');
 });
 
 test("an edit made while the same text is laid out again is made at once, unless everything may move", async () => {

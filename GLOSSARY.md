@@ -1,6 +1,6 @@
 # mariner.js
 
-Isometric diagrams of infrastructure, written as text and drawn in a choice of looks.
+Isometric diagrams of infrastructure, software stacks and code, written as text and drawn in a choice of looks.
 
 ## Language
 
@@ -33,7 +33,7 @@ Anything a diagram names with an id: an **Object** or a **Platform**.
 _Avoid_: element, item, shape
 
 **Object**:
-A **Node** that stands on its own, such as a server or a database. No other Node stands on it.
+A **Node** that stands on its own, such as a server or a method. No other Node stands on it: put one in it and it is a **Platform**.
 _Avoid_: entity, device, component
 
 **Platform**:
@@ -43,6 +43,10 @@ _Avoid_: container, zone, group, box
 **Home**:
 The **Platform** an **Object** belongs to most, when it stands on several. Its other Platforms share it.
 _Avoid_: parent, owner
+
+**Emblem**:
+The small model on a **Platform** that says what holds the rest, such as MySQL's dolphin on a MySQL with databases in it. Only an **Entity type** that is made to hold others has one.
+_Avoid_: badge, logo, icon
 
 **Collapsed**:
 Said of a **Platform** shown closed, as a single block with a count of what it holds.

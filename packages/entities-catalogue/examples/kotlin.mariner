@@ -1,0 +1,15 @@
+%% One of each thing Kotlin is made of.
+zone kotlin "Kotlin" {
+  kotlin-package kotlin-package
+  kotlin-class kotlin-class
+  kotlin-data-class kotlin-data-class
+  kotlin-interface kotlin-interface
+  kotlin-object kotlin-object
+  kotlin-enum kotlin-enum
+  kotlin-function kotlin-function
+  kotlin-method kotlin-method
+  kotlin-property kotlin-property
+  kotlin-constant kotlin-constant
+  kotlin-variable kotlin-variable
+  kotlin-coroutine kotlin-coroutine
+}

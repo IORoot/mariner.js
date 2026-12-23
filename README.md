@@ -1,6 +1,6 @@
 # mariner.js
 
-Isometric infrastructure diagrams from text, in the way Mermaid draws flowcharts.
+Isometric diagrams of infrastructure, software stacks and code from text, in the way Mermaid draws flowcharts.
 
 ```mariner
 cloud internet "Internet"
@@ -50,6 +50,16 @@ A label may run to several lines (`\n`) in Markdown or HTML; the HTML is limited
 
 ```mariner
 server web "**Web**\n<span style='color:red'>primary</span>" [text-size: 14, text-color: #fff, text-bg: #2255cc, text-font: sans, text-padding: 6, href: https://example.com]
+```
+
+`opens: "Shop code"` makes a label open another diagram, so that infrastructure, the software stack on it and the code in that can each be a diagram of their own. In the playground it opens the saved diagram of that name, or the template; on your own page, listen for it: `view.on("open", (name) => ...)`. The "LAMP stack" and "Shop code" templates open each other.
+
+Software (`mysql`, `nginx`, `docker-engine`) and what code is made of (`php-class`, `go-goroutine`) can hold other things. Put something in one and it becomes a platform with its own model small in the corner:
+
+```mariner
+mysql db "MySQL" {
+  database shop "shop"
+}
 ```
 
 Colours of text, backgrounds and lines may carry an opacity (`#2255cc80`), and an object takes `opacity: 0.5`. What moves along a line takes `traffic-color` and `traffic-opacity`. A link may take an `id` (`a -> b [id: wan1]`), unique across the diagram like a node's id.

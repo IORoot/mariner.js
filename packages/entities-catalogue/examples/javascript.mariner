@@ -1,0 +1,14 @@
+%% One of each thing JavaScript is made of.
+zone javascript "JavaScript" {
+  js-module js-module
+  js-class js-class
+  js-object js-object
+  js-function js-function
+  js-method js-method
+  js-property js-property
+  js-constant js-constant
+  js-variable js-variable
+  js-promise js-promise
+  js-event js-event
+  js-listener js-listener
+}

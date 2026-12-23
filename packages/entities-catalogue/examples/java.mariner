@@ -1,0 +1,14 @@
+%% One of each thing Java is made of.
+zone java "Java" {
+  java-package java-package
+  java-class java-class
+  java-abstract-class java-abstract-class
+  java-interface java-interface
+  java-enum java-enum
+  java-record java-record
+  java-method java-method
+  java-field java-field
+  java-constant java-constant
+  java-variable java-variable
+  java-annotation java-annotation
+}

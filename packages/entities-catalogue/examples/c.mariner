@@ -1,0 +1,14 @@
+%% One of each thing C is made of.
+zone c "C" {
+  c-source-file c-source-file
+  c-header c-header
+  c-struct c-struct
+  c-union c-union
+  c-enum c-enum
+  c-typedef c-typedef
+  c-function c-function
+  c-pointer c-pointer
+  c-constant c-constant
+  c-variable c-variable
+  c-macro c-macro
+}

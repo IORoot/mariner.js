@@ -2,7 +2,7 @@
  * The text-edit engine: an edit made in the view becomes a small change to the
  * Source that leaves the user's formatting and comments alone.
  */
-import { LOOK_ATTRIBUTES, lookProblem, type SharedLookKey, writeLabel } from "./look.ts";
+import { leads, LOOK_ATTRIBUTES, lookKey, lookProblem, type SharedLookKey, writeLabel, writtenLook } from "./look.ts";
 import type { Traffic } from "./renderer.ts";
 import { Effect } from "effect";
 import type { MapLink, MapNode, MarinerMap } from "./map.ts";
@@ -350,6 +350,7 @@ const restyle = (
 };
 
 const relook = (source: string, map: MarinerMap, { id, key, value }: Edit & { type: "look" }): string => {
+  if (key) value = writtenLook(key, value);
   const problem = key && value && lookProblem(key, value);
   if (problem) throw new EditError(problem);
   return rewriteLink(source, map, id, ({ look = {}, ...rest }) => {
@@ -584,6 +585,19 @@ const add = (source: string, map: MarinerMap, { entity, parent, at }: Edit & { t
   const type = getEntityType(entity);
   const size = type?.size ?? { width: 0, depth: 0 };
   const container = items.find((item) => item.id === parent);
+  const holder = map.nodes.find((node) => node.id === parent)?.type;
+  // What holds others takes what is dropped on it, though it is no platform until the first is in it, and is
+  // drawn no larger than its contents after that. Where there is no room at that spot, it goes where there is.
+  if (at && container && holder && getEntityType(holder)?.holds) {
+    const spot: Item = { id, alsoIn: [], ...at, ...size, turns: 0, platform: false, closed: false };
+    const shift = clearShift([...items, spot], new Set([id]));
+    const inside =
+      at.x > container.x &&
+      at.y > container.y &&
+      at.x + size.width < container.x + container.width &&
+      at.y + size.depth < container.y + container.depth;
+    if (!container.platform || !inside || shift.x || shift.y) at = undefined;
+  }
   // Nowhere asked for: the container's corner, or right of everything.
   const spot =
     at ??
@@ -603,9 +617,9 @@ const add = (source: string, map: MarinerMap, { entity, parent, at }: Edit & { t
   let all = [...items, item];
   if (!at && container) {
     // Told only which platform: it grows if there is no room left on it.
-    const { x, y } = clearShift(all, new Set([id]));
+    const { x, y } = clearShift(all, new Set([id]), true);
     const [right, bottom] = [item.x + x + item.width + 1, item.y + y + item.depth + 1];
-    all = all.map((one) =>
+    all = shifted(all, new Set([id]), x, y).map((one) =>
       one.id === parent
         ? {
             ...one,
@@ -842,10 +856,10 @@ const clearLabelStyles = (source: string, map: MarinerMap, { nodes }: Document):
     nodes.flatMap((node) => unstyled(source, node)),
   );
   for (const { id, look } of map.links) {
-    if (!look || Object.keys(look).every((key) => key === "href")) continue;
+    if (!look || Object.keys(look).every(leads)) continue;
     next = rewriteLink(next, map, id, ({ look: written = {}, ...rest }) => {
-      const href = written[LOOK_ATTRIBUTES.href];
-      return { ...rest, ...(href && { look: { [LOOK_ATTRIBUTES.href]: href } }) };
+      const kept = Object.entries(written).filter(([attribute]) => leads(lookKey(attribute)));
+      return { ...rest, ...(kept.length && { look: Object.fromEntries(kept) }) };
     });
   }
   return next;

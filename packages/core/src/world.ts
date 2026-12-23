@@ -55,9 +55,14 @@ const SMALLEST = 2;
 
 /**
  * How far to shift the `moving` objects, together, so that none sits on another:
- * each candidate puts one of them flush against one of the others.
+ * each candidate puts one of them flush against one of the others. `forwards`
+ * keeps to shifts right and down, for what must not leave a platform by its corner.
  */
-export const clearShift = (items: readonly Item[], moving: ReadonlySet<string>): { x: number; y: number } => {
+export const clearShift = (
+  items: readonly Item[],
+  moving: ReadonlySet<string>,
+  forwards = false,
+): { x: number; y: number } => {
   const objects = items.filter((item) => !item.platform);
   const group = objects.filter((item) => moving.has(item.id));
   const others = objects.filter((item) => !moving.has(item.id));
@@ -84,7 +89,7 @@ export const clearShift = (items: readonly Item[], moving: ReadonlySet<string>):
   const spots = candidates("x", "width")
     .flatMap((x) => ys.map((y) => ({ x, y })))
     .sort((a, b) => Math.abs(a.x) + Math.abs(a.y) - (Math.abs(b.x) + Math.abs(b.y)));
-  return spots.find(({ x, y }) => free(x, y))!;
+  return spots.find(({ x, y }) => (!forwards || (x >= 0 && y >= 0)) && free(x, y))!;
 };
 
 export const shifted = (items: readonly Item[], ids: ReadonlySet<string>, x: number, y: number): Item[] =>

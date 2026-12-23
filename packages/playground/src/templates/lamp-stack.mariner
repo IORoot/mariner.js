@@ -1,0 +1,27 @@
+%% LAMP stack: Linux holding Apache, PHP and MySQL, with what runs in each.
+client ls-visitors "Visitors"
+ubuntu ls-host "Ubuntu 24.04" [below: ls-visitors, gap: 12] {
+  apache ls-apache "Apache" {
+    virtual-host ls-shop-host "shop.example.com"
+    virtual-host ls-blog-host "blog.example.com" [right-of: ls-shop-host, gap: 8]
+    config-file ls-vhosts "sites-enabled" [right-of: ls-blog-host, gap: 8]
+  }
+  php ls-php "PHP-FPM" [below: ls-apache, gap: 14] {
+    application ls-shop "**Shop**\nclick to see the code" [opens: "Shop code"]
+    wordpress ls-blog "Blog" [right-of: ls-shop, gap: 8]
+    scheduled-job ls-orders "Order emails" [right-of: ls-blog, gap: 8]
+  }
+  mysql ls-mysql "MySQL" [below: ls-php, gap: 14] {
+    database ls-shop-db "shop"
+    database ls-blog-db "blog" [right-of: ls-shop-db, gap: 12]
+  }
+}
+
+ls-visitors --> ls-shop-host : HTTPS [id: ls-shop-visit]
+ls-visitors --> ls-blog-host : HTTPS [id: ls-blog-visit]
+ls-vhosts -.-> ls-blog-host : configures [id: ls-config]
+ls-shop-host --> ls-shop : FastCGI [id: ls-shop-run]
+ls-blog-host --> ls-blog : FastCGI [id: ls-blog-run]
+ls-shop --> ls-shop-db : SQL [id: ls-shop-sql]
+ls-blog --> ls-blog-db : SQL [id: ls-blog-sql]
+ls-orders --> ls-shop-db : reads orders [id: ls-orders-sql]

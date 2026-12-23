@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { checkSkin } from "../../entities-basic/test/skins.ts";
 import { catalogue } from "../src/index.ts";
 
-/** By file name: a Pack's is its section's, e.g. `google-cloud.mariner`. */
+/** By file name: a Pack's is its section's, e.g. `google-cloud.mariner`, or `c-sharp.mariner` for C#. */
 const examples = import.meta.glob<string>("../examples/*.mariner", { query: "?raw", import: "default", eager: true });
 
 // A new type needs no change here: it is held to this by being in a Pack.
@@ -29,7 +29,10 @@ test.each(Object.entries(catalogue))(
       }
     }
 
-    const source = examples[`../examples/${section.toLowerCase().replaceAll(" ", "-")}.mariner`]!;
+    const source =
+      examples[
+        `../examples/${section.toLowerCase().replaceAll(" ", "-").replace("#", "-sharp").replace("++", "-plus-plus")}.mariner`
+      ]!;
     const drawn = new Set((await parse(source)).nodes.map((node) => node.type));
     expect(names.filter((name) => !drawn.has(name))).toEqual([]);
   },

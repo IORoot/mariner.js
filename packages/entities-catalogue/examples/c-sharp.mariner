@@ -1,0 +1,17 @@
+%% One of each thing C# is made of.
+zone c-sharp "C#" {
+  csharp-namespace csharp-namespace
+  csharp-class csharp-class
+  csharp-interface csharp-interface
+  csharp-struct csharp-struct
+  csharp-record csharp-record
+  csharp-enum csharp-enum
+  csharp-method csharp-method
+  csharp-property csharp-property
+  csharp-field csharp-field
+  csharp-constant csharp-constant
+  csharp-variable csharp-variable
+  csharp-event csharp-event
+  csharp-delegate csharp-delegate
+  csharp-attribute csharp-attribute
+}

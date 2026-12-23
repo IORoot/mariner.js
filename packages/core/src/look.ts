@@ -16,6 +16,8 @@ export interface LabelLook {
   readonly offset?: readonly [x: number, y: number];
   /** An address the label links to. */
   readonly href?: string;
+  /** The name of another diagram: clicking the label fires `open` with it. Wins over `href`. */
+  readonly opens?: string;
 }
 
 export const POSITIONS = ["top", "bottom", "left", "right", "center"] as const;
@@ -33,6 +35,7 @@ export const LOOK_ATTRIBUTES: Readonly<Record<LookKey, string>> = {
   position: "text-position",
   offset: "text-offset",
   href: "href",
+  opens: "opens",
 };
 
 export const FONTS = ["pixel", "sans", "serif", "mono"] as const;
@@ -77,6 +80,10 @@ const RULES: Readonly<Record<LookKey, readonly [valid: (value: string) => boolea
     (value) => isSafeAddress(value) && !/[\]"\s]|%%|,[A-Za-z_]/.test(value),
     "an http, https, mailto or relative address",
   ],
+  opens: [
+    (value) => /^("[^"\r\n]*[^"\s][^"\r\n]*"|[\w][\w -]*)$/.test(value),
+    'a diagram\'s name, such as "Shop code"',
+  ],
 };
 
 /** What is wrong with `value` as this attribute, or nothing. */
@@ -84,6 +91,10 @@ export const lookProblem = (key: LookKey, value: string): string | undefined => 
   const [valid, expected] = RULES[key];
   return valid(value) ? undefined : `"${LOOK_ATTRIBUTES[key]}" takes ${expected}`;
 };
+
+/** A value as the Source has it: a diagram's name may hold anything, so it goes in quotes. */
+export const writtenLook = (key: LookKey, value: string): string =>
+  key === "opens" && value.trim() && !value.startsWith('"') ? `"${value.trim()}"` : value;
 
 export const lookKey = (attribute: string): LookKey | undefined =>
   (Object.keys(LOOK_ATTRIBUTES) as LookKey[]).find((key) => LOOK_ATTRIBUTES[key] === attribute);
@@ -94,7 +105,13 @@ export const lookOf = (written: Readonly<Record<string, string>>): LabelLook | u
     const key = lookKey(attribute)!;
     return [
       key,
-      key === "size" ? Number(value) : key === "padding" || key === "offset" ? lengths(value) : value,
+      key === "size"
+        ? Number(value)
+        : key === "padding" || key === "offset"
+          ? lengths(value)
+          : key === "opens"
+            ? value.replaceAll('"', "")
+            : value,
     ] as const;
   });
   return entries.length ? (Object.fromEntries(entries) as LabelLook) : undefined;
@@ -104,8 +121,12 @@ export const lookOf = (written: Readonly<Record<string, string>>): LabelLook | u
 export const readLabel = (written: string): string => written.replaceAll("\\n", "\n");
 export const writeLabel = (label: string): string => label.replace(/\r?\n/g, "\\n");
 
+/** Where a label leads, which is its own and no part of how it looks. */
+export type LeadKey = "href" | "opens";
+export const leads = (key: string | undefined): key is LeadKey => key === "href" || key === "opens";
+
 /** What the header can set for every label at once: all but where one leads. */
-export type SharedLookKey = Exclude<LookKey, "href">;
+export type SharedLookKey = Exclude<LookKey, LeadKey>;
 
 /** The fonts to offer for a label: the built-in ones, and the one it has if that is another. */
 export const fontChoices = ({ font }: LabelLook): string[] => [...new Set([...FONTS, ...(font ? [font] : [])])];

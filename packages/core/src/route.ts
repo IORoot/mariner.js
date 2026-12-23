@@ -9,7 +9,7 @@ import { type Anchor, getEntityType, type Side } from "./entities.ts";
 import type { MapLink, MapNode, Position } from "./map.ts";
 import { axisOf, sideOf, sidePoint, squared } from "./lines.ts";
 import type { NodeSide } from "./renderer.ts";
-import { createSearch, type End, type Point } from "./search.ts";
+import { createSearch, type End, type Point, type Search } from "./search.ts";
 import { turnSize, turnsOf } from "./turn.ts";
 
 /** The direction pointing away from each side, as an `End` has it. */
@@ -71,28 +71,35 @@ const corners = (points: Position[]) =>
       return [same("x"), same("y"), same("z")].filter(Boolean).length < 2;
     });
 
-/** Every unit point along the legs between these. */
-const unitSteps = (points: readonly Point[]): Point[] =>
-  points.flatMap((to, index) => {
-    const from = points[index - 1];
-    if (!from) return [to];
-    const length = Math.abs(to.x - from.x) + Math.abs(to.y - from.y);
-    return Array.from({ length }, (_, step) => ({
-      x: from.x + Math.sign(to.x - from.x) * (step + 1),
-      y: from.y + Math.sign(to.y - from.y) * (step + 1),
-    }));
-  });
-
 /**
  * Raises a ground-plane path onto the platforms under it. Where the height
  * changes, the vertical leg stands at the higher point: on the platform's edge.
  */
 const drape = (points: readonly Point[], platforms: readonly MapNode[]): Position[] => {
-  const lifted = unitSteps(points).map(({ x, y }) => ({
-    x,
-    y,
-    z: Math.max(0, ...platforms.filter((p) => covers(p, x, y)).map((p) => p.position.z + p.size.height)),
-  }));
+  const lifted = points.flatMap((to, index) => {
+    const from = points[index - 1] ?? to;
+    const [left, right, back, front] = [
+      Math.min(from.x, to.x),
+      Math.max(from.x, to.x),
+      Math.min(from.y, to.y),
+      Math.max(from.y, to.y),
+    ];
+    const under = platforms.filter(
+      ({ position: { x, y }, size }) => right >= x && left <= x + size.width && front >= y && back <= y + size.depth,
+    );
+    const raise = (x: number, y: number) => {
+      let z = 0;
+      for (const platform of under) {
+        if (covers(platform, x, y)) z = Math.max(z, platform.position.z + platform.size.height);
+      }
+      return { x, y, z };
+    };
+    if (index === 0) return [raise(to.x, to.y)];
+    // Every unit point of the leg after its first, which ends the leg before.
+    return Array.from({ length: right - left + front - back }, (_, step) =>
+      raise(from.x + Math.sign(to.x - from.x) * (step + 1), from.y + Math.sign(to.y - from.y) * (step + 1)),
+    );
+  });
   return corners(
     lifted.flatMap((point, index) => {
       const before = lifted[index - 1];
@@ -162,11 +169,16 @@ export const route = (
     return false;
   };
 
-  const search = createSearch({
-    entities: nodes.filter((node) => !parents.has(node.id)),
-    containers,
-    loose: links.flatMap(({ fromPoint, toPoint }) => [fromPoint, toPoint].flatMap((p) => (p ? [p] : []))),
-  });
+  // Made for the first link that needs it: its arrays are large, and links shaped by hand need no search.
+  let made: Search | undefined;
+  const search: Search = (trip) => {
+    made ??= createSearch({
+      entities: nodes.filter((node) => !parents.has(node.id)),
+      containers,
+      loose: links.flatMap(({ fromPoint, toPoint }) => [fromPoint, toPoint].flatMap((p) => (p ? [p] : []))),
+    });
+    return made(trip);
+  };
   let statesSearched = 0;
 
   /** The node's ends, or just those on `side` if the link says, at `at` along it if it says that too. */
@@ -236,7 +248,7 @@ export const route = (
     statesSearched += found.statesSearched;
     if (found.points) return reach(drape(found.points, platforms), source, target);
 
-    // Walled in (only possible once nodes can be placed by hand): one bend, through whatever is there.
+    // Walled in (only possible once nodes can be placed by hand), or taken to be: one bend, through whatever is there.
     const [start, end] = [starts[0]!, goals[0]!];
     return reach(drape([start, { x: end.x, y: start.y }, end], platforms), source, target);
   });

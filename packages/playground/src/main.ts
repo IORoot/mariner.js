@@ -638,11 +638,28 @@ element("save-view").addEventListener("click", () => {
   if (editor.state.doc.toString() === shownText) apply({ type: "save-view", camera, collapsed });
   else report(new Error(BEHIND));
 });
-const diagramTiles = createDiagramTiles(element("diagram-tiles"), async (id) => {
-  if (id === openDiagram.current().id) return;
-  const saved = await diagrams.get(id).catch(cantSave);
-  if (saved) open(saved);
-});
+/** Asks for a diagram's new name. `id` is none for the open one before it is saved. */
+const renameDiagram = (id: string | undefined, name: string) => {
+  const to = window.prompt("Name this diagram", name);
+  if (to !== null) void openDiagram.rename(id, to);
+};
+const diagramTiles = createDiagramTiles(
+  element("diagram-tiles"),
+  async (id) => {
+    if (id === openDiagram.current().id) return;
+    const saved = await diagrams.get(id).catch(cantSave);
+    if (saved) open(saved);
+  },
+  {
+    rename: ({ id, name }) => renameDiagram(id, name),
+    duplicate: ({ id }) => void openDiagram.duplicate(id),
+    async remove({ id, name }) {
+      if (!window.confirm(`Delete "${name}"? This can't be undone.`)) return;
+      const next = await openDiagram.delete(id, demo);
+      if (next) open(next);
+    },
+  },
+);
 /** Only the latest listing is shown. */
 let listing = 0;
 const listDiagrams = async () => {
@@ -669,6 +686,11 @@ window.addEventListener("pagehide", openDiagram.leave);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") openDiagram.flush();
 });
+element("rename-diagram").addEventListener("click", () => {
+  const { id, name } = openDiagram.current();
+  renameDiagram(id, name);
+});
+element("copy-diagram").addEventListener("click", () => void openDiagram.duplicate(openDiagram.current().id));
 element("new-diagram").addEventListener("click", () => open({ name: "Untitled", source: "", renderer: "" }));
 // Which sections of the settings are open is remembered between visits.
 for (const section of element("settings").querySelectorAll<HTMLDetailsElement>(":scope > details")) {

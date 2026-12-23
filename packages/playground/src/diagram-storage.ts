@@ -52,6 +52,7 @@ export const createDiagramStorage = (): DiagramStorage => {
         return () => request.result;
       }),
     add: (diagram) => run("readwrite", (store) => (store.add(diagram), () => {})),
+    delete: (id) => run("readwrite", (store) => (store.delete(id), () => {})),
     update: (id, change) =>
       run("readwrite", (store) => {
         let next: SavedDiagram | undefined;

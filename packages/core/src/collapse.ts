@@ -1,12 +1,11 @@
 /**
  * What a Map looks like with some containers collapsed: each becomes a single
  * block in the middle of where its platform was, and everything else stays put,
- * so nothing jumps about. Links are routed again, to the block's edge.
+ * so nothing jumps about. Links are routed to the block's edge.
  */
-import { getEntityType } from "./entities.ts";
 import type { MarinerMap, MapNode } from "./map.ts";
 import { keepTimings } from "./parse.ts";
-import { route } from "./route.ts";
+import { routeAgain } from "./route.ts";
 
 /** About the size of an entity. */
 const BLOCK = { width: 4, depth: 4, height: 3 };
@@ -57,9 +56,9 @@ export const collapse = (map: MarinerMap, collapsed: readonly string[]): Mariner
     if (from !== undefined && from === to) return [];
     return [{ ...rest, ...(from !== undefined && { from }), ...(to !== undefined && { to }) }];
   });
-  const { paths } = route(nodes, links, (type) => getEntityType(type)?.anchors);
+  const { paths, statesSearched } = routeAgain(nodes, links);
 
   const result = { ...map, nodes, links: links.map((link, index) => ({ ...link, path: paths[index]! })) };
-  keepTimings(map, result);
+  keepTimings(map, result, statesSearched);
   return result;
 };

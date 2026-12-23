@@ -3,6 +3,7 @@
  * memory and never as history. The Map carries them, so a renderer just draws them.
  */
 import type { LiveValue, MapBandwidth, MarinerMap } from "./map.ts";
+import { keepTimings } from "./parse.ts";
 import { LiveBatchSchema } from "./schema.ts";
 import { Schema } from "effect";
 import { BW_DOWN, BW_UP, DEFAULT_POLL_INTERVAL, UP } from "./protocol.ts";
@@ -184,7 +185,7 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
       const written = map.header?.staleAfter;
       staleAfter = own ?? (written === undefined ? DEFAULT_STALE_AFTER : 1000 * written);
       if (values.size === 0) return map;
-      return {
+      const result = {
         ...map,
         links: map.links.map((link) => {
           const [bandwidth, live] = [bandwidthOf(link.id), liveOf(link.id)];
@@ -203,6 +204,8 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
           return { ...node, live, ...(colors && { colors }), ...(stale && { stale: true }) };
         }),
       };
+      keepTimings(map, result);
+      return result;
     },
     nextStale() {
       let soonest: number | undefined;

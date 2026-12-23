@@ -2,7 +2,8 @@
  * Right-angle cable routes on the unit grid: which ends each link may use and
  * what stands in its way, the search between them (`search.ts`), and the path
  * that makes. Containers are platforms, not obstacles: a cable lies on whatever
- * is under it and climbs or drops where it crosses a platform's edge.
+ * is under it and climbs or drops where it crosses a platform's edge. The last
+ * few results asked for by `routeAgain` are kept, for Maps drawn over and over.
  */
 import { type Anchor, getEntityType, type Side } from "./entities.ts";
 import type { MapLink, MapNode, Position } from "./map.ts";
@@ -112,10 +113,17 @@ const reach = (path: Position[], from: MapNode | undefined, to: MapNode | undefi
 };
 
 /** What of a link decides where it runs. */
-export type Routed = Pick<
-  MapLink,
-  "from" | "fromPoint" | "to" | "toPoint" | "fromSide" | "toSide" | "fromAt" | "toAt" | "via"
->;
+const ROUTED = ["from", "fromPoint", "to", "toPoint", "fromSide", "toSide", "fromAt", "toAt", "via"] as const;
+export type Routed = Pick<MapLink, (typeof ROUTED)[number]>;
+
+/**
+ * What decides these links' routes, to be compared as JSON. Nodes go by their
+ * place in the list, so that a new name alone is no difference.
+ */
+export const decidingLinks = (links: readonly Routed[], indexOf: ReadonlyMap<string, number>): unknown[] =>
+  links.map((link) =>
+    ROUTED.map((key) => (key === "from" || key === "to" ? indexOf.get(link[key] ?? "") : link[key]) ?? null),
+  );
 
 export interface Routes {
   /** One per link, in order. */
@@ -233,4 +241,41 @@ export const route = (
     return reach(drape([start, { x: end.x, y: start.y }, end], platforms), source, target);
   });
   return { paths, statesSearched };
+};
+
+const registeredAnchors = (type: string) => getEntityType(type)?.anchors;
+
+/** All that `route` reads, as text. */
+const decidingRoutes = (nodes: readonly MapNode[], links: readonly Routed[]): string => {
+  const indexOf = new Map(nodes.map(({ id }, index) => [id, index]));
+  const types = [...new Set(nodes.map(({ type }) => type))];
+  return JSON.stringify([
+    // Packs can arrive at any time, and replace a type.
+    types.map((type) => [type, getEntityType(type)?.size, registeredAnchors(type)]),
+    nodes.map(({ type, parent, position: { x, y, z }, size: { width, depth, height }, rotate, childCount }) => [
+      type,
+      parent === undefined ? null : indexOf.get(parent),
+      [x, y, z, width, depth, height],
+      rotate,
+      childCount !== undefined,
+    ]),
+    decidingLinks(links, indexOf),
+  ]);
+};
+
+/** Enough for a diagram with a Platform opened and closed in a renderer or two. */
+const REMEMBERED = 8;
+/** The paths found lately by what decided them, the latest used last. */
+const recent = new Map<string, Routes["paths"]>();
+
+/** `route` for a Map changed only for show: the same again costs no search. */
+export const routeAgain = (nodes: readonly MapNode[], links: readonly Routed[]): Routes => {
+  if (links.length === 0) return { paths: [], statesSearched: 0 };
+  const key = decidingRoutes(nodes, links);
+  const known = recent.get(key);
+  const found = known ? { paths: known, statesSearched: 0 } : route(nodes, links, registeredAnchors);
+  recent.delete(key);
+  recent.set(key, found.paths);
+  if (recent.size > REMEMBERED) recent.delete(recent.keys().next().value!);
+  return found;
 };

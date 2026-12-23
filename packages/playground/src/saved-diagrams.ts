@@ -79,6 +79,20 @@ export const createDiagrams = (storage: DiagramStorage, now: () => number = Date
 
 export type Diagrams = ReturnType<typeof createDiagrams>;
 
+/**
+ * The diagram a label `opens`: the saved one of that name, the last edited if there are several, else a new
+ * one from the template of that name.
+ */
+export const diagramNamed = (
+  name: string,
+  list: readonly ListedDiagram[],
+  templates: readonly { readonly name: string; readonly source: string }[],
+): OpenedDiagram | undefined => {
+  const same = (other: { readonly name: string }) => other.name.trim().toLowerCase() === name.trim().toLowerCase();
+  const template = templates.find(same);
+  return list.find(same) ?? (template && newDiagram(template.name, template.source));
+};
+
 /** What a reloaded tab had open. */
 export type TabDiagram = { readonly id?: string | undefined; readonly name: string };
 

@@ -25,6 +25,7 @@ const Look = Schema.Struct({
   position: Schema.optionalKey(Schema.Literals(["top", "bottom", "left", "right", "center"])),
   offset: Schema.optionalKey(Schema.Tuple([Schema.Number, Schema.Number])),
   href: Schema.optionalKey(Schema.String),
+  opens: Schema.optionalKey(Schema.String),
 });
 
 const Scalar = Schema.Union([Schema.Number, Schema.String, Schema.Boolean]);

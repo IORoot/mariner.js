@@ -1,9 +1,9 @@
 /**
- * Right-angle cable routes on the unit grid: which ends each link may use and
+ * Right-angle Routes on the grid of Units: which ends each Link may use and
  * what stands in its way, the search between them (`search.ts`), and the path
- * that makes. Containers are platforms, not obstacles: a cable lies on whatever
- * is under it and climbs or drops where it crosses a platform's edge. The last
- * few results asked for by `routeAgain` are kept, for Maps drawn over and over.
+ * that makes. A Platform is no obstacle: a Link lies on whatever is under it,
+ * and climbs or drops where it crosses a Platform's edge. The last few results
+ * asked for by `routeAgain` are kept, for Maps drawn over and over.
  */
 import { type Anchor, getEntityType, type Side } from "./entities.ts";
 import type { MapLink, MapNode, Position } from "./map.ts";
@@ -173,8 +173,8 @@ export const route = (
   let made: Search | undefined;
   const search: Search = (trip) => {
     made ??= createSearch({
-      entities: nodes.filter((node) => !parents.has(node.id)),
-      containers,
+      objects: nodes.filter((node) => !parents.has(node.id)),
+      platforms: containers,
       loose: links.flatMap(({ fromPoint, toPoint }) => [fromPoint, toPoint].flatMap((p) => (p ? [p] : []))),
     });
     return made(trip);

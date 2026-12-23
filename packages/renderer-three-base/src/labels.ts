@@ -208,7 +208,12 @@ interface Label {
   size?: { readonly width: number; readonly height: number };
 }
 
-export const createLabelOverlay = (document: Document, redraw: () => void, own?: LabelStyle) => {
+export const createLabelOverlay = (
+  document: Document,
+  redraw: () => void,
+  own?: LabelStyle,
+  opened?: (name: string) => void,
+) => {
   const lineHeight = own ? Math.round(own.size * 1.3) : LINE_HEIGHT;
   const font = own ? `${own.weight ?? 400} ${own.size}px/${lineHeight}px ${own.font}` : FONT;
   const element = document.createElement("div");
@@ -272,10 +277,10 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
     if (size) Object.assign(box.style, { fontSize: `${size}px`, lineHeight: `${Math.round(size * 1.3)}px` });
 
     // A link takes the padding, so that the whole box can be clicked.
-    const body = document.createElement(look.href ? "a" : "div");
+    const body = document.createElement(look.href || look.opens ? "a" : "div");
     body.style.padding =
       look.padding === undefined ? `${PADDING.y}px ${PADDING.x}px` : look.padding.map((side) => `${side}px`).join(" ");
-    if (rich) body.append(richText(document, text, Boolean(look.href)));
+    if (rich) body.append(richText(document, text, Boolean(look.href || look.opens)));
     else body.textContent = text;
     /** Where text that follows the label goes: on its last line. */
     const end = body.querySelector("p:last-child") ?? body;
@@ -302,7 +307,15 @@ export const createLabelOverlay = (document: Document, redraw: () => void, own?:
       mark.style.cssText = `color:${dot};margin-right:${BADGE_GAP}px`;
       body.prepend(mark);
     }
-    if (look.href) {
+    if (look.opens) {
+      const { opens } = look;
+      // Not an address, so a link only in what it does and says.
+      Object.assign(body, { title: `Open ${opens}`, tabIndex: 0 });
+      body.setAttribute("role", "link");
+      body.dataset["mariner"] = "label-link";
+      body.addEventListener("click", () => opened?.(opens));
+      body.addEventListener("keydown", (event) => (event as KeyboardEvent).key === "Enter" && opened?.(opens));
+    } else if (look.href) {
       Object.assign(body, { href: look.href, target: "_blank", rel: "noopener noreferrer", title: look.href });
       body.dataset["mariner"] = "label-link";
     }

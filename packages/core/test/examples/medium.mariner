@@ -1,4 +1,4 @@
-%% A mid-sized estate: platforms four deep, cables that share a way, and cables to platforms.
+%% A mid-sized estate: Platforms four deep, Links that share a way, and Links to Platforms.
 cloud users "Users"
 cloud office "Office" [below: users, gap: 12]
 region west "West" {
@@ -43,7 +43,7 @@ region east "East" {
   }
 }
 
-%% Into the estate and across its platforms.
+%% Into the estate and across its Platforms.
 users --> waf : HTTPS
 users --> vpn
 office <--> vpn : IPsec
@@ -89,7 +89,7 @@ recovery --> restore
 sessions --> blue
 standby --> west
 
-%% A cable back to its own start, and loose ends.
+%% A Link back to its own start, and Loose ends.
 queue --> queue : Retries
 logs --> -6,-4
 -4,30 --> copy

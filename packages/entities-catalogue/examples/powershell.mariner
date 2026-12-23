@@ -1,0 +1,12 @@
+%% One of each thing PowerShell is made of.
+zone powershell "PowerShell" {
+  powershell-module powershell-module
+  powershell-script powershell-script
+  powershell-cmdlet powershell-cmdlet
+  powershell-class powershell-class
+  powershell-function powershell-function
+  powershell-parameter powershell-parameter
+  powershell-variable powershell-variable
+  powershell-alias powershell-alias
+  powershell-pipeline powershell-pipeline
+}

@@ -83,12 +83,12 @@ Mermaid's relationship operators work too, as in \`customer ||--o{ order : place
 
 ## Labels, of nodes and links
 
-\`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-offset: x,y\`, \`href: <address>\` (not in the Header)`;
+\`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-offset: x,y\`, \`href: <address>\` and \`opens: "<name of another diagram>"\` (neither in the Header). To show layers, draw infrastructure, software stack and code as separate diagrams, and let a label in one open the next`;
 
 const entityLine = (name: string): string => {
-  const { platform, colourRoles, iconSlots = [] } = getEntityType(name)!;
+  const { platform, holds, colourRoles, iconSlots = [] } = getEntityType(name)!;
   const slots = iconSlots.map((slot) => slot.name).join(", ");
-  return `- ${name}: ${platform ? "platform; " : ""}colour roles ${colourRoles.join(", ") || "none"}${slots && `; icon slots ${slots}`}`;
+  return `- ${name}: ${platform ? "platform; " : holds ? "may hold others; " : ""}colour roles ${colourRoles.join(", ") || "none"}${slots && `; icon slots ${slots}`}`;
 };
 
 const entitySections = (): string =>

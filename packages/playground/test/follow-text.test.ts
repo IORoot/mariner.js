@@ -79,7 +79,7 @@ const right = (id: string): Edit => ({ type: "move", id, dx: 1, dy: 0 });
 test("edits made in the view during a layout wait for it, and each is made once, in order", async () => {
   const { following, finish, xOf, lost, text } = await setUp(SOURCE);
   const from = xOf("c")!;
-  for (let i = 0; i < 5; i++) expect(following.edit(right("c"))).toBe(true);
+  for (let i = 0; i < 5; i++) expect(following.edit(right("c"))).not.toBe("behind");
   // A renamed Node is followed, and a Link whose id says what it joins.
   following.edit({ type: "rename", id: "c", to: "d" });
   following.edit(right("c"));
@@ -87,7 +87,7 @@ test("edits made in the view during a layout wait for it, and each is made once,
   for (let i = 0; i < 8; i++) await finish();
   expect(xOf("d")).toBe(from + 6);
   expect(text()).toContain('a --> d : "late"');
-  expect(following.edit(right("d"))).toBe(true);
+  expect(following.edit(right("d"))).toBe("made");
   expect(lost).toEqual([]);
 });
 
@@ -98,11 +98,12 @@ test("an edit that can't wait is told of: the text has moved on some other way, 
   for (let i = 0; i < 3; i++) following.edit(right("c"));
   // Undo.
   type(before);
-  expect(lost).toEqual([2]);
+  // Moves that wait are one.
+  expect(lost).toEqual([1]);
   await finish();
   expect(xOf("c")).toBe(from);
   type(`${before}\nserver e`);
-  expect(following.edit(right("c"))).toBe(false);
+  expect(following.edit(right("c"))).toBe("behind");
   await finish();
 
   following.edit({ type: "delete", kind: "node", id: "c" });
@@ -110,20 +111,20 @@ test("an edit that can't wait is told of: the text has moved on some other way, 
   // Asked for twice, it is done.
   following.edit({ type: "delete", kind: "node", id: "c" });
   await finish();
-  expect(lost).toEqual([2, 1]);
+  expect(lost).toEqual([1, 1]);
 
   // The second of two like Links takes the first one's id, so the id is no longer to be trusted.
   following.edit({ type: "delete", kind: "link", id: "a>b" });
   following.edit({ type: "restyle", id: "a>b", label: "wrong" });
   await finish();
-  expect(lost).toEqual([2, 1, 1]);
+  expect(lost).toEqual([1, 1, 1]);
   expect(text()).not.toContain("wrong");
 
   following.edit(right("a"));
   following.edit(right("a"));
   await crash(new Error("The layout stopped"));
   expect(failures).toHaveLength(1);
-  expect(lost).toEqual([2, 1, 1, 1]);
+  expect(lost).toEqual([1, 1, 1, 1]);
 });
 
 test("a renamed Node stays where it was, however the text changes before it is drawn", async () => {
@@ -163,14 +164,21 @@ test("a Re-layout stays one until it is drawn, whatever is asked for or typed me
   type(`${SOURCE}\nserver d`);
   expect(last()).toBe(true);
   await finish();
+  // Unplaced Nodes keep their places by memory alone.
+  type("server a\nserver c\na --> c");
+  await finish();
+  const spread = "server a\nserver z\nserver c\na --> z\nz --> c";
+  type(spread);
+  await finish();
 
   void following.relayout();
   // Edits wait for it, but a spot on the ground isn't the same place once everything has moved.
   following.edit(right("a"));
   following.edit({ type: "add", entity: "server", at: { x: 9, y: 9 } });
+  following.edit({ type: "label", id: "a", label: "first" });
   await finish();
-  expect(lost).toEqual([1]);
-  expect(text()).toContain("server a [at:");
+  expect(lost).toEqual([2]);
+  expect(text()).toBe(spread.replace("server a", 'server a "first"'));
   await finish();
   type(SOURCE);
   expect(last()).toBe(false);
@@ -202,4 +210,85 @@ test("settling is over only once the text there is then is drawn, or can't be", 
   await settled();
   await crash(new Error("Unknown"));
   expect(answer).toBe("Unknown");
+});
+
+test("what waits is matched to the edit it follows, though the text has been the same before", async () => {
+  const { following, finish, lost, text, type } = await setUp("server a\nserver b\nserver c\na --> b\nb --> c");
+  following.edit({ type: "rename", id: "c", to: "d" });
+  await finish();
+  const renamed = text();
+  type(renamed.replace("a --> b", "b --> a\na --> b"));
+  await finish();
+  // Undo.
+  type(renamed);
+  expect(following.edit({ type: "restyle", id: "a>b", label: "wrong" })).toBe("behind");
+  await finish();
+  expect(text()).toBe(renamed);
+
+  type("server a\nserver b\na --> b\na --> b");
+  await finish();
+  following.edit({ type: "delete", kind: "link", id: "a>b" });
+  await finish();
+  // The Link that is left has the id of the one deleted.
+  void following.relayout();
+  following.edit({ type: "delete", kind: "link", id: "a>b" });
+  await finish();
+  expect(text()).toBe("server a\nserver b");
+  expect(lost).toEqual([]);
+});
+
+test("an Icon or Link that waits is still the one meant when one before it goes, or is left out", async () => {
+  const icons = ["aws", "cloud", "docker"].map((name) => `icon: ${name} on top`).join(", ");
+  const { following, finish, lost, text } = await setUp(`server a [${icons}]\nserver b\na --> b\na --> b\na --> b`);
+  following.edit({ type: "icon", id: "a", index: 0 });
+  following.edit({ type: "icon", id: "a", index: 1 });
+  await finish();
+  expect(lost).toEqual([1]);
+  expect(text()).toContain("server a [icon: cloud on top, icon: docker on top]");
+
+  following.edit({ type: "delete", kind: "link", id: "a>b" });
+  following.edit({ type: "restyle", id: "a>b#3", label: "last" });
+  await finish();
+  expect(text()).toMatch(/a --> b\na --> b : "last"$/);
+  await finish();
+  following.edit({ type: "link", from: "a", to: "b", operator: "-->" });
+  following.edit({ type: "restyle", id: "a>b", label: "first" });
+  await finish();
+  expect(text()).toMatch(/a --> b : "first"\na --> b : "last"\na --> b$/);
+  expect(lost).toEqual([1]);
+});
+
+test("moves of the same Nodes that wait are made as one", async () => {
+  const { following, finish, xOf, asked, shown, lost } = await setUp(SOURCE);
+  const from = xOf("c")!;
+  const before = asked.length;
+  for (let i = 0; i < 7; i++) following.edit(right("c"));
+  await finish();
+  await finish();
+  expect(xOf("c")).toBe(from + 7);
+  expect(asked.length - before).toBe(2);
+  expect(shown()!.text).toBe(asked.at(-1)!.source);
+  expect(lost).toEqual([]);
+});
+
+test("an edit made while the same text is laid out again is made at once, unless everything may move", async () => {
+  const { following, finish, xOf, lost } = await setUp(SOURCE);
+  const from = xOf("c")!;
+  // Another Renderer was picked.
+  void following.refresh();
+  expect(following.edit(right("c"))).toBe("made");
+  await finish();
+  expect(xOf("c")).toBe(from + 1);
+
+  // Every Node is placed by now, so a Re-layout moves none: the spot is the same.
+  void following.relayout();
+  expect(following.edit(right("c"))).toBe("waits");
+  await finish();
+  await finish();
+  expect(xOf("c")).toBe(from + 2);
+  expect(lost).toEqual([]);
+
+  // Corners are of the Route on screen, which is about to be found again.
+  following.edit(right("c"));
+  expect(following.edit({ type: "reshape", id: "a>c", via: [{ x: 1, y: 1 }] })).toBe("behind");
 });

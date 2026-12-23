@@ -5,7 +5,7 @@
  */
 import { entityTypeNames, getEntityType, parse, refit, registerEntities } from "@mariner/core";
 import { basicEntities, primitiveNames } from "@mariner/entities-basic";
-import { catalogue } from "@mariner/entities-catalogue";
+import { catalogue, languages } from "@mariner/entities-catalogue";
 import { sharedDrawing } from "@mariner/renderer-three-base";
 import { Box3, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
@@ -17,7 +17,15 @@ const SHARES = 6;
 
 registerEntities(basicEntities);
 for (const pack of Object.values(catalogue)) registerEntities(pack);
-const objects = entityTypeNames().filter((name) => !getEntityType(name)!.platform);
+/** What each language calls the same idea is one drawing in other colours: the first of them stands for all. */
+const seen = new Set<string>();
+const languageTypes = new Set(Object.values(languages).flatMap(({ types }) => Object.keys(types!)));
+const objects = entityTypeNames().filter((name) => {
+  if (getEntityType(name)!.platform) return false;
+  if (!languageTypes.has(name)) return true;
+  const idea = name.slice(name.indexOf("-") + 1);
+  return !seen.has(idea) && seen.add(idea);
+});
 const source = `vpc v [size: 200x200] {\n${objects.map((type, i) => `  ${type} n${i}`).join("\n")}\n}\n`;
 const parsed = parse(source);
 

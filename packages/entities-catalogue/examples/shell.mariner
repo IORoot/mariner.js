@@ -1,0 +1,9 @@
+%% One of each thing Shell is made of.
+zone shell "Shell" {
+  shell-script shell-script
+  shell-function shell-function
+  shell-variable shell-variable
+  shell-argument shell-argument
+  shell-alias shell-alias
+  shell-pipe shell-pipe
+}

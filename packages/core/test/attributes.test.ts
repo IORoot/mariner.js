@@ -86,6 +86,28 @@ describe("line units", () => {
   });
 });
 
+describe("opens", () => {
+  it("is quoted when written, on Nodes and Links, and is refused in the Header", async () => {
+    const source = "server a [text-size: 9]\nserver b\na --> b [text-size: 9]\n";
+    let next = source;
+    for (const [kind, id] of [
+      ["node", "a"],
+      ["link", "a>b"],
+    ] as const)
+      next = editSource(next, await parse(next), { type: "look", kind, id, key: "opens", value: "Shop, code]" });
+    expect(next).toContain('server a [text-size: 9, opens: "Shop, code]"]');
+    const { nodes, links } = await parse(next);
+    expect([nodes[0]!.look?.opens, links[0]!.look?.opens]).toEqual(["Shop, code]", "Shop, code]"]);
+
+    await expect(parse('%%{ opens: "Shop" }%%\nserver a')).rejects.toThrow();
+    await expect(parse("server a [opens: ]")).rejects.toThrow();
+    const map = await parse(source);
+    expect(() =>
+      editSource(source, map, { type: "look", kind: "node", id: "a", key: "opens", value: 'a "b"' }),
+    ).toThrow("diagram's name");
+  });
+});
+
 describe("every header setting", () => {
   it("is read into the Map, survives an unrelated edit, and goes without a trace", async () => {
     expect(HEADER_SETTINGS.length).toBeGreaterThan(5);

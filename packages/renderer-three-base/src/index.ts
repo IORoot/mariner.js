@@ -78,6 +78,7 @@ export {
 export { traffic, type TrafficLook } from "./traffic.ts";
 export type { Animate } from "./clock.ts";
 export type { LabelStyle } from "./labels.ts";
+export { emblem, emblemOf } from "./emblem.ts";
 export { isPlatform, platformOverlaps } from "./overlaps.ts";
 export { natural, scaled, turned, unturned } from "./turned.ts";
 export { boxName, nearest, roleName } from "./colours.ts";
@@ -176,6 +177,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     click: new Set(),
     toggle: new Set(),
     doubleClick: new Set(),
+    open: new Set(),
     hover: new Set(),
     camera: new Set(),
     move: new Set(),
@@ -567,7 +569,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       const frame = document.createElement("div");
       frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
       frame.append(canvas);
-      labels = createLabelOverlay(element.ownerDocument, draw, drawing.labels);
+      labels = createLabelOverlay(element.ownerDocument, draw, drawing.labels, (name) => emit("open", name));
       if (options.labels === false) labels.element.style.display = "none";
       element.append(frame, labels.element, resetButton, tooltip.element);
       meter = createMeter({

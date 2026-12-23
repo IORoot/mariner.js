@@ -45,6 +45,11 @@ export interface EntityType {
   readonly size: Size;
   /** Other nodes stand on it: it takes `size`, and what is dropped on it goes inside. */
   readonly platform?: boolean;
+  /**
+   * An object that other nodes may be put in, such as a database server. With any in it, it is drawn as a
+   * platform, and its own model stands small in that platform's corner: its emblem.
+   */
+  readonly holds?: boolean;
   /** Default: true. Set to false so the Top view's Flip leaves objects of this type as they are. */
   readonly flips?: boolean;
   /** Names of the colours skins and themes deal in; the first is the primary one. */

@@ -5,7 +5,8 @@
  * a search clears only what the last one touched.
  *
  * A link gets its best way, unless finding it takes too long: then it is searched
- * again for a way that is only near the best, which is found much sooner.
+ * again for a way that is only near the best, which is found much sooner, and
+ * that way is straightened.
  */
 import type { MapNode, Position } from "./map.ts";
 
@@ -45,6 +46,12 @@ const NEAR_BEST: readonly Pass[] = [
   { weight: 1.1, limit: 100_000 },
   { weight: 3, limit: 1_000_000 },
 ];
+/**
+ * A near-best way takes needless steps to the side. So it gets a search for the
+ * best way that turns only on the lines it turns on itself, which are few. That
+ * finds the same way or a better one. Past the limit, it is left as it is.
+ */
+const STRAIGHTEN: Pass = { weight: 1, limit: 100_000 };
 /** Priorities are whole numbers of these parts of a unit, whatever the weight. */
 const PARTS = 10;
 /** +x, +y, -x, -y. */
@@ -208,10 +215,17 @@ const createBuckets = (): Queue => {
   };
 };
 
+/** A link's way: its corners, as cells, between the two ends it uses. */
+interface Way {
+  readonly cells: readonly number[];
+  readonly start: End;
+  readonly goal: End;
+}
+
 /** One pass of a link's search. */
 interface Attempt {
   /** Absent if it found no way. Only good until the next attempt. */
-  readonly way?: () => readonly Point[];
+  readonly way?: () => Way;
   readonly statesSearched: number;
 }
 
@@ -226,8 +240,15 @@ const START = 4;
 /** What lies along a grid segment, as flags. */
 const EDGE = 1;
 const USED = 2;
+/** On the way that is being straightened. */
+const OWN = 4;
+/** In place of a cost, for a segment that can't be taken. */
+const BARRED = -1;
+const FLAGS = [0, 1, 2, 3, 4, 5, 6, 7];
 /** Extra cost of a segment, by its flags. */
-const SEGMENT_COST = [0, EDGE_COST, SHARED_COST, EDGE_COST + SHARED_COST];
+const SEGMENT_COST = FLAGS.map((flags) => (flags & EDGE ? EDGE_COST : 0) + (flags & USED ? SHARED_COST : 0));
+/** The same for straightening, which may not lay a link along another that it was clear of. */
+const STRAIGHTEN_COST = SEGMENT_COST.map((cost, flags) => (flags & USED && !(flags & OWN) ? BARRED : cost));
 
 /** What a set of containers is to one link. */
 const FREE = 0;
@@ -308,22 +329,38 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
     previous[state] = from;
   };
 
-  /** The corners of the path to a state and on to its goal. Links after this one keep off it. */
-  const trace = (last: number, starting: ReadonlyMap<number, End>, goal: End): readonly Point[] => {
-    const corners = [last >> 2];
+  /** The corners of the path to a state, as cells, and the end it starts from. */
+  const trace = (last: number, starting: ReadonlyMap<number, End>) => {
+    const cells = [last >> 2];
     let state = last;
     for (let before = previous[state]!; before !== START; before = previous[state]!) {
-      const [to, direction] = [state >> 2, state & 3];
-      const from = to - strides[direction]!;
-      segments[segment(from, to)]! |= USED;
-      if (before !== direction) corners.push(from);
+      const from = (state >> 2) - strides[state & 3]!;
+      if (before !== (state & 3)) cells.push(from);
       state = from * 4 + before;
     }
-    corners.push(state >> 2);
-    return [starting.get(state)!, ...corners.reverse().map(pointAt), goal];
+    cells.push(state >> 2);
+    return { cells: cells.reverse(), start: starting.get(state)! };
   };
 
-  const attempt = ({ starts, goals, solid, trespassed }: Trip, { weight, limit }: Pass, queue: Queue): Attempt => {
+  /** Calls `visit` with each segment along the way. */
+  const along = (cells: readonly number[], visit: (at: number) => void) => {
+    for (let index = 1; index < cells.length; index++) {
+      const [from, to] = [cells[index - 1]!, cells[index]!];
+      if (from === to) continue;
+      const apart = to - from;
+      const stride = Math.abs(apart) < columns ? Math.sign(apart) : Math.sign(apart) * columns;
+      for (let cell = from; cell !== to; cell += stride) visit(segment(cell, cell + stride));
+    }
+  };
+
+  /** Where a way may turn while it is straightened: to run along a column, and along a row. */
+  const openColumns = new Uint8Array(columns);
+  const openRows = new Uint8Array(rows);
+
+  const attempt = ({ starts, goals, solid, trespassed }: Trip, pass: Pass, queue: Queue): Attempt => {
+    const { weight, limit } = pass;
+    const straightening = pass === STRAIGHTEN;
+    const segmentCost = straightening ? STRAIGHTEN_COST : SEGMENT_COST;
     for (const state of reached) cost[state] = UNREACHED;
     reached.length = 0;
     queue.clear();
@@ -396,7 +433,7 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
       if (goal && !anyWay && !turned && goal.out !== heading && heading !== (goal.out ^ 2)) {
         queue.push(priorityOf(cost[state]! + turnCost(x, y), x, y), ~state);
       } else if (goal && (anyWay || goal.out !== heading)) {
-        return { way: () => trace(state, starting, goal), statesSearched };
+        return { way: () => ({ ...trace(state, starting), goal }), statesSearched };
       }
 
       if (turned) continue;
@@ -406,16 +443,17 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
       if (!goal) cost[state] = SEARCHED;
       for (let direction = 0; direction < 4; direction++) {
         if (direction === (heading ^ 2)) continue;
+        if (straightening && direction !== heading && !(direction & 1 ? openColumns[column] : openRows[y - top]))
+          continue;
         const step = STEPS[direction]!;
         const [nextX, nextY] = [x + step[0], y + step[1]];
         if (nextX < left || nextY < top || nextX >= left + columns || nextY >= top + rows) continue;
         const beside = cell + strides[direction]!;
         const over = passage[covering[beside]!]!;
         if (over === SOLID) continue;
-        const total =
-          (direction === heading ? straight : bent) +
-          SEGMENT_COST[segments[cell * 2 + leaving[direction]!]!]! +
-          (over === TRESPASS ? TRESPASS_COST : 0);
+        const extra = segmentCost[segments[cell * 2 + leaving[direction]!]!]!;
+        if (extra === BARRED) continue;
+        const total = (direction === heading ? straight : bent) + extra + (over === TRESPASS ? TRESPASS_COST : 0);
         const reaching = beside * 4 + direction;
         const known = cost[reaching]!;
         if (known !== UNREACHED && total >= known) continue;
@@ -433,15 +471,34 @@ export const createSearch = ({ entities, containers, loose }: Ground): Search =>
       statesSearched += found.statesSearched;
       return found;
     };
+    /** Links after this one keep off its way. */
+    const take = ({ cells, start, goal }: Way): Found => {
+      along(cells, (at) => (segments[at]! |= USED));
+      return { points: [start, ...cells.map(pointAt), goal], statesSearched };
+    };
+    const straightened = (way: Way): Way => {
+      openColumns.fill(0);
+      openRows.fill(0);
+      const ends = [...trip.starts, ...trip.goals].map((end) => cellAt(...beyond(end)));
+      for (const cell of [...way.cells, ...ends]) {
+        openColumns[cell % columns] = 1;
+        openRows[Math.floor(cell / columns)] = 1;
+      }
+      along(way.cells, (at) => (segments[at]! |= OWN));
+      const straighter = search(STRAIGHTEN, buckets).way?.();
+      along(way.cells, (at) => (segments[at]! &= ~OWN));
+      return straighter ?? way;
+    };
+
     // Whether the best way is within the limit is learnt from the faster queue. The heap then picks between equals.
     const quick = search(EXACT, buckets);
     const exact = quick.way && search(EXACT, heap);
-    if (exact?.way) return { points: exact.way(), statesSearched };
+    if (exact?.way) return take(exact.way());
     // Under the limit without a way, it has been everywhere the link can go.
     if (!quick.way && quick.statesSearched < EXACT.limit) return { statesSearched };
     for (const pass of NEAR_BEST) {
       const { way } = search(pass, buckets);
-      if (way) return { points: way(), statesSearched };
+      if (way) return take(straightened(way()));
     }
     return { statesSearched };
   };

@@ -235,6 +235,9 @@ test("routes cables at right angles, node to node, around entities and over plat
   expect([climb[0], climb.at(-1)]).toEqual([0, 1]);
 });
 
+/** The way a leg runs over the ground; "0,0" if it only climbs. */
+const heading = (from: Position, to: Position) => `${Math.sign(to.x - from.x)},${Math.sign(to.y - from.y)}`;
+
 test("limits the work of a large diagram's Routes, which still keep clear of Objects", async () => {
   const [regions, each] = [12, 9];
   // Most run between regions far apart, which is what makes a Link expensive to search.
@@ -267,6 +270,16 @@ test("limits the work of a large diagram's Routes, which still keep clear of Obj
     const points = walk(link);
     expect(others.filter((node) => points.some((point) => covers(node, point)))).toEqual([]);
   }
+  // A Route that is only near the best doesn't dodge sideways a unit or two on its way.
+  const dodges = map.links.flatMap(({ path }) =>
+    path.slice(3).filter((end, index) => {
+      const [start, from, to] = [path[index]!, path[index + 1]!, path[index + 2]!];
+      const sideways = Math.abs(to.x - from.x) + Math.abs(to.y - from.y);
+      const [before, after] = [heading(start, from), heading(to, end)];
+      return sideways > 0 && sideways <= 2 && before !== "0,0" && before === after;
+    }),
+  );
+  expect(dodges.length).toBeLessThan(20);
   // One bend on the ground, whatever is in the way.
   const { path } = walledIn;
   const [first, last] = [path[0]!, path.at(-1)!];

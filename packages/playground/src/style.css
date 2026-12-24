@@ -39,7 +39,8 @@ main { box-sizing: border-box; position: relative; display: grid; grid-template-
 #workspace-controls, #workspace-switch { display: none; }
 #source > header, #source > footer, #toolbar, #tabs { flex-shrink: 0; }
 #tabs { overflow-x: auto; flex-wrap: nowrap; }
-#tabs .tab { flex: 1 0 auto; padding-inline: var(--space-xs); }
+/* The least sidebar holds all five: what is left over is shared out. */
+#tabs .tab { flex: 1 0 auto; padding-inline: 0.25rem; }
 #source > header, #source > footer { padding-inline: var(--space-s); }
 #toolbar { gap: var(--space-xs); padding-inline: var(--space-s); padding-top: var(--space-s); }
 #tabs { margin-inline: var(--space-s); margin-top: var(--space-s); }
@@ -192,12 +193,21 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
  * The diagram's own controls, which the library styles inline so that it needs
  * no stylesheet: hence `!important`.
  */
+/* Whole lines only: 14px each and 4px round them, two unless the pane is tall. The rest scrolls, a line at a time. */
 #view [data-mariner="meter"] {
+  --lines: 2;
+  display: flex;
   top: 12px !important; left: 12px !important; max-width: calc(100% - 24px) !important;
-  max-height: 52px; overflow: auto; pointer-events: auto !important; overscroll-behavior: contain;
+  flex-wrap: nowrap !important; box-sizing: border-box; max-height: calc(var(--lines) * 18px + 6px); overflow: auto; scroll-snap-type: y mandatory; scroll-padding-block: 4px; pointer-events: auto !important; overscroll-behavior: contain;
   border: 1px solid var(--color-base-300); border-radius: var(--radius-box) !important;
   background: color-mix(in oklab, var(--color-base-100) 92%, transparent) !important; color: var(--color-base-content) !important;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); font-family: var(--font-sans) !important; padding: 8px 14px !important;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); font-family: var(--font-sans) !important; padding: 4px 14px !important;
+}
+#view [data-mariner="meter"] > div { align-self: start; }
+#view [data-mariner="meter"] > div > div { scroll-snap-align: start; white-space: nowrap; }
+#view [data-mariner="meter"] canvas { position: sticky; top: 0; flex: none; align-self: start; }
+@container (max-width: 28rem) {
+  #view [data-mariner="meter"] canvas { display: none !important; }
 }
 #view [data-mariner="meter"] b { font-variant-numeric: tabular-nums; }
 /* The sidebar has one. */
@@ -233,17 +243,21 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 /* Share the pane vertically; short, wide panes use separate columns instead. */
 #view { --properties-space: 100%; --meter-space: 0px; }
 #view:has([data-mariner="metrics"][style*="display: block"]) { --properties-space: 60%; }
-#view:has([data-mariner="meter"]:not([style*="display: none"])) { --meter-space: 64px; }
+#view:has([data-mariner="meter"]:not([style*="display: none"])) { --meter-space: 54px; }
 #view [data-mariner="properties"] { top: calc(12px + var(--meter-space)) !important; max-height: calc(var(--properties-space) - var(--meter-space) - 24px) !important; }
+@container (min-height: 28.01rem) {
+  #view [data-mariner="meter"] { --lines: 4; }
+  #view:has([data-mariner="meter"]:not([style*="display: none"])) [data-mariner="properties"] { --meter-space: 90px; }
+}
 @container (max-width: 32rem) and (max-height: 16rem) {
-  #view [data-mariner="meter"] { max-width: calc(100% - 276px) !important; max-height: calc(60% - 24px); padding: 4px !important; }
+  #view [data-mariner="meter"] { max-width: calc(100% - 276px) !important; padding: 4px !important; }
   #view [data-mariner="properties"] { top: 12px !important; max-height: calc(var(--properties-space) - 24px) !important; padding: 8px !important; }
 }
 @container (min-width: 32rem) and (max-height: 28rem) {
   #view [data-mariner="properties"] { top: 12px !important; max-height: calc(100% - 24px) !important; }
   #view [data-mariner="metrics"] { left: 12px !important; right: auto !important; width: calc(100% - 276px) !important; max-height: calc(100% - 24px) !important; }
   #view:has([data-mariner="meter"]:not([style*="display: none"])) [data-mariner="metrics"] { max-height: calc(100% - 68px) !important; }
-  #view [data-mariner="meter"] { max-width: calc(100% - 276px) !important; max-height: 32px; padding-block: 4px !important; }
+  #view [data-mariner="meter"] { max-width: calc(100% - 276px) !important; }
 }
 #view :is([data-mariner="properties"], [data-mariner="metrics"], [data-mariner="meter"]) { z-index: 4 !important; }
 #view [data-mariner="metrics"] { overscroll-behavior: contain; }

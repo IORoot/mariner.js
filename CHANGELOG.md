@@ -30,6 +30,7 @@
 ### Changes
 
 - Requires `MARINER_MCP_HOST` to connect to MCP from another machine.
+- Loads playground Icons only from registered names, image data in the Source, its own files, jsDelivr and the Icon picker's CDN, and says so when it leaves one out.
 
 ## 0.4.1 (2026-12-24)
 

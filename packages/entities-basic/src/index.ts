@@ -1,5 +1,5 @@
 /** The starter entity pack: types, and their iso-pixel skins (voxel grids, see renderer-iso-pixel). */
-import type { EntityPack } from "@mariner/core";
+import type { EntityPack, EntityType } from "@mariner/core";
 import { container, lambda, server, vm } from "./compute.ts";
 import { platform } from "./containers.ts";
 import { bucket, cache, database, queue } from "./data.ts";
@@ -35,6 +35,9 @@ import {
   user,
 } from "./network.ts";
 import { primitives } from "./primitives.ts";
+
+/** Words on the ground. Every Renderer has them from renderer-three-base, so there is no skin. */
+const text: EntityType = { size: { width: 16, depth: 6, height: 1 }, words: "Text", colourRoles: [], flips: false };
 
 const entities = Object.entries({
   server: server(),
@@ -94,6 +97,6 @@ export { type Key, round, type Skin, type Span, voxels } from "./voxels.ts";
 export { primitiveNames } from "./primitives.ts";
 
 export const basicEntities: EntityPack = {
-  types: Object.fromEntries(entities.map(([name, { type }]) => [name, type])),
+  types: { text, ...Object.fromEntries(entities.map(([name, { type }]) => [name, type])) },
   skins: { "iso-pixel": Object.fromEntries(entities.map(([name, { skin }]) => [name, skin])) },
 };

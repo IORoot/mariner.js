@@ -10,6 +10,7 @@ import {
   outerLook,
   createThreeRenderer,
   isPlatform,
+  isWords,
   platformOverlaps,
   primitive,
   roleName,
@@ -204,6 +205,7 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
       icons.reset();
       const group = new Group();
       for (const [index, placed] of map.nodes.entries()) {
+        if (isWords(map, placed)) continue;
         let node = placed;
         const isContainer = node.childCount !== undefined || isPlatform(map, placed);
         if (!isContainer) node = natural(unturned(placed));

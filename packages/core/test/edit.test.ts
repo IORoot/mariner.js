@@ -20,6 +20,7 @@ import {
 const entity = { size: { width: 4, depth: 4, height: 3 }, colourRoles: ["body", "light"] };
 registerEntities({ types: Object.fromEntries(["server", "database", "cache", "queue"].map((name) => [name, entity])) });
 registerEntities({ types: { vpc: { ...entity, platform: true } } });
+registerEntities({ types: { text: { size: { width: 16, depth: 6, height: 1 }, colourRoles: [], words: "Text" } } });
 
 /** Drags a node in the laid-out `source`; gives back the new text. */
 const drag = async (source: string, id: string, dx: number, dy: number) =>
@@ -332,6 +333,16 @@ server1 --> v
       expect((await nodeIn(next, "server2")).position).not.toEqual((await nodeIn(next, "server1")).position);
     }
     expect(await edited("", { type: "add", entity: "cache", at: { x: -2, y: 3 } })).toBe("cache cache1 [at: -2,3]\n");
+  });
+
+  it("adds text with sample words, which can be changed for others of several lines", async () => {
+    const added = await edited("server a\n", { type: "add", entity: "text", at: { x: 10, y: 0 } });
+    expect(added).toContain('text text1 "Text" [at: 10,0]');
+
+    const label = "# Don't forget\n<b style='color: red'>back up</b>, nightly";
+    const written = await edited(added, { type: "label", id: "text1", label });
+    expect(written).toContain(`text text1 "${label.replaceAll("\n", "\\n")}" [at: 10,0]`);
+    expect((await nodeIn(written, "text1")).label).toBe(label);
   });
 });
 
@@ -762,6 +773,26 @@ it("drags every side of a platform, stopping at what it meets", async () => {
     expect((await nodeIn(next, "a")).position).toMatchObject({ x: 8, y: 8 });
   }
   expect((await nodeIn(await resize("left", 5), "v")).size).toMatchObject({ width: 25 });
+});
+
+it("drags one side of text alone, turned and on a platform, from 2 to 64 units and clear of the next object", async () => {
+  const placed = "at: 10,10, size: 12x8, rotate: 90";
+  const source = `vpc v [at: 0,0, size: 40x40] {
+  text t "Hi" [${placed}]
+}
+server s [at: 60,12]
+`;
+  // A quarter turn puts the 12 from top to bottom, and the 8 from left to right.
+  for (const [side, by, written] of [
+    ["right", 3, "at: 10,10, size: 12x11, rotate: 90"],
+    ["left", 3, "at: 7,10, size: 12x11, rotate: 90"],
+    ["bottom", 99, "at: 10,10, size: 64x8, rotate: 90"],
+    ["top", -99, "at: 10,20, size: 2x8, rotate: 90"],
+    ["right", 99, "at: 10,10, size: 12x49, rotate: 90"],
+  ] as const)
+    expect(await edited(source, { type: "resize", id: "t", side, by })).toBe(source.replace(placed, written));
+  // Any other object keeps its proportions.
+  expect(await edited(source, { type: "resize", id: "s", side: "right", by: 3 })).toBe(source);
 });
 
 it("finds where the selected element is written", async () => {

@@ -2,7 +2,7 @@
  * The label overlay: HTML text over the canvas, so it stays at full screen
  * resolution however coarsely the scene is rendered.
  *
- * Every node gets a label (its id if it has none): an entity's sits above its
+ * Every node but flat text (`words.ts`) gets a label (its id if it has none): an entity's sits above its
  * top face, a platform's on the edge facing the viewer, clear of what stands on
  * it. A collapsed container's also carries its child count. A renderer
  * can label anything else, e.g. a link, by giving an object in its drawing a
@@ -27,6 +27,7 @@ import {
 } from "@mariner/core";
 import { type Camera, type Object3D, Vector3 } from "three";
 import { FADED } from "./fade.ts";
+import { isWords } from "./overlaps.ts";
 import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
 /** Departure Mono (SIL OFL 1.1, see `fonts/`), a pixel font drawn for 11px. */
@@ -34,9 +35,8 @@ export const FONT_URL = new URL("../fonts/departure-mono-latin-400-normal.woff2"
 export const FAMILY = "mariner-pixel";
 const FADE = "opacity 150ms";
 
-/** A label's look, shared by the overlay and the PNG export. CSS px. */
-const FONT = `11px/14px ${FAMILY},monospace`;
-const LINE_HEIGHT = 14;
+/** CSS px. */
+const FONT_SIZE = 11;
 const PADDING = { x: 4, y: 1 };
 /** Space between a label's text and its badge, which has `PADDING.x` of its own. */
 const BADGE_GAP = 4;
@@ -51,6 +51,48 @@ export interface LabelStyle {
   /** An object's name goes under its footprint, clear of it, instead of over its top. */
   readonly below?: boolean;
 }
+
+const familyOf = (name: string) =>
+  ({
+    pixel: `${FAMILY},monospace`,
+    sans: "system-ui,sans-serif",
+    serif: "Georgia,serif",
+    mono: "ui-monospace,monospace",
+  })[name] ?? `"${name}",sans-serif`;
+
+/** A look as CSS's `font`, over the drawing's `own` way of setting names. */
+export const fontOf = ({ size, font }: LabelLook, own?: LabelStyle): string => {
+  const px = size ?? own?.size ?? FONT_SIZE;
+  return `${own?.weight ?? 400} ${px}px/${Math.round(px * 1.3)}px ${font ? familyOf(font) : (own?.font ?? familyOf("pixel"))}`;
+};
+
+/** A look as CSS's `padding`. */
+export const paddingOf = ({ padding }: LabelLook): string =>
+  (padding ?? [PADDING.y, PADDING.x]).map((side) => `${side}px`).join(" ");
+
+/** A palette name stands for the theme's colour of that name. */
+export const colourIn = ({ palette }: Theme, colour: string): string => palette[colour] ?? colour;
+
+/** What a label's text goes in: a link if its look leads somewhere. `opened` is told the diagram that one opens. */
+export const bodyOf = (
+  document: Document,
+  { href, opens }: LabelLook,
+  opened?: (name: string) => void,
+): HTMLElement => {
+  const body = document.createElement(href || opens ? "a" : "div");
+  if (opens) {
+    // Not an address, so a link only in what it does and says.
+    Object.assign(body, { title: `Open ${opens}`, tabIndex: 0 });
+    body.setAttribute("role", "link");
+    body.dataset.mariner = "label-link";
+    body.addEventListener("click", () => opened?.(opens));
+    body.addEventListener("keydown", (event) => (event as KeyboardEvent).key === "Enter" && opened?.(opens));
+  } else if (href) {
+    Object.assign(body, { href, target: "_blank", rel: "noopener noreferrer", title: href });
+    body.dataset.mariner = "label-link";
+  }
+  return body;
+};
 
 export interface Box {
   readonly left: number;
@@ -216,12 +258,11 @@ export interface Placed {
 
 export const createLabelOverlay = (
   document: Document,
+  /** Called when a font has loaded, by which text may have changed size. */
   redraw: () => void,
   own?: LabelStyle,
   opened?: (name: string) => void,
 ) => {
-  const lineHeight = own ? Math.round(own.size * 1.3) : LINE_HEIGHT;
-  const font = own ? `${own.weight ?? 400} ${own.size}px/${lineHeight}px ${own.font}` : FONT;
   const element = document.createElement("div");
   element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
   let labels: Label[] = [];
@@ -231,23 +272,18 @@ export const createLabelOverlay = (
 
   const face = new FontFace(FAMILY, `url("${FONT_URL}")`);
   document.fonts.add(face);
+  const remeasure = () => {
+    for (const label of labels) delete label.size;
+    redraw();
+  };
   const ready = face.load().then(
-    () => {
-      for (const label of labels) delete label.size;
-      redraw();
-    },
+    remeasure,
     () => {}, // The monospace fallback will do.
   );
+  // The page may have fonts of its own, which a look can name.
+  document.fonts.addEventListener("loadingdone", remeasure);
 
-  /** A palette name stands for the theme's colour of that name. */
-  const colourOf = (colour: string) => theme.palette[colour] ?? colour;
-  const familyOf = (name: string) =>
-    ({
-      pixel: `${FAMILY},monospace`,
-      sans: "system-ui,sans-serif",
-      serif: "Georgia,serif",
-      mono: "ui-monospace,monospace",
-    })[name] ?? `"${name}",sans-serif`;
+  const colourOf = (colour: string) => colourIn(theme, colour);
 
   /** `rich` is a label from the Source, which may hold Markdown or HTML; an id is only ever text. */
   const create = (
@@ -273,19 +309,16 @@ export const createLabelOverlay = (
     look = { ...shared, ...look };
     const box = document.createElement("div");
     box.dataset.mariner = "label";
-    const size = look.size;
     box.style.cssText =
-      `position:absolute;top:0;left:0;width:max-content;white-space:nowrap;font:${font};` +
+      `position:absolute;top:0;left:0;width:max-content;white-space:nowrap;` +
       `color:${theme.text};background:${theme.textBackground}`;
+    box.style.font = fontOf(look, own);
     if (look.color) box.style.color = colourOf(look.color);
     if (look.background) box.style.background = colourOf(look.background);
-    if (look.font) box.style.fontFamily = familyOf(look.font);
-    if (size) Object.assign(box.style, { fontSize: `${size}px`, lineHeight: `${Math.round(size * 1.3)}px` });
 
     // A link takes the padding, so that the whole box can be clicked.
-    const body = document.createElement(look.href || look.opens ? "a" : "div");
-    body.style.padding =
-      look.padding === undefined ? `${PADDING.y}px ${PADDING.x}px` : look.padding.map((side) => `${side}px`).join(" ");
+    const body = bodyOf(document, look, opened);
+    body.style.padding = paddingOf(look);
     if (rich) body.append(richText(document, text, Boolean(look.href || look.opens)));
     else body.textContent = text;
     /** Where text that follows the label goes: on its last line. */
@@ -312,18 +345,6 @@ export const createLabelOverlay = (
       mark.textContent = "●";
       mark.style.cssText = `color:${dot};margin-right:${BADGE_GAP}px`;
       body.prepend(mark);
-    }
-    if (look.opens) {
-      const { opens } = look;
-      // Not an address, so a link only in what it does and says.
-      Object.assign(body, { title: `Open ${opens}`, tabIndex: 0 });
-      body.setAttribute("role", "link");
-      body.dataset.mariner = "label-link";
-      body.addEventListener("click", () => opened?.(opens));
-      body.addEventListener("keydown", (event) => (event as KeyboardEvent).key === "Enter" && opened?.(opens));
-    } else if (look.href) {
-      Object.assign(body, { href: look.href, target: "_blank", rel: "noopener noreferrer", title: look.href });
-      body.dataset.mariner = "label-link";
     }
     if (badge !== undefined) {
       const mark = document.createElement("span");
@@ -414,7 +435,9 @@ export const createLabelOverlay = (
         background: colourOf(shared?.background ?? theme.textBackground),
       });
       const platforms = new Set(map.nodes.map((node) => node.parent));
-      labels = map.nodes.map(({ id, label, look, position, size, childCount, live, stale }) => {
+      // Flat text is its label already.
+      const named = map.nodes.filter((node) => !isWords(map, node));
+      labels = named.map(({ id, label, look, position, size, childCount, live, stale }) => {
         const [text, parts] = [label ?? id, metricParts(live)];
         const [x, y, z] = [position.x, position.z + size.height, position.y];
         const below = own?.below === true && !platforms.has(id);
@@ -470,7 +493,7 @@ export const createLabelOverlay = (
       const style = document.createElement("style");
       style.textContent = RICH_CSS;
       element.replaceChildren(style, ...labels.map((label) => label.element));
-      return new Map(map.nodes.map(({ id }, index) => [id, labels[index]!.anchors]));
+      return new Map(named.map(({ id }, index) => [id, labels[index]!.anchors]));
     },
 
     /** Fades the labels of whatever isn't `lit`, or with nothing given, none. Call after `update`. */
@@ -524,6 +547,7 @@ export const createLabelOverlay = (
     },
 
     dispose() {
+      document.fonts.removeEventListener("loadingdone", remeasure);
       document.fonts.delete(face);
       element.remove();
       labels = [];

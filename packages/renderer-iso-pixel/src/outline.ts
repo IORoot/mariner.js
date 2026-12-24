@@ -8,12 +8,16 @@
  * A connection can have a border of its own. Where any does, the scene is drawn a second time into a
  * target that holds each pixel's border, and an outline pixel takes the border of the neighbour nearest
  * the camera: the one the edge belongs to.
+ *
+ * Flat text can't be read in large pixels, so it is drawn last, smooth, on a canvas finer than the target. The
+ * copy leaves the canvas each pixel's depth, an outline's being its object's, so that objects still hide it.
  */
-import type { Frame } from "@mariner/renderer-three-base";
+import { type Frame, WORDS_LAYER } from "@mariner/renderer-three-base";
 import {
   Color,
   DepthTexture,
   DoubleSide,
+  type Material,
   Mesh,
   NearestFilter,
   type Object3D,
@@ -78,6 +82,7 @@ const fragmentShader = /* glsl */ `
     vec3 colour = texture2D(colourMap, vUv).rgb;
     gl_FragColor = vec4(edge ? mix(colour, border.rgb, border.a) : colour, 1.0);
     #include <colorspace_fragment>
+    gl_FragDepth = edge ? depthAt(nearest) : here;
   }
 `;
 
@@ -145,9 +150,31 @@ export const createOutlinePass = () => {
     else borderMaterial.uniforms.border!.value.set(outline.r, outline.g, outline.b, 1);
   };
 
+  /** Over the copy, which has the depth of a floor only as finely as its large pixels go. */
+  const drawWords = (
+    gl: WebGLRenderer,
+    scene: Scene,
+    camera: OrthographicCamera,
+    words: readonly Mesh[],
+    magnified: number,
+  ) => {
+    // Nearer by as much as a floor may slope within one of them, or it would show through the words.
+    for (const { material } of words)
+      Object.assign(material as Material, { polygonOffset: true, polygonOffsetFactor: -magnified });
+    const { background } = scene;
+    // Or it would be painted over the copy.
+    scene.background = null;
+    gl.autoClear = false;
+    camera.layers.set(WORDS_LAYER);
+    gl.render(scene, camera);
+    camera.layers.set(0);
+    gl.autoClear = true;
+    scene.background = background;
+  };
+
   return {
-    render(gl: WebGLRenderer, scene: Scene, camera: OrthographicCamera, { theme, unitsPerPixel }: Frame) {
-      gl.getDrawingBufferSize(size);
+    render(gl: WebGLRenderer, scene: Scene, camera: OrthographicCamera, { theme, unitsPerPixel, magnified }: Frame) {
+      gl.getDrawingBufferSize(size).divideScalar(magnified);
       target.setSize(size.x, size.y);
       borders.setSize(size.x, size.y);
       material.uniforms.texel!.value.set(1 / size.x, 1 / size.y);
@@ -155,12 +182,15 @@ export const createOutlinePass = () => {
       material.uniforms.step_!.value = Math.max(MIN_STEP, MIN_STEP_PIXELS * unitsPerPixel) / (camera.far - camera.near);
 
       let bordered = false;
+      const words: Mesh[] = [];
       scene.traverse((object) => {
+        if (object.layers.isEnabled(WORDS_LAYER)) words.push(object as Mesh);
         if (object.userData.border) bordered = true;
         if ((object as Mesh).material) object.onBeforeRender = () => paint(object);
       });
       material.uniforms.bordered!.value = bordered;
 
+      camera.layers.disable(WORDS_LAYER);
       gl.setRenderTarget(target);
       gl.render(scene, camera);
       if (bordered) {
@@ -171,6 +201,8 @@ export const createOutlinePass = () => {
       }
       gl.setRenderTarget(null);
       gl.render(screen, camera);
+      if (words.length) drawWords(gl, scene, camera, words, magnified);
+      camera.layers.enable(WORDS_LAYER);
     },
 
     dispose() {

@@ -1,7 +1,7 @@
 import { nodeFields, STALE_AFTER } from "./attributes.ts";
 import { lookOf, readLabel } from "./look.ts";
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
-import type { Registry } from "./entities.ts";
+import { isWordsType, type Registry } from "./entities.ts";
 import type { MarinerMap, MapHeader, MapLink, MapNode } from "./map.ts";
 import { place, type Resting } from "./place.ts";
 import { decidingLinks, route, type Routed } from "./route.ts";
@@ -170,10 +170,11 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
   // The parser has already rejected types that aren't registered.
   const sizeOf = new Map(
     nodes.map(({ id, type, placement }) => {
-      const { size: own, platform } = registry.type(type.text)!;
+      const entityType = registry.type(type.text)!;
+      const { size: own, platform } = entityType;
       const written = { ...own, ...placement.size };
-      // A resized object keeps its proportions upwards; a platform is just a slab.
-      if (placement.size && !platform && !nodes.some((node) => node.parent === id.text)) {
+      // A resized object keeps its proportions upwards; a platform is just a slab, and words lie flat.
+      if (placement.size && !platform && !isWordsType(entityType) && !nodes.some((node) => node.parent === id.text)) {
         written.height = Math.max(
           1,
           Math.round(own.height * Math.min(written.width / own.width, written.depth / own.depth)),

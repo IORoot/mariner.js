@@ -2,7 +2,7 @@
  * The diagram as boxes on the ground, which is what a view edit changes: the
  * world is the anchor, and who stands on which platform follows from it.
  */
-import { getEntityType } from "./entities.ts";
+import { getEntityType, isWordsType } from "./entities.ts";
 import type { MarinerMap } from "./map.ts";
 import { NODE_SIDES, type NodeSide } from "./renderer.ts";
 import { type Rect, turnRect, turnSize, turnsOf } from "./turn.ts";
@@ -14,6 +14,8 @@ export interface Item extends Rect {
   /** Quarter turns clockwise, ancestors' included. */
   readonly turns: number;
   readonly platform: boolean;
+  /** Flat text: an object, but each of its sides moves alone. */
+  readonly words?: boolean;
   /** Closed: nothing can be dropped into it. */
   readonly closed: boolean;
   /** An object's footprint as its type has it, before it is turned. */
@@ -33,6 +35,7 @@ export const itemsOf = ({ nodes }: MarinerMap): Item[] => {
     depth: node.size.depth,
     turns: turnsOf(node),
     platform: parents.has(node.id) || Boolean(getEntityType(node.type)?.platform),
+    words: isWordsType(getEntityType(node.type)),
     closed: Boolean(node.collapsed),
   }));
 };
@@ -51,7 +54,9 @@ export const subtree = (items: readonly Item[], id: string): Set<string> => {
 const APART = 1;
 /** Units an edge stops short of what it meets. */
 const MARGIN = 1;
-const SMALLEST = 2;
+/** The least that anything can be across, and the most that an object can. */
+export const SMALLEST = 2;
+export const LARGEST = 64;
 
 /**
  * How far to shift the `moving` objects, together, so that none sits on another:
@@ -162,10 +167,19 @@ export const settle = (items: readonly Item[]): Item[] => {
   });
 };
 
+/** The axis a side moves along, the one it lies along, and whether it is at the high end of its own. */
+const axesOf = (side: NodeSide) => {
+  const [x, y] = [["x", "width"] as const, ["y", "depth"] as const];
+  const [along, across] = side === "left" || side === "right" ? [x, y] : [y, x];
+  return { along, across, high: side === "right" || side === "bottom" };
+};
+
 const roomOn = (items: readonly Item[], id: string, side: NodeSide): number => {
   const platform = items.find((item) => item.id === id)!;
-  const [axis, extent] = side === "left" || side === "right" ? (["x", "width"] as const) : (["y", "depth"] as const);
-  const high = side === "right" || side === "bottom";
+  const {
+    along: [axis, extent],
+    high,
+  } = axesOf(side);
   // Measured inwards from the side being dragged.
   const inwards = (item: Rect) =>
     high ? platform[axis] + platform[extent] - item[axis] - item[extent] : item[axis] - platform[axis];
@@ -179,12 +193,44 @@ const roomOn = (items: readonly Item[], id: string, side: NodeSide): number => {
   return Math.max(0, Math.min(platform[extent] - SMALLEST, ...room));
 };
 
-/** The furthest a platform's side can come in, as a `resize` edit's `by`: 0 or less. */
-export const resizeLimit = (map: MarinerMap, id: string, side: NodeSide): number => 0 - roomOn(itemsOf(map), id, side);
+/** How far text's side can go out: until it is as large as it can be, or next to another object. */
+const roomBeyond = (items: readonly Item[], id: string, side: NodeSide): number => {
+  const text = items.find((item) => item.id === id)!;
+  if (text.platform) return Infinity;
+  const {
+    along: [axis, extent],
+    across: [across, breadth],
+    high,
+  } = axesOf(side);
+  const room = items
+    .filter(
+      (item) =>
+        item.id !== id &&
+        !item.platform &&
+        item[across] < text[across] + text[breadth] + APART &&
+        text[across] < item[across] + item[breadth] + APART,
+    )
+    .flatMap((item) => {
+      const gap = high ? item[axis] - text[axis] - text[extent] : text[axis] - item[axis] - item[extent];
+      // What doesn't reach past the side isn't in its way.
+      return gap + item[extent] > 0 ? [gap - APART] : [];
+    });
+  return Math.max(0, Math.min(LARGEST - text[extent], ...room));
+};
 
-/** Moves one side of a platform `by` units outwards, stopping at what it meets. */
+const limitsOf = (items: readonly Item[], id: string, side: NodeSide) => ({
+  least: 0 - roomOn(items, id, side),
+  most: roomBeyond(items, id, side),
+});
+
+/** The furthest a platform's or text's side can come in and go out, as a `resize` edit's `by`: 0 or less, and 0 or more. */
+export const resizeLimits = (map: MarinerMap, id: string, side: NodeSide): { least: number; most: number } =>
+  limitsOf(itemsOf(map), id, side);
+
+/** Moves one side of a platform or text `by` units outwards, stopping at what it meets. */
 export const resized = (items: readonly Item[], id: string, side: NodeSide, by: number): Item[] => {
-  const step = Math.max(by, -roomOn(items, id, side));
+  const { least, most } = limitsOf(items, id, side);
+  const step = Math.min(most, Math.max(least, by));
   const index = NODE_SIDES.indexOf(side);
   return items.map((item) => {
     if (item.id !== id) return item;

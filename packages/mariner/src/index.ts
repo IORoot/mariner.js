@@ -34,6 +34,7 @@ export {
   entityTypeNames,
   getEntityType,
   iconNames,
+  isWordsType,
   type Edit,
   type ElementRef,
   EditError,

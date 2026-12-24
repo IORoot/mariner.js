@@ -14,6 +14,7 @@
 - Exports a PDF from the playground: one page in the shape of the picture, titled with the diagram's name.
 - Puts the diagram's name and picked renderer in the playground's address, so a copied link opens with both, and refuses a link that expands past 2 MB.
 - Adds Share at the bottom of the playground's sidebar, which copies a public link to the diagram on screen, with its name and renderer.
+- Adds `text`: words in Markdown or HTML that lie on the ground as part of the diagram, for a heading over an area or a note beside something. It is in the Library's Standard section.
 - Shows the version of Mariner beside the logo in the playground, as a link to the changelog.
 - Fits the welcome, Export and Share windows to smaller screens, with readable diagram tiles and reachable touch controls.
 
@@ -24,6 +25,7 @@
 - Keeps the welcome window's title clear on phones, with the code typed over the diagram below it, and opens it at the top.
 - Bounds diagram properties, live metrics and icon pickers to narrow and short panes, with scrolling and reachable touch controls when overlays coexist.
 - Lets touch gestures on Library tiles scroll naturally, while preserving tap-to-add and mouse dragging onto the diagram.
+- Shows strikethrough and rules in the labels of exported pictures, keeps their words in place where the page scales the diagram, and measures labels again when one of the page's fonts loads.
 
 ## 0.4.1 (2026-12-24)
 

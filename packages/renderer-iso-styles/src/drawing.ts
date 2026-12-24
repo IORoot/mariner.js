@@ -11,6 +11,7 @@ import {
   emblemOf,
   createThreeRenderer,
   isPlatform,
+  isWords,
   platformOverlaps,
   primitive,
   traffic,
@@ -96,6 +97,7 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
       /** What each look of an object has been drawn as: a large diagram has a few, many times over. */
       const moulds = new Map<string, () => Group>();
       for (const placed of map.nodes) {
+        if (isWords(map, placed)) continue;
         const isContainer = placed.childCount !== undefined || isPlatform(map, placed);
         const node = isContainer ? placed : unturned(placed);
         const colours = coloursOf(node, theme);

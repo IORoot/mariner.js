@@ -60,6 +60,25 @@ test("takes each node's size from its entity type and attaches links at the type
   }
 });
 
+test("text keeps its lines, look and size, stays as low as it was, and can be the end of a Link", async () => {
+  registerEntities({ types: { text: { ...entity(16, 6, 1), colourRoles: [], words: "Text" } } });
+
+  const { nodes, links } = await parse(
+    'text note1 "**Remember**\\nback up nightly" [at: 0,0, size: 40x24, text-color: navy]\nserver a [at: 60,10]\nnote1 --> a',
+  );
+
+  expect(nodes[0]).toEqual({
+    id: "note1",
+    type: "text",
+    label: "**Remember**\nback up nightly",
+    look: { color: "navy" },
+    position: { x: 0, y: 0, z: 0 },
+    size: { width: 40, depth: 24, height: 1 },
+  });
+  expect(links[0]).toMatchObject({ from: "note1", to: "a" });
+  expect(links[0]!.path[0]).toMatchObject({ x: 40, y: 12 });
+});
+
 test("puts icons on a node's slots and faces, from registered names or URLs", async () => {
   registerEntities({
     types: {

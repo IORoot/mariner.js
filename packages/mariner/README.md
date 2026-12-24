@@ -46,6 +46,14 @@ If the diagram can't be drawn, the element shows the error and `view` is `undefi
 
 `mariner-js/markdown-it` and `mariner-js/remark` turn ` ```mariner ` fences into blocks that `run()` draws, for markdown-it and remark pipelines such as VitePress and Astro.
 
+## Text on the diagram
+
+`text` is an object that is only words, lying on the ground at the diagram's angle. It says what its label says, in Markdown or HTML, inside a box of the size you give it:
+
+```mariner
+text note1 "**Remember**\nback up nightly" [size: 20x8, text-color: navy]
+```
+
 ## Live values
 
 `mariner-js/update-server` provides a reference update server. It accepts batches of values at `/update` and streams each accepted one to open pages with `connectUpdates()`. A page applies the updates it receives, so a diagram shows what the most recent batch said.

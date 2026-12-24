@@ -50,6 +50,11 @@ export interface EntityType {
    * platform, and its own model stands small in that platform's corner: its emblem.
    */
   readonly holds?: boolean;
+  /**
+   * An object that is only words, its label, lying flat on what it stands on: these are the ones that a new one
+   * has. It is as wide and deep as its box, and its words stay the same size in any box.
+   */
+  readonly words?: string;
   /** Default: true. Set to false so the Top view's Flip leaves objects of this type as they are. */
   readonly flips?: boolean;
   /** Names of the colours skins and themes deal in; the first is the primary one. */
@@ -116,6 +121,10 @@ export const registerEntities = (pack: EntityPack): void => {
 
 /** The registered entity type of this name, if any. */
 export const getEntityType = (name: string): EntityType | undefined => registry.type(name);
+
+/** Whether a type is only words, even if a new one has none. */
+export const isWordsType = (type: EntityType | undefined): type is EntityType & { readonly words: string } =>
+  type?.words !== undefined;
 
 /** Every registered type's name, in the order they arrived. */
 export const entityTypeNames = (): string[] => [...types.keys()];

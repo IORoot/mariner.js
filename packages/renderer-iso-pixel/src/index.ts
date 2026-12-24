@@ -8,6 +8,7 @@ import {
   paintedHeads,
   createThreeRenderer,
   isPlatform,
+  isWords,
   platformOverlaps,
   roleName,
   type ThreeDrawing,
@@ -98,6 +99,7 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
       icons.reset();
       const group = new Group();
       for (const placed of map.nodes) {
+        if (isWords(map, placed)) continue;
         // Platforms are drawn as they lie; only what stands on them turns.
         const flat = placed.childCount === undefined && !isPlatform(map, placed);
         const node = flat ? natural(unturned(placed)) : placed;

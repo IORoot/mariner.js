@@ -18,11 +18,17 @@ test("every built-in model fills its entity's footprint and height, with named p
   const skins = lowpolyModels.skins!["iso-lowpoly"] as Record<string, LowpolySkin>;
   expect(Object.keys(skins)).toEqual(expect.arrayContaining(["server", "database", "router", "firewall", "cloud"]));
 
-  // Every starter type is covered: by a skin, as a plain shape, or as a platform, tiles and border, even when empty.
+  // Every starter type is covered: by a skin, as a plain shape, as words, or as a platform, tiles and border, even when empty.
   for (const [name, { size }] of Object.entries(basicEntities.types!)) {
     if (name in skins) continue;
     const node = { id: name, type: name, position: { x: 0, y: 0, z: 0 }, size: size as Size };
-    const [drawn] = createIsoLowpolyDrawing().build({ version: 1, nodes: [node], links: [] }, navy).children;
+    const { children } = createIsoLowpolyDrawing().build({ version: 1, nodes: [node], links: [] }, navy);
+    if (name === "text") {
+      // Left to the shared base, which draws its words.
+      expect(children.some((child) => child.userData.ref)).toBe(false);
+      continue;
+    }
+    const [drawn] = children;
     if (primitiveNames.includes(name)) {
       const { min, max } = new Box3().setFromObject(drawn!);
       // A plain shape fills the box it is given.

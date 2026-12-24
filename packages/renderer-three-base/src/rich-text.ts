@@ -1,6 +1,6 @@
 /**
  * A label's Markdown or HTML, made safe to show: a diagram's text can come from
- * anyone, by a share link. And the same, painted onto a canvas for a picture.
+ * anyone, by a share link. And the same, painted onto a canvas: for a picture, or for text that lies in the scene.
  */
 import { isSafeAddress } from "@mariner/core";
 import DOMPurify from "dompurify";
@@ -50,12 +50,19 @@ export const TAGS = [
 /** What a `style` may say. */
 const STYLES = ["color", "background-color", "font-weight", "font-style", "font-size", "text-align", "text-decoration"];
 
-/** `linked` says the whole label is a link already, so the text's own are dropped. */
-export const richText = (document: Document, source: string, linked: boolean): DocumentFragment => {
+/**
+ * `linked` says the whole label is a link already, so the text's own are dropped. `block` reads headings, lists and
+ * the like, which only mean something in a label of several lines: `- db` or `2. Backup` alone is just that.
+ */
+export const richText = (
+  document: Document,
+  source: string,
+  linked: boolean,
+  block = source.trim().includes("\n"),
+): DocumentFragment => {
   const purify = DOMPurify(document.defaultView!);
   const text = source.trim();
-  // Block marks only mean something in a label of several lines: `- db` or `2. Backup` alone is just that.
-  const html = text.includes("\n") ? markdown.render(text, { document }) : markdown.renderInline(text, { document });
+  const html = block ? markdown.render(text, { document }) : markdown.renderInline(text, { document });
   const made = purify.sanitize(html, {
     ALLOWED_TAGS: linked ? TAGS.filter((tag) => tag !== "a") : TAGS,
     ALLOWED_ATTR: ["href", "style", "start"],
@@ -104,17 +111,76 @@ interface Spot {
   readonly top: number;
 }
 
+/**
+ * Cuts a laid out label that is too tall for its box after the last line that fits, or the first if none does,
+ * and ends that in an ellipsis. Returns whether it had to.
+ */
+export const shorten = (label: HTMLElement): boolean => {
+  const page = label.ownerDocument;
+  const range = page.createRange();
+  const bottomOf = (text: Text, at: number) => {
+    range.setStart(text, at);
+    range.setEnd(text, at + 1);
+    return Math.max(...[...range.getClientRects()].map(({ bottom }) => bottom));
+  };
+  const walker = page.createTreeWalker(label, page.defaultView!.NodeFilter.SHOW_TEXT);
+  const texts: Text[] = [];
+  while (walker.nextNode()) if (/\S/.test(walker.currentNode.nodeValue!)) texts.push(walker.currentNode as Text);
+  if (!texts.length) return false;
+  const edge = Math.max(label.getBoundingClientRect().bottom, bottomOf(texts[0]!, texts[0]!.data.search(/\S/)));
+  for (let i = 0; i < texts.length; i++) {
+    const text = texts[i]!;
+    range.selectNodeContents(text);
+    if (range.getBoundingClientRect().bottom <= edge) continue;
+    // Spaces where a line ends take no room, or have no place at all.
+    const over = [...text.data.matchAll(/\S/g)].find(({ index }) => bottomOf(text, index) > edge);
+    if (!over) continue;
+    range.setStart(text, over.index);
+    range.setEndAfter(label.lastChild!);
+    range.deleteContents();
+    // Back from there, until the ellipsis has room on the line too.
+    for (const last of texts.slice(0, i + 1).reverse()) {
+      const letters = [...last.data.trimEnd()];
+      for (; letters.length; letters.pop()) {
+        last.data = `${letters.join("").trimEnd()}…`;
+        if (bottomOf(last, last.length - 1) <= edge) return true;
+      }
+      last.data = "";
+    }
+    return true;
+  }
+  return false;
+};
+
 /** Paints a label as the browser has laid it out: its boxes, then each word where it stands. */
 export const paintText = (context: CanvasRenderingContext2D, label: HTMLElement, at: Spot): void => {
   const page = label.ownerDocument;
   const view = page.defaultView!;
   const origin = label.getBoundingClientRect();
-  const place = (rect: DOMRect) => [at.left + rect.left - origin.left, at.top + rect.top - origin.top] as const;
+  const { width, height } = view.getComputedStyle(label);
+  // The page may show the diagram scaled, which the browser's rectangles have in them and its styles don't.
+  // shortcut: only scaling is undone, so words are out of place in a page that turns or slants the diagram.
+  const [across, down] = [Number.parseFloat(width) / origin.width || 1, Number.parseFloat(height) / origin.height || 1];
+  /** A rectangle of the browser's as it is in the label itself, from `at`. */
+  const place = (rect: DOMRect) =>
+    [
+      at.left + (rect.left - origin.left) * across,
+      at.top + (rect.top - origin.top) * down,
+      rect.width * across,
+      rect.height * down,
+    ] as const;
   for (const element of [label, ...label.querySelectorAll<HTMLElement>("*")]) {
-    const { backgroundColor } = view.getComputedStyle(element);
-    if (backgroundColor === "transparent" || backgroundColor === "rgba(0, 0, 0, 0)") continue;
+    const { backgroundColor, borderTopColor, borderTopWidth } = view.getComputedStyle(element);
     context.fillStyle = backgroundColor;
-    for (const rect of element.getClientRects()) context.fillRect(...place(rect), rect.width, rect.height);
+    // An SVG would have a shape for each, and not every design tool reads this as clear.
+    const clear = backgroundColor === "rgba(0, 0, 0, 0)";
+    for (const rect of clear ? [] : element.getClientRects()) context.fillRect(...place(rect));
+    // The line across that an `hr` is.
+    const rule = Number.parseFloat(borderTopWidth);
+    if (!rule) continue;
+    const [left, top, length] = place(element.getBoundingClientRect());
+    context.fillStyle = borderTopColor;
+    context.fillRect(left, top, length, rule);
   }
   const texts = page.createTreeWalker(label, view.NodeFilter.SHOW_TEXT);
   const range = page.createRange();
@@ -125,16 +191,37 @@ export const paintText = (context: CanvasRenderingContext2D, label: HTMLElement,
     context.textBaseline = "alphabetic";
     // Where CSS puts the baseline: the font centred in the line box.
     const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText("M");
-    for (const word of node.textContent!.matchAll(/\S+/g)) {
-      range.setStart(node, word.index);
-      range.setEnd(node, word.index + word[0].length);
+    const baselineOf = (rect: DOMRect) => {
+      const [, top, , height] = place(rect);
+      return top + (height - ascent - descent) / 2 + ascent;
+    };
+    const write = (text: string, from: number) => {
+      range.setStart(node, from);
+      range.setEnd(node, from + text.length);
+      // A word that starts on one line and ends on another goes letter by letter.
+      if (text.length > 1 && range.getClientRects().length > 1) {
+        for (const letter of text.matchAll(/./gsu)) if (letter[0] !== text) write(letter[0], from + letter.index);
+        return;
+      }
       const rect = range.getBoundingClientRect();
-      const [x, y] = place(rect);
-      const baseline = y + (rect.height - ascent - descent) / 2 + ascent;
-      context.fillText(word[0], x, baseline);
-      // A decoration isn't inherited, so ask what the word is inside.
-      if (node.parentElement!.closest('a[href], [data-mariner="label-link"], u'))
-        context.fillRect(x, baseline + 2, rect.width, 1);
-    }
+      context.fillText(text, place(rect)[0], baselineOf(rect));
+    };
+    for (const word of node.textContent!.matchAll(/\S+/g)) write(word[0], word.index);
+
+    // A decoration isn't inherited, so ask everything the text is inside.
+    let lines = "";
+    for (let at = node.parentElement; at && label.contains(at); at = at.parentElement)
+      lines += view.getComputedStyle(at).textDecorationLine;
+    const heights = [
+      ...(lines.includes("underline") ? [2] : []),
+      ...(lines.includes("line-through") ? [-0.3 * ascent] : []),
+    ];
+    if (!heights.length || !node.textContent!.trim()) continue;
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects())
+      for (const height of heights) {
+        const [left, , length] = place(rect);
+        context.fillRect(left, baselineOf(rect) + height, length, 1);
+      }
   }
 };

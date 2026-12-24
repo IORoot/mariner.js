@@ -154,9 +154,9 @@ interface Samples {
 }
 
 /** Calls `visit` with each row of samples inside a convex shape: the first, and one past the last. */
-const scan = (
+export const scan = (
   corners: readonly Corner[],
-  { columns, rows, density }: Samples,
+  { columns, rows, density }: Omit<Samples, "seen">,
   visit: (first: number, end: number, row: number) => void,
 ) => {
   let [top, bottom] = [Infinity, -Infinity];
@@ -290,6 +290,13 @@ const overlapOf = (a: Face, b: Face) => {
     from = to;
   }
   return turn(shared) / 2 < SHOWS ? undefined : shared;
+};
+
+/** The part of a face that is in front of another. */
+export const partBefore = (face: Face, other: Face): Corner[] => {
+  const shared = overlapOf(face, other) ?? [];
+  const part = clip(shared, ([x, y]) => depthAt(face, x, y) - depthAt(other, x, y));
+  return turn(part) / 2 > SHOWS ? part : [];
 };
 
 /** What is left of a shape without the part in another. */

@@ -4,6 +4,7 @@
  *   pnpm drive sheet                              every type, in every renderer
  *   pnpm drive sheet iphone azure                 types of that name, or in that Library section
  *   pnpm drive sheet aws-lambda --renderers=minimal,tech
+ *   pnpm drive sheet text                         a starter type, which is only pictured when asked for
  *   pnpm drive sheet --out=/tmp/sheets            where to put them (default contact-sheets/)
  *
  * It writes, for the types asked for:
@@ -27,11 +28,13 @@ const LIBRARY = `/@fs${fileURLToPath(new URL("../packages/mariner/src/index.ts",
 /** Runs in the page: draws every picture, and keeps them as `window.sheets`. */
 const takePictures = async ({ library, asked, only, picture }) => {
   const { getEntityType, librarySections, parse, primitiveNames, render, rendererNames } = await import(library);
-  // The catalogue is what is in a section but isn't a shape or a starter type: products have names.
+  // The catalogue is what is in a section but isn't a shape or a starter type, unless asked for: products have names.
   const sections = librarySections()
     .map(({ name, types }) => ({
       name,
-      types: types.filter((type) => getEntityType(type).name && !primitiveNames.includes(type)),
+      types: types.filter(
+        (type) => asked.includes(type) || (getEntityType(type).name && !primitiveNames.includes(type)),
+      ),
     }))
     .filter(({ types }) => types.length);
   const known = sections.flatMap(({ name, types }) => [name.toLowerCase(), ...types]);
@@ -55,14 +58,16 @@ const takePictures = async ({ library, asked, only, picture }) => {
   const view = await render("server a", stage, { labels: false, animate: false });
   const types = [];
   for (const type of chosen.flatMap((section) => section.types)) {
-    const { name, size, platform } = getEntityType(type);
+    const { name = type, size, platform, words } = getEntityType(type);
     // Room for a renderer that stands its models on or in something of its own.
     const across = (size.width + size.depth + 4) * Math.SQRT1_2;
     const down = (size.width + size.depth + 4) * 0.41 + (size.height + 5) * 0.82;
     const zoom = Math.min(picture.width / across, picture.height / down) / 8;
     // A new id each time, or the view would move the last one into its place.
     const maps = await Promise.all(
-      (platform ? [0] : [0, 180]).map((turn) => parse(`${type} ${type}-${turn} [rotate: ${turn}]`)),
+      (platform ? [0] : [0, 180]).map((turn) =>
+        parse(`${type} ${type}-${turn}${words ? ` "${words}"` : ""} [rotate: ${turn}]`),
+      ),
     );
     types.push({ type, name, zoom, height: size.height, maps, pictures: {} });
   }

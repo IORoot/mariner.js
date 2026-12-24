@@ -1,5 +1,8 @@
 /** Edits made on one Map and wanted on the next, where ids may have passed from one thing to another. */
-import { type Edit, getEntityType, type MapNode, type MarinerMap, type Point, previousFor } from "mariner-js";
+import { type Edit, previousFor } from "./edit.ts";
+import { getEntityType } from "./entities.ts";
+import type { Point } from "./lines.ts";
+import type { MapNode, MarinerMap } from "./map.ts";
 
 export interface Step {
   /** The Map the edit was made on. */
@@ -148,6 +151,11 @@ export const carried = (edit: Edit, step: Step): Edit | "gone" | "done" => {
   if (edit.type === "link") {
     if (typeof edit.from === "string") next["from"] = now(edit.from);
     if (typeof edit.to === "string") next["to"] = now(edit.to);
+  }
+  // The corners and sides it was made on may not be those of the Route found since.
+  if (edit.type === "reshape" && !lost) {
+    const pathOf = ({ links }: MarinerMap, id: string) => JSON.stringify(links.find((link) => link.id === id)?.path);
+    lost = pathOf(before, edit.id) !== pathOf(step.after, now(edit.id));
   }
   // The very edit where it can be, for whoever knows it by that.
   const wanted = changed ? (next as unknown as Edit) : edit;

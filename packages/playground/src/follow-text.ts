@@ -5,7 +5,7 @@
  * left out, and that is told.
  */
 import { type Edit, editSource, type MarinerMap, ParseError, previousFor } from "mariner-js";
-import { carried } from "./carry-edit.ts";
+import { carried } from "mariner-js/parsing";
 import { joined } from "./join-moves.ts";
 
 /** How many recent texts have their layouts kept. */

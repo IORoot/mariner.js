@@ -15,6 +15,7 @@
 - Puts the diagram's name and picked renderer in the playground's address, so a copied link opens with both, and refuses a link that expands past 2 MB.
 - Adds Share at the bottom of the playground's sidebar, which copies a public link to the diagram on screen, with its name and renderer.
 - Adds `text`: words in Markdown or HTML that lie on the ground as part of the diagram, for a heading over an area or a note beside something. It is in the Library's Standard section.
+- Shows the version of Mariner beside the logo in the playground, as a link to the changelog.
 - Fits the welcome, Export and Share windows to smaller screens, with readable diagram tiles and reachable touch controls.
 
 ### Bug fixes

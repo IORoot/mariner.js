@@ -22,6 +22,8 @@
  *   { "key": "ArrowRight", "mods": ["shift"] }   also "Delete", "a", "z"
  *   { "eval": "document.title" }      may return a promise
  *   { "wait": 500 }                   milliseconds
+ *   { "grant": ["clipboardReadWrite", "clipboardSanitizedWrite"] }   permissions, by their DevTools names;
+ *                                      without these two the page may not copy
  *   { "shot": "out.png" }             a screenshot, relative to where this is run
  *
  * It serves its own playground, so one already running is left alone. Set CHROME
@@ -188,6 +190,8 @@ try {
       console.log(JSON.stringify(await evaluate(step.eval)));
     } else if (step.wait) {
       await sleep(step.wait);
+    } else if (step.grant) {
+      await send("Browser.grantPermissions", { permissions: step.grant });
     } else if (step.shot) {
       writeFileSync(step.shot, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
     } else throw new Error(`Unknown step ${JSON.stringify(step)}`);

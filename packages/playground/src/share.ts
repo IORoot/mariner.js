@@ -5,6 +5,7 @@
 import type { NewDiagram } from "./saved-diagrams.ts";
 
 const PREFIX = "#text=";
+const PUBLIC_PLAYGROUND = "https://ioroot.github.io/mariner-docs/playground/";
 /** The largest Source a link may hold, in bytes of UTF-8. */
 const MAX_BYTES = 2_000_000;
 /** The longest name a link may hold, in characters. */
@@ -60,6 +61,12 @@ export const shareHash = async ({ source, name, renderer }: NewDiagram): Promise
   const base64 = btoa(Array.from(await compress(bytes), (byte) => String.fromCharCode(byte)).join(""));
   const text = base64.replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
   return `${PREFIX}${text}&${new URLSearchParams({ name: nameInLink(name), renderer })}`;
+};
+
+/** A link to send, which opens in the public playground wherever this one runs. `undefined` as for `shareHash`. */
+export const shareLink = async (diagram: NewDiagram): Promise<string | undefined> => {
+  const hash = await shareHash(diagram);
+  return hash && PUBLIC_PLAYGROUND + hash;
 };
 
 /**

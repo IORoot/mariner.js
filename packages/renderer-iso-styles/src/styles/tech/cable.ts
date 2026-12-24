@@ -282,6 +282,7 @@ export const tubes = (link: MapLink, sourceColour: string, shown: Theme): Object
     );
     // Not part of the link to a selection or a pointer.
     halo.userData.pulse = true;
+    halo.userData.glow = true;
     halo.raycast = () => {};
     group.add(halo);
   }

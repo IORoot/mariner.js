@@ -2,6 +2,9 @@
  * What moves along a line to show which way it flows: a ribbon over the path,
  * patterned by a shader, so that any number of pulses costs one draw call.
  * Hidden until the clock first moves it, so a still diagram has none.
+ *
+ * An SVG can't hold a shader, so `svg-traffic.ts` draws each kind's pattern again, as shapes. Change the
+ * pattern in the shader and it has to change there too.
  */
 import { DEFAULT_THICKNESS, linkLook, type MapLink, type Position, type Traffic, UNIT_PX } from "@mariner/core";
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial } from "three";
@@ -24,7 +27,7 @@ const PIXEL_SQUARE = 2 / UNIT_PX;
 const PIXEL_LANES = 4;
 
 /** By kind: the ribbon's width in units, units per second, and the pattern's length in units. */
-const KINDS: Readonly<Record<Exclude<Traffic, "none">, { width: number; speed: number; every: number }>> = {
+export const KINDS: Readonly<Record<Exclude<Traffic, "none">, { width: number; speed: number; every: number }>> = {
   pulses: { width: 0.6, speed: 8, every: 4 },
   comet: { width: 0.6, speed: 14, every: Infinity },
   gradient: { width: 0.35, speed: 6, every: 10 },
@@ -36,9 +39,30 @@ const KINDS: Readonly<Record<Exclude<Traffic, "none">, { width: number; speed: n
   pixels: { width: PIXEL_SQUARE * PIXEL_LANES, speed: 4, every: 0 },
 };
 const ORDER = Object.keys(KINDS);
-/** A comet's tail, in units. */
-const TAIL = 9;
+/**
+ * What each kind's pattern is made of, for the shader and for `svg-traffic.ts`. Lengths along the line are in units,
+ * and those across it are parts of half the ribbon's width.
+ */
+export const PATTERN = {
+  pulse: 1.3,
+  dash: 1.2,
+  /** A box, and the lighter one inside it. */
+  packet: { length: 1.4, from: 0.25, to: 1.15, across: 0.65, dark: 0.45 },
+  chevron: 0.8,
+  /** Where a dot starts to fade out, as a part of its radius. */
+  dot: 0.85,
+  /** The tail narrows from the ribbon's width to `narrow` of it. */
+  comet: { tail: 9, head: 0.8, narrow: 0.35 },
+  /** The faintest a lane and a square can be, and the slowest a lane, as a part of the usual. */
+  pixel: { lane: 0.35, square: 0.6, slow: 0.5 },
+  /** What `hash` makes its fractions out of. */
+  hash: [12.9898, 78.233, 43758.5453],
+} as const;
 
+/** As GLSL writes a float: never without a point. */
+const float = (value: number) => (Number.isInteger(value) ? value.toFixed(1) : String(value));
+
+const { packet, comet, pixel, hash } = PATTERN;
 const material = (
   kind: keyof typeof KINDS,
   { colour, second = "#ffffff" }: TrafficLook,
@@ -82,35 +106,35 @@ const material = (
       uniform vec3 colour, second;
       varying float vFlow;
       varying float vAcross;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(${hash[0]}, ${hash[1]}))) * ${hash[2]}); }
       void main() {
         // A pixel lane has its own speed, fixed by its index.
         float lane = floor(clamp((vAcross * 0.5 + 0.5) * lanes, 0.0, lanes - 1.0));
-        float rate = kind == 7 ? speed * (0.5 + hash(vec2(lane, 0.0))) : speed;
+        float rate = kind == 7 ? speed * (${float(pixel.slow)} + hash(vec2(lane, 0.0))) : speed;
         float x = mod(vFlow - time * rate, repeat);
         float side = abs(vAcross);
         float alpha = 1.0;
         vec3 paint = colour;
-        if (kind == 0) alpha = step(x, 1.3);
+        if (kind == 0) alpha = step(x, ${float(PATTERN.pulse)});
         else if (kind == 1) {
           float behind = mod(time * speed - vFlow, repeat);
-          alpha = behind < ${TAIL.toFixed(1)} ? 1.0 - behind / ${TAIL.toFixed(1)} : 0.0;
-          paint = mix(colour, second, step(behind, 0.8));
-          if (side > 0.35 + 0.65 * alpha) alpha = 0.0;
+          alpha = behind < ${float(comet.tail)} ? 1.0 - behind / ${float(comet.tail)} : 0.0;
+          paint = mix(colour, second, step(behind, ${float(comet.head)}));
+          if (side > mix(${float(comet.narrow)}, 1.0, alpha)) alpha = 0.0;
         }
         else if (kind == 2) paint = mix(colour, second, 0.5 + 0.5 * sin(x / repeat * 6.28318));
-        else if (kind == 3) alpha = step(x, 1.2);
+        else if (kind == 3) alpha = step(x, ${float(PATTERN.dash)});
         else if (kind == 4) {
-          alpha = step(x, 1.4);
-          if (side > 0.65 || x < 0.25 || x > 1.15) paint = mix(colour, vec3(0.0), 0.45);
+          alpha = step(x, ${float(packet.length)});
+          if (side > ${float(packet.across)} || x < ${float(packet.from)} || x > ${float(packet.to)}) paint = mix(colour, vec3(0.0), ${float(packet.dark)});
         }
-        else if (kind == 5) alpha = step(mod(vFlow - time * speed + side * reach, repeat), 0.8);
-        else if (kind == 6) alpha = 1.0 - smoothstep(0.85, 1.0, length(vec2(x - repeat * 0.5, vAcross * reach)) / reach);
+        else if (kind == 5) alpha = step(mod(vFlow - time * speed + side * reach, repeat), ${float(PATTERN.chevron)});
+        else if (kind == 6) alpha = 1.0 - smoothstep(${float(PATTERN.dot)}, 1.0, length(vec2(x - repeat * 0.5, vAcross * reach)) / reach);
         else {
           // A square per cell, with no gap to its neighbours; each lane and square has its own opacity.
           float cell = repeat / cells;
-          float laneOpacity = mix(0.35, 1.0, hash(vec2(lane, 1.0)));
-          float squareOpacity = mix(0.6, 1.0, hash(vec2(lane, floor(x / cell))));
+          float laneOpacity = mix(${float(pixel.lane)}, 1.0, hash(vec2(lane, 1.0)));
+          float squareOpacity = mix(${float(pixel.square)}, 1.0, hash(vec2(lane, floor(x / cell))));
           alpha = laneOpacity * squareOpacity;
         }
         if (alpha < 0.02) discard;
@@ -168,6 +192,7 @@ export const traffic = (link: MapLink, look: TrafficLook): Mesh | undefined => {
         flows.push(way === 1 ? gone + s : total - gone - s);
         sides.push(side);
       };
+      // `svg-traffic.ts` counts on this order.
       for (const [end, side] of [
         [0, 1],
         [1, 1],
@@ -188,7 +213,11 @@ export const traffic = (link: MapLink, look: TrafficLook): Mesh | undefined => {
   const every = KINDS[kind].every;
   const lanes = pixels ? PIXEL_LANES : 1;
   const cells = pixels ? Math.max(1, Math.round(total / PIXEL_SQUARE)) : 1;
-  const repeat = pixels ? total : every === Infinity ? total + TAIL : total / Math.max(1, Math.round(total / every));
+  const repeat = pixels
+    ? total
+    : every === Infinity
+      ? total + comet.tail
+      : total / Math.max(1, Math.round(total / every));
   const shader = material(kind, look, half, repeat, lanes, cells);
   const mesh = new Mesh(geometry, shader);
   mesh.renderOrder = 2;

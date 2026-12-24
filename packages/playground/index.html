@@ -12,15 +12,16 @@
   <body>
     <main>
       <section id="source" class="bg-base-200">
-        <header class="navbar min-h-0 gap-2 border-b border-base-300 bg-base-100 px-3 py-2">
+        <header class="navbar min-h-0 flex-wrap gap-2 border-b border-base-300 bg-base-100 px-3 py-2">
           <button id="sidebar-toggle" type="button" class="btn btn-sm btn-ghost btn-square" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
           </button>
-          <div class="flex min-w-0 flex-1 items-center gap-2">
+          <div class="flex min-w-[min(100%,6.25rem)] flex-1 items-center gap-2">
             <a href="https://ioroot.github.io/mariner-docs/" class="flex min-w-0 items-center gap-2 no-underline" title="Back to the docs">
               <img src="/logo.svg" alt="" width="32" height="32" class="size-8 shrink-0" />
               <h1 class="truncate text-sm font-semibold">mariner.js</h1>
             </a>
+            <a href="https://ioroot.github.io/mariner-docs/changelog/" target="_blank" rel="noopener" class="shrink-0 rounded-full border border-base-300 px-[0.45em] font-mono text-[11px] leading-[1.6] font-medium whitespace-nowrap text-base-content/70 no-underline hover:border-primary hover:text-primary" aria-label="Version v%MARINER_VERSION%, opens the changelog in a new tab" title="See what's new in the changelog">v%MARINER_VERSION%</a>
           </div>
           <button id="ai" type="button" class="btn btn-sm" title="An AI can read and change this tab. Click to disconnect it until you reload." hidden>AI</button>
           <button id="diagrams" type="button" class="btn btn-sm" aria-haspopup="dialog" title="Open, start or import a diagram">Diagrams</button>

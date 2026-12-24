@@ -1,7 +1,8 @@
 /**
  * The export modal: a picture of the diagram, previewed, or the code of this diagram or of all of
- * them. The preview is always drawn at 1×, to be quick; Download draws the size chosen. Its X, Cancel,
- * Escape and a click outside close it and save nothing.
+ * them. The preview is always drawn at 1×, to be quick; Download draws the size chosen, but for an SVG,
+ * which has no size, it saves the preview while that is still what is on screen. Its X, Cancel, Escape and a click
+ * outside close it and save nothing.
  */
 import { type PictureFormat, type PictureOptions, pictureSize, type Size } from "mariner-js";
 import { fileName } from "./diagram-files.ts";
@@ -20,13 +21,24 @@ const download = (blob: Blob, name: string) => {
 /** Where the picture's settings are kept between visits. */
 const KEY = "mariner.export";
 
-/** What Format offers: for each, the image the view makes and the file's extension. A PDF is a page round a JPEG. */
+interface Format {
+  readonly image: PictureFormat;
+  readonly extension: string;
+  readonly lossy?: boolean;
+  readonly vector?: boolean;
+}
+
+/**
+ * What Format offers: for each, the image the view makes, the file's extension, and whether Quality applies or it has
+ * no size in px. A PDF is a page round a JPEG.
+ */
 const FORMATS = {
   png: { image: "png", extension: "png" },
-  jpeg: { image: "jpeg", extension: "jpg" },
-  webp: { image: "webp", extension: "webp" },
-  pdf: { image: "jpeg", extension: "pdf" },
-} satisfies Record<string, { image: PictureFormat; extension: string }>;
+  jpeg: { image: "jpeg", extension: "jpg", lossy: true },
+  webp: { image: "webp", extension: "webp", lossy: true },
+  pdf: { image: "jpeg", extension: "pdf", lossy: true },
+  svg: { image: "svg", extension: "svg", vector: true },
+} satisfies Record<string, Format>;
 const QUALITIES = { low: 0.5, medium: 0.75, high: 0.92 };
 
 /** A radio button for one of these choices. */
@@ -43,13 +55,15 @@ export interface ExportingOptions {
   source(): string;
   /** The diagram as an image file. Rejects, saying why, if there is nothing to draw. */
   picture(options: PictureOptions): Promise<Blob>;
+  /** What a picture would now be of: a list whose parts are the same ones until that changes. */
+  subject(): Promise<readonly unknown[]>;
   /** The most px a side that a picture can have. */
   pictureLimit(): number;
   /** Every diagram as one Markdown file; `undefined` if there are none. */
   backup(): Promise<{ count: number; markdown: string } | undefined>;
 }
 
-export const createExporting = ({ dialog, name, source, picture, pictureLimit, backup }: ExportingOptions) => {
+export const createExporting = ({ dialog, name, source, picture, subject, pictureLimit, backup }: ExportingOptions) => {
   const element = <T extends HTMLElement>(id: string) => dialog.querySelector<T>(`#export-${id}`)!;
   const pictureTab = element("tab-picture");
   const image = element<HTMLImageElement>("image");
@@ -59,12 +73,15 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   const allAbout = element("all-about");
   const problem = element("problem");
   const button = element<HTMLButtonElement>("download");
-  /** Counts openings and closings, so that what was asked for in an earlier one is dropped. */
-  let visit = 0;
-  /** Counts previews asked for: only the latest is shown. */
-  let asked = 0;
-  /** The size at 1× of the picture previewed, once it is. */
-  let previewed: Size | undefined;
+  /** Aborted when the modal closes, so that what was asked for in it is dropped. */
+  let visit = new AbortController();
+  /** Aborted when another preview is asked for, or the modal closes: only the latest is drawn to the end. */
+  let asked = new AbortController();
+  /**
+   * The picture previewed, once it is: its size at 1×, its file and what that is of. For an SVG that file is what
+   * Download saves, as a large one takes seconds to make.
+   */
+  let previewed: (Size & { readonly file: Blob; readonly of: readonly unknown[] }) | undefined;
   let busy = false;
   const radios = <T extends string>(option: string) => [
     ...dialog.querySelectorAll<Choice<T>>(`[name=export-${option}]`),
@@ -91,7 +108,7 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   check(qualities, settings.quality);
   check(scales, settings.scale);
   const picked = <T extends string>(inputs: Choice<T>[]): T => inputs.find((input) => input.checked)!.value;
-  const format = () => FORMATS[picked(formats)];
+  const format = (): Format => FORMATS[picked(formats)];
   const options = (scale: string): PictureOptions => ({
     format: format().image,
     area: picked(areas),
@@ -115,19 +132,28 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   };
 
   /** What Download saves as things are, whatever is changed before `make` is called; no `make` while there is nothing to save. */
-  const chosen = (): { name: string; size?: string; make?: () => Blob | Promise<Blob> } => {
+  const chosen = (): { name: string; size?: string; make?: (signal: AbortSignal) => Blob | Promise<Blob> } => {
     if (pictureTab.ariaSelected === "true") {
       const scale = picked(scales);
-      const size = sizeAt(scale);
       const title = name();
       const wanted = options(scale);
+      const { vector, extension } = format();
       const pdf = picked(formats) === "pdf";
-      const make = async () => {
-        const made = await picture(wanted);
+      const shown = previewed;
+      const make = async (signal: AbortSignal) => {
+        if (vector) {
+          // The diagram can change under the modal: live values come in, or an AI edits it.
+          const now = await subject();
+          if (shown!.of.every((part, i) => part === now[i])) return shown!.file;
+        }
+        const made = await picture({ ...wanted, signal });
         return pdf ? pdfOf(made, title, wanted.scale) : made;
       };
+      const file = fileName(title, extension);
+      if (vector) return { name: file, size: "Scales to any size", ...(shown && { make }) };
+      const size = sizeAt(scale);
       return {
-        name: fileName(title, format().extension),
+        name: file,
         ...(size && { size: `${size.width} × ${size.height} px` }),
         ...(size && !size.tooLarge && { make }),
       };
@@ -150,7 +176,8 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   /** Brings the foot of the modal into step with what is chosen. */
   const refresh = () => {
     const file = chosen();
-    element("quality").hidden = format().image === "png";
+    element("quality").hidden = !format().lossy;
+    element("scale").hidden = Boolean(format().vector);
     element("name").textContent = file.name;
     element("size").textContent = file.size ?? "";
     button.disabled = busy || !file.make;
@@ -163,25 +190,30 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
 
   /** Until it comes, the last one stays and nothing can be downloaded. */
   const preview = async () => {
-    const latest = ++asked;
+    asked.abort();
+    asked = new AbortController();
+    const { signal } = asked;
     previewed = undefined;
     drawing.hidden = false;
     nothing.textContent = "";
     refresh();
     const next = new Image();
     try {
-      const blob = await picture(options("1"));
-      if (latest !== asked) return;
-      next.src = URL.createObjectURL(blob);
+      const wanted = { ...options("1"), signal };
+      // Asked first: a change while it is drawn then counts as one since.
+      const of = await subject();
+      const file = await picture(wanted);
+      if (signal.aborted) return;
+      next.src = URL.createObjectURL(file);
       await next.decode();
-      if (latest !== asked) return URL.revokeObjectURL(next.src);
+      if (signal.aborted) return URL.revokeObjectURL(next.src);
       URL.revokeObjectURL(image.src);
       image.src = next.src;
-      previewed = { width: next.naturalWidth, height: next.naturalHeight };
+      previewed = { width: next.naturalWidth, height: next.naturalHeight, file, of };
       image.hidden = false;
     } catch (error) {
       URL.revokeObjectURL(next.src);
-      if (latest !== asked) return;
+      if (signal.aborted) return;
       image.hidden = true;
       nothing.textContent = error instanceof Error ? error.message : String(error);
     }
@@ -191,9 +223,9 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   };
 
   const count = async () => {
-    const during = visit;
+    const { signal } = visit;
     const found = await backup();
-    if (during !== visit) return;
+    if (signal.aborted) return;
     all.disabled = !found;
     allAbout.textContent = found
       ? `${found.count === 1 ? "1 diagram" : `${found.count} diagrams`}, as one Markdown file you can import again`
@@ -223,20 +255,20 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   button.addEventListener("click", async () => {
     const file = chosen();
     if (!file.make) return;
-    const during = visit;
+    const { signal } = visit;
     busy = true;
     showProblem();
     refresh();
     try {
       // Drawing a large picture holds the page up: let the spinner show first.
       await new Promise((resolve) => setTimeout(resolve, 50));
-      if (during !== visit) return;
-      const blob = await file.make();
-      if (during !== visit) return;
+      if (signal.aborted) return;
+      const blob = await file.make(signal);
+      if (signal.aborted) return;
       download(blob, file.name);
       dialog.close();
     } catch (error) {
-      if (during !== visit) return;
+      if (signal.aborted) return;
       busy = false;
       showProblem(error);
       refresh();
@@ -247,15 +279,15 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
     if (target === dialog) dialog.close();
   });
   dialog.addEventListener("close", () => {
-    visit++;
-    asked++;
+    visit.abort();
+    asked.abort();
     URL.revokeObjectURL(image.src);
   });
 
   return {
     open() {
       if (dialog.open) return;
-      visit++;
+      visit = new AbortController();
       busy = false;
       image.hidden = true;
       element<HTMLInputElement>("this").checked = true;

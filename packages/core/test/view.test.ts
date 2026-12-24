@@ -80,6 +80,8 @@ test("switching renderer keeps the view state and the listeners", async () => {
   expect(clicks).toEqual([null]);
   expect(hovers).toEqual([]);
   expect(view.getViewState().camera.yaw).toBe(0);
+  // This one ignores what it is asked for.
+  await expect(view.exportPng({ area: "whole", scale: 1, format: "svg" })).rejects.toThrow("another format");
 });
 
 test("clicking selects, empty space clears, and a selection dies with its element", async () => {

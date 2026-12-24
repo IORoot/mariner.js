@@ -100,7 +100,9 @@ export const createDiagramTiles = (
       if (had === undefined) return;
       const same = `[data-diagram="${had}"]${action ? `[data-action="${action}"]` : ":not([data-action])"}`;
       // One just deleted leaves the keyboard on the first tile.
-      (grid.querySelector<HTMLElement>(same) ?? grid.querySelector("button"))?.focus();
+      (grid.querySelector<HTMLElement>(same) ?? grid.querySelector("button"))?.focus({
+        preventScroll: true,
+      });
     },
   };
 };

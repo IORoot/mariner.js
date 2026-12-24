@@ -1,6 +1,6 @@
 # Version number in the playground
 
-Status: agreed in conversation on 2026-12-24. Not started.
+Status: agreed in conversation on 2026-12-24. Built in #128.
 
 First of four changes agreed together: this, then [flat text](2026-12-24-flat-text-design.md), [spacing](2026-12-24-spacing-design.md) and [auto-arrange](2026-12-24-auto-arrange-design.md). Each is its own pull request. Points marked † were not discussed: they are defaults chosen while writing this, and are open to change.
 

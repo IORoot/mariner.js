@@ -50,7 +50,8 @@ main { box-sizing: border-box; position: relative; display: grid; grid-template-
 :where(main, dialog) :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 #editor .cm-content { font-size: 1rem; }
 dialog h2 { font-size: var(--heading); }
-@media (width < 48rem) {
+/* Phones, upright or on their side: the same query as in collapse.ts. */
+@media (width < 48rem), (width < 64rem) and (height < 32rem) {
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
   #workspace-switch { display: flex; grid-column: 1; grid-row: 3; gap: var(--space-xs); padding: var(--space-xs) var(--space-s); border-top: 1px solid var(--color-base-300); }
   #workspace-switch button { flex: 1; }
@@ -84,6 +85,19 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 @media (height < 32rem) {
   #source { overflow: auto; overscroll-behavior: contain; }
   #source > .panel { flex-shrink: 0; min-height: min(16rem, 50dvh); }
+}
+/* A phone on its side: controls share rows, to leave the height to the diagram or the editor. */
+@media (40rem <= width < 64rem) and (height < 32rem) {
+  #workspace-controls { flex-wrap: nowrap; }
+  #workspace-controls #toolbar { flex: 1 1 auto; gap: 0.375rem; padding-right: 0; }
+  #workspace-controls footer { flex: none; gap: 0; padding: 0 0.375rem 0 0; }
+}
+@media (48rem <= width < 64rem) and (height < 32rem) {
+  #source { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-rows: max-content; align-content: start; }
+  #source > * { grid-column: 1 / -1; }
+  #source > header { grid-column: 1; }
+  #source > #toolbar { grid-column: 2; align-content: center; padding-block: 0; border-bottom: 1px solid var(--color-base-300); background: var(--color-base-100); }
+  #source > .panel { height: 50dvh; }
 }
 #splitter { cursor: col-resize; touch-action: none; }
 #view { min-width: 0; min-height: 0; overflow: hidden; container-type: size; anchor-name: --diagram; }
@@ -355,11 +369,16 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 .intro-text { color: #ffd98a; }
 .intro-link { color: #58d6c4; }
 .intro-close { border: 1px solid rgb(246 247 242 / 0.25); background: rgb(5 13 18 / 0.55); color: #f6f7f2; backdrop-filter: blur(6px); }
-/* Keep the intro's words and animated Source in separate bands when they cannot fit side by side. */
+/* Too narrow for the words, drawing and Source side by side: the Source is typed over the drawing, below the words. */
+@media (width < 48rem) and (height >= 32rem) {
+  .intro { height: clamp(280px, 36dvh, 400px); }
+}
 @container (max-width: 44rem) {
-  .intro-words { inset: 3.75rem 1rem auto; padding-left: 0; justify-content: start; }
-  .intro-name { font-size: clamp(32px, 8cqw, 48px); }
-  .intro-line { margin-top: 0.75em; font-size: 12px; }
-  .intro-editor { inset: 9rem 1rem 0; width: auto; mask: linear-gradient(#000 0, #000 75%, transparent); }
-  .intro-code { top: 0; }
+  .intro::before { background: linear-gradient(90deg, rgb(var(--ground) / 0.8) 0, rgb(var(--ground) / 0.6) 40%, rgb(var(--ground) / 0) 75%); }
+  .intro-words { inset: 0.875rem auto auto 1rem; grid-template-columns: auto 1fr; padding-left: 0; }
+  .intro-name { font-size: clamp(26px, 8cqw, 48px); }
+  .intro-line { margin-top: 0.75em; font-size: 12px; white-space: nowrap; }
+  .intro-diagram { inset: 3.5rem 0 0; mask: linear-gradient(transparent 1rem, #000 3.5rem); }
+  .intro-editor { inset: 6rem 1rem 0; width: auto; mask: linear-gradient(transparent 0, #000 12%, #000 88%, transparent); }
+  .intro-code { top: 0.75rem; }
 }

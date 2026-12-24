@@ -4,7 +4,7 @@
 
 ### New features
 
-- Gives phones full-width Diagram and Edit panes with a persistent switch, keeps diagram controls and Export/Share reachable, and preserves the resizable desktop workspace and its preferences.
+- Gives phones, upright or on their side, full-width Diagram and Edit panes with a persistent switch, keeps diagram controls and Export/Share reachable, and preserves the resizable desktop workspace and its preferences.
 - Keeps this changelog: every change is listed here when it is merged, and under its version when it is released.
 - Puts Import and Export at the bottom of the playground's sidebar, on every tab. Export opens a window with a preview of the picture, and names the file after the diagram.
 - Exports the whole diagram, trimmed, or what is on screen, as a PNG at 1×, 2× or 4×. `view.exportPng()` takes the same choices as `{ area, scale }`.
@@ -17,6 +17,7 @@
 ### Bug fixes
 
 - Keeps editing panels usable on short screens, fits colour-theme swatches to the sidebar, and bounds icon pickers without CSS anchor support.
+- Keeps the welcome window's title clear on phones, with the code typed over the diagram below it, and opens it at the top.
 - Bounds diagram properties, live metrics and icon pickers to narrow and short panes, with scrolling and reachable touch controls when overlays coexist.
 - Lets touch gestures on Library tiles scroll naturally, while preserving tap-to-add and mouse dragging onto the diagram.
 

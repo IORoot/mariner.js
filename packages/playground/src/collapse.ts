@@ -19,7 +19,8 @@ export const createCollapse = (toggle: HTMLButtonElement) => {
     for (const [name, value] of Object.entries({ left, top, width, height }))
       view.style.setProperty(`--diagram-${name}`, `${value}px`);
   }).observe(view);
-  const narrow = matchMedia("(width < 48rem)");
+  // The same query as the phone layout's in style.css: a phone on its side is wide enough for both panes, but too short.
+  const narrow = matchMedia("(width < 48rem), (width < 64rem) and (height < 32rem)");
   let collapsed = localStorage.getItem(KEY) === "true";
   let pane = "diagram";
   const buttons = [...switcher.querySelectorAll<HTMLButtonElement>("button")];

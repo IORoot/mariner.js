@@ -46,7 +46,7 @@ Use Utopia's fluid responsive design approach for spacing and headings: define s
 - Limit the feature to the interactive playground, including its welcome, Export and Share dialogs and diagram overlays. Documentation and marketing pages are unchanged.
 - Preserve the current visual language, tab interactions and pictured tile pattern. Do not redesign the large-screen application.
 - Introduce a narrow-screen Diagram / Edit layout with a persistent switch, not two vertically stacked cramped panes.
-- Start with one structural threshold around 48rem, then verify it against usable pane widths. Device names are not the criterion.
+- Show one pane at a time below 48rem wide, and also below 64rem wide when the screen is under 32rem high: a phone on its side is wide enough for both panes but too short. There, the controls share one row. Device names are not the criterion.
 - Retain the resizable split view above the threshold; ensure saved sidebar widths remain usable after resizing.
 - Default narrow-screen entry to Diagram mode without overwriting the saved desktop sidebar-collapse preference. Narrow-screen pane state and desktop sidebar preference are separate concerns.
 - Switching panes or crossing the threshold must not recreate the editor or Renderer, replace Source, reset View state, or discard the selected tab. Accommodate canvas resizing through the existing rendering lifecycle.

@@ -1,8 +1,11 @@
 /**
  * Lets the intro import `diagram.mariner?steps`: its Source, and what each line adds to or changes in the
  * Map, as though it had been typed that far. Worked out by Vite, since reading every step takes seconds.
+ * Only that diagram is handled; every other `?steps` address is left to Vite.
  */
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { MapLink, MapNode } from "mariner-js";
 import type { Plugin } from "vite";
 
@@ -13,6 +16,7 @@ export interface Step {
 }
 
 const QUERY = "?steps";
+const INTRO = fileURLToPath(new URL("./diagram.mariner", import.meta.url));
 
 const stepsOf = async (source: string): Promise<Step[]> => {
   const { parse } = await import("mariner-js");
@@ -42,7 +46,8 @@ export const introSteps = (): Plugin => ({
   enforce: "pre",
   async load(id) {
     if (!id.endsWith(QUERY)) return;
-    const file = id.slice(0, -QUERY.length);
+    const file = resolve(id.slice(0, -QUERY.length));
+    if (file !== INTRO) return;
     this.addWatchFile(file);
     const source = (await readFile(file, "utf8")).trim();
     return `export default ${JSON.stringify({ source, steps: await stepsOf(source) })}`;

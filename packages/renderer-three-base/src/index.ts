@@ -13,9 +13,11 @@ import {
   DEFAULT_CAMERA,
   diagramMiddle,
   type ElementRef,
+  FOCUS_ZOOM,
   type Footprint,
   highlighted,
   type Picked,
+  type PictureOptions,
   type MarinerMap,
   refit,
   type Renderer,
@@ -25,6 +27,7 @@ import {
   unfit,
 } from "@mariner/core";
 import {
+  Box3,
   BufferGeometry,
   Color,
   Float32BufferAttribute,
@@ -44,22 +47,24 @@ import {
   WebGLRenderer,
 } from "three";
 import { createClock } from "./clock.ts";
-import { basis, createControls, type Grab, groundDrag } from "./controls.ts";
-import { exportPng } from "./export.ts";
+import { basis, createControls, type Grab, groundDrag, onScreen, panBy } from "./controls.ts";
+import { around, exportPicture, inkedPart, pictureFrame, pictureSize, type Size, TOO_LARGE } from "./export.ts";
 import { gridDots, gridLines, type GridFrame, reachOf } from "./grid.ts";
 import { fadeUnlit, finish, separateFinishes } from "./fade.ts";
 import { createHandles } from "./handles.ts";
 import { showHighlight } from "./highlight.ts";
-import { createLabelOverlay, type LabelStyle } from "./labels.ts";
+import { type Box, createLabelOverlay, type LabelStyle, type Placed } from "./labels.ts";
 import { createLineHandles } from "./line-handles.ts";
 import { isPlatform } from "./overlaps.ts";
 import { createMeter, projector } from "./meter.ts";
 import { createMotion } from "./motion.ts";
 import { createResolution } from "./resolution.ts";
 import { locatePoint, pickPoint, pickRef } from "./picking.ts";
+import { thicken } from "./thicken.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { primitive } from "./primitives.ts";
+export { pictureSize, type Size } from "./export.ts";
 export { richText } from "./rich-text.ts";
 export {
   arrowScale,
@@ -228,6 +233,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     for (const listener of listeners[event]) listener(payload);
   };
 
+  /** Not a pixel look, whose pixels are to be seen. */
+  const smooth = drawing.maxPixelRatio !== undefined;
   const resolution = createResolution();
   /** Set while exporting, which is worth drawing in full however long it takes. */
   let exporting = false;
@@ -236,7 +243,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
   /** Device pixels per rendered pixel. */
   const scaleFor = (ratio: number) => {
-    if (drawing.maxPixelRatio === undefined) return Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio));
+    if (!smooth) return Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio));
     const full = fullRatio(ratio);
     return Math.max(1, ratio / (exporting ? full : resolution.ratio(full)));
   };
@@ -251,7 +258,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   const clock = createClock(() => {
     const host = gl?.domElement.parentElement;
     if (!host?.clientWidth || !host.clientHeight || !theme) return;
-    if (drawing.maxPixelRatio !== undefined) {
+    if (smooth) {
       const full = fullRatio(window.devicePixelRatio);
       const before = resolution.ratio(full);
       resolution.frame(performance.now(), full);
@@ -286,16 +293,15 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     };
   };
 
-  /** Returns the device pixels per rendered pixel, or nothing if there is nowhere to draw. */
   /** The grid behind the diagram, rebuilt only when what it shows has changed. */
-  const drawGrid = (target: Vector3, halfWidth: number, halfHeight: number, ratio: number) => {
+  const drawGrid = (seen: Camera, target: Vector3, halfWidth: number, halfHeight: number, ratio: number) => {
     const spec = backdrop?.grid;
     const frame: GridFrame = {
-      pxPerUnit: UNIT_PX * view.zoom,
+      pxPerUnit: UNIT_PX * seen.zoom,
       centre: { x: target.x, z: target.z },
-      reach: reachOf(halfWidth, halfHeight, view),
+      reach: reachOf(halfWidth, halfHeight, seen),
     };
-    const key = JSON.stringify([spec, frame.pxPerUnit, frame.centre, frame.reach, view.yaw, view.pitch, view.roll]);
+    const key = JSON.stringify([spec, frame.pxPerUnit, frame.centre, frame.reach, seen.yaw, seen.pitch, seen.roll]);
     if (key === gridKey) return;
     gridKey = key;
     disposeTree(gridGroup);
@@ -329,42 +335,55 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     }
   };
 
-  const draw = (): number | undefined => {
-    const host = gl?.domElement.parentElement;
-    if (!gl || !host || !theme) return;
-    const { clientWidth: width, clientHeight: height } = host;
-    if (width === 0 || height === 0) return;
-    meter?.begin();
-
-    // Pixel art needs every rendered pixel to cover the same whole number of
-    // device pixels. Either way the canvas may overhang its host by part of one.
-    const ratio = window.devicePixelRatio;
-    const scale = scaleFor(ratio);
-    const columns = Math.ceil((width * ratio) / scale);
-    const rows = Math.ceil((height * ratio) / scale);
-    const cssWidth = (columns * scale) / ratio;
-    const cssHeight = (rows * scale) / ratio;
-
-    const halfWidth = cssWidth / (2 * UNIT_PX * view.zoom);
-    const halfHeight = cssHeight / (2 * UNIT_PX * view.zoom);
+  /** Points the camera as `seen` says, over a canvas of this many CSS px. Returns the spot on the ground in its middle. */
+  const aim = (seen: Camera, width: number, height: number) => {
+    const halfWidth = width / (2 * UNIT_PX * seen.zoom);
+    const halfHeight = height / (2 * UNIT_PX * seen.zoom);
     camera.left = -halfWidth;
     camera.right = halfWidth;
     camera.top = halfHeight;
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
 
-    const target = new Vector3(centre.x + view.panX, centre.y, centre.z + view.panY);
-    const { back, up } = basis(view);
+    const target = new Vector3(centre.x + seen.panX, centre.y, centre.z + seen.panY);
+    const { back, up } = basis(seen);
     camera.position.set(back.x, back.y, back.z).multiplyScalar(CAMERA_DISTANCE).add(target);
     camera.up.set(up.x, up.y, up.z);
     camera.lookAt(target);
     camera.updateMatrixWorld();
-    drawGrid(target, halfWidth, halfHeight, ratio);
+    return target;
+  };
 
-    gl.domElement.style.width = `${cssWidth}px`;
-    gl.domElement.style.height = `${cssHeight}px`;
-    gl.setSize(columns, rows, false);
-    unitsPerPixel = (2 * halfWidth) / columns;
+  /**
+   * Readies the canvas, the camera and the grid to paint a view of `width` by `height` CSS px, with
+   * `scale` device pixels to a rendered one. Returns the canvas's size in CSS px.
+   */
+  const expose = (seen: Camera, width: number, height: number, ratio: number, scale: number) => {
+    // Pixel art needs every rendered pixel to cover the same whole number of
+    // device pixels. Either way the canvas may overhang its host by part of one.
+    const columns = Math.ceil((width * ratio) / scale);
+    const rows = Math.ceil((height * ratio) / scale);
+    const cssWidth = (columns * scale) / ratio;
+    const cssHeight = (rows * scale) / ratio;
+
+    const target = aim(seen, cssWidth, cssHeight);
+    drawGrid(seen, target, camera.right, camera.top, window.devicePixelRatio);
+    gl!.setSize(columns, rows, false);
+    unitsPerPixel = (2 * camera.right) / columns;
+    return { width: cssWidth, height: cssHeight };
+  };
+
+  /** Returns the device pixels per rendered pixel, or nothing if there is nowhere to draw. */
+  const draw = (): number | undefined => {
+    const host = gl?.domElement.parentElement;
+    if (!gl || !host || !theme) return;
+    const { clientWidth: width, clientHeight: height } = host;
+    if (width === 0 || height === 0) return;
+    meter?.begin();
+    const scale = scaleFor(window.devicePixelRatio);
+    const canvas = expose(view, width, height, window.devicePixelRatio, scale);
+    gl.domElement.style.width = `${canvas.width}px`;
+    gl.domElement.style.height = `${canvas.height}px`;
     handles?.place();
     lineHandles?.place();
     paint(false);
@@ -494,9 +513,149 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     };
   };
 
+  const pictureLimit = () => {
+    const context = gl?.getContext();
+    if (!context) return Infinity;
+    return Math.min(
+      context.getParameter(context.MAX_RENDERBUFFER_SIZE) as number,
+      ...(context.getParameter(context.MAX_VIEWPORT_DIMS) as Int32Array),
+    );
+  };
+
+  const placeLabels = (width: number, height: number, ratio: number, steady: boolean): Placed[] =>
+    options.labels === false ? [] : labels!.place(camera, width, height, ratio, steady);
+
+  /**
+   * Everything, from the angle `view` has: the camera that fits it into a view of this size, the part of
+   * that view it takes up, and where its labels go. Nothing if nothing is drawn. Leaves the canvas
+   * changed.
+   */
+  const wholeView = (size: Size, pixel: number) => {
+    const bounds = new Box3().setFromObject(content);
+    if (bounds.isEmpty()) return;
+    // A first view, sure to have all of it: the corners of the box it fits in.
+    const { min, max } = bounds;
+    const corners = [min.x, max.x].flatMap((x) =>
+      [min.y, max.y].flatMap((y) =>
+        [min.z, max.z].map((z) => {
+          const at = onScreen(view, { x: x - centre.x, y, z: z - centre.z });
+          return { left: at.x * UNIT_PX, top: -at.y * UNIT_PX, width: 0, height: 0 };
+        }),
+      ),
+    );
+    const rough = around(corners);
+    const fit = ({ width, height }: Box) => Math.min(size.width / width, size.height / height);
+    // A tiny diagram isn't enlarged until its Labels look minute beside it.
+    const zoom = Math.min(FOCUS_ZOOM, 0.95 * fit(rough));
+    const middle = { x: (rough.left + rough.width / 2) * zoom, y: (rough.top + rough.height / 2) * zoom };
+    const first = panBy({ ...view, zoom }, -middle.x, -middle.y);
+
+    // Then what is really drawn there, shadows and all, on a colour that nothing is.
+    const { background } = scene;
+    const grounded = ground.visible;
+    let canvas: Size;
+    let inked: Box | undefined;
+    try {
+      gridGroup.visible = ground.visible = false;
+      scene.background = new Color("#fd02fe");
+      canvas = expose(first, size.width, size.height, 1, pixel);
+      paint(false);
+      inked = inkedPart(gl!.domElement);
+    } finally {
+      gridGroup.visible = true;
+      ground.visible = grounded;
+      scene.background = background;
+    }
+    if (!inked) return;
+    /** From the middle of the view, at zoom 1. */
+    const drawn: Box = {
+      left: (inked.left * pixel - canvas.width / 2) / zoom,
+      top: (inked.top * pixel - canvas.height / 2) / zoom,
+      width: (inked.width * pixel) / zoom,
+      height: (inked.height * pixel) / zoom,
+    };
+
+    // Labels stay the same size at any zoom, and stick out: out a little at a time until they fit too.
+    const largest = Math.min(FOCUS_ZOOM, fit(drawn));
+    let seen: Camera = { ...first, zoom: largest };
+    for (let tries = 0; ; tries++) {
+      aim(seen, size.width, size.height);
+      // At whole CSS px, so that they go to the same places at any scale.
+      const placed = placeLabels(size.width, size.height, 1, false);
+      const everything = around([
+        {
+          left: drawn.left * seen.zoom + size.width / 2,
+          top: drawn.top * seen.zoom + size.height / 2,
+          width: drawn.width * seen.zoom,
+          height: drawn.height * seen.zoom,
+        },
+        ...placed.filter(({ spot }) => spot !== undefined).map(({ box }) => box),
+      ]);
+      const frame = pictureFrame(size, everything, pixel);
+      const spare = fit(frame);
+      // Labels wider than the view never fit: the picture is then larger than it.
+      if (spare >= 1 || tries === 20 || seen.zoom < largest / 8) return { seen, frame, placed };
+      seen = { ...seen, zoom: seen.zoom * spare };
+    }
+  };
+
+  /**
+   * The last whole view, and what it was of. Animated parts stick out more or less from one moment to the
+   * next, and a file is to be the size its preview was.
+   */
+  let measured: { of: readonly unknown[]; whole: ReturnType<typeof wholeView> } | undefined;
+  const wholeViewOnce = (size: Size, pixel: number) => {
+    const of = [content.children[0], view, size.width, size.height, pixel];
+    if (!measured || of.some((part, i) => part !== measured!.of[i])) measured = { of, whole: wholeView(size, pixel) };
+    return measured.whole;
+  };
+
+  /** Call with nothing moving. All in one task, at the end of which the screen is as it was: none of this is seen. */
+  const takePicture = (picture: PictureOptions): Promise<Blob> => {
+    const { area, scale: ratio, format } = picture;
+    const { clientWidth: width = 0, clientHeight: height = 0 } = gl?.domElement.parentElement ?? {};
+    if (!gl || !labels || !theme || !width || !height) throw new Error("exportPng: the renderer has nothing on screen");
+    /** Image px of a rendered one: whole pixels in pixel art, and otherwise every px drawn, however many. */
+    const pixelOf = (at: number) => (smooth ? 1 : scaleFor(at));
+    let restore = () => {};
+    try {
+      clearHighlight();
+      clearHighlight = () => {};
+      labels.fade(undefined);
+      const whole = area === "whole" ? wholeViewOnce({ width, height }, pixelOf(1)) : undefined;
+
+      const frame = whole?.frame ?? pictureFrame({ width, height });
+      if (pictureSize(frame, ratio, pictureLimit(), format).tooLarge) throw new Error(TOO_LARGE);
+      // The picture's middle goes in the middle of a canvas of its size.
+      const seen = whole
+        ? panBy(whole.seen, width / 2 - (frame.left + frame.width / 2), height / 2 - (frame.top + frame.height / 2))
+        : view;
+      const pixel = pixelOf(ratio);
+      const canvas = expose(seen, frame.width, frame.height, ratio, pixel);
+      // A browser short of memory gives a smaller canvas than it was asked for.
+      const context = gl.getContext();
+      if (context.drawingBufferWidth < gl.domElement.width || context.drawingBufferHeight < gl.domElement.height)
+        throw new Error(TOO_LARGE);
+      const screen = window.devicePixelRatio;
+      const onScreenDensity = smooth ? fullRatio(screen) : screen / scaleFor(screen);
+      restore = thicken(scene, ratio / pixel / onScreenDensity);
+      paint(false);
+      if (context.isContextLost()) throw new Error(TOO_LARGE);
+      const placed = whole?.placed ?? placeLabels(canvas.width, canvas.height, ratio, true);
+      const paintLabels = (onto: CanvasRenderingContext2D) => {
+        onto.translate(-frame.left, -frame.top);
+        if (options.labels !== false) labels!.paint(onto, placed);
+      };
+      return exportPicture(gl.domElement, frame, ratio, pixel, paintLabels, picture);
+    } finally {
+      restore();
+      highlight();
+      draw();
+    }
+  };
+
   return {
     mount(element) {
-      const smooth = drawing.maxPixelRatio !== undefined;
       gl = new WebGLRenderer({ antialias: smooth });
       const canvas = gl.domElement;
       canvas.style.cssText = `position:absolute;top:0;left:0;user-select:none${smooth ? "" : ";image-rendering:pixelated"}`;
@@ -697,17 +856,27 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       showLines();
     },
 
-    async exportPng() {
+    async exportPng(picture) {
       await Promise.all([labels?.ready, drawing.settled?.()]);
       // Where things are heading, not part-way there: in a hidden tab they would never arrive.
       motion.finish();
       // Drawn and copied in one task: the WebGL canvas is cleared once it reaches the screen.
+      if (picture) return takePicture(picture);
       exporting = true;
       const scale = draw();
       exporting = false;
       if (!gl || !labels || !scale) throw new Error("exportPng: the renderer has nothing on screen");
-      return exportPng(gl.domElement, scale, options.labels === false ? undefined : labels);
+      const { clientWidth: width, clientHeight: height } = gl.domElement.parentElement!;
+      return exportPicture(
+        gl.domElement,
+        { width, height },
+        window.devicePixelRatio,
+        scale,
+        options.labels === false ? undefined : labels.paint,
+      );
     },
+
+    pictureLimit,
 
     setCamera(next) {
       view = next;

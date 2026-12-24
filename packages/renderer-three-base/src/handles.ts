@@ -13,6 +13,7 @@ import {
   resizeLimit,
 } from "@mariner/core";
 import { BufferGeometry, type Camera, Line, LineBasicMaterial, type Object3D, Vector3 } from "three";
+import type { Size } from "./export.ts";
 import { isPlatform } from "./overlaps.ts";
 
 /** Per side: the axis it moves along, which way is outwards, and the middle of its edge as a share of the footprint. */
@@ -58,7 +59,7 @@ export interface HandlesOptions {
   readonly document: Document;
   readonly camera: Camera;
   /** The canvas's size in CSS px. */
-  size(): { width: number; height: number };
+  size(): Size;
   /** Where the size preview is drawn. */
   readonly scene: Object3D;
   redraw(): void;

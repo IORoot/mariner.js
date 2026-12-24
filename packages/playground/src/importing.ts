@@ -1,4 +1,4 @@
-/** Diagrams coming in from files, which the welcome modal and Settings both ask for. */
+/** Diagrams coming in from files, which the sidebar's footer asks for. */
 import { diagramsInFile } from "./diagram-files.ts";
 import type { NewDiagram } from "./saved-diagrams.ts";
 

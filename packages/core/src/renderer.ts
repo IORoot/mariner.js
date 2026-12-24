@@ -254,6 +254,24 @@ export interface RendererEvents {
   reshape: LinkShape;
 }
 
+/** The kinds of image file a picture can be. A browser may not make every one: Safari has not made WebP. */
+export type PictureFormat = "png" | "jpeg" | "webp";
+
+/** A picture made for a file, without the marks of editing, such as the selection. */
+export interface PictureOptions {
+  /**
+   * `screen` is what the view shows. `whole` is everything, from the angle it is seen at now: fitted into
+   * the view, no closer than focusing on a Node goes, then trimmed to what is drawn with a small margin.
+   */
+  readonly area: "screen" | "whole";
+  /** Image px for each CSS px. Everything grows with it. */
+  readonly scale: number;
+  /** PNG unless given. Rejects where the browser can't make it, and never gives another in its place. */
+  readonly format?: PictureFormat;
+  /** Of a JPEG or a WebP, from 0 to 1: lower is a smaller file. The browser's own unless given. */
+  readonly quality?: number;
+}
+
 export interface Renderer {
   /** Call once, before anything else. */
   mount(element: HTMLElement): void;
@@ -268,8 +286,13 @@ export interface Renderer {
   project(x: number, y: number): { readonly x: number; readonly y: number } | undefined;
   /** Shows the selection, along with everything `highlighted` says goes with it. */
   setSelection(selection: ElementRef | null, group?: readonly string[], picked?: Picked): void;
-  /** The current view as a PNG, labels included, at device resolution. */
-  exportPng(): Promise<Blob>;
+  /**
+   * The current view as a PNG, labels included, at device resolution; or the picture `options` ask for,
+   * which leaves the view as it was. A renderer may ignore them.
+   */
+  exportPng(options?: PictureOptions): Promise<Blob>;
+  /** The most image px a side that it can draw, if there is a most. */
+  pictureLimit?(): number;
   /** Returns a function that removes the listener. */
   on<E extends keyof RendererEvents>(event: E, listener: (payload: RendererEvents[E]) => void): () => void;
   dispose(): void;

@@ -1,4 +1,4 @@
-/** The renderer picker, the animation, performance panel and connection drawing switches, PNG export and saving a file. */
+/** The renderer picker, the animation, performance panel and connection drawing switches, and the background. */
 import { type Backdrop, type BackdropGrid, rendererNames, type RenderOptions } from "mariner-js";
 
 const element = (id: string) => document.getElementById(id)!;
@@ -25,21 +25,9 @@ const isTyping = (target: EventTarget | null) => {
   return !!at && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName));
 };
 
-export const download = (blob: Blob, name: string) => {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  // The download reads the URL after the click returns.
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-};
-
 export interface ToolbarOptions {
   /** A picker changed. */
   onPick(): void;
-  /** The diagram on screen as a PNG. */
-  exportPng(): Promise<Blob>;
-  onError(error: unknown): void;
 }
 
 /** Where the background choice is kept between visits. */
@@ -118,7 +106,7 @@ const backgroundControls = (onPick: () => void) => {
   };
 };
 
-export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) => {
+export const createToolbar = ({ onPick }: ToolbarOptions) => {
   const renderer = picker("renderer", rendererNames(), onPick);
   const animate = element("animate") as HTMLInputElement;
   animate.addEventListener("change", onPick);
@@ -158,9 +146,6 @@ export const createToolbar = ({ onPick, exportPng, onError }: ToolbarOptions) =>
     onPick();
   });
   dragDraw.addEventListener("change", () => localStorage.setItem(DRAG_DRAW_KEY, dragDraw.checked ? "on" : "off"));
-  element("export-png").addEventListener("click", () => {
-    exportPng().then((blob) => download(blob, "diagram.png"), onError);
-  });
 
   return {
     pick,

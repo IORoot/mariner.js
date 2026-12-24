@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { diagramsInFile } from "../src/diagram-files.ts";
+import { diagramsInFile, fileName } from "../src/diagram-files.ts";
 import { createOpenDiagram, PAUSE_MS, recover } from "../src/open-diagram.ts";
 import {
   createDiagrams,
@@ -182,7 +182,7 @@ test("a diagram whose save failed reopens as it was left, and once saved no olde
   full = false;
   open.change("server abc", "");
   await saved();
-  expect(diagramsInFile("all.md", (await open.backup())!)).toMatchObject([{ source: "server abc" }]);
+  expect(diagramsInFile("all.md", (await open.backup())!.markdown)).toMatchObject([{ source: "server abc" }]);
   open.leave();
   await recover(diagrams, left);
   await expect(saved()).resolves.toMatchObject([{ source: "server abc" }]);
@@ -201,18 +201,27 @@ test("on load: the reloaded tab's diagram, then a share link, then the last edit
   const demo = { name: "Untitled", source: "server demo", renderer: "" };
   const open = (from: Parameters<typeof diagramToOpen>[0], among = list) => diagramToOpen(from, among, demo);
 
-  expect(open({ tab: { id: "older", name: "older" }, shared: "server z" })).toBe(list[2]);
-  expect(open({ tab: { id: "deleted", name: "Gone" }, shared: "server b" })).toBe(list[1]);
-  expect(open({ shared: "server b\r\n" }, [saved("lines", "server b\n")])).toMatchObject({ id: "lines" });
-  expect(open({ shared: "server z" })).toEqual({ name: "Untitled", source: "server z", renderer: "" });
+  expect(open({ tab: { id: "older", name: "older" }, shared: { source: "server z" } })).toBe(list[2]);
+  expect(open({ tab: { id: "deleted", name: "Gone" }, shared: { source: "server b" } })).toBe(list[1]);
+  expect(open({ shared: { source: "server b\r\n" } }, [saved("lines", "server b\n")])).toMatchObject({ id: "lines" });
+  expect(open({ shared: { source: "server z" } })).toEqual({ name: "Untitled", source: "server z", renderer: "" });
   // A template not yet changed keeps its name through a reload.
-  expect(open({ tab: { name: "Nomad" }, shared: "server z" })).toMatchObject({ name: "Nomad" });
+  expect(open({ tab: { name: "Nomad" }, shared: { source: "server z" } })).toMatchObject({ name: "Nomad" });
   // And is not taken for a saved one with the same text, which typing would then overwrite.
-  expect(open({ tab: { name: "Nomad" }, shared: "server b" })).toEqual({
+  expect(open({ tab: { name: "Nomad" }, shared: { source: "server b" } })).toEqual({
     name: "Nomad",
     source: "server b",
     renderer: "",
   });
+  // What a link says of the name and Renderer is used, and a saved one has to agree with it.
+  const link = { source: "server b", name: "older", renderer: "" };
+  expect(open({ shared: link })).toBe(list[2]);
+  expect(open({ shared: { ...link, name: "Mine" } })).toEqual({ ...link, name: "Mine" });
+  expect(open({ shared: { ...link, renderer: "minimal" } })).toEqual({ ...link, renderer: "minimal" });
+  expect(open({ tab: { name: "Nomad" }, shared: link })).toEqual(link);
+  // A name too long for a link is cut in it, and is still that diagram's.
+  const long = { ...saved("long", "server b"), name: "n".repeat(300) };
+  expect(open({ shared: { ...link, name: "n".repeat(100) } }, [long])).toBe(long);
   expect(open({})).toBe(list[0]);
   expect(open({}, [])).toBe(demo);
 });
@@ -375,7 +384,7 @@ test("imports that can't be saved are all kept, for this page and the next", asy
   // Switching away loses neither: both are listed, to go back to, and downloadable.
   open.show({ name: "Other", source: "", renderer: "" });
   await expect(open.list()).resolves.toMatchObject([{ name: "One" }, { name: "Two", source: "server b" }]);
-  expect(diagramsInFile("all.md", (await open.backup())!)).toEqual(found);
+  expect(diagramsInFile("all.md", (await open.backup())!.markdown)).toEqual(found);
 
   await recover(createDiagrams(storage, clock()), left);
   await expect(diagrams.list()).resolves.toHaveLength(2);
@@ -414,7 +423,7 @@ test("each mariner or inframap block of a Markdown file is a diagram, named by t
   expect(() => diagramsInFile("readme.md", "# Title\n```sh\nls\n```\n")).toThrow("no mariner block");
 });
 
-test("Export all imports back with the same names and Sources, as they are on screen", async () => {
+test("All diagrams, exported, imports back with the same names and Sources, as they are on screen", async () => {
   const storage = memory();
   let full = false;
   const { diagrams, open } = opened({
@@ -429,8 +438,9 @@ test("Export all imports back with the same names and Sources, as they are on sc
   const list = await diagrams.list();
   const names = list.map(({ name, source }) => ({ name, source }));
   const read = async () =>
-    diagramsInFile("backup.md", (await open.backup())!).map(({ name, source }) => ({ name, source }));
+    diagramsInFile("backup.md", (await open.backup())!.markdown).map(({ name, source }) => ({ name, source }));
   await expect(read()).resolves.toEqual(names);
+  await expect(open.backup()).resolves.toMatchObject({ count: 4 });
 
   // Typed a moment ago, and not saved yet.
   open.show(list[0]!);
@@ -441,6 +451,14 @@ test("Export all imports back with the same names and Sources, as they are on sc
   full = true;
   open.change("server unsaveable", "");
   await expect(read()).resolves.toContainEqual({ name: "# 3 #", source: "server unsaveable" });
+});
+
+test("a file is named after its diagram, without what file systems refuse", () => {
+  expect(fileName("Shop: web/API v1.2 é", "png")).toBe("Shop- web-API v1.2 é.png");
+  expect(fileName('a\\b*c?d"e<f>g|h\ti\u0000', "mariner")).toBe("a-b-c-d-e-f-g-h-i-.mariner");
+  // Not one that is hidden, or has no name at all.
+  expect(fileName(" ..env ", "png")).toBe("env.png");
+  expect(fileName("..", "png")).toBe("diagram.png");
 });
 
 test("a label opens the saved diagram of its name, the last edited of several, else a new one from the template", () => {

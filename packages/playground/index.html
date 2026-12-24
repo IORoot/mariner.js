@@ -76,16 +76,10 @@
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="diagrams" open>
             <summary class="collapse-title">
               <span class="block text-sm font-semibold">Diagrams</span>
-              <span class="block text-xs opacity-60">Open, manage and export</span>
+              <span class="block text-xs opacity-60">Open and manage. Import and Export are at the bottom of the sidebar</span>
             </summary>
             <div class="collapse-content grid grid-cols-2 gap-2">
               <div id="diagram-tiles" class="col-span-2 grid grid-cols-[repeat(auto-fill,minmax(max(140px,calc((100%-1.5rem)/4)),1fr))] gap-2" role="group" aria-label="Saved diagrams"></div>
-              <div class="col-span-2 grid grid-cols-4 gap-1">
-                <button id="import-diagram" type="button" class="btn btn-sm h-auto min-h-8 min-w-0 gap-1 px-1 py-1 leading-tight" title="Import diagrams from .mariner or Markdown files"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import</button>
-                <button id="export-diagram" type="button" class="btn btn-sm h-auto min-h-8 min-w-0 gap-1 px-1 py-1 leading-tight" title="This diagram's code, as a .mariner file"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Export</button>
-                <button id="export-all" type="button" class="btn btn-sm h-auto min-h-8 min-w-0 gap-1 px-1 py-1 leading-tight" title="Every saved diagram, as one Markdown file"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v13H3zM1 3h22v4H1zM10 12h4"/></svg>Export all</button>
-                <button id="export-png" type="button" class="btn btn-sm h-auto min-h-8 min-w-0 gap-1 px-1 py-1 leading-tight" title="A picture of the diagram as it is on screen"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Export PNG</button>
-              </div>
             </div>
           </details>
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="diagram" open>
@@ -272,8 +266,14 @@
             </div>
           </details>
         </div>
-        <output id="unsaved" class="unsaved alert alert-warning alert-soft mx-3 mb-3 text-xs" hidden>This browser can't save your diagrams. Copy the code or the share link to keep them.</output>
+        <output id="unsaved" class="unsaved alert alert-warning alert-soft mx-3 mb-3 text-xs" hidden>This browser can't save your diagrams. Export, at the bottom of the sidebar, keeps a copy of them. For the open one, so does the link that Share copies.</output>
         <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
+        <footer class="flex items-center gap-1 border-t border-base-300 bg-base-100 px-3 py-2">
+          <button id="import-diagrams" type="button" class="btn btn-sm btn-ghost btn-square" aria-label="Import" title="Import diagrams from .mariner or Markdown files"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></button>
+          <button id="open-export" type="button" class="btn btn-sm btn-ghost btn-square" aria-haspopup="dialog" aria-label="Export" title="Export a picture or the code"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg></button>
+          <button id="share" type="button" class="btn btn-sm btn-ghost btn-square" aria-label="Share" title="Copy a link to this diagram"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+          <output id="shared" class="ml-2 text-xs"></output>
+        </footer>
       </section>
       <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" class="bg-base-300 hover:bg-primary focus-visible:bg-primary"></div>
       <section id="view" class="relative">
@@ -297,7 +297,7 @@
           <div class="intro-editor" aria-hidden="true"><div class="intro-code"></div></div>
         </header>
         <div class="flex flex-col gap-6 p-6">
-        <output class="unsaved alert alert-warning alert-soft text-xs" hidden>This browser can't save your diagrams. Export all, in Settings, keeps a copy of them.</output>
+        <output class="unsaved alert alert-warning alert-soft text-xs" hidden>This browser can't save your diagrams. Export, at the bottom of the sidebar, keeps a copy of them.</output>
         <section id="welcome-recent" aria-labelledby="welcome-recent-title">
           <h3 id="welcome-recent-title" class="mb-2 text-xs font-semibold uppercase opacity-60">Recent</h3>
           <div id="welcome-diagrams" class="grid grid-cols-[repeat(auto-fill,minmax(clamp(160px,17vw,300px),1fr))] gap-3"></div>
@@ -308,6 +308,96 @@
         </section>
         </div>
         </div>
+      </div>
+    </dialog>
+    <dialog id="share-link" class="modal" aria-labelledby="share-link-title" aria-describedby="share-link-about">
+      <div class="modal-box flex flex-col gap-4">
+        <header class="flex items-center justify-between">
+          <h2 id="share-link-title" class="text-lg font-semibold">Share</h2>
+          <form method="dialog"><button class="btn btn-sm btn-circle btn-ghost" aria-label="Close" title="Close">✕</button></form>
+        </header>
+        <p id="share-link-about" class="text-sm">Your browser didn't let the link be copied. Copy it from here.</p>
+        <input type="text" class="input w-full font-mono text-xs" aria-label="Link to this diagram" readonly autofocus />
+      </div>
+    </dialog>
+    <dialog id="export" class="modal" aria-labelledby="export-title">
+      <div class="modal-box flex h-[min(85vh,40rem)] w-11/12 max-w-4xl flex-col gap-4">
+        <header class="flex items-center justify-between">
+          <h2 id="export-title" class="text-lg font-semibold">Export</h2>
+          <form method="dialog"><button class="btn btn-sm btn-circle btn-ghost" aria-label="Close" title="Close">✕</button></form>
+        </header>
+        <div id="export-tabs" role="tablist" aria-label="What to export" class="tabs tabs-box shrink-0 bg-base-300/60">
+          <button id="export-tab-picture" type="button" role="tab" class="tab flex-1" aria-controls="export-picture" aria-selected="true">Picture</button>
+          <button id="export-tab-code" type="button" role="tab" class="tab flex-1" aria-controls="export-code" aria-selected="false">Code</button>
+        </div>
+        <div id="export-picture" role="tabpanel" aria-labelledby="export-tab-picture" class="-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1 md:flex-row">
+          <div class="grid min-h-40 min-w-0 flex-1 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-box border border-base-300 bg-base-200 p-2">
+            <img id="export-image" class="col-start-1 row-start-1 max-h-full max-w-full object-contain" alt="Preview of the picture" hidden />
+            <span id="export-drawing" class="col-start-1 row-start-1 loading loading-spinner" role="status" aria-label="Drawing the preview"></span>
+            <p id="export-nothing" role="status" class="p-4 text-center text-sm empty:hidden"></p>
+          </div>
+          <div id="export-options" class="grid shrink-0 content-start gap-4 text-sm md:w-64">
+            <fieldset aria-describedby="export-no-webp">
+              <legend class="mb-1 font-semibold">Format</legend>
+              <div class="join flex">
+                <input type="radio" name="export-format" value="png" class="btn btn-sm join-item flex-1" aria-label="PNG" checked />
+                <input type="radio" name="export-format" value="jpeg" class="btn btn-sm join-item flex-1" aria-label="JPEG" />
+                <input type="radio" name="export-format" value="webp" class="btn btn-sm join-item flex-1" aria-label="WebP" />
+                <input type="radio" name="export-format" value="pdf" class="btn btn-sm join-item flex-1" aria-label="PDF" />
+              </div>
+              <p id="export-no-webp" class="mt-1 text-xs opacity-70" hidden>This browser can't make a WebP.</p>
+            </fieldset>
+            <fieldset>
+              <legend class="mb-1 font-semibold">Area</legend>
+              <div class="join flex">
+                <input type="radio" name="export-area" value="whole" class="btn btn-sm join-item flex-1" aria-label="Whole diagram" checked />
+                <input type="radio" name="export-area" value="screen" class="btn btn-sm join-item flex-1" aria-label="As on screen" />
+              </div>
+            </fieldset>
+            <fieldset aria-describedby="export-too-large">
+              <legend class="mb-1 font-semibold">Size</legend>
+              <div class="join flex">
+                <input type="radio" name="export-scale" value="1" class="btn btn-sm join-item flex-1" aria-label="1×" />
+                <input type="radio" name="export-scale" value="2" class="btn btn-sm join-item flex-1" aria-label="2×" checked />
+                <input type="radio" name="export-scale" value="4" class="btn btn-sm join-item flex-1" aria-label="4×" />
+              </div>
+              <p id="export-too-large" class="mt-1 text-xs opacity-70" hidden></p>
+            </fieldset>
+            <fieldset id="export-quality">
+              <legend class="mb-1 font-semibold">Quality</legend>
+              <div class="join flex">
+                <input type="radio" name="export-quality" value="low" class="btn btn-sm join-item flex-1" aria-label="Low" />
+                <input type="radio" name="export-quality" value="medium" class="btn btn-sm join-item flex-1" aria-label="Medium" />
+                <input type="radio" name="export-quality" value="high" class="btn btn-sm join-item flex-1" aria-label="High" checked />
+              </div>
+            </fieldset>
+          </div>
+        </div>
+        <div id="export-code" role="tabpanel" aria-labelledby="export-tab-code" class="min-h-0 flex-1 overflow-y-auto p-1" hidden>
+          <fieldset class="grid gap-3 md:grid-cols-2">
+            <legend class="sr-only">Which diagrams</legend>
+            <label class="card card-border cursor-pointer border-base-300 has-checked:border-primary has-checked:bg-base-200 has-disabled:cursor-not-allowed">
+              <span class="card-body gap-1 p-4">
+                <span class="flex items-center gap-2"><input id="export-this" type="radio" name="export-code" class="radio radio-sm radio-primary" aria-describedby="export-this-about" checked /><span class="text-sm font-semibold">This diagram</span></span>
+                <span id="export-this-about" class="text-xs opacity-70">Its code, as a .mariner file</span>
+              </span>
+            </label>
+            <label class="card card-border cursor-pointer border-base-300 has-checked:border-primary has-checked:bg-base-200 has-disabled:cursor-not-allowed">
+              <span class="card-body gap-1 p-4">
+                <span class="flex items-center gap-2"><input id="export-all" type="radio" name="export-code" class="peer radio radio-sm radio-primary" aria-describedby="export-all-about" /><span class="text-sm font-semibold peer-disabled:opacity-50">All diagrams</span></span>
+                <span id="export-all-about" class="text-xs opacity-70"></span>
+              </span>
+            </label>
+          </fieldset>
+        </div>
+        <p id="export-problem" role="alert" class="alert alert-error alert-soft shrink-0 text-xs" hidden></p>
+        <footer class="flex flex-wrap items-center justify-end gap-2">
+          <p class="mr-auto flex min-w-0 max-w-full gap-2 text-xs"><span id="export-name" class="truncate font-mono"></span><span id="export-size" class="shrink-0 opacity-70"></span></p>
+          <form method="dialog" class="flex gap-2">
+            <button class="btn btn-sm">Cancel</button>
+            <button id="export-download" type="button" class="btn btn-sm btn-primary"><span id="export-busy" class="loading loading-spinner loading-xs" aria-hidden="true" hidden></span>Download</button>
+          </form>
+        </footer>
       </div>
     </dialog>
     <input id="import-files" type="file" accept=".mariner,.md,.markdown" multiple hidden />

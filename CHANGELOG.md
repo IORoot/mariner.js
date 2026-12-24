@@ -14,6 +14,10 @@
 - Adds Share at the bottom of the playground's sidebar, which copies a public link to the diagram on screen, with its name and renderer.
 - Fits the welcome, Export and Share windows to smaller screens, with readable diagram tiles and reachable touch controls.
 
+### Bug fixes
+
+- Lets touch gestures on Library tiles scroll naturally, while preserving tap-to-add and mouse dragging onto the diagram.
+
 ## 0.4.1 (2026-12-24)
 
 Large diagrams lay out much faster.

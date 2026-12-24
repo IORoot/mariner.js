@@ -1,6 +1,6 @@
 /**
  * The diagram on screen, and when it is saved. Work that can't be saved, or not yet, is held as
- * unsaved: it is listed and reopened as it was left, goes into "Export all", and is left in
+ * unsaved: it is listed and reopened as it was left, goes into the backup, and is left in
  * `localStorage` for the next load. There is one record of it for each diagram.
  */
 import { markdownOf } from "./diagram-files.ts";
@@ -168,13 +168,13 @@ export const createOpenDiagram = (diagrams: Diagrams, { unsaved, changed, failed
   return {
     flush,
     list,
-    /** "Export all": every diagram as one Markdown file. `undefined` if there are none. */
-    async backup(): Promise<string | undefined> {
+    /** Every diagram as one Markdown file, and how many that is. `undefined` if there are none. */
+    async backup(): Promise<{ count: number; markdown: string } | undefined> {
       flush();
       await writes;
       // One changed since has no id to be listed by.
       const all = [...[...unwritten].filter((entry) => entry.id === undefined), ...(await list())];
-      return all.length ? markdownOf(all) : undefined;
+      return all.length ? { count: all.length, markdown: markdownOf(all) } : undefined;
     },
     /** The page is going, and may not wait for a write: what is not yet written is left where `recover` finds it. */
     leave() {

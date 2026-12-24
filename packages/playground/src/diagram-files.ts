@@ -1,8 +1,12 @@
 /**
  * The files diagrams come from and go to: a `.mariner` file is one diagram, and a Markdown file has
- * one in each `mariner` block, which is also how "Export all" writes them.
+ * one in each `mariner` block, which is also how a backup of all of them is written.
  */
 import { lines, type NewDiagram, newDiagram, type SavedDiagram } from "./saved-diagrams.ts";
+
+/** A file name for a diagram's name, without the characters file systems refuse. */
+export const fileName = (name: string, extension: string) =>
+  `${name.replace(/[\\/:*?"<>|\p{Cc}]/gu, "-").replace(/^[.\s]+|\s+$/g, "") || "diagram"}.${extension}`;
 
 /** A line that opens or closes a code block: its indent, the fence and what follows. */
 const FENCE = /^([ \t]*)(`{3,}(?=[^`]*$)|~{3,})[ \t]*(.*?)[ \t]*$/;

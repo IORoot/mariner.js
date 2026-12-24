@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { diagramsInFile } from "../src/diagram-files.ts";
+import { diagramsInFile, fileName } from "../src/diagram-files.ts";
 import { createOpenDiagram, PAUSE_MS, recover } from "../src/open-diagram.ts";
 import {
   createDiagrams,
@@ -182,7 +182,7 @@ test("a diagram whose save failed reopens as it was left, and once saved no olde
   full = false;
   open.change("server abc", "");
   await saved();
-  expect(diagramsInFile("all.md", (await open.backup())!)).toMatchObject([{ source: "server abc" }]);
+  expect(diagramsInFile("all.md", (await open.backup())!.markdown)).toMatchObject([{ source: "server abc" }]);
   open.leave();
   await recover(diagrams, left);
   await expect(saved()).resolves.toMatchObject([{ source: "server abc" }]);
@@ -375,7 +375,7 @@ test("imports that can't be saved are all kept, for this page and the next", asy
   // Switching away loses neither: both are listed, to go back to, and downloadable.
   open.show({ name: "Other", source: "", renderer: "" });
   await expect(open.list()).resolves.toMatchObject([{ name: "One" }, { name: "Two", source: "server b" }]);
-  expect(diagramsInFile("all.md", (await open.backup())!)).toEqual(found);
+  expect(diagramsInFile("all.md", (await open.backup())!.markdown)).toEqual(found);
 
   await recover(createDiagrams(storage, clock()), left);
   await expect(diagrams.list()).resolves.toHaveLength(2);
@@ -429,8 +429,9 @@ test("Export all imports back with the same names and Sources, as they are on sc
   const list = await diagrams.list();
   const names = list.map(({ name, source }) => ({ name, source }));
   const read = async () =>
-    diagramsInFile("backup.md", (await open.backup())!).map(({ name, source }) => ({ name, source }));
+    diagramsInFile("backup.md", (await open.backup())!.markdown).map(({ name, source }) => ({ name, source }));
   await expect(read()).resolves.toEqual(names);
+  await expect(open.backup()).resolves.toMatchObject({ count: 4 });
 
   // Typed a moment ago, and not saved yet.
   open.show(list[0]!);
@@ -441,6 +442,14 @@ test("Export all imports back with the same names and Sources, as they are on sc
   full = true;
   open.change("server unsaveable", "");
   await expect(read()).resolves.toContainEqual({ name: "# 3 #", source: "server unsaveable" });
+});
+
+test("a file is named after its diagram, without what file systems refuse", () => {
+  expect(fileName("Shop: web/API v1.2 é", "png")).toBe("Shop- web-API v1.2 é.png");
+  expect(fileName('a\\b*c?d"e<f>g|h\ti\u0000', "mariner")).toBe("a-b-c-d-e-f-g-h-i-.mariner");
+  // Not one that is hidden, or has no name at all.
+  expect(fileName(" ..env ", "png")).toBe("env.png");
+  expect(fileName("..", "png")).toBe("diagram.png");
 });
 
 test("a label opens the saved diagram of its name, the last edited of several, else a new one from the template", () => {

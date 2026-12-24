@@ -19,6 +19,7 @@ import {
 import { parse } from "mariner-js/parsing";
 import { createBackgroundParse, createParseInTurn } from "./background-parse.ts";
 import { showCamera, viewedAs } from "./viewpoint.ts";
+import { createExporting } from "./exporting.ts";
 import { createFollowText, type Shown } from "./follow-text.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
@@ -54,7 +55,7 @@ import { shareHash, sharedText } from "./share.ts";
 import { createCollapse } from "./collapse.ts";
 import { createSplitter } from "./splitter.ts";
 import { createTabs } from "./tabs.ts";
-import { createToolbar, download } from "./toolbar.ts";
+import { createToolbar } from "./toolbar.ts";
 import { createWelcome } from "./welcome.ts";
 import "./style.css";
 
@@ -520,6 +521,7 @@ window.addEventListener("hashchange", () => {
   sharedText(location.hash).then(async (text) => {
     if (text === undefined || text === editor.state.doc.toString()) return;
     welcome.close();
+    exporting.close();
     openDiagram.flush();
     open(diagramToOpen({ shared: text }, await openDiagram.list(), demo));
   }, unreadableLink);
@@ -560,13 +562,6 @@ const toolbar = createToolbar({
     clearTimeout(timer);
     void following.refresh();
   },
-  async exportPng() {
-    // While another diagram is being opened, the last one is still on screen.
-    const why = shown ? undefined : await settle();
-    if (!view || !shown) throw new Error(`There is no diagram to export${why ? `: ${why}` : ""}`);
-    return view.exportPng();
-  },
-  onError: report,
 });
 
 const relayout = () => {
@@ -768,16 +763,21 @@ window.addEventListener("pagehide", openDiagram.leave);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") openDiagram.flush();
 });
-element("import-diagram").addEventListener("click", importing.files);
-const textFile = (text: string, name: string) => download(new Blob([text], { type: "text/plain" }), name);
-element("export-diagram").addEventListener("click", () => {
-  textFile(editor.state.doc.toString(), `${openDiagram.current().name}.mariner`);
+const exporting = createExporting({
+  dialog: element("export") as HTMLDialogElement,
+  name: () => openDiagram.current().name,
+  source: () => editor.state.doc.toString(),
+  async picture() {
+    // The last edit is in it, unless the text can't be drawn: then it is what is still on screen, if anything is.
+    const why = await settle();
+    if (!view || !shown || !(shown.map.nodes.length || shown.map.links.length))
+      throw new Error(`There is nothing to draw${why ? `: ${why}` : ""}`);
+    return view.exportPng();
+  },
+  backup: openDiagram.backup,
 });
-element("export-all").addEventListener("click", async () => {
-  const all = await openDiagram.backup();
-  if (all === undefined) window.alert("There are no saved diagrams to export yet.");
-  else textFile(all, "mariner-diagrams.md");
-});
+element("import-diagrams").addEventListener("click", importing.files);
+element("open-export").addEventListener("click", exporting.open);
 element("diagrams").addEventListener("click", () => {
   // What is waiting to be saved is listed once it is.
   openDiagram.flush();

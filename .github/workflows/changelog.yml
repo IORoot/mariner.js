@@ -1,0 +1,56 @@
+name: Changelog
+
+# Adds the commits of a push to CHANGELOG.md, if the push left it as it was. The other Mariner repositories
+# call this workflow too. See docs/superpowers/specs/2026-12-24-changelogs-design.md.
+
+on:
+  push:
+    branches: [main]
+  workflow_call:
+    inputs:
+      daily:
+        description: "Head the sections with the date, for a project without versions"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      # The script is always the library's, whichever repository this runs for.
+      - uses: actions/checkout@v4
+        with:
+          repository: IORoot/mariner.js
+          path: .changelog-tool
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # A push made with the built-in token starts no workflows, so this can't set itself off.
+      - name: Add what is missing
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          DAILY: ${{ inputs.daily && '--daily' || '' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Another push may land first, so start again from what is there then.
+          for try in 1 2 3; do
+            node .changelog-tool/scripts/changelog.mjs fill "$BEFORE" "$AFTER" $DAILY
+            if git diff --quiet -- CHANGELOG.md; then exit 0; fi
+            git commit -m "Update the changelog" -- CHANGELOG.md
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git reset --hard origin/main
+          done
+          exit 1

@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:changed": "vitest run --changed",
     "drive": "node scripts/drive.mjs",
+    "changelog": "node scripts/changelog.mjs",
     "update-server": "node packages/mariner/src/update-server-cli.ts",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
   },

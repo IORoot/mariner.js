@@ -24,6 +24,10 @@ Infisical: fetch one named key with `get-secret`. Never `list-secrets` with valu
 
 Write the spec in `docs/superpowers/specs/` before the first code change. Don't leave it to the end.
 
+## Changelog
+
+A change that a user would notice adds one line to the `Unreleased` section of `CHANGELOG.md` in the same pull request, under `New features`, `Bug fixes` or `Changes`. For internal work, put `Changelog: none` on a line of its own in a commit message; otherwise CI lists the commit messages. To release: `pnpm changelog release 0.5.0 "<one short sentence>"` in the commit that bumps the version.
+
 ## Formatting
 
 Biome formats TS, JS and JSON: run `pnpm format` before committing. The pre-commit hook and CI run `pnpm format:check` and `pnpm lint` (Biome's linter; errors fail, warnings are shown). Review standards: `CODING_STANDARDS.md`.

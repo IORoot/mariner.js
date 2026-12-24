@@ -45,6 +45,7 @@ jobs:
             echo "mariner-js@$VERSION is already on npm. Versions cannot be published twice."
             exit 1
           fi
+          node scripts/changelog.mjs check "$VERSION"
 
       - run: pnpm format:check
       - run: pnpm lint

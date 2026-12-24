@@ -1,0 +1,176 @@
+# Changelog
+
+## Unreleased
+
+### New features
+
+- Keeps this changelog: every change is listed here when it is merged, and under its version when it is released.
+
+## 0.4.1 (2026-12-24)
+
+Large diagrams lay out much faster.
+
+### New features
+
+- `render()` takes a Map from `parse()` as well as text, and draws it without laying it out again.
+- Groups the playground's Library into Languages and Providers panels.
+- Adds a type or a connection to the centre of the diagram when its Library tile is clicked.
+- Marks the Library's types that can hold others as "Nestable".
+- Draws the Library's connection tiles in the current renderer.
+
+### Bug fixes
+
+- An edit made while `run()` is laying a diagram out goes to the thing it was made on, or is left out and reported.
+- Moving a Platform over the last Node no longer fails with `Duplicate id`.
+- Edits, re-layouts and pictures are no longer lost to a layout under way in the playground.
+
+### Changes
+
+- Removes the `gameboy`, `sketch`, `cobalt` and `specimen` renderers, and the exported `gameboy` theme.
+- Finds a near-best Route for a Link when the best would take too long.
+- Lays nothing out for an edit that moves nothing.
+- Lays diagrams out in the background in the playground, so typing never waits.
+- Redraws the style renderers faster after an edit.
+- Switches a large diagram to `iso-pixel` about ten times faster, without freezing the page.
+
+## 0.4.0 (2026-12-23)
+
+Diagrams can show the software on a machine and the code inside it.
+
+### New features
+
+- Adds 105 types of software, from operating systems to databases and frameworks.
+- Adds types for the parts of 20 programming languages, such as classes, methods and events.
+- Shows a small emblem of its own model on a type that holds others.
+- Opens another diagram from a label, with `opens: "<diagram>"`.
+- Adds ten infrastructure templates to the playground, and the LAMP stack and Shop code templates.
+
+### Changes
+
+- Makes voxel skins when they are first drawn, so the larger catalogue doesn't slow the page load.
+
+## 0.3.3 (2026-12-23)
+
+The playground saves your diagrams.
+
+### New features
+
+- Saves every changed diagram in the browser, to switch between in Settings.
+- Renames, duplicates and deletes saved diagrams.
+- Opens with a welcome window of recent diagrams and templates.
+- Imports `.mariner` and Markdown files, and downloads one diagram or all of them.
+- Says how long ago live data was checked and updated.
+
+### Changes
+
+- Fits the playground's toolbar on one row, with a tooltip on every button.
+
+## 0.3.2 (2026-12-23)
+
+Real devices and cloud products, in every renderer.
+
+### New features
+
+- Adds Azure, AWS and Google Cloud platforms and products, for compute, data, network, security, integration, monitoring and AI.
+- Adds real Apple devices, PCs, laptops, servers, phones, consoles and smart home devices.
+- Searches the Library by name, closed sections included.
+- Adds collapsible sections to the Library.
+- Adds the Nomad template, a travelling network beside a home network.
+- Starts, stops and manages the token of the MCP server from Settings.
+- Shows live data in the local playground, with the update server in Settings.
+- Lists nodes and connections as sortable tables in the Infra tab, with a column for each metric.
+
+### Changes
+
+- Keeps the Library's pictures in the browser, so that it opens faster on later visits.
+- Draws pixel traffic as touching squares in a narrower band.
+
+## 0.3.1 (2026-12-22)
+
+Each end of a connection can have its own head.
+
+### New features
+
+- Gives each end of a connection its own head shape, colour and size.
+- Reads Mermaid's entity relationship operators, such as `||--o{`.
+- Lists the fonts installed on the machine in the label font menus.
+- Moves a straight connection between two ground points as a whole, by its middle.
+- Brings back the Library's Connections panel, with six line styles.
+
+### Bug fixes
+
+- Connections between two ground points no longer loop out and back.
+- Arrowheads sit right on diagonal lines, with their point exactly on the end of the line.
+
+### Changes
+
+- Draws a connection from a click on the background only when a setting is on.
+
+## 0.3.0 (2026-12-22)
+
+Connections stand on their own.
+
+### New features
+
+- Draws connections between any two points on the ground, with no node needed.
+- Copies and pastes objects and connections.
+- Turns the isometric view by a quarter turn.
+- Adds pixel traffic, a band of squares along a connection, and `traffic-width`.
+- Sets a connection's arrowheads, their size and its thickness.
+- Sets the colour and opacity of a connection's outline, or removes it.
+- Adds a Clear view button and templates to the playground.
+- Keeps types marked `flips: false`, such as the games console, upright when the Top view is flipped.
+
+### Bug fixes
+
+- Arrowheads point along the end of their line.
+- Copying or reshaping a connection no longer writes its sides twice.
+
+### Changes
+
+- Removes the branches and merges of 0.2.0, and the `pinConnectionIds` export.
+- Keeps a connection when its node is deleted, with a loose end where the node stood.
+- Makes `standard` the default renderer.
+- Zooms in to 64 times, from 16.
+
+## 0.2.1 (2026-12-20)
+
+The npm package can be imported.
+
+### Bug fixes
+
+- The published package exports its built files.
+
+## 0.2.0 (2026-12-20)
+
+Connections can branch and merge.
+
+### New features
+
+- Branches a connection from a point along another, and merges connections into one.
+- Gives connections ids that stay fixed as the diagram is edited.
+- Adds ground textures, such as grass, sea and snow, and cross and triangle grids.
+- Collapses the playground's sidebar.
+
+## 0.1.0 (2026-12-20)
+
+The first version: isometric infrastructure diagrams from text.
+
+### New features
+
+- Reads `mariner` text into a Map, and marks mistakes where they are.
+- Draws diagrams in swappable renderers, from pixel art and low-poly to storybook and sci-fi.
+- Lays nodes out and routes the connections between them, or places them where the text says.
+- Nests nodes inside containers, which collapse and expand.
+- Adds a starter set of infrastructure types, 23 devices and primitive shapes.
+- Edits the diagram in the view, by dragging, linking, resizing, renaming and deleting, and writes each edit back to the text.
+- Selects several nodes at once, with Cmd-click, Cmd-A or a box.
+- Spins, pans and zooms the camera, with Iso and Top views and a flip for objects in the Top view.
+- Styles labels, colours, opacity and icons, with a searchable Simple Icons picker.
+- Animates objects, and traffic along connections.
+- Shows live values on objects and connections, sent by JavaScript or over HTTP.
+- Works on web pages with `run()`, and in Markdown with the markdown-it and remark plugins.
+- Exports the current view as a PNG.
+- Adds a playground, with a Library, a properties panel, undo and share links.
+- Lists, selects and labels everything in the diagram in the playground's Infra tab.
+- Lets an AI read, edit and picture diagrams over MCP.

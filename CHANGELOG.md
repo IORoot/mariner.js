@@ -20,6 +20,7 @@
 
 ### Bug fixes
 
+- Limits a size to 500 units a side, and positions, via points, loose ends, gaps and heights to 2,000 units in either direction, so a shared diagram cannot freeze the tab.
 - Keeps editing panels usable on short screens, fits colour-theme swatches to the sidebar, and bounds icon pickers without CSS anchor support.
 - Shows whole lines in the playground's performance panel, with the graph beside them, and all five sidebar tabs at the sidebar's narrowest.
 - Keeps the welcome window's title clear on phones, with the code typed over the diagram below it, and opens it at the top.

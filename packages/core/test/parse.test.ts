@@ -600,6 +600,49 @@ test.each([
   expect(error).toMatchObject({ line, column, message: `${line}:${column}: ${message}` });
 });
 
+test("takes a size of 500 units a side, and a position, via point, loose end, gap or height of 2000", async () => {
+  const { nodes, links } = await parse(
+    "server a [at: 2000,-2000, size: 500x500, z: 2000]\n" +
+      "server b [right-of: a, gap: 2000, nudge: -2000,2000]\n" +
+      "a --> b [via: 2000,-2000 -2000,2000]\n" +
+      "2000,0 --> a\n" +
+      "b --> -2000,2000\n",
+  );
+  expect(nodes[0]).toMatchObject({
+    position: { x: 2000, y: -2000, z: 2000 },
+    size: { width: 500, depth: 500 },
+  });
+  expect(links[0]!.via).toEqual([
+    { x: 2000, y: -2000 },
+    { x: -2000, y: 2000 },
+  ]);
+  expect(links[1]).toMatchObject({ fromPoint: { x: 2000, y: 0 } });
+  expect(links[2]).toMatchObject({ toPoint: { x: -2000, y: 2000 } });
+});
+
+test.each([
+  ["server a [size: 501x10]", 1, 17, '"size" is at most 500 units a side'],
+  ["server a [size: 10x501]", 1, 20, '"size" is at most 500 units a side'],
+  ["server a [at: 2001,0]", 1, 15, '"at" is at most 2000 units in either direction'],
+  ["server a [at: 0,-2001]", 1, 17, '"at" is at most 2000 units in either direction'],
+  [
+    "server a [at: 0,0]\nserver b [right-of: a, nudge: 2001,0]",
+    2,
+    31,
+    '"nudge" is at most 2000 units in either direction',
+  ],
+  ["server a [at: 0,0]\nserver b [right-of: a, gap: 2001]", 2, 29, '"gap" is at most 2000 units'],
+  ["server a [z: 2001]", 1, 14, '"z" is at most 2000 units'],
+  ["server a\nserver b\na --> b [via: 2001,0]", 3, 15, '"via" is at most 2000 units in either direction'],
+  ["server a\n2001,0 --> a", 2, 1, "A loose end is at most 2000 units in either direction"],
+  ["server a\na --> 0,-2001", 2, 9, "A loose end is at most 2000 units in either direction"],
+])("rejects %j with a ParseError pointing at the number past the limit", async (text, line, column, message) => {
+  const error = await parse(text).catch((thrown: unknown) => thrown);
+  expect(error).toBeInstanceOf(ParseError);
+  expect(await check(text).catch((thrown: unknown) => thrown)).toEqual(error);
+  expect(error).toMatchObject({ line, column, message: `${line}:${column}: ${message}` });
+});
+
 test("a relationship operator puts a marker on each end, which the head attributes and arrowheads override", async () => {
   const { links } = await parse(
     "server a\nserver b\na ||--o{ b : places\na }|..o| b [end-head: diamond, start-head-color: red]\na ||--|| b [arrowheads: end]\n",

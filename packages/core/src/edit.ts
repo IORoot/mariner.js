@@ -5,7 +5,7 @@
 import { leads, LOOK_ATTRIBUTES, lookKey, lookProblem, writeLabel, writtenLook } from "./look.ts";
 import { Effect } from "effect";
 import type { MapLink, MapNode, MarinerMap } from "./map.ts";
-import { EditError } from "./errors.ts";
+import { EditError, ParseError } from "./errors.ts";
 import { memoryOf, remember } from "./parse.ts";
 import { parseDocument } from "./parser.ts";
 import type { Change, Edit } from "./edit-types.ts";
@@ -22,6 +22,8 @@ import {
   LABEL_SETTINGS,
   linkAttributeChanges,
   type LinkValues,
+  MAX_REACH,
+  MAX_SIDE,
   paintChanges,
   replace,
   setFlag,
@@ -966,17 +968,32 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
   return node ? apply(source, propertyChanges(source, document, node, edit)) : source;
 };
 
+/** Whether `error` is a parse error for a number past a size or reach limit. */
+const pastLimit = (error: unknown) =>
+  error instanceof ParseError &&
+  (error.problem.includes(`at most ${MAX_SIDE}`) || error.problem.includes(`at most ${MAX_REACH}`));
+
 /**
  * The Source with `edit` made to it. `map` is the Map on screen, laid out from
  * this `source`; the edit is in its terms. Returns the Source unchanged if there
- * is nothing to do. Throws a `ParseError` if the Source doesn't parse, or if the
- * edited one wouldn't, and an `EditError` for an edit that can't be made.
+ * is nothing to do, or if the edit would write a number past a limit. Throws a
+ * `ParseError` if the Source doesn't parse, or if the edited one wouldn't, and
+ * an `EditError` for an edit that can't be made.
  */
 export const editSource = (source: string, map: MarinerMap, edit: Edit): string => {
-  const next = edited(source, map, edit);
-  // E.g. an icon slot or colour role the type doesn't have.
-  documentOf(next);
-  return next;
+  try {
+    const next = edited(source, map, edit);
+    // E.g. an icon slot or colour role the type doesn't have.
+    documentOf(next);
+    return next;
+  } catch (error) {
+    // An Edit past a limit is refused: the Source stays as it was, so it still parses.
+    if (pastLimit(error)) {
+      documentOf(source);
+      return source;
+    }
+    throw error;
+  }
 };
 
 /**

@@ -357,7 +357,6 @@ const replaceText = (next: string, userEvent: string, annotations: Annotation<un
 /** Keeps the address a share link to the text. */
 let published = 0;
 const publish = async (text: string) => {
-  if (versions.held()) return;
   const run = ++published;
   const hash = await shareHash(text);
   if (run === published) history.replaceState(history.state, "", hash);

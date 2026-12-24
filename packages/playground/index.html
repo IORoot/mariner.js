@@ -46,13 +46,13 @@
         </div>
 
         <div id="tabs" role="tablist" class="tabs tabs-box mx-3 mt-3 bg-base-300/60">
-          <button id="tab-editor" data-lesson="tab:editor" type="button" role="tab" class="tab flex-1" aria-controls="editor" aria-selected="true" title="The diagram's code">Code</button>
-          <button id="tab-library" data-lesson="tab:library" type="button" role="tab" class="tab flex-1" aria-controls="library" aria-selected="false" title="Things to drag onto the diagram">Library</button>
-          <button id="tab-infra" data-lesson="tab:infra" type="button" role="tab" class="tab flex-1" aria-controls="infra" aria-selected="false" title="Everything in the diagram, as a list">Infra</button>
-          <button id="tab-history" data-lesson="tab:history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false" title="Earlier versions of this diagram">History</button>
-          <button id="tab-settings" data-lesson="tab:settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false" title="Diagrams and settings">Settings</button>
+          <button id="tab-editor" type="button" role="tab" class="tab flex-1" aria-controls="editor" aria-selected="true" title="The diagram's code">Code</button>
+          <button id="tab-library" type="button" role="tab" class="tab flex-1" aria-controls="library" aria-selected="false" title="Things to drag onto the diagram">Library</button>
+          <button id="tab-infra" type="button" role="tab" class="tab flex-1" aria-controls="infra" aria-selected="false" title="Everything in the diagram, as a list">Infra</button>
+          <button id="tab-history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false" title="Earlier versions of this diagram">History</button>
+          <button id="tab-settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false" title="Diagrams and settings">Settings</button>
         </div>
-        <div id="editor" data-lesson="editor" role="tabpanel" class="panel"></div>
+        <div id="editor" role="tabpanel" class="panel"></div>
         <div id="library" role="tabpanel" class="panel px-3 pb-3" hidden>
           <div class="library-search flex items-center">
             <input id="library-search" type="search" class="input input-sm min-w-0 flex-1" placeholder="Search the Library" aria-label="Search the Library" autocomplete="off" />
@@ -276,10 +276,7 @@
         <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
       </section>
       <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" class="bg-base-300 hover:bg-primary focus-visible:bg-primary"></div>
-      <section id="view" data-lesson="canvas" class="relative">
-        <!-- Where lessons put their two objects; they take no clicks. -->
-        <span data-lesson="canvas:left" class="lesson-spot" style="left: 30%"></span>
-        <span data-lesson="canvas:right" class="lesson-spot" style="left: 70%"></span>
+      <section id="view" class="relative">
       </section>
       <output id="laying-out" class="laying-out" hidden><span class="loading loading-spinner loading-xs" aria-hidden="true"></span>Laying out the diagram…</output>
     </main>

@@ -17,6 +17,7 @@
 - Adds `text`: words in Markdown or HTML that lie on the ground as part of the diagram, for a heading over an area or a note beside something. It is in the Library's Standard section.
 - Shows the version of Mariner beside the logo in the playground, as a link to the changelog.
 - Fits the welcome, Export and Share windows to smaller screens, with readable diagram tiles and reachable touch controls.
+- Lets a page give `setIconUrlLoading` the origins Icons may load from. `true`, `false` and the default keep their meaning.
 
 ### Bug fixes
 
@@ -26,6 +27,10 @@
 - Bounds diagram properties, live metrics and icon pickers to narrow and short panes, with scrolling and reachable touch controls when overlays coexist.
 - Lets touch gestures on Library tiles scroll naturally, while preserving tap-to-add and mouse dragging onto the diagram.
 - Shows strikethrough and rules in the labels of exported pictures, keeps their words in place where the page scales the diagram, and measures labels again when one of the page's fonts loads.
+
+### Changes
+
+- Loads playground Icons only from registered names, image data in the Source, its own files, jsDelivr and the Icon picker's CDN, and says so when it leaves one out.
 
 ## 0.4.1 (2026-12-24)
 

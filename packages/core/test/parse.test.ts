@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import {
   check,
   fromCopy,
@@ -110,6 +110,56 @@ test("puts icons on a node's slots and faces, from registered names or URLs", as
   });
   expect(resolveIcon("nginx")).toHaveProperty("url");
   setIconUrlLoading(true);
+});
+
+afterEach(() => {
+  setIconUrlLoading(true);
+  vi.unstubAllGlobals();
+});
+
+test("refuses an Icon from a site that is not allowed, and names what is", () => {
+  setIconUrlLoading(["https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("https://example.com/x.svg")).toEqual({
+    problem: 'Icons may load from https://cdn.jsdelivr.net, so "https://example.com/x.svg" is not shown',
+  });
+});
+
+test("lets an Icon load from an allowed origin", () => {
+  setIconUrlLoading(["https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("https://cdn.jsdelivr.net/npm/simple-icons/icons/github.svg")).toEqual({
+    url: "https://cdn.jsdelivr.net/npm/simple-icons/icons/github.svg",
+  });
+});
+
+test("lets a registered Icon load when only some origins are allowed", () => {
+  registerIcons({ nginx: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+  setIconUrlLoading(["https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("nginx")).toHaveProperty("url");
+});
+
+test("lets an Icon load from a page's own file when that origin is allowed", () => {
+  vi.stubGlobal("location", { href: "https://playground.example/app", origin: "https://playground.example" });
+  setIconUrlLoading(["https://playground.example", "https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("./icons/x.svg")).toEqual({ url: "./icons/x.svg" });
+});
+
+test("treats a // address as the site it names, not as the page", () => {
+  vi.stubGlobal("location", { href: "https://playground.example/app", origin: "https://playground.example" });
+  setIconUrlLoading(["https://playground.example", "https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("//example.com/x.svg")).toEqual({
+    problem:
+      'Icons may load from https://playground.example or https://cdn.jsdelivr.net, so "//example.com/x.svg" is not shown',
+  });
+});
+
+test("lets image data in the Source load when only some origins are allowed", () => {
+  setIconUrlLoading(["https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("data:image/svg+xml,<svg/>")).toEqual({ url: "data:image/svg+xml,<svg/>" });
+});
+
+test("lets every Icon address load by default", () => {
+  expect(resolveIcon("https://example.com/x.svg")).toEqual({ url: "https://example.com/x.svg" });
+  expect(resolveIcon("//example.com/x.svg")).toEqual({ url: "//example.com/x.svg" });
 });
 
 test.each([

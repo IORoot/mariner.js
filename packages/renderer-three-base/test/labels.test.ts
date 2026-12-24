@@ -2,6 +2,7 @@
 import { expect, test, vi } from "vitest";
 import { DOWN_COLOUR, type MarinerMap, registerEntities, STALE_COLOUR, type Theme } from "@mariner/core";
 import { Object3D } from "three";
+import { richText } from "../src/rich-text.ts";
 import { createLabelOverlay, platformSpots, statusDot, uncrowded, UP_COLOUR } from "../src/labels.ts";
 
 test("an Object's up value is a green or red dot", () => {
@@ -18,7 +19,10 @@ test("an Object's metrics go under its label in their own colours, as written ra
       load = () => Promise.resolve();
     },
   );
-  Object.defineProperty(document, "fonts", { value: { add() {}, delete() {} }, configurable: true });
+  Object.defineProperty(document, "fonts", {
+    value: { add() {}, delete() {}, addEventListener() {}, removeEventListener() {} },
+    configurable: true,
+  });
   // Text is its own label, so it has no other here.
   registerEntities({ types: { text: { size: { width: 1, depth: 1, height: 1 }, colourRoles: [], words: "Text" } } });
   const overlay = createLabelOverlay(document, () => {});
@@ -44,6 +48,14 @@ test("an Object's metrics go under its label in their own colours, as written ra
   expect([...under.querySelectorAll("span")].map((span) => span.style.color)).toEqual([DOWN_COLOUR, ""]);
   overlay.dispose();
   vi.unstubAllGlobals();
+});
+
+test("one line of flat text can be a heading, where a Label's is only what it says", () => {
+  // Closed as well as opened with a mark, as happy-dom loses the text before a tag.
+  const read = (block?: boolean) => richText(document, "# **Big** title #", false, block).textContent;
+  expect(read(true)).toContain("title");
+  expect(read(true)).not.toContain("#");
+  expect(read()).toContain("title #");
 });
 
 const at = (left: number, top: number) => ({ left, top, width: 40, height: 12 });

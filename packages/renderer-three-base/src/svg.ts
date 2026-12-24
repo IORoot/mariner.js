@@ -1,7 +1,9 @@
 /**
- * An SVG of the diagram: vector shapes with Labels as text. Loaded only when one is asked for.
+ * An SVG of the diagram: vector shapes with Labels and flat text as text. Loaded only when one is asked for.
  * It holds no scripts and points at nothing outside itself.
  */
+import { type Mesh, type Object3D, type OrthographicCamera, type ShaderMaterial, Vector3 } from "three";
+import { shaderOpacity } from "./fade.ts";
 import { FAMILY, FONT_URL } from "./labels.ts";
 import {
   arrange,
@@ -9,15 +11,19 @@ import {
   type Corner,
   createRests,
   type Face,
+  faceOf,
   hex,
   look,
+  partBefore,
   readColours,
   type Rest,
   sampleGrid,
+  scan,
   type Shape,
 } from "./svg-faces.ts";
 import { type Ink, keyOf, SEAM, seamsOf, stretches } from "./svg-lines.ts";
 import { type Capture, capture } from "./svg-scene.ts";
+import type { Written } from "./words.ts";
 
 /** Text on one line. */
 interface Words {
@@ -42,6 +48,17 @@ interface Block {
   readonly opacity: number;
 }
 
+/** Flat text, over everything but Labels and what is in front of it. */
+export interface Writing {
+  /** Of its box on screen, in order round it from the top left. */
+  readonly corners: readonly Corner[];
+  /** Of its box in px of its own, which its words are placed by. */
+  readonly width: number;
+  readonly height: number;
+  readonly opacity: number;
+  readonly words: readonly (Words | Block)[];
+}
+
 export interface Drawing {
   /** In CSS px. */
   readonly width: number;
@@ -51,6 +68,7 @@ export interface Drawing {
   readonly lines: readonly Ink[];
   /** Lines and dots behind everything. */
   readonly behind?: readonly (Ink | Block)[];
+  readonly writings?: readonly Writing[];
   /** Over everything, in order. */
   readonly labels: readonly (Words | Block)[];
   /** The lit faces as they are drawn, solid ones and clear ones apart, `grid` px to the picture. */
@@ -188,6 +206,52 @@ const labelsOf = (labels: Drawing["labels"]) =>
     })}>${escaped(text)}</text>`;
   });
 
+/** Text at the slant of its box. `hidden` paints, in black, where something is in front of it: `number` tells its mask from others. */
+const writingOf = (
+  { corners: [from, right, , down], width, height, opacity, words }: Writing,
+  hidden: readonly string[],
+  number: number,
+) => {
+  const [across, along] = [right!, down!].map((to, i) =>
+    [0, 1].map((k) => (to[k]! - from![k]!) / (i ? height : width)),
+  ) as [number[], number[]];
+  const matrix = [...across, ...along, from![0], from![1]].map((n) => +n.toFixed(4)).join(" ");
+  // The inner one cuts off what sticks out of the box.
+  const text = [
+    `<g${attributes({ transform: `matrix(${matrix})`, ...see(opacity) })}><svg${attributes({ width, height })}>`,
+    ...labelsOf(words),
+    "</svg></g>",
+  ];
+  if (!hidden.length) return text;
+  const id = `front${number}`;
+  const everywhere = { x: "-1%", y: "-1%", width: "102%", height: "102%" };
+  return [
+    `<mask${attributes({ id, maskUnits: "userSpaceOnUse", ...everywhere })}>`,
+    `<rect${attributes({ ...everywhere, fill: "#ffffff" })}/>`,
+    ...hidden,
+    `</mask><g${attributes({ mask: `url(#${id})` })}>`,
+    ...text,
+    "</g>",
+  ];
+};
+
+/** What of these faces is in front of flat text, each as dark as it is solid. */
+const frontsOf = async ({ corners }: Writing, faces: readonly Face[], rest: Rest) => {
+  const text = faceOf(corners, { colour: "", opacity: 1 }, { part: -1, order: -1 });
+  const paths = new Map<number, string>();
+  for (let i = 0; text && i < faces.length; i++) {
+    if (!(i & 1023)) await rest();
+    const { bitmap, paint } = faces[i]!;
+    // What an icon is on is there too.
+    const part = bitmap ? [] : partBefore(faces[i]!, text);
+    if (part.length) paths.set(paint.opacity, (paths.get(paint.opacity) ?? "") + pathOf(part, true));
+  }
+  // The stroke closes the hairlines between faces side by side.
+  return [...paths].map(
+    ([opacity, d]) => `<path${attributes({ stroke: "#000000", "stroke-width": SEAM, ...see(opacity), d })}/>`,
+  );
+};
+
 const documentOf = (
   { width, height, background }: Pick<Drawing, "width" | "height" | "background">,
   parts: readonly string[],
@@ -220,7 +284,7 @@ const rectangles = async (columns: number, rows: number, colourAt: (at: number) 
 };
 
 export const drawSvg = async (drawing: Drawing, rest = createRests()): Promise<string> => {
-  const { width, height, faces, lines, behind = [], labels, pixels } = drawing;
+  const { width, height, faces, lines, behind = [], writings = [], labels, pixels } = drawing;
   const grid = drawing.grid ?? sampleGrid(width, height);
   const [solid, clear] = [faces.filter((face) => !face.clear), faces.filter((face) => face.clear)];
   if (pixels && clear.some(({ paint }) => paint.lit))
@@ -269,6 +333,11 @@ export const drawSvg = async (drawing: Drawing, rest = createRests()): Promise<s
     painted.push(...(await rectangles(samples.columns, samples.rows, colourAt, rest)), "</g>");
   }
 
+  const seen = shapes.flatMap((shape) => shape.faces);
+  const written: string[] = [];
+  for (const [i, writing] of writings.entries())
+    written.push(...writingOf(writing, await frontsOf(writing, seen, rest), i));
+
   const defs = [...bitmaps.values()].map(({ id, bitmap: { url, crisp } }) => {
     const style = crisp ? "image-rendering:pixelated" : undefined;
     return `<image${attributes({ id, width: 1, height: 1, preserveAspectRatio: "none", style, href: url })}/>`;
@@ -285,12 +354,13 @@ export const drawSvg = async (drawing: Drawing, rest = createRests()): Promise<s
     ...painted,
     "</g>",
     ...(await inkPaths(lines, (line) => stretches(line, sights), rest)),
+    ...written,
     ...labelsOf(labels),
   ]);
 };
 
-/** What the painter of Labels does to a canvas, as a list. */
-const recordLabels = (paintLabels: (context: CanvasRenderingContext2D) => void): Drawing["labels"] => {
+/** What a painter of text does to a canvas, as a list. */
+const record = (paintLabels: (context: CanvasRenderingContext2D) => void): Drawing["labels"] => {
   const measure = document.createElement("canvas").getContext("2d")!;
   const labels: (Words | Block)[] = [];
   let [left, top] = [0, 0];
@@ -330,6 +400,26 @@ const recordLabels = (paintLabels: (context: CanvasRenderingContext2D) => void):
   return labels;
 };
 
+/** The flat text in a scene, farthest first, for a picture of `width` by `height` px. */
+const writingsIn = (content: Object3D, camera: OrthographicCamera, width: number, height: number): Writing[] => {
+  const found: Writing[] = [];
+  content.updateMatrixWorld();
+  content.traverse((object) => {
+    const written = object.userData.words as Written | undefined;
+    if (!written) return;
+    const { geometry, material, matrixWorld } = object as Mesh;
+    // A plane has its corners row by row.
+    const corners = [0, 1, 3, 2].map((i): Corner => {
+      const at = new Vector3().fromBufferAttribute(geometry.getAttribute("position"), i);
+      const { x, y, z } = at.applyMatrix4(matrixWorld).project(camera);
+      return [((x + 1) / 2) * width, ((1 - y) / 2) * height, ((z + 1) / 2) * (camera.far - camera.near)];
+    });
+    const opacity = shaderOpacity(material as ShaderMaterial);
+    found.push({ corners, width: written.width, height: written.height, opacity, words: record(written.paint) });
+  });
+  return found.sort((a, b) => b.corners[0]![2] - a.corners[0]![2]);
+};
+
 /** The Labels' pixel font, carried in the file as nobody else has it. Without it they fall back to another. */
 const withFont = async (svg: string) => {
   if (!svg.includes(FAMILY)) return svg;
@@ -351,35 +441,64 @@ interface PixelView {
   readonly height: number;
   /** CSS px to a rendered one. */
   readonly pixel: number;
+  /** The diagram, and the camera aimed at just what the canvas shows. */
+  readonly content: Object3D;
+  readonly camera: OrthographicCamera;
+  /** Draws it again with each flat text's box in one colour, where it was drawn with none. */
+  cover(): void;
 }
 
 /** A pixel look's own px, joined into rectangles of one colour. */
 const drawPixels = async (
-  { canvas, width, height, pixel }: PixelView,
+  { canvas, width, height, pixel, content, camera, cover }: PixelView,
   labels: Drawing["labels"],
   rest: Rest,
 ): Promise<string> => {
   const [columns, rows] = [Math.ceil(width / pixel), Math.ceil(height / pixel)];
   const copy = Object.assign(document.createElement("canvas"), { width: columns, height: rows });
   const context = copy.getContext("2d", { willReadFrequently: true })!;
-  context.drawImage(canvas, 0, 0);
-  const { data: pixels } = context.getImageData(0, 0, columns, rows);
+  const read = () => {
+    context.drawImage(canvas, 0, 0);
+    return context.getImageData(0, 0, columns, rows).data;
+  };
+  const pixels = read();
+  const writings = writingsIn(content, camera, canvas.width * pixel, canvas.height * pixel);
+  if (writings.length) cover();
+  const covered = writings.length ? read() : pixels;
+  /** The px in front of each writing's box: those it didn't change. */
+  const fronts = writings.map(({ corners }) => {
+    const hidden = new Set<number>();
+    scan(corners, { columns, rows, density: 1 / pixel }, (first, end) => {
+      for (let i = first; i < end; i++)
+        if ([0, 1, 2].every((k) => covered[4 * i + k] === pixels[4 * i + k])) hidden.add(i);
+    });
+    return hidden;
+  });
   const counts = new Map<number, number>();
   const colourAt = (i: number) => (pixels[4 * i]! << 16) | (pixels[4 * i + 1]! << 8) | pixels[4 * i + 2]!;
   for (let i = 0; i < columns * rows; i++) counts.set(colourAt(i), (counts.get(colourAt(i)) ?? 0) + 1);
   // The commonest is the backdrop: one rectangle under the rest.
   const ground = [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
   const colourOver = (i: number) => (colourAt(i) === ground ? NOTHING : colourAt(i));
+  const pixelled = async (colour: (i: number) => number) => {
+    const grid = attributes({ "shape-rendering": "crispEdges", transform: `scale(${pixel})` });
+    return [`<g${grid}>`, ...(await rectangles(columns, rows, colour, rest)), "</g>"];
+  };
+  const written: string[] = [];
+  for (const [i, writing] of writings.entries()) {
+    const front = fronts[i]!;
+    const hidden = front.size ? await pixelled((at) => (front.has(at) ? 0 : NOTHING)) : [];
+    written.push(...writingOf(writing, hidden, i));
+  }
   return documentOf({ width, height, background: hex(ground) }, [
-    `<g${attributes({ "shape-rendering": "crispEdges", transform: `scale(${pixel})` })}>`,
-    ...(await rectangles(columns, rows, colourOver, rest)),
-    "</g>",
+    ...(await pixelled(colourOver)),
+    ...written,
     ...labelsOf(labels),
   ]);
 };
 
 const drawScene = async (
-  { gather, pixels: reading, ...shot }: ReturnType<typeof capture>,
+  { gather, pixels: reading, ...shot }: ReturnType<typeof capture> & Pick<Drawing, "writings">,
   labels: Drawing["labels"],
   rest: Rest,
 ) => {
@@ -398,8 +517,15 @@ export const exportSvg = (
   paintLabels: (context: CanvasRenderingContext2D) => void,
   signal?: AbortSignal,
 ): Promise<Blob> => {
-  const labels = recordLabels(paintLabels);
+  const labels = record(paintLabels);
   const rest = createRests(signal);
-  const drawn = "canvas" in view ? drawPixels(view, labels, rest) : drawScene(capture(view), labels, rest);
+  const drawn =
+    "canvas" in view
+      ? drawPixels(view, labels, rest)
+      : drawScene(
+          { ...capture(view), writings: writingsIn(view.content, view.camera, view.width, view.height) },
+          labels,
+          rest,
+        );
   return drawn.then(withFont).then((svg) => new Blob([svg], { type: "image/svg+xml" }));
 };

@@ -67,7 +67,7 @@ Nodes are placed automatically. Only say where one goes when it matters.
 
 ## Text on the ground
 
-\`text <id> "<words>"\` writes on the diagram itself: a heading over an area, or a note beside something. Its words are its label, in Markdown or HTML, lying flat at the diagram's angle. They wrap in its box, \`size: 16x6\` units if not given, and are cut where it ends, so give it room: at \`text-size: 11\` a line of 16 units holds about 17 letters, and 6 units hold three lines. It moves, stands on platforms and takes links like any object, and has no colour roles or icons. The label attributes below apply, but for \`text-position\` and \`text-offset\`; there is no background without \`text-bg\`. As in \`text note1 "**Remember**\\nback up nightly" [size: 20x8, text-color: navy]\`.
+\`text <id> "<words>"\` writes on the diagram itself: a heading over an area, or a note beside something. Its words are its label, in Markdown or HTML, lying flat at the diagram's angle. They wrap in its box, \`size: 16x6\` units if not given, and what doesn't fit is left out after an ellipsis, so give it room: at \`text-size: 11\` a line of 16 units holds about 17 letters, and 6 units hold three lines. It moves, stands on platforms and takes links like any object, and has no colour roles or icons. The label attributes below apply, but for \`text-position\` and \`text-offset\`; there is no background without \`text-bg\`. As in \`text note1 "**Remember**\\nback up nightly" [size: 20x8, text-color: navy]\`.
 
 ## Links
 

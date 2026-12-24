@@ -2,38 +2,47 @@
  * Flat text: an Object that is only words (`EntityType.words`), its Label, lying on what it stands on. The
  * browser lays the words out, unseen, in a box of the Object's size, and they are painted from there onto a
  * surface in the scene. Every Renderer has them from here, so none draws these Objects itself.
+ *
+ * They are painted as finely as the view shows them, again only when that or the words change, and with an
+ * ellipsis where they don't all fit.
  */
 import { type LabelLook, type MapNode, type MarinerMap, type Theme, UNIT_PX } from "@mariner/core";
 import {
   type BufferAttribute,
+  type Camera,
   CanvasTexture,
   Color,
+  Frustum,
   Group,
   LinearMipmapLinearFilter,
-  type Material,
+  Matrix4,
   Mesh,
-  type MeshBasicMaterial,
+  MeshBasicMaterial,
   type Object3D,
   PlaneGeometry,
   Raycaster,
   ShaderMaterial,
   Vector3,
 } from "three";
-import { colourIn, fontOf, type LabelStyle, paddingOf } from "./labels.ts";
+import { bodyOf, colourIn, fontOf, type LabelStyle, paddingOf } from "./labels.ts";
 import { isWords } from "./overlaps.ts";
 import { refOf } from "./picking.ts";
-import { paintText, RICH_CSS, richText } from "./rich-text.ts";
+import { paintText, RICH_CSS, richText, shorten } from "./rich-text.ts";
 import { turned, unturned } from "./turned.ts";
 
-/** The camera layer the words are on, so that a drawing in large pixels can leave them out of those. */
-export const WORDS_LAYER = 1;
+/** The camera layer the words are on, so that a drawing in large pixels can leave them out of those. An SVG uses 1 and 2. */
+export const WORDS_LAYER = 3;
 
 /** Units above what it stands on: over the tiles and borders of a Platform. */
 const LIFT = 0.1;
-/** Painted px for each CSS px at zoom 1. shortcut: soft when zoomed in past this, until the zoom decides it (#132). */
-const DENSITY = 4;
-/** The most px a side to paint. */
-const LARGEST = 4096;
+/**
+ * The most px to paint, all texts together: 64 MB of canvases, and 85 MB of textures made from them. Enough for
+ * 170 texts of 16 x 6 Units in view at zoom 2 on a screen of 2 px to a CSS px, 42 at zoom 4 or 10 at zoom 8. Past that
+ * they are all painted less finely.
+ */
+const MOST = 2 ** 24;
+/** The most px a side to paint, which any graphics card can hold. */
+const LARGEST = 8192;
 /** The least contrast that small print needs, by WCAG. */
 const READABLE = 4.5;
 
@@ -112,14 +121,40 @@ export interface Ground {
   readonly picture?: CanvasImageSource | undefined;
 }
 
-export const createWords = (document: Document, own?: LabelStyle) => {
+/** What an SVG needs of a text, as its surface's `userData.words`: its box, in CSS px at zoom 1, and what paints it. */
+export interface Written {
+  readonly width: number;
+  readonly height: number;
+  paint(context: CanvasRenderingContext2D): void;
+}
+
+interface Text {
+  readonly id: string;
+  readonly box: HTMLElement;
+  /** Of the box, in CSS px at zoom 1. */
+  readonly width: number;
+  readonly height: number;
+  readonly surface: Mesh;
+  readonly ink: ShaderMaterial;
+  readonly texture: CanvasTexture<HTMLCanvasElement>;
+  /** Painted px for each CSS px at zoom 1; 0 when it is still to be painted as it now is. */
+  density: number;
+  /** Whether some of its words don't fit. */
+  cut: boolean;
+}
+
+/** Steps of half a doubling, so that zooming paints only now and then. Never less than 1, which costs little. */
+const stepUp = (density: number) => Math.max(1, 2 ** (Math.ceil(2 * Math.log2(density)) / 2));
+
+export const createWords = (document: Document, own?: LabelStyle, opened?: (name: string) => void) => {
   const element = document.createElement("div");
   // Unseen but there: the browser lays it out, and a screen reader reads it.
-  element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0";
-  /** Paints each of the texts showing. */
-  let paints: (() => void)[] = [];
-  /** Whether they are still to be painted as they now are. */
-  let stale = false;
+  element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
+  element.dataset.mariner = "words";
+  let texts: Text[] = [];
+  /** What is drawn of them. */
+  let shown: "words" | "solid" | "nothing" = "words";
+  const solid = new MeshBasicMaterial({ color: "#fd02fe" });
 
   const dot = Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
   /** `under` with something painted over it, in any colour CSS can write. */
@@ -138,7 +173,7 @@ export const createWords = (document: Document, own?: LabelStyle) => {
     const box = document.createElement("div");
     box.dataset.mariner = "label";
     box.style.cssText =
-      "position:absolute;top:0;left:0;box-sizing:border-box;overflow:hidden;text-align:left;" +
+      "position:absolute;top:0;left:0;box-sizing:border-box;overflow:hidden;text-align:left;opacity:0;" +
       `overflow-wrap:break-word;width:${size.width * UNIT_PX}px;height:${size.depth * UNIT_PX}px`;
     box.style.font = fontOf(look, own);
     box.style.padding = paddingOf(look);
@@ -155,8 +190,12 @@ export const createWords = (document: Document, own?: LabelStyle) => {
           ),
           theme,
         );
-    if (label === undefined) box.textContent = id;
-    else box.append(richText(document, label, false));
+    const linked = Boolean(look.href || look.opens);
+    const body = bodyOf(document, look, opened);
+    if (label === undefined) body.textContent = id;
+    else body.append(richText(document, label, linked, true));
+    box.append(body);
+    if (linked) return box;
     // Seen but not followed: a click on the text is a click on the Object.
     for (const anchor of box.querySelectorAll("a[href]")) {
       const underlined = document.createElement("u");
@@ -166,19 +205,66 @@ export const createWords = (document: Document, own?: LabelStyle) => {
     return box;
   };
 
+  /** Paints a text's words, at zoom 1. Returns whether they had to be cut short. */
+  const write = (context: CanvasRenderingContext2D, box: HTMLElement): boolean => {
+    // Cut only in a copy: a screen reader has them all, and at another size or in another font more may fit.
+    const copy = box.cloneNode(true) as HTMLElement;
+    box.after(copy);
+    const cut = shorten(copy);
+    paintText(context, copy, { left: 0, top: 0 });
+    copy.remove();
+    return cut;
+  };
+
+  const repaint = (text: Text, density: number) => {
+    const { box, width, height, texture } = text;
+    const canvas = texture.image;
+    const [columns, rows] = [width, height].map((side) => Math.max(1, Math.round(side * density))) as [number, number];
+    // A texture can't change size: the next one is made anew.
+    if (canvas.width !== columns || canvas.height !== rows) texture.dispose();
+    // This clears it too.
+    Object.assign(canvas, { width: columns, height: rows });
+    const context = canvas.getContext("2d")!;
+    context.scale(columns / width, rows / height);
+    text.cut = write(context, box);
+    texture.needsUpdate = true;
+    text.density = density;
+  };
+
+  /** The link that a text is, if it has an address or a diagram to lead to. */
+  const linkOf = (id: string) =>
+    texts.find((text) => text.id === id)?.box.querySelector<HTMLElement>('[data-mariner="label-link"]') ?? undefined;
+
   return {
     element,
+    linkOf,
 
-    /** Whether any text is showing. */
-    any: () => paints.length > 0,
+    /** Whether any text is drawn. */
+    any: () => shown !== "nothing" && texts.length > 0,
+
+    /** Whether some of a text's words don't fit its box. `undefined` if it isn't flat text. */
+    isCut: (id: string) => texts.find((text) => text.id === id)?.cut,
+
+    /** Draws only the words' boxes, `solid`, or nothing of them, until told otherwise. */
+    show(next: typeof shown) {
+      shown = next;
+      for (const { surface, ink } of texts) {
+        surface.visible = next !== "nothing";
+        surface.material = next === "solid" ? solid : ink;
+      }
+    },
 
     /** Adds the Map's texts to what a Renderer `built` of the rest, which must be in place. */
     add(map: MarinerMap, built: Object3D, theme: Theme, { colour, picture }: Ground) {
       const nodes = map.nodes.filter((node) => isWords(map, node));
       element.textContent = "";
-      paints = [];
+      texts = [];
       if (!nodes.length) return;
-      element.append(Object.assign(document.createElement("style"), { textContent: RICH_CSS }));
+      // A link reached by keyboard comes into view, over the diagram, as it can't be seen to have the focus there.
+      const focused =
+        `[data-mariner="words"] :has(> :focus-visible){opacity:1!important;z-index:1;color:${theme.text}!important;` +
+        `background:${theme.textBackground}!important}[data-mariner="words"] pre{white-space:pre-wrap}`;
+      element.append(Object.assign(document.createElement("style"), { textContent: RICH_CSS + focused }));
       const ground = picture ? over(colour, (context) => context.drawImage(picture, 0, 0, 1, 1)) : colour;
       built.updateMatrixWorld(true);
       const made = nodes.map((placed) => {
@@ -188,33 +274,24 @@ export const createWords = (document: Document, own?: LabelStyle) => {
           coloursUnder(map, placed, built, ground),
         );
         element.append(box);
-        const canvas = document.createElement("canvas");
-        const density = Math.min(DENSITY, LARGEST / (Math.max(width, depth) * UNIT_PX));
-        canvas.width = Math.round(width * UNIT_PX * density);
-        canvas.height = Math.round(depth * UNIT_PX * density);
-        const texture = new CanvasTexture(canvas);
+        const texture = new CanvasTexture(document.createElement("canvas"));
         texture.premultiplyAlpha = true;
         texture.minFilter = LinearMipmapLinearFilter;
         // It is always seen at a slant.
         texture.anisotropy = 16;
-        paints.push(() => {
-          const context = canvas.getContext("2d")!;
-          context.setTransform(1, 0, 0, 1, 0, 0);
-          context.clearRect(0, 0, canvas.width, canvas.height);
-          context.scale(density, density);
-          paintText(context, box, { left: 0, top: 0 });
-          texture.needsUpdate = true;
-        });
 
         const flat = new PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(width / 2, LIFT, depth / 2);
-        const material: Material = inkOf(texture);
-        material.addEventListener("dispose", () => texture.dispose());
-        const surface = new Mesh(flat, material);
+        const ink = inkOf(texture);
+        ink.addEventListener("dispose", () => texture.dispose());
+        const surface = new Mesh(flat, ink);
         surface.layers.set(WORDS_LAYER);
         // After whatever else is see-through, or a faded Platform would be drawn over its words.
         surface.renderOrder = 1;
         // Its material is changed, not copied, as it is painted again.
         surface.userData.decal = true;
+        const size = { width: width * UNIT_PX, height: depth * UNIT_PX };
+        surface.userData.words = { ...size, paint: (context) => void write(context, box) } satisfies Written;
+        texts.push({ id: placed.id, box, ...size, surface, ink, texture, density: 0, cut: false });
         const whole = new Group();
         whole.add(surface);
         whole.userData.outline = flat;
@@ -225,19 +302,35 @@ export const createWords = (document: Document, own?: LabelStyle) => {
         return object;
       });
       built.add(...made);
-      stale = true;
     },
 
     /** Call when the words would be laid out otherwise than they were, such as once a font has loaded. */
     outdate() {
-      stale = true;
+      for (const text of texts) text.density = 0;
     },
 
-    /** Paints the words if they need it. Call before drawing: only what is on the page has a layout to paint. */
-    paint() {
-      if (!stale || !element.offsetWidth) return;
-      stale = false;
-      for (const paint of paints) paint();
+    /**
+     * Paints the words that need it, for a drawing by `camera` with this many px to a CSS px at zoom 1. Call before
+     * drawing: only what is on the page has a layout to paint.
+     */
+    paint(camera: Camera, density: number) {
+      if (!texts.length) return;
+      const sight = new Frustum().setFromProjectionMatrix(
+        new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+      const fine = stepUp(density);
+      const wanted = texts.map(({ surface, width, height }) => {
+        surface.updateWorldMatrix(true, false);
+        return Math.min(sight.intersectsObject(surface) ? fine : 1, LARGEST / Math.max(width, height));
+      });
+      let most = fine;
+      const area = () =>
+        texts.reduce((sum, { width, height }, i) => sum + width * height * Math.min(wanted[i]!, most) ** 2, 0);
+      while (area() > MOST) most /= Math.SQRT2;
+      texts.forEach((text, i) => {
+        const next = Math.min(wanted[i]!, most);
+        if (text.density !== next && element.offsetWidth) repaint(text, next);
+      });
     },
   };
 };

@@ -57,4 +57,32 @@ test("an SVG leaves out what is hidden, paints the nearer shape last and holds L
   expect(svg).toContain(`font-style="oblique 10deg" font-weight="700" font-size="11px" font-family="mono, sans"`);
   expect(svg).toContain("&lt;b&gt;&quot;R&amp;D&quot;&lt;/b&gt;</text>");
   expect(svg).not.toMatch(/<script|\son\w+=|https?:(?!\/\/www\.w3\.org)/);
+
+  // Flat text is text at its own slant, less what is in front of it.
+  const lying = (z: number, text: string) => ({
+    corners: [
+      [10, 20, z],
+      [50, 0, z],
+      [70, 10, z],
+      [30, 30, z],
+    ] as Corner[],
+    width: 80,
+    height: 40,
+    opacity: 1,
+    words: [{ text, x: 2, y: 12, width: 30, colour: "#123456", opacity: 1, font: "normal 400 11px mono" }],
+  });
+  const flat = await drawSvg({
+    width: 100,
+    height: 60,
+    background: "#ffffff",
+    faces: [square(20, 5, 10, [5, 5], "#00ff00", 1), square(0, 0, 60, [9, 9], "#ff0000", 2)],
+    lines: [],
+    writings: [lying(7, "<under>"), lying(3, "over")],
+    labels: [],
+  });
+  const [under, over] = flat.split("&lt;under&gt;</text>");
+  expect(under).toContain(`transform="matrix(0.5 -0.25 0.5 0.25 10 20)"`);
+  expect(under!.match(/<mask/g)).toHaveLength(1);
+  expect(over).toContain("over</text>");
+  expect(over).not.toContain("mask=");
 });

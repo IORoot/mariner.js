@@ -73,6 +73,27 @@ export const paddingOf = ({ padding }: LabelLook): string =>
 /** A palette name stands for the theme's colour of that name. */
 export const colourIn = ({ palette }: Theme, colour: string): string => palette[colour] ?? colour;
 
+/** What a label's text goes in: a link if its look leads somewhere. `opened` is told the diagram that one opens. */
+export const bodyOf = (
+  document: Document,
+  { href, opens }: LabelLook,
+  opened?: (name: string) => void,
+): HTMLElement => {
+  const body = document.createElement(href || opens ? "a" : "div");
+  if (opens) {
+    // Not an address, so a link only in what it does and says.
+    Object.assign(body, { title: `Open ${opens}`, tabIndex: 0 });
+    body.setAttribute("role", "link");
+    body.dataset.mariner = "label-link";
+    body.addEventListener("click", () => opened?.(opens));
+    body.addEventListener("keydown", (event) => (event as KeyboardEvent).key === "Enter" && opened?.(opens));
+  } else if (href) {
+    Object.assign(body, { href, target: "_blank", rel: "noopener noreferrer", title: href });
+    body.dataset.mariner = "label-link";
+  }
+  return body;
+};
+
 export interface Box {
   readonly left: number;
   readonly top: number;
@@ -237,6 +258,7 @@ export interface Placed {
 
 export const createLabelOverlay = (
   document: Document,
+  /** Called when a font has loaded, by which text may have changed size. */
   redraw: () => void,
   own?: LabelStyle,
   opened?: (name: string) => void,
@@ -250,13 +272,16 @@ export const createLabelOverlay = (
 
   const face = new FontFace(FAMILY, `url("${FONT_URL}")`);
   document.fonts.add(face);
+  const remeasure = () => {
+    for (const label of labels) delete label.size;
+    redraw();
+  };
   const ready = face.load().then(
-    () => {
-      for (const label of labels) delete label.size;
-      redraw();
-    },
+    remeasure,
     () => {}, // The monospace fallback will do.
   );
+  // The page may have fonts of its own, which a look can name.
+  document.fonts.addEventListener("loadingdone", remeasure);
 
   const colourOf = (colour: string) => colourIn(theme, colour);
 
@@ -292,7 +317,7 @@ export const createLabelOverlay = (
     if (look.background) box.style.background = colourOf(look.background);
 
     // A link takes the padding, so that the whole box can be clicked.
-    const body = document.createElement(look.href || look.opens ? "a" : "div");
+    const body = bodyOf(document, look, opened);
     body.style.padding = paddingOf(look);
     if (rich) body.append(richText(document, text, Boolean(look.href || look.opens)));
     else body.textContent = text;
@@ -320,18 +345,6 @@ export const createLabelOverlay = (
       mark.textContent = "●";
       mark.style.cssText = `color:${dot};margin-right:${BADGE_GAP}px`;
       body.prepend(mark);
-    }
-    if (look.opens) {
-      const { opens } = look;
-      // Not an address, so a link only in what it does and says.
-      Object.assign(body, { title: `Open ${opens}`, tabIndex: 0 });
-      body.setAttribute("role", "link");
-      body.dataset.mariner = "label-link";
-      body.addEventListener("click", () => opened?.(opens));
-      body.addEventListener("keydown", (event) => (event as KeyboardEvent).key === "Enter" && opened?.(opens));
-    } else if (look.href) {
-      Object.assign(body, { href: look.href, target: "_blank", rel: "noopener noreferrer", title: look.href });
-      body.dataset.mariner = "label-link";
     }
     if (badge !== undefined) {
       const mark = document.createElement("span");
@@ -534,6 +547,7 @@ export const createLabelOverlay = (
     },
 
     dispose() {
+      document.fonts.removeEventListener("loadingdone", remeasure);
       document.fonts.delete(face);
       element.remove();
       labels = [];

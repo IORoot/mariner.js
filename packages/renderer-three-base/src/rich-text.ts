@@ -50,12 +50,19 @@ export const TAGS = [
 /** What a `style` may say. */
 const STYLES = ["color", "background-color", "font-weight", "font-style", "font-size", "text-align", "text-decoration"];
 
-/** `linked` says the whole label is a link already, so the text's own are dropped. */
-export const richText = (document: Document, source: string, linked: boolean): DocumentFragment => {
+/**
+ * `linked` says the whole label is a link already, so the text's own are dropped. `block` reads headings, lists and
+ * the like, which only mean something in a label of several lines: `- db` or `2. Backup` alone is just that.
+ */
+export const richText = (
+  document: Document,
+  source: string,
+  linked: boolean,
+  block = source.trim().includes("\n"),
+): DocumentFragment => {
   const purify = DOMPurify(document.defaultView!);
   const text = source.trim();
-  // Block marks only mean something in a label of several lines: `- db` or `2. Backup` alone is just that.
-  const html = text.includes("\n") ? markdown.render(text, { document }) : markdown.renderInline(text, { document });
+  const html = block ? markdown.render(text, { document }) : markdown.renderInline(text, { document });
   const made = purify.sanitize(html, {
     ALLOWED_TAGS: linked ? TAGS.filter((tag) => tag !== "a") : TAGS,
     ALLOWED_ATTR: ["href", "style", "start"],
@@ -104,6 +111,47 @@ interface Spot {
   readonly top: number;
 }
 
+/**
+ * Cuts a laid out label that is too tall for its box after the last line that fits, or the first if none does,
+ * and ends that in an ellipsis. Returns whether it had to.
+ */
+export const shorten = (label: HTMLElement): boolean => {
+  const page = label.ownerDocument;
+  const range = page.createRange();
+  const bottomOf = (text: Text, at: number) => {
+    range.setStart(text, at);
+    range.setEnd(text, at + 1);
+    return Math.max(...[...range.getClientRects()].map(({ bottom }) => bottom));
+  };
+  const walker = page.createTreeWalker(label, page.defaultView!.NodeFilter.SHOW_TEXT);
+  const texts: Text[] = [];
+  while (walker.nextNode()) if (/\S/.test(walker.currentNode.nodeValue!)) texts.push(walker.currentNode as Text);
+  if (!texts.length) return false;
+  const edge = Math.max(label.getBoundingClientRect().bottom, bottomOf(texts[0]!, texts[0]!.data.search(/\S/)));
+  for (let i = 0; i < texts.length; i++) {
+    const text = texts[i]!;
+    range.selectNodeContents(text);
+    if (range.getBoundingClientRect().bottom <= edge) continue;
+    // Spaces where a line ends take no room, or have no place at all.
+    const over = [...text.data.matchAll(/\S/g)].find(({ index }) => bottomOf(text, index) > edge);
+    if (!over) continue;
+    range.setStart(text, over.index);
+    range.setEndAfter(label.lastChild!);
+    range.deleteContents();
+    // Back from there, until the ellipsis has room on the line too.
+    for (const last of texts.slice(0, i + 1).reverse()) {
+      const letters = [...last.data.trimEnd()];
+      for (; letters.length; letters.pop()) {
+        last.data = `${letters.join("").trimEnd()}…`;
+        if (bottomOf(last, last.length - 1) <= edge) return true;
+      }
+      last.data = "";
+    }
+    return true;
+  }
+  return false;
+};
+
 /** Paints a label as the browser has laid it out: its boxes, then each word where it stands. */
 export const paintText = (context: CanvasRenderingContext2D, label: HTMLElement, at: Spot): void => {
   const page = label.ownerDocument;
@@ -113,7 +161,9 @@ export const paintText = (context: CanvasRenderingContext2D, label: HTMLElement,
   for (const element of [label, ...label.querySelectorAll<HTMLElement>("*")]) {
     const { backgroundColor, borderTopColor, borderTopWidth } = view.getComputedStyle(element);
     context.fillStyle = backgroundColor;
-    for (const rect of element.getClientRects()) context.fillRect(...place(rect), rect.width, rect.height);
+    // An SVG would have a shape for each, and not every design tool reads this as clear.
+    const clear = backgroundColor === "rgba(0, 0, 0, 0)";
+    for (const rect of clear ? [] : element.getClientRects()) context.fillRect(...place(rect), rect.width, rect.height);
     // The line across that an `hr` is.
     const rule = Number.parseFloat(borderTopWidth);
     if (!rule) continue;

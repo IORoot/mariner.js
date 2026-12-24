@@ -360,7 +360,8 @@ export const capture = (
       return;
     }
     const mesh = object as Mesh;
-    if (!mesh.isMesh) return;
+    // Flat text is written, not drawn.
+    if (!mesh.isMesh || mesh.userData.words) return;
     const { geometry, material } = mesh;
     const total = (geometry.index ?? geometry.getAttribute("position")).count;
     const parts = Array.isArray(material) ? geometry.groups : [{ start: 0, count: total, materialIndex: 0 }];

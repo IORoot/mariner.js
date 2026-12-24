@@ -54,7 +54,7 @@ server web "**Web**\n<span style='color:red'>primary</span>" [text-size: 14, tex
 
 `opens: "Shop code"` makes a label open another diagram, so that infrastructure, the software stack on it and the code in that can each be a diagram of their own. In the playground it opens the saved diagram of that name, or the template; on your own page, listen for it: `view.on("open", (name) => ...)`. The "LAMP stack" and "Shop code" templates open each other.
 
-`text` is an object that is only words, lying on the ground at the diagram's angle: a heading over an area, or a note beside something. Its label is what it says. The words wrap inside its `size` (16x6 units if not given) and are cut at its edge. Labels' attributes apply to it, except `text-position` and `text-offset`; without `text-color` its colour is one that can be read on what it lies on, and it has no background unless `text-bg` gives it one:
+`text` is an object that is only words, lying on the ground at the diagram's angle: a heading over an area, or a note beside something. Its label is what it says. The words wrap inside its `size` (16x6 units if not given), and what doesn't fit is left out, with an ellipsis to say so. With `href` or `opens` the whole text is a link. Labels' attributes apply to it, except `text-position` and `text-offset`; without `text-color` its colour is one that can be read on what it lies on, and it has no background unless `text-bg` gives it one:
 
 ```mariner
 text note1 "**Remember**\nback up nightly" [size: 20x8, text-color: navy]

@@ -384,6 +384,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     // Words can't be read in large pixels.
     magnified = !smooth && words?.any() ? scale : 1;
     gl!.setSize(columns * magnified, rows * magnified, false);
+    words?.paint(camera, (seen.zoom * ratio * magnified) / scale);
     unitsPerPixel = (2 * camera.right) / columns;
     return { width: cssWidth, height: cssHeight, pixel: scale / magnified };
   };
@@ -394,7 +395,6 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     if (!gl || !host || !theme) return;
     const { clientWidth: width, clientHeight: height } = host;
     if (width === 0 || height === 0) return;
-    words?.paint();
     meter?.begin();
     const scale = scaleFor(window.devicePixelRatio);
     const canvas = expose(view, width, height, window.devicePixelRatio, scale);
@@ -449,7 +449,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     const host = gl?.domElement.parentElement;
     if (!host) return;
     hover(pointer ? pick(pointer.x, pointer.y) : null);
-    const lines = shown && hovered?.kind === "node" ? tooltipLines(shown, hovered.id) : [];
+    const node = hovered?.kind === "node" ? hovered.id : undefined;
+    // Flat text says it all itself, unless some of it is cut off.
+    const lines = shown && node !== undefined && words?.isCut(node) !== false ? tooltipLines(shown, node) : [];
+    gl!.domElement.style.cursor = node !== undefined && words?.linkOf(node) ? "pointer" : "";
     const bounds = host.getBoundingClientRect();
     tooltip?.show(lines, (pointer?.x ?? 0) - bounds.left, (pointer?.y ?? 0) - bounds.top);
   };
@@ -678,6 +681,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       const pixel = pixelOf(ratio);
       const screen = window.devicePixelRatio;
       const onScreenDensity = smooth ? fullRatio(screen) : screen / scaleFor(screen);
+      // An SVG has them as text.
+      if (svg) words?.show("nothing");
       const canvas = expose(seen, frame.width, frame.height, ratio, pixel);
       // A browser short of memory gives a smaller canvas than it was asked for.
       const context = gl.getContext();
@@ -689,13 +694,25 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       const paintLabels = labelPainter(frame, whole?.placed ?? placeLabels(canvas.width, canvas.height, ratio, true));
       if (svg)
         return svg.exportSvg(
-          { canvas: gl.domElement, width: frame.width, height: frame.height, pixel },
+          {
+            canvas: gl.domElement,
+            width: frame.width,
+            height: frame.height,
+            pixel,
+            content,
+            camera,
+            cover() {
+              words?.show("solid");
+              paint(false);
+            },
+          },
           paintLabels,
           picture.signal,
         );
       return exportPicture(gl.domElement, frame, ratio, canvas.pixel, paintLabels, picture);
     } finally {
       restore();
+      words?.show("words");
       ground.visible = grounded;
       highlight();
       draw();
@@ -754,8 +771,13 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         },
       });
       canvas.addEventListener("click", (event) => {
-        if (!controls.wasDrag())
-          emit(event.metaKey || event.ctrlKey ? "toggle" : "click", pick(event.clientX, event.clientY));
+        if (controls.wasDrag()) return;
+        const ref = pick(event.clientX, event.clientY);
+        if (event.metaKey || event.ctrlKey) return emit("toggle", ref);
+        // Before it is selected, which may bring a new Map.
+        const link = ref?.kind === "node" ? words?.linkOf(ref.id) : undefined;
+        emit("click", ref);
+        link?.click();
       });
       canvas.addEventListener("dblclick", (event) => {
         if (!controls.wasDrag()) emit("doubleClick", pick(event.clientX, event.clientY));
@@ -776,7 +798,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       const frame = document.createElement("div");
       frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
       frame.append(canvas);
-      words = createWords(element.ownerDocument, drawing.labels);
+      words = createWords(element.ownerDocument, drawing.labels, (name) => emit("open", name));
       const fontLoaded = () => {
         words?.outdate();
         draw();

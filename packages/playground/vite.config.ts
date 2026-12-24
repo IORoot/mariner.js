@@ -6,7 +6,15 @@ import { live } from "./src/live/plugin.ts";
 import { mcp } from "./src/mcp/plugin.ts";
 
 export default defineConfig({
-  plugins: [tailwindcss(), introSteps(), mcp(), live()],
-  // Fills in %MARINER_VERSION% in index.html.
-  define: { "import.meta.env.MARINER_VERSION": JSON.stringify(mariner.version) },
+  plugins: [
+    tailwindcss(),
+    introSteps(),
+    mcp(),
+    live(),
+    {
+      name: "mariner-version",
+      // Fills in %MARINER_VERSION% in index.html from the mariner-js package.
+      transformIndexHtml: (html) => html.replaceAll("%MARINER_VERSION%", mariner.version),
+    },
+  ],
 });

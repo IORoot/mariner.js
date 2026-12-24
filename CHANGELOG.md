@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.3 (2026-12-24)
+
+Adds recoloured built-in looks, the types for extending Mariner, and the labels' font.
 
 ### New features
 

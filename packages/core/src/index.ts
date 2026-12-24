@@ -88,6 +88,7 @@ export type {
   NodeScale,
   NodeSide,
   NodeTurn,
+  PictureOptions,
   Renderer,
   RendererEvents,
   Theme,

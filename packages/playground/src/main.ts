@@ -785,13 +785,14 @@ const exporting = createExporting({
   dialog: element("export") as HTMLDialogElement,
   name: () => openDiagram.current().name,
   source: () => editor.state.doc.toString(),
-  async picture() {
+  async picture(options) {
     // The last edit is in it, unless the text can't be drawn: then it is what is still on screen, if anything is.
     const why = await settle();
     if (!view || !shown || !(shown.map.nodes.length || shown.map.links.length))
       throw new Error(`There is nothing to draw${why ? `: ${why}` : ""}`);
-    return view.exportPng();
+    return view.exportPng(options);
   },
+  pictureLimit: () => view?.pictureLimit() ?? Infinity,
   backup: openDiagram.backup,
 });
 const sharing = createSharing({

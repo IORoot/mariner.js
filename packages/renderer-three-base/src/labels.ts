@@ -208,6 +208,12 @@ interface Label {
   size?: { readonly width: number; readonly height: number };
 }
 
+/** Where a label goes, in CSS px from the view's top left; with no `spot` there is no room for it. */
+export interface Placed {
+  readonly box: Box;
+  readonly spot: number | undefined;
+}
+
 export const createLabelOverlay = (
   document: Document,
   redraw: () => void,
@@ -331,8 +337,65 @@ export const createLabelOverlay = (
     return { element: box, anchors, priority, position: look.position, offset: look.offset, pinned, spot: undefined };
   };
 
+  /**
+   * Where each label goes in a view of `width` by `height` CSS px, on whole pixels at `ratio` of them to
+   * each. With `steady`, those showing keep their spots if they can.
+   */
+  const place = (camera: Camera, width: number, height: number, ratio: number, steady: boolean): Placed[] => {
+    // Whole device pixels, or the pixel font blurs.
+    const snap = (value: number) => Math.round(value * ratio) / ratio;
+    const candidates = labels.map((label) => {
+      label.size ??= { width: label.element.offsetWidth, height: label.element.offsetHeight };
+      const size = label.size;
+      const points = label.anchors.map((anchor) => {
+        const { x, y } = anchor.clone().project(camera);
+        return { x: ((x + 1) * width) / 2, y: ((1 - y) * height) / 2 };
+      });
+      const { x, y } = points[0]!;
+      /** Under a footprint: centred on it, just past its near edge there, or a line lower. */
+      const under = () => {
+        const middle = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+        const edge = Math.max(
+          ...points.map((from, i) => {
+            const to = points[(i + 1) % points.length]!;
+            const t = (middle - from.x) / (to.x - from.x);
+            return t >= 0 && t <= 1 ? from.y + (to.y - from.y) * t : -Infinity;
+          }),
+        );
+        return [0.05, 1.15].map((down) => ({
+          ...size,
+          left: middle - size.width / 2,
+          top: edge + down * size.height,
+        }));
+      };
+      const automatic = label.position
+        ? [positioned(label.position, points, size)]
+        : label.below
+          ? under()
+          : points.length > 1
+            ? platformSpots(points, size)
+            : (label.priority >= NODE_PRIORITY ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
+                ...size,
+                left: x + across * size.width,
+                top: y + down * size.height,
+              }));
+      const [dx, dy] = label.offset ?? [0, 0];
+      const boxes = automatic.map((box) => ({ ...box, left: box.left + dx, top: box.top + dy }));
+      const spots = boxes.map((box) => ({ ...box, left: snap(box.left), top: snap(box.top) }));
+      return {
+        spots,
+        priority: label.priority,
+        last: steady ? label.spot : undefined,
+        ...(label.pinned && { pinned: true }),
+      };
+    });
+    // A hidden label fades out in its best spot.
+    return uncrowded(candidates).map((spot, index) => ({ spot, box: candidates[index]!.spots[spot ?? 0]! }));
+  };
+
   return {
     element,
+    place,
 
     /** Settles once the pixel font has loaded, or failed to. */
     ready,
@@ -425,56 +488,10 @@ export const createLabelOverlay = (
      * so both reach the screen in one frame.
      */
     draw(camera: Camera, canvas: HTMLCanvasElement) {
-      const { clientWidth: width, clientHeight: height } = canvas;
-      const ratio = window.devicePixelRatio;
-      // Whole device pixels, or the pixel font blurs.
-      const snap = (value: number) => Math.round(value * ratio) / ratio;
-      const candidates = labels.map((label) => {
-        label.size ??= { width: label.element.offsetWidth, height: label.element.offsetHeight };
-        const size = label.size;
-        const points = label.anchors.map((anchor) => {
-          const { x, y } = anchor.clone().project(camera);
-          return { x: ((x + 1) * width) / 2, y: ((1 - y) * height) / 2 };
-        });
-        const { x, y } = points[0]!;
-        /** Under a footprint: centred on it, just past its near edge there, or a line lower. */
-        const under = () => {
-          const middle = points.reduce((sum, point) => sum + point.x, 0) / points.length;
-          const edge = Math.max(
-            ...points.map((from, i) => {
-              const to = points[(i + 1) % points.length]!;
-              const t = (middle - from.x) / (to.x - from.x);
-              return t >= 0 && t <= 1 ? from.y + (to.y - from.y) * t : -Infinity;
-            }),
-          );
-          return [0.05, 1.15].map((down) => ({
-            ...size,
-            left: middle - size.width / 2,
-            top: edge + down * size.height,
-          }));
-        };
-        const automatic = label.position
-          ? [positioned(label.position, points, size)]
-          : label.below
-            ? under()
-            : points.length > 1
-              ? platformSpots(points, size)
-              : (label.priority >= NODE_PRIORITY ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
-                  ...size,
-                  left: x + across * size.width,
-                  top: y + down * size.height,
-                }));
-        const [dx, dy] = label.offset ?? [0, 0];
-        const boxes = automatic.map((box) => ({ ...box, left: box.left + dx, top: box.top + dy }));
-        const spots = boxes.map((box) => ({ ...box, left: snap(box.left), top: snap(box.top) }));
-        return { spots, priority: label.priority, last: label.spot, ...(label.pinned && { pinned: true }) };
-      });
-      const chosen = uncrowded(candidates);
+      const placed = place(camera, canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio, true);
       labels.forEach((label, index) => {
-        label.spot = chosen[index];
-        // A hidden label fades out in its best spot.
-        label.box = candidates[index]!.spots[label.spot ?? 0]!;
-        const { left, top } = label.box;
+        Object.assign(label, placed[index]);
+        const { left, top } = placed[index]!.box;
         const { style } = label.element;
         style.transform = `translate(${left}px,${top}px)`;
         // No fade the first time, or a re-parse would blink every label.
@@ -494,14 +511,15 @@ export const createLabelOverlay = (
     },
 
     /**
-     * Draws the showing labels, as of the last `draw` and without any fade, onto
-     * a context scaled to CSS px.
+     * Draws the showing labels, as of the last `draw` or where `placed` has them, and
+     * without any fade, onto a context scaled to CSS px.
      */
-    paint(context: CanvasRenderingContext2D) {
-      for (const { element, box, spot, faded } of labels) {
+    paint(context: CanvasRenderingContext2D, placed: readonly Partial<Placed>[] = labels) {
+      labels.forEach(({ element, faded }, index) => {
+        const { box, spot } = placed[index]!;
         context.globalAlpha = faded ? FADED : 1;
         if (box && spot !== undefined) paintText(context, element, box);
-      }
+      });
       context.globalAlpha = 1;
     },
 

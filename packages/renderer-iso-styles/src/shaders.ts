@@ -48,6 +48,8 @@ export const cel = ({
       grain: { value: grain },
       streaks: { value: streaks },
       opacity: { value: opacity },
+      // Rendered px for each one counted below: a large picture has more of them.
+      pixel: { value: 1 },
     },
     vertexShader: `
       varying vec3 vColor;
@@ -61,7 +63,7 @@ export const cel = ({
       uniform float tones[3];
       uniform vec3 shadow, warmShadow;
       uniform vec3 ink;
-      uniform float strength, spacing, grain, streaks, opacity;
+      uniform float strength, spacing, grain, streaks, opacity, pixel;
       varying vec3 vColor;
       varying vec3 vNormalWorld;
       float speck(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -73,7 +75,7 @@ export const cel = ({
         vec3 lean = mix(shadow, warmShadow, smoothstep(0.15, 0.4, vColor.r - vColor.b));
         vec3 paint = mix(lean, vColor, tone);
         float shade = clamp((tones[0] - tone) * 3.0, 0.0, 1.0);
-        vec2 p = gl_FragCoord.xy;
+        vec2 p = gl_FragCoord.xy / pixel;
         float one = 1.0 - smoothstep(0.8, 1.8, mod(p.x + p.y + speck(floor(p / 9.0)) * 1.5, spacing));
         float two = shade > 0.75 ? 1.0 - smoothstep(0.8, 1.8, mod(p.x - p.y, spacing)) : 0.0;
         paint = mix(paint, ink, max(one, two) * shade * strength);

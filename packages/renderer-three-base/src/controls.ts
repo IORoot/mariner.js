@@ -56,7 +56,7 @@ export const basis = ({ yaw, pitch = DEFAULT_PITCH, roll = 0 }: Camera) => {
 };
 
 /** Where `point` (from the diagram's centre) shows, in units right of and above the canvas centre. */
-const onScreen = (camera: Camera, point: Vec) => {
+export const onScreen = (camera: Camera, point: Vec) => {
   const { right, up } = basis(camera);
   const from = { x: point.x - camera.panX, y: point.y, z: point.z - camera.panY };
   return { x: dot(from, right), y: dot(from, up) };

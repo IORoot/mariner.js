@@ -1,5 +1,5 @@
 /**
- * A remark plugin (Astro and Docusaurus use remark): ```` ```mariner ```` fences
+ * A remark plugin, for Astro and other sites that use remark: ```` ```mariner ```` fences
  * (and those under the old name, `inframap`) become blocks that `run()` draws in the browser. No imports, so that a config
  * file can load it in Node.
  */

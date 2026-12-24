@@ -5,6 +5,7 @@
  */
 import { type PictureFormat, type PictureOptions, pictureSize } from "mariner-js";
 import { fileName } from "./diagram-files.ts";
+import { pdfOf } from "./pdf.ts";
 import { createTabs } from "./tabs.ts";
 
 const download = (blob: Blob, name: string) => {
@@ -19,7 +20,13 @@ const download = (blob: Blob, name: string) => {
 /** Where the picture's settings are kept between visits. */
 const KEY = "mariner.export";
 
-const EXTENSIONS: Record<PictureFormat, string> = { png: "png", jpeg: "jpg", webp: "webp" };
+/** What Format offers: for each, the image the view makes and the file's extension. A PDF is a page round a JPEG. */
+const FORMATS: Record<string, { image: PictureFormat; extension: string }> = {
+  png: { image: "png", extension: "png" },
+  jpeg: { image: "jpeg", extension: "jpg" },
+  webp: { image: "webp", extension: "webp" },
+  pdf: { image: "jpeg", extension: "pdf" },
+};
 const QUALITIES: Record<string, number> = { low: 0.5, medium: 0.75, high: 0.92 };
 
 /** A browser that can't make a WebP gives a PNG. */
@@ -76,14 +83,14 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   check(qualities, settings.quality);
   check(scales, settings.scale);
   const picked = (inputs: HTMLInputElement[]) => inputs.find((input) => input.checked)!.value;
-  const format = () => picked(formats) as PictureFormat;
+  const format = () => FORMATS[picked(formats)]!;
   const options = (scale: string): PictureOptions => ({
-    format: format(),
+    format: format().image,
     area: picked(areas) as PictureOptions["area"],
     scale: Number(scale),
     quality: QUALITIES[picked(qualities)]!,
   });
-  const sizeAt = (scale: string, as = format()) =>
+  const sizeAt = (scale: string, as = format().image) =>
     previewed && pictureSize(previewed, Number(scale), pictureLimit(), as);
 
   /** Disables the sizes too large for this picture, with the largest of the others in place of one chosen. */
@@ -99,15 +106,21 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
       : "The larger sizes are more than a WebP can hold, which is 16,383 px a side.";
   };
 
+  const pictureFile = async (scale: string, title: string) => {
+    const pdf = picked(formats) === "pdf";
+    const made = await picture(options(scale));
+    return pdf ? pdfOf(made, title, Number(scale)) : made;
+  };
+
   /** What Download saves as things are; no `make` while there is nothing to save. */
   const chosen = (): { name: string; size?: string; make?: () => Blob | Promise<Blob> } => {
     if (pictureTab.ariaSelected === "true") {
       const scale = picked(scales);
       const size = sizeAt(scale);
       return {
-        name: fileName(name(), EXTENSIONS[format()]),
+        name: fileName(name(), format().extension),
         ...(size && { size: `${size.width} × ${size.height} px` }),
-        ...(size && !size.tooLarge && { make: () => picture(options(scale)) }),
+        ...(size && !size.tooLarge && { make: () => pictureFile(scale, name()) }),
       };
     }
     const text = (content: string) => new Blob([content], { type: "text/plain" });
@@ -125,7 +138,7 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   /** Brings the foot of the modal into step with what is chosen. */
   const refresh = () => {
     const file = chosen();
-    element("quality").hidden = format() === "png";
+    element("quality").hidden = format().image === "png";
     element("name").textContent = file.name;
     element("size").textContent = file.size ?? "";
     button.disabled = busy || !file.make;

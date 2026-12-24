@@ -54,6 +54,7 @@ import { createColourThemes } from "./colour-themes.ts";
 import { createLabelSettings } from "./label-settings.ts";
 import { createAutoRelayout } from "./relayout.ts";
 import { shareHash, sharedDiagram } from "./share.ts";
+import { createSharing } from "./sharing.ts";
 import { createCollapse } from "./collapse.ts";
 import { createSplitter } from "./splitter.ts";
 import { createTabs } from "./tabs.ts";
@@ -533,6 +534,7 @@ window.addEventListener("hashchange", () => {
     if (isShared(onScreen(), link)) return publish();
     welcome.close();
     exporting.close();
+    sharing.close();
     openDiagram.flush();
     open(diagramToOpen({ shared: link }, await openDiagram.list(), demo));
   }, unreadableLink);
@@ -793,8 +795,14 @@ const exporting = createExporting({
   pictureLimit: () => view?.pictureLimit() ?? Infinity,
   backup: openDiagram.backup,
 });
+const sharing = createSharing({
+  dialog: element("share-link") as HTMLDialogElement,
+  said: element("shared"),
+  diagram: onScreen,
+});
 element("import-diagrams").addEventListener("click", importing.files);
 element("open-export").addEventListener("click", exporting.open);
+element("share").addEventListener("click", sharing.share);
 element("diagrams").addEventListener("click", () => {
   // What is waiting to be saved is listed once it is.
   openDiagram.flush();

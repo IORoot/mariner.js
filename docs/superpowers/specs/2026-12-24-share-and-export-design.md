@@ -1,6 +1,6 @@
 # Sidebar footer, sharing and export
 
-Status: agreed in conversation on 2026-12-24. SVG export depends on a prototype being approved first (see "SVG").
+Status: agreed in conversation on 2026-12-24. SVG export was approved the same day, after a prototype (#114).
 
 "The playground" is the web app. "Look" is what the screen calls the **Renderer** picked for a diagram. Points marked † were not discussed: they are defaults chosen while writing this, and are open to change.
 
@@ -76,7 +76,7 @@ A footer at the bottom of the sidebar, on every tab, with three icons: Import, E
 43. As an author, I want sizes my browser can't draw disabled, so that I don't get a blank or failed file.
 44. As an author, I want Low, Medium or High quality for a JPEG, WebP or PDF, so that I can trade looks for file size.
 45. As an author, I want only the options that apply to my format shown, so that I don't set something that does nothing.
-46. As an author using a look that can't be drawn well as an SVG, I want SVG disabled with a reason, so that I don't get a broken file.
+46. As an author, I want SVG for every look, so that my choice of look doesn't decide how I can use the diagram.
 47. As an author, I want handles and other editing marks left out, so that the picture is clean.
 48. As an author, I want the file named after the diagram, so that I can find it later.
 
@@ -165,18 +165,24 @@ A footer at the bottom of the sidebar, on every tab, with three icons: Import, E
 ### SVG
 
 - SVG means real vector shapes, not a picture inside an SVG file. Labels are text.
-- What is lost, and accepted: shadows, textures and shader effects. Some overlaps may be drawn in the wrong order, and large diagrams may make large files.
-- **A throwaway prototype comes first.** It makes SVGs of real diagrams in three or four different looks, shown beside their PNGs, with their file sizes. Andy decides from those whether to build it. Three.js's own SVG renderer is the first thing to try, as it needs no new dependency.
-- If approved, each look says whether it supports SVG. For one that doesn't, SVG is disabled with a short reason.
-- If refused, SVG is left out of the modal.
+- It is offered for every Renderer. The prototype (#114) showed all of them can be drawn, some with losses, which are accepted: shadows and textures, the pencil hatching of `colour-pencil`, and smooth gradients, which become flat bands.
+- `tech` is drawn without the glow along its Links, which came out as solid slabs.
+- `iso-pixel` is its drawn pixels as rectangles, so it enlarges as crisp squares.
+- Traffic is drawn as still markers, as in a PNG. The prototype left it out.
+- The exporter is our own, with no new dependency. Three.js's gave wrong colours, and let large Platforms cover what stands on them. Ours finds which face is seen at each point, drops hidden faces, merges neighbours in one plane and colour, reads colours from the real drawing, and paints in the order that was found.
+- Small details must hold up when enlarged 5 times. In the prototype some were ragged, where faces cross or nearly touch: server fronts, the rims of cylinders, windows on round towers. This is to be fixed before release.
+- A grid behind the diagram is drawn as lines. A backdrop texture isn't drawn: its colour is.†
+- Icons on Nodes are included.†
+- The page stays usable while a large diagram is exported, and the modal shows it is under way. In the prototype 300 Nodes took 3 to 8 seconds and froze the page.
+- Area applies; Size and Quality don't.
 - An SVG holds no scripts and loads nothing from elsewhere. Everything from the Source is escaped.
-- The footer, sharing and the other formats don't wait for this. Until SVG is built, the modal doesn't offer it.†
+- It is its own ticket and pull request, after the rest. Until then the modal doesn't offer SVG.
 
 ### Order of work
 
 1. Footer, sharing with the expansion limit, the export modal, PNG, JPEG, WebP and PDF.
-2. The SVG prototype, for a decision.
-3. SVG export, if approved.
+2. The SVG prototype: done, and approved.
+3. SVG export, in its own pull request.
 
 ## Testing Decisions
 
@@ -186,7 +192,7 @@ A good test here puts something in through a public function and looks at what c
 - **Which diagram opens** (extend the saved diagrams test): a link's name and look are used, and a matching saved diagram is reused.
 - **Picture sizes** (one new test of a pure function): the size in pixels for both areas at each scale, and which scales are too large.
 - **PDF** (one new test): a JPEG and a title in, and out comes a PDF with one page of the right size, that JPEG unchanged, and a title with brackets or accents intact.
-- **SVG**, if built: decided with the prototype.
+- **SVG** (one new test): shapes and Labels in, and out comes an SVG with a hidden shape left out, the nearer of two shapes painted last, and Label text escaped.
 
 Prior art: the playground's `share` and `saved-diagrams` tests, and the `resolution` test in the Three.js base, which checks arithmetic without a browser.
 

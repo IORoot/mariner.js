@@ -4,6 +4,7 @@
 
 ### New features
 
+- Gives phones, upright or on their side, full-width Diagram and Edit panes with a persistent switch, keeps diagram controls and Export/Share reachable, and preserves the resizable desktop workspace and its preferences.
 - Keeps this changelog: every change is listed here when it is merged, and under its version when it is released.
 - Puts Import and Export at the bottom of the playground's sidebar, on every tab. Export opens a window with a preview of the picture, and names the file after the diagram.
 - Exports the whole diagram, trimmed, or what is on screen, as a PNG at 1×, 2× or 4×. `view.exportPng()` takes the same choices as `{ area, scale }`.
@@ -14,6 +15,15 @@
 - Puts the diagram's name and picked renderer in the playground's address, so a copied link opens with both, and refuses a link that expands past 2 MB.
 - Adds Share at the bottom of the playground's sidebar, which copies a public link to the diagram on screen, with its name and renderer.
 - Adds `text`: words in Markdown or HTML that lie on the ground as part of the diagram, for a heading over an area or a note beside something. It is in the Library's Standard section.
+- Fits the welcome, Export and Share windows to smaller screens, with readable diagram tiles and reachable touch controls.
+
+### Bug fixes
+
+- Keeps editing panels usable on short screens, fits colour-theme swatches to the sidebar, and bounds icon pickers without CSS anchor support.
+- Shows whole lines in the playground's performance panel, with the graph beside them, and all five sidebar tabs at the sidebar's narrowest.
+- Keeps the welcome window's title clear on phones, with the code typed over the diagram below it, and opens it at the top.
+- Bounds diagram properties, live metrics and icon pickers to narrow and short panes, with scrolling and reachable touch controls when overlays coexist.
+- Lets touch gestures on Library tiles scroll naturally, while preserving tap-to-add and mouse dragging onto the diagram.
 
 ## 0.4.1 (2026-12-24)
 

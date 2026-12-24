@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>mariner.js playground</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
@@ -11,6 +11,11 @@
   </head>
   <body>
     <main>
+      <div id="workspace-controls" aria-label="Diagram controls"></div>
+      <div id="workspace-switch" role="group" aria-label="Workspace" class="bg-base-100">
+        <button type="button" data-pane="diagram" aria-controls="view workspace-controls" aria-pressed="true" class="btn btn-sm">Diagram</button>
+        <button type="button" data-pane="edit" aria-controls="source" aria-pressed="false" class="btn btn-sm">Edit</button>
+      </div>
       <section id="source" class="bg-base-200">
         <header class="navbar min-h-0 gap-2 border-b border-base-300 bg-base-100 px-3 py-2">
           <button id="sidebar-toggle" type="button" class="btn btn-sm btn-ghost btn-square" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
@@ -57,7 +62,7 @@
           <div class="library-search flex items-center">
             <input id="library-search" type="search" class="input input-sm min-w-0 flex-1" placeholder="Search the Library" aria-label="Search the Library" autocomplete="off" />
           </div>
-          <p id="library-hint" role="status" class="text-xs opacity-60">Drag one onto the diagram.</p>
+          <p id="library-hint" role="status" class="text-xs opacity-60">Tap to add. Scroll to browse, or drag with a mouse onto the diagram.</p>
         </div>
         <div id="infra" role="tabpanel" class="panel" hidden>
           <div class="infra-search flex items-center gap-2">
@@ -281,7 +286,7 @@
       <output id="laying-out" class="laying-out" hidden><span class="loading loading-spinner loading-xs" aria-hidden="true"></span>Laying out the diagram…</output>
     </main>
     <dialog id="welcome" class="modal" aria-labelledby="welcome-title">
-      <div class="modal-box flex h-[85vh] max-h-[85vh] w-[90vw] max-w-none flex-col overflow-hidden p-0">
+      <div class="modal-box flex max-w-none flex-col overflow-hidden p-0">
         <form method="dialog" class="absolute top-3 right-3 z-10 flex gap-2">
           <button type="button" class="intro-replay intro-close btn btn-sm btn-circle" aria-label="Replay" title="Replay"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
           <button class="intro-close btn btn-sm btn-circle" aria-label="Close" title="Close">✕</button>
@@ -296,15 +301,15 @@
           </div>
           <div class="intro-editor" aria-hidden="true"><div class="intro-code"></div></div>
         </header>
-        <div class="flex flex-col gap-6 p-6">
+        <div class="welcome-content flex flex-col">
         <output class="unsaved alert alert-warning alert-soft text-xs" hidden>This browser can't save your diagrams. Export, at the bottom of the sidebar, keeps a copy of them.</output>
         <section id="welcome-recent" aria-labelledby="welcome-recent-title">
           <h3 id="welcome-recent-title" class="mb-2 text-xs font-semibold uppercase opacity-60">Recent</h3>
-          <div id="welcome-diagrams" class="grid grid-cols-[repeat(auto-fill,minmax(clamp(160px,17vw,300px),1fr))] gap-3"></div>
+          <div id="welcome-diagrams" class="welcome-tiles grid gap-3"></div>
         </section>
         <section aria-labelledby="welcome-templates-title">
           <h3 id="welcome-templates-title" class="mb-2 text-xs font-semibold uppercase opacity-60">Templates</h3>
-          <div id="welcome-templates" class="grid grid-cols-[repeat(auto-fill,minmax(clamp(160px,17vw,300px),1fr))] gap-3"></div>
+          <div id="welcome-templates" class="welcome-tiles grid gap-3"></div>
         </section>
         </div>
         </div>
@@ -321,7 +326,7 @@
       </div>
     </dialog>
     <dialog id="export" class="modal" aria-labelledby="export-title">
-      <div class="modal-box flex h-[min(85vh,40rem)] w-11/12 max-w-4xl flex-col gap-4">
+      <div class="modal-box flex w-11/12 max-w-4xl flex-col gap-4">
         <header class="flex items-center justify-between">
           <h2 id="export-title" class="text-lg font-semibold">Export</h2>
           <form method="dialog"><button class="btn btn-sm btn-circle btn-ghost" aria-label="Close" title="Close">✕</button></form>
@@ -331,7 +336,7 @@
           <button id="export-tab-code" type="button" role="tab" class="tab flex-1" aria-controls="export-code" aria-selected="false">Code</button>
         </div>
         <div id="export-picture" role="tabpanel" aria-labelledby="export-tab-picture" class="-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1 md:flex-row">
-          <div class="grid min-h-40 min-w-0 flex-1 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-box border border-base-300 bg-base-200 p-2">
+          <div class="export-preview grid min-w-0 flex-1 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-box border border-base-300 bg-base-200 p-2">
             <img id="export-image" class="col-start-1 row-start-1 max-h-full max-w-full object-contain" alt="Preview of the picture" hidden />
             <span id="export-drawing" class="col-start-1 row-start-1 loading loading-spinner" role="status" aria-label="Drawing the preview"></span>
             <p id="export-nothing" role="status" class="p-4 text-center text-sm empty:hidden"></p>

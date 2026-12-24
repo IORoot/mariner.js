@@ -1,8 +1,8 @@
 /**
  * The Library: collapsible sections, Templates then Connections first, and the rest as `librarySections` orders them,
  * the language sections nested in one Languages panel. Entity types,
- * pictured, are dragged onto the diagram as new nodes; the six Connections looks, drawn as
- * lines, are dragged onto the ground; a pictured template makes a new diagram when clicked.
+ * pictured, are tapped to add or dragged onto the diagram with a mouse or pen; touch gestures
+ * scroll the list. Connections work the same way; a pictured template opens when clicked.
  * Which sections are open is kept in localStorage. While there is text in the search box, only
  * the tiles it finds are listed, those in closed sections too, and nothing is kept.
  * Only the tiles listed, by an open section or a search, are pictured, those in sight first. That
@@ -245,14 +245,15 @@ export const createLibrary = ({
     item.type = "button";
     item.className = "tile";
     item.append(label);
-    item.title = `Drag ${label} onto the diagram`;
+    item.title = `Tap to add ${label}, or drag onto the diagram with a mouse`;
     /** Whether the gesture in hand has moved far enough to be a drag. */
     let dragged = false;
     item.addEventListener("click", () => {
       if (!dragged) onClick?.();
     });
     item.addEventListener("pointerdown", (down) => {
-      if (down.button !== 0) return;
+      // Touch belongs to native scrolling and button activation, even on hybrid devices.
+      if (down.pointerType === "touch" || down.button !== 0 || !down.isPrimary) return;
       down.preventDefault();
       item.setPointerCapture(down.pointerId);
       carrying = true;
@@ -289,10 +290,10 @@ export const createLibrary = ({
     return item;
   };
 
-  /** The centre of the diagram on screen: where a click adds, as a drop there would. */
+  /** The visible diagram's centre; in Edit-only mode the Source chooses a new Node's spot. */
   const centre = () => {
     const { left, top, width, height } = diagram.getBoundingClientRect();
-    return { x: left + width / 2, y: top + height / 2 };
+    return width && height ? { x: left + width / 2, y: top + height / 2 } : undefined;
   };
 
   const blankPicture = () => {
@@ -309,8 +310,9 @@ export const createLibrary = ({
       entity,
       (x, y) => drop(entity, x, y),
       () => {
-        const { x, y } = centre();
-        drop(entity, x, y);
+        const at = centre();
+        if (at) drop(entity, at.x, at.y);
+        else add({ type: "add", entity });
       },
     );
     // The tile shows what is typed in the Source; a product's own name is its tooltip.
@@ -340,7 +342,11 @@ export const createLibrary = ({
       const at = locate(x, y);
       if (at) add(connectionAt(at, look));
     };
-    const item = tile(look.name, place, () => place(centre().x, centre().y));
+    const item = tile(look.name, place, () => {
+      const at = centre();
+      if (at) place(at.x, at.y);
+      else add(connectionAt({ x: 0, y: 0 }, look));
+    });
     // Drawn as the line would be on the ground, centred on the origin, so the picture is the line itself.
     const half = LINE_LENGTH / 2;
     const line: MapLink = {

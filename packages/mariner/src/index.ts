@@ -65,6 +65,7 @@ export {
   type NodeMove,
   parse,
   ParseError,
+  type PictureFormat,
   type PictureOptions,
   type Backdrop,
   type BackdropGrid,

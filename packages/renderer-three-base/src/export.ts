@@ -1,7 +1,8 @@
 /**
  * Pictures: what of the view one shows and how large it is, and the rendered canvas and the labels
- * composited into a PNG at that size.
+ * composited into an image file at that size.
  */
+import type { PictureFormat, PictureOptions } from "@mariner/core";
 import type { Box } from "./labels.ts";
 
 interface Size {
@@ -10,6 +11,9 @@ interface Size {
 }
 
 export const TOO_LARGE = "The picture is too large for this browser to draw: try a smaller size";
+
+/** The most px a side that a WebP can have. */
+const WEBP_LIMIT = 16_383;
 
 /** CSS px left round everything drawn. */
 const MARGIN = 16;
@@ -58,11 +62,18 @@ const isBlank = (context: CanvasRenderingContext2D) => {
 
 /**
  * A picture's size in image px, given the CSS px it shows and the most px a side that can be drawn.
- * `holds` says whether a canvas can be that large.
+ * It is too large if the browser can't draw it or the format can't hold it. `holds` says whether a canvas can be that large.
  */
-export const pictureSize = ({ width, height }: Size, scale: number, limit: number, holds = canvasHolds) => {
+export const pictureSize = (
+  { width, height }: Size,
+  scale: number,
+  limit: number,
+  format: PictureFormat = "png",
+  holds = canvasHolds,
+) => {
   const size = { width: Math.round(width * scale), height: Math.round(height * scale) };
-  return { ...size, tooLarge: Math.max(size.width, size.height) > limit || !holds(size.width, size.height) };
+  const most = format === "webp" ? Math.min(limit, WEBP_LIMIT) : limit;
+  return { ...size, tooLarge: Math.max(size.width, size.height) > most || !holds(size.width, size.height) };
 };
 
 /** The box round all of these. */
@@ -104,12 +115,13 @@ export const inkedPart = (canvas: HTMLCanvasElement): Box | undefined => {
  * Call in the same task as the render. `size` is the picture's in CSS px, `ratio` its image px for each
  * of them, and `pixel` the image px of a rendered one; `canvas` may overhang the picture.
  */
-export const exportPng = (
+export const exportPicture = (
   canvas: HTMLCanvasElement,
   size: Size,
   ratio: number,
   pixel: number,
   paintLabels?: (context: CanvasRenderingContext2D) => void,
+  { format = "png", quality }: Partial<PictureOptions> = {},
 ): Promise<Blob> => {
   const image = canvas.ownerDocument.createElement("canvas");
   image.width = Math.round(size.width * ratio);
@@ -123,6 +135,17 @@ export const exportPng = (
   // The backdrop fills it, so a clear px is a drawing that failed.
   if (isBlank(context)) throw new Error(TOO_LARGE);
   return new Promise((resolve, reject) => {
-    image.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(TOO_LARGE))), "image/png");
+    const type = `image/${format}`;
+    image.toBlob(
+      (blob) => {
+        if (!blob) reject(new Error(TOO_LARGE));
+        // A browser hands back a PNG for a format it can't make.
+        else if (blob.type !== type)
+          reject(new Error("This browser can't make that kind of picture: pick another format"));
+        else resolve(blob);
+      },
+      type,
+      quality,
+    );
   });
 };

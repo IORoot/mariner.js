@@ -135,7 +135,7 @@ A footer at the bottom of the sidebar, on every tab, with three icons: Import, E
 - Code: two selectable cards, **This diagram** (`.mariner`) and **All diagrams** (Markdown, with the number of them). The files are what the buttons make today.
 - Along the bottom: the file name, the size in pixels (for an SVG, that it scales to any size), Cancel and Download.
 - Settings are remembered in the browser. The tab isn't.
-- The preview is redrawn when Format or Area changes. Only the latest one asked for is shown.
+- The preview is redrawn when Format, Area or Quality changes, as it shows all three. Only the latest one asked for is shown.
 - Download shows a spinner and can't be pressed twice. It closes the modal on success. An error is an `alert` in the modal, which stays open.
 - With nothing to draw, such as code with an error and no earlier picture, the Picture tab says why and Download is disabled.
 - A file is named after the diagram, without characters that file systems refuse. "All diagrams" keeps its present name.

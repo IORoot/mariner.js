@@ -46,7 +46,7 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 /* Sidebar */
 @layer components {
   .panel { flex: 1; min-height: 0; overflow: auto; margin: 0.5rem 0.75rem 0.75rem; border: 1px solid var(--color-base-300); border-radius: var(--radius-box); background: var(--color-base-100); }
-  .tile { @apply btn h-auto flex-col gap-1 bg-base-100 p-2 font-mono text-xs font-normal; cursor: grab; touch-action: none; }
+  .tile { @apply btn h-auto flex-col gap-1 bg-base-100 p-2 font-mono text-xs font-normal; cursor: grab; touch-action: manipulation; }
   .tile:hover { border-color: var(--color-primary); }
 }
 .panel[hidden] { display: none; }

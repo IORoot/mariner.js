@@ -12,6 +12,10 @@
 - Puts the diagram's name and picked renderer in the playground's address, so a copied link opens with both, and refuses a link that expands past 2 MB.
 - Adds Share at the bottom of the playground's sidebar, which copies a public link to the diagram on screen, with its name and renderer.
 
+### Bug fixes
+
+- Lets touch gestures on Library tiles scroll naturally, while preserving tap-to-add and mouse dragging onto the diagram.
+
 ## 0.4.1 (2026-12-24)
 
 Large diagrams lay out much faster.

@@ -11,6 +11,7 @@
 - Exports a PDF from the playground: one page in the shape of the picture, titled with the diagram's name.
 - Puts the diagram's name and picked renderer in the playground's address, so a copied link opens with both, and refuses a link that expands past 2 MB.
 - Adds Share at the bottom of the playground's sidebar, which copies a public link to the diagram on screen, with its name and renderer.
+- Adds `text`: words in Markdown or HTML that lie on the ground as part of the diagram, for a heading over an area or a note beside something. It is in the Library's Standard section.
 
 ## 0.4.1 (2026-12-24)
 

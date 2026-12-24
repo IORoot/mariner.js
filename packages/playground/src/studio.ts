@@ -4,6 +4,7 @@
  */
 import {
   type Camera,
+  getEntityType,
   type MapLink,
   type MapNode,
   type MarinerMap,
@@ -18,6 +19,8 @@ const PICTURE = { width: 128, height: 104, fit: 0.86 };
 const MAP_PICTURE = { ...PICTURE, width: 384, height: 312 };
 /** The length of a connection's line in units, as the Library draws it. */
 export const LINE_LENGTH = 8;
+/** The box of a picture of flat text: just large enough for the words that a new one has. */
+const WORDS_BOX = { width: 5, depth: 2, height: 1 };
 /** CSS px per unit at zoom 1. */
 const UNIT_PX = 8;
 
@@ -57,13 +60,15 @@ export const createStudio = () => {
   let shots = 0;
 
   const shoot = async (node: MapNode, options: RenderOptions) => {
+    const label = getEntityType(node.type)?.words;
+    const drawn = label ? { ...node, label, size: WORDS_BOX } : node;
     // A new id each time, so that the view doesn't move the last one into its place.
     const map: MarinerMap = {
       version: 1,
-      nodes: [{ ...node, id: `shot-${++shots}`, position: { x: 0, y: 0, z: 0 } }],
+      nodes: [{ ...drawn, id: `shot-${++shots}`, position: { x: 0, y: 0, z: 0 } }],
       links: [],
     };
-    return shootMap(map, options, PICTURE, framing(node.size));
+    return shootMap(map, options, PICTURE, framing(drawn.size));
   };
 
   const shootMap = async (map: MarinerMap, options: RenderOptions, size: typeof PICTURE, camera?: Camera) => {

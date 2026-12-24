@@ -11,6 +11,8 @@ export const refOf = (object: Object3D | null): ElementRef | null => {
 };
 
 const raycaster = new Raycaster();
+// Flat text is on a layer of its own.
+raycaster.layers.enableAll();
 
 /**
  * `pointer` is in normalised device coordinates of the canvas, so the

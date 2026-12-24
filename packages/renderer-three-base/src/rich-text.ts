@@ -1,6 +1,6 @@
 /**
  * A label's Markdown or HTML, made safe to show: a diagram's text can come from
- * anyone, by a share link. And the same, painted onto a canvas for a picture.
+ * anyone, by a share link. And the same, painted onto a canvas: for a picture, or for text that lies in the scene.
  */
 import { isSafeAddress } from "@mariner/core";
 import DOMPurify from "dompurify";
@@ -111,10 +111,15 @@ export const paintText = (context: CanvasRenderingContext2D, label: HTMLElement,
   const origin = label.getBoundingClientRect();
   const place = (rect: DOMRect) => [at.left + rect.left - origin.left, at.top + rect.top - origin.top] as const;
   for (const element of [label, ...label.querySelectorAll<HTMLElement>("*")]) {
-    const { backgroundColor } = view.getComputedStyle(element);
-    if (backgroundColor === "transparent" || backgroundColor === "rgba(0, 0, 0, 0)") continue;
+    const { backgroundColor, borderTopColor, borderTopWidth } = view.getComputedStyle(element);
     context.fillStyle = backgroundColor;
     for (const rect of element.getClientRects()) context.fillRect(...place(rect), rect.width, rect.height);
+    // The line across that an `hr` is.
+    const rule = Number.parseFloat(borderTopWidth);
+    if (!rule) continue;
+    const rect = element.getBoundingClientRect();
+    context.fillStyle = borderTopColor;
+    context.fillRect(...place(rect), rect.width, rule);
   }
   const texts = page.createTreeWalker(label, view.NodeFilter.SHOW_TEXT);
   const range = page.createRange();
@@ -125,16 +130,31 @@ export const paintText = (context: CanvasRenderingContext2D, label: HTMLElement,
     context.textBaseline = "alphabetic";
     // Where CSS puts the baseline: the font centred in the line box.
     const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText("M");
-    for (const word of node.textContent!.matchAll(/\S+/g)) {
-      range.setStart(node, word.index);
-      range.setEnd(node, word.index + word[0].length);
+    const baselineOf = (rect: DOMRect) => place(rect)[1] + (rect.height - ascent - descent) / 2 + ascent;
+    const write = (text: string, from: number) => {
+      range.setStart(node, from);
+      range.setEnd(node, from + text.length);
+      // A word that starts on one line and ends on another goes letter by letter.
+      if (text.length > 1 && range.getClientRects().length > 1) {
+        for (const letter of text.matchAll(/./gsu)) if (letter[0] !== text) write(letter[0], from + letter.index);
+        return;
+      }
       const rect = range.getBoundingClientRect();
-      const [x, y] = place(rect);
-      const baseline = y + (rect.height - ascent - descent) / 2 + ascent;
-      context.fillText(word[0], x, baseline);
-      // A decoration isn't inherited, so ask what the word is inside.
-      if (node.parentElement!.closest('a[href], [data-mariner="label-link"], u'))
-        context.fillRect(x, baseline + 2, rect.width, 1);
-    }
+      context.fillText(text, place(rect)[0], baselineOf(rect));
+    };
+    for (const word of node.textContent!.matchAll(/\S+/g)) write(word[0], word.index);
+
+    // A decoration isn't inherited, so ask everything the text is inside.
+    let lines = "";
+    for (let at = node.parentElement; at && label.contains(at); at = at.parentElement)
+      lines += view.getComputedStyle(at).textDecorationLine;
+    const heights = [
+      ...(lines.includes("underline") ? [2] : []),
+      ...(lines.includes("line-through") ? [-0.3 * ascent] : []),
+    ];
+    if (!heights.length || !node.textContent!.trim()) continue;
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects())
+      for (const height of heights) context.fillRect(place(rect)[0], baselineOf(rect) + height, rect.width, 1);
   }
 };

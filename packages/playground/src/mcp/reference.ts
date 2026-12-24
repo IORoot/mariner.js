@@ -58,12 +58,16 @@ Nodes are placed automatically. Only say where one goes when it matters.
 - \`right-of: id\`, \`left-of: id\`, \`above: id\`, \`below: id\`: beside a node in the same braces; \`gap: n\` sets the space
 - \`nudge: dx,dy\`: a shift from where it would go; \`at: x,y\`: an exact spot; \`z: n\`: a height. Whole units
 - \`rotate: 0|90|180|270\`
-- \`size: <width>x<depth>\`: a platform's footprint
+- \`size: <width>x<depth>\`: a platform's footprint, or the box of a \`text\`
 - \`also-in: id id\`: other platforms an object also stands on
 - \`collapsed\`: a platform shown closed
 - \`color: <name or #hex>\`: the first colour role; \`color.<role>: ...\`: another
 - \`opacity: 0 to 1\`
 - \`icon: <name, path or URL> on <icon slot, top, front, left or right>\`, more than once if wanted; \`crisp\` keeps it unpixelated
+
+## Text on the ground
+
+\`text <id> "<words>"\` writes on the diagram itself: a heading over an area, or a note beside something. Its words are its label, in Markdown or HTML, lying flat at the diagram's angle. They wrap in its box, \`size: 16x6\` units if not given, and are cut where it ends, so give it room: at \`text-size: 11\` a line of 16 units holds about 17 letters, and 6 units hold three lines. It moves, stands on platforms and takes links like any object, and has no colour roles or icons. The label attributes below apply, but for \`text-position\` and \`text-offset\`; there is no background without \`text-bg\`. As in \`text note1 "**Remember**\\nback up nightly" [size: 20x8, text-color: navy]\`.
 
 ## Links
 
@@ -86,9 +90,9 @@ Mermaid's relationship operators work too, as in \`customer ||--o{ order : place
 \`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-offset: x,y\`, \`href: <address>\` and \`opens: "<name of another diagram>"\` (neither in the Header). To show layers, draw infrastructure, software stack and code as separate diagrams, and let a label in one open the next`;
 
 const entityLine = (name: string): string => {
-  const { platform, holds, colourRoles, iconSlots = [] } = getEntityType(name)!;
+  const { platform, holds, words, colourRoles, iconSlots = [] } = getEntityType(name)!;
   const slots = iconSlots.map((slot) => slot.name).join(", ");
-  return `- ${name}: ${platform ? "platform; " : holds ? "may hold others; " : ""}colour roles ${colourRoles.join(", ") || "none"}${slots && `; icon slots ${slots}`}`;
+  return `- ${name}: ${platform ? "platform; " : holds ? "may hold others; " : words ? "only words, lying flat; " : ""}colour roles ${colourRoles.join(", ") || "none"}${slots && `; icon slots ${slots}`}`;
 };
 
 const entitySections = (): string =>

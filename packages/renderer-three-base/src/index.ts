@@ -1,6 +1,6 @@
 /**
  * Shared machinery for Three.js renderers: an isometric orthographic camera
- * and its controls, labels, performance meter, moving nodes, render-on-demand, the animation clock, resizing, picking and events. A concrete renderer only
+ * and its controls, labels, flat text, performance meter, moving nodes, render-on-demand, the animation clock, resizing, picking and events. A concrete renderer only
  * says how to draw a Map.
  *
  * Also shared: cables (`cables.ts`) and theme colour roles (`colours.ts`).
@@ -61,6 +61,7 @@ import { createMotion } from "./motion.ts";
 import { createResolution } from "./resolution.ts";
 import { locatePoint, pickPoint, pickRef } from "./picking.ts";
 import { thicken } from "./thicken.ts";
+import { createWords, WORDS_LAYER } from "./words.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { primitive } from "./primitives.ts";
@@ -82,9 +83,10 @@ export {
 } from "./cables.ts";
 export { traffic, type TrafficLook } from "./traffic.ts";
 export type { Animate } from "./clock.ts";
+export { WORDS_LAYER } from "./words.ts";
 export type { LabelStyle } from "./labels.ts";
 export { emblem, emblemOf } from "./emblem.ts";
-export { isPlatform, platformOverlaps } from "./overlaps.ts";
+export { isPlatform, isWords, platformOverlaps } from "./overlaps.ts";
 export { natural, scaled, turned, unturned } from "./turned.ts";
 export { boxName, nearest, roleName } from "./colours.ts";
 export { equipment } from "./gadgets/equipment.ts";
@@ -107,7 +109,7 @@ export interface ThreeDrawing {
    * Builds the objects for a Map. To make an object pickable, set
    * `userData.ref` (an `ElementRef`) on it or on an ancestor. Geometries and
    * materials in the result are disposed when it is replaced. Nodes are labelled
-   * already; `userData.label` (a string) labels any other object.
+   * already, and flat text (`isWords`) is drawn already; `userData.label` (a string) labels any other object.
    * `userData.animate` (an `Animate`) on an object animates it. Call
    * `redraw` if the objects change later, e.g. when an image arrives.
    */
@@ -144,6 +146,11 @@ export interface Frame {
   readonly theme: Theme;
   /** World units covered by one rendered pixel. */
   readonly unitsPerPixel: number;
+  /**
+   * Canvas px across a rendered one. Above 1 when flat text is over large pixels: the canvas is then in device
+   * pixels, and `render` is to draw the rest on it that much larger.
+   */
+  readonly magnified: number;
   /** A frame of the animation clock: only what `userData.animate` moves has changed. */
   readonly animating: boolean;
 }
@@ -176,6 +183,7 @@ const disposeTree = (root: Object3D) => {
 export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendererOptions = {}): Renderer => {
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, CAMERA_DISTANCE * 4);
+  camera.layers.enable(WORDS_LAYER);
   const content = new Group();
   const centre = new Vector3();
   const listeners: { [E in keyof RendererEvents]: Set<(payload: RendererEvents[E]) => void> } = {
@@ -222,6 +230,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let resizeObserver: ResizeObserver | undefined;
   let resetButton: HTMLButtonElement | undefined;
   let labels: ReturnType<typeof createLabelOverlay> | undefined;
+  let words: ReturnType<typeof createWords> | undefined;
   let meter: ReturnType<typeof createMeter> | undefined;
   let hovered: ElementRef | null = null;
   let theme: Theme | undefined;
@@ -249,9 +258,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   };
 
   let unitsPerPixel = 1;
+  let magnified = 1;
   /** Draws the scene as it stands, on a canvas already sized. */
   const paint = (animating: boolean) => {
-    if (drawing.render) drawing.render(gl!, scene, camera, { theme: theme!, unitsPerPixel, animating });
+    if (drawing.render) drawing.render(gl!, scene, camera, { theme: theme!, unitsPerPixel, magnified, animating });
     else gl!.render(scene, camera);
   };
 
@@ -356,7 +366,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
   /**
    * Readies the canvas, the camera and the grid to paint a view of `width` by `height` CSS px, with
-   * `scale` device pixels to a rendered one. Returns the canvas's size in CSS px.
+   * `scale` device pixels to a rendered one. Returns the canvas's size in CSS px, and the device pixels to
+   * one of its own.
    */
   const expose = (seen: Camera, width: number, height: number, ratio: number, scale: number) => {
     // Pixel art needs every rendered pixel to cover the same whole number of
@@ -368,17 +379,20 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
     const target = aim(seen, cssWidth, cssHeight);
     drawGrid(seen, target, camera.right, camera.top, window.devicePixelRatio);
-    gl!.setSize(columns, rows, false);
+    // Words can't be read in large pixels.
+    magnified = !smooth && words?.any() ? scale : 1;
+    gl!.setSize(columns * magnified, rows * magnified, false);
     unitsPerPixel = (2 * camera.right) / columns;
-    return { width: cssWidth, height: cssHeight };
+    return { width: cssWidth, height: cssHeight, pixel: scale / magnified };
   };
 
-  /** Returns the device pixels per rendered pixel, or nothing if there is nowhere to draw. */
+  /** Returns the device pixels to one of the canvas's, or nothing if there is nowhere to draw. */
   const draw = (): number | undefined => {
     const host = gl?.domElement.parentElement;
     if (!gl || !host || !theme) return;
     const { clientWidth: width, clientHeight: height } = host;
     if (width === 0 || height === 0) return;
+    words?.paint();
     meter?.begin();
     const scale = scaleFor(window.devicePixelRatio);
     const canvas = expose(view, width, height, window.devicePixelRatio, scale);
@@ -389,7 +403,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     paint(false);
     labels?.draw(camera, gl.domElement);
     meter?.end();
-    return scale;
+    return canvas.pixel;
   };
 
   const motion = createMotion(() => {
@@ -553,7 +567,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     // Then what is really drawn there, shadows and all, on a colour that nothing is.
     const { background } = scene;
     const grounded = ground.visible;
-    let canvas: Size;
+    let canvas: ReturnType<typeof expose>;
     let inked: Box | undefined;
     try {
       gridGroup.visible = ground.visible = false;
@@ -569,10 +583,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     if (!inked) return;
     /** From the middle of the view, at zoom 1. */
     const drawn: Box = {
-      left: (inked.left * pixel - canvas.width / 2) / zoom,
-      top: (inked.top * pixel - canvas.height / 2) / zoom,
-      width: (inked.width * pixel) / zoom,
-      height: (inked.height * pixel) / zoom,
+      left: (inked.left * canvas.pixel - canvas.width / 2) / zoom,
+      top: (inked.top * canvas.pixel - canvas.height / 2) / zoom,
+      width: (inked.width * canvas.pixel) / zoom,
+      height: (inked.height * canvas.pixel) / zoom,
     };
 
     // Labels stay the same size at any zoom, and stick out: out a little at a time until they fit too.
@@ -646,7 +660,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         onto.translate(-frame.left, -frame.top);
         if (options.labels !== false) labels!.paint(onto, placed);
       };
-      return exportPicture(gl.domElement, frame, ratio, pixel, paintLabels, picture);
+      return exportPicture(gl.domElement, frame, ratio, canvas.pixel, paintLabels, picture);
     } finally {
       restore();
       highlight();
@@ -728,9 +742,14 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       const frame = document.createElement("div");
       frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
       frame.append(canvas);
-      labels = createLabelOverlay(element.ownerDocument, draw, drawing.labels, (name) => emit("open", name));
+      words = createWords(element.ownerDocument, drawing.labels);
+      const fontLoaded = () => {
+        words?.outdate();
+        draw();
+      };
+      labels = createLabelOverlay(element.ownerDocument, fontLoaded, drawing.labels, (name) => emit("open", name));
       if (options.labels === false) labels.element.style.display = "none";
-      element.append(frame, labels.element, resetButton, tooltip.element);
+      element.append(words.element, frame, labels.element, resetButton, tooltip.element);
       meter = createMeter({
         document: element.ownerDocument,
         gl,
@@ -780,6 +799,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       const drawn = separateFinishes(map);
       const built = drawing.build(drawn.map, theme, draw);
       if (viewState.flipped) faceUpObjects(built, drawn.map);
+      words?.add(drawn.map, built, theme, {
+        colour: new Color(viewState.backdrop?.colour ?? theme.background),
+        picture: viewState.backdrop?.texture && groundTexture(viewState.backdrop.texture).image,
+      });
       content.add(built);
       // What was built is one group of the nodes' and lines' objects.
       finish(content.children[0]!, drawn.finishes, theme);
@@ -940,6 +963,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       resetButton?.remove();
       labels?.dispose();
       labels = undefined;
+      words?.element.remove();
+      words = undefined;
       gl?.dispose();
       gl?.forceContextLoss();
       gl = undefined;

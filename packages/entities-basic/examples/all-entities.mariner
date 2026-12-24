@@ -42,6 +42,8 @@ phone --> load-balancer : HTTPS
 load-balancer --> server
 server ==> database
 
+text text "**text**\nWords on the ground, in *Markdown* or HTML" [below: region, gap: 4, size: 30x8]
+
 zone shapes "shapes" [below: zone, gap: 10] {
   square square
   rectangle rectangle [right-of: square, gap: 6]

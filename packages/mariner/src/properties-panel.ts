@@ -155,7 +155,8 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       group.append(heading, ...rows);
       return group;
     };
-    const lookRows = (kind: "node" | "link", id: string, look: LabelLook = {}): HTMLElement[] => {
+    /** `flat` is for flat text, which has no place but its box and no colours but those written. */
+    const lookRows = (kind: "node" | "link", id: string, look: LabelLook = {}, flat = false): HTMLElement[] => {
       const set = (key: LookKey | undefined, value: string) =>
         void attempt({ type: "look", kind, id, ...(key && { key }), value });
       const written = (key: LookKey) => String(look[key] ?? "");
@@ -171,7 +172,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           swatches: Object.entries(theme.palette),
           clearable: true,
           alpha: true,
-          fallback: key === "color" ? theme.text : theme.textBackground,
+          ...(!flat && { fallback: key === "color" ? theme.text : theme.textBackground }),
           onPick: (value) => set(key, value),
         });
       const position = create("select", `${control};width:100%`, { name: "look.position" });
@@ -192,9 +193,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       return [
         field("Link", text("href", "https://…")),
         field("Opens diagram", text("opens", "its name")),
-        field("Position", position),
-        field("Offset right", shift("x")),
-        field("Offset down", shift("y")),
+        ...(flat
+          ? []
+          : [field("Position", position), field("Offset right", shift("x")), field("Offset down", shift("y"))]),
         field("Font", family),
         field("Font size", text("size", "px")),
         field("Padding", text("padding", "4 or 4,8 or 8,3,6,1")),
@@ -203,9 +204,6 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         action("Reset label style", () => set(undefined, ""), Object.keys(look).length > 0),
       ];
     };
-    const lookFields = (kind: "node" | "link", id: string, look: LabelLook = {}) =>
-      section("Label style", ...lookRows(kind, id, look));
-
     if (link) {
       const { id } = link;
       const shown = linkLook(link);
@@ -397,6 +395,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
 
     const { id } = node!;
     const type = getEntityType(node!.type);
+    const words = type?.words !== undefined;
     const entityType = create("select", `${control};width:100%`, { name: "entityType" });
     entityType.dataset.mariner = "entity-type";
     for (const section of librarySections()) {
@@ -418,7 +417,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         "Label",
         lines("label", node!.label ?? "", (label) => void attempt({ type: "label", id, label })),
       ),
-      lookFields("node", id, node!.look),
+      section("Label style", ...lookRows("node", id, node!.look, words)),
     ];
 
     for (const role of type?.colourRoles ?? []) {
@@ -517,7 +516,8 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       iconRow(`icon.${index}`, source, on, index);
     });
     iconRow("icon.new", "", places[0]!);
-    rows.push(icons);
+    // Words have no faces to put one on.
+    if (!words) rows.push(icons);
     if (node!.icons?.length)
       rows.push(
         checkbox(

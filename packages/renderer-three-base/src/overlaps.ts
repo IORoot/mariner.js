@@ -21,6 +21,10 @@ const GRID = 3;
 export const isPlatform = (map: MarinerMap, node: MapNode): boolean =>
   Boolean(getEntityType(node.type)?.platform) || map.nodes.some((other) => other.parent === node.id);
 
+/** Whether a Node is flat text, drawn by `words.ts`. One that something has been put in is a Platform like any other. */
+export const isWords = (map: MarinerMap, node: MapNode): boolean =>
+  getEntityType(node.type)?.words !== undefined && node.childCount === undefined && !isPlatform(map, node);
+
 export const platformOverlaps = (
   map: MarinerMap,
   colourOf: (node: MapNode) => string,

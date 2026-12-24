@@ -87,6 +87,10 @@ _Avoid_: animation, pulses, moving parts
 The words shown for a **Node** or **Link**. A Node without one shows its id.
 _Avoid_: name, caption, title
 
+**Text**:
+An **Object** that is only words, its **Label**, lying flat on the ground or a **Platform** and seen at the diagram's angle. Its size is the box the words wrap in.
+_Avoid_: comment, annotation, sticky note
+
 **Icon**:
 A small picture placed on a face of a **Node**.
 _Avoid_: logo, decal

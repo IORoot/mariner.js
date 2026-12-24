@@ -333,6 +333,19 @@ server1 --> v
     }
     expect(await edited("", { type: "add", entity: "cache", at: { x: -2, y: 3 } })).toBe("cache cache1 [at: -2,3]\n");
   });
+
+  it("adds text with sample words, which can be changed for others of several lines", async () => {
+    registerEntities({
+      types: { text: { size: { width: 16, depth: 6, height: 1 }, colourRoles: [], words: "Text" } },
+    });
+    const added = await edited("server a\n", { type: "add", entity: "text", at: { x: 10, y: 0 } });
+    expect(added).toContain('text text1 "Text" [at: 10,0]');
+
+    const label = "# Don't forget\n<b style='color: red'>back up</b>, nightly";
+    const written = await edited(added, { type: "label", id: "text1", label });
+    expect(written).toContain(`text text1 "${label.replace("\n", "\\n")}" [at: 10,0]`);
+    expect((await nodeIn(written, "text1")).label).toBe(label);
+  });
 });
 
 describe("adding to an object that holds others", () => {

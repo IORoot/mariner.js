@@ -630,7 +630,13 @@ const add = (source: string, map: MarinerMap, { entity, parent, at }: Edit & { t
   }
   const next = drop(all, new Set([id]));
   const home = next.find((one) => one.id === id)!.parent;
-  return write(apply(source, insert(source, documentOf(source), home, [`${entity} ${id}`])), next);
+  return write(
+    apply(
+      source,
+      insert(source, documentOf(source), home, [`${entity} ${id}${type?.words ? ` "${type.words}"` : ""}`]),
+    ),
+    next,
+  );
 };
 
 /** The gap, in units, between an object and its copy. */

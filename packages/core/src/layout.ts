@@ -170,10 +170,10 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
   // The parser has already rejected types that aren't registered.
   const sizeOf = new Map(
     nodes.map(({ id, type, placement }) => {
-      const { size: own, platform } = registry.type(type.text)!;
+      const { size: own, platform, words } = registry.type(type.text)!;
       const written = { ...own, ...placement.size };
-      // A resized object keeps its proportions upwards; a platform is just a slab.
-      if (placement.size && !platform && !nodes.some((node) => node.parent === id.text)) {
+      // A resized object keeps its proportions upwards; a platform is just a slab, and words lie flat.
+      if (placement.size && !platform && words === undefined && !nodes.some((node) => node.parent === id.text)) {
         written.height = Math.max(
           1,
           Math.round(own.height * Math.min(written.width / own.width, written.depth / own.depth)),

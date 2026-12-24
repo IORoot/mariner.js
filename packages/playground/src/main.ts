@@ -12,6 +12,7 @@ import {
   ParseError,
   getEntityType,
   render,
+  rendererNames,
   sourceSpans,
   splitAlpha,
   type View,
@@ -38,6 +39,7 @@ import {
   createDiagrams,
   diagramNamed,
   diagramToOpen,
+  isShared,
   newDiagram,
   type NewDiagram,
   type OpenedDiagram,
@@ -50,7 +52,7 @@ import allEntities from "../../entities-basic/examples/all-entities.mariner?raw"
 import { createColourThemes } from "./colour-themes.ts";
 import { createLabelSettings } from "./label-settings.ts";
 import { createAutoRelayout } from "./relayout.ts";
-import { shareHash, sharedText } from "./share.ts";
+import { shareHash, sharedDiagram } from "./share.ts";
 import { createCollapse } from "./collapse.ts";
 import { createSplitter } from "./splitter.ts";
 import { createTabs } from "./tabs.ts";
@@ -350,21 +352,29 @@ const replaceText = (next: string, userEvent: string, annotations: Annotation<un
   editor.dispatch({ changes: { from, to, insert: next.slice(from, end) }, userEvent, annotations });
   // No need to wait for more typing.
   clearTimeout(timer);
-  void publish(next);
+  void publish();
   void following.refresh();
 };
 
-/** Keeps the address a share link to the text. */
+/** The diagram as it is on screen now. */
+const onScreen = (): NewDiagram => ({
+  source: editor.state.doc.toString(),
+  name: openDiagram.current().name,
+  renderer: toolbar.renderer(),
+});
+
+/** Keeps the address a share link to the diagram on screen. */
 let published = 0;
-const publish = async (text: string) => {
+const publish = async () => {
   const run = ++published;
-  const hash = await shareHash(text);
+  // One too large for a link leaves none, rather than a link to what it was.
+  const hash = (await shareHash(onScreen())) ?? location.pathname + location.search;
   if (run === published) history.replaceState(history.state, "", hash);
 };
 
 const unreadableLink = () => report(new Error("Couldn't read the shared link"));
 let linkIsBad = false;
-const shared = await sharedText(location.hash).catch(() => {
+const shared = await sharedDiagram(location.hash, rendererNames()).catch(() => {
   linkIsBad = true;
 });
 
@@ -411,7 +421,7 @@ const welcomed = showsWelcome(location, tab);
 const first = diagramToOpen(
   {
     // A generated diagram is asked for like a shared one.
-    shared: shared ?? (generated > 0 ? initial : undefined),
+    shared: shared ?? (generated > 0 ? { source: initial } : undefined),
     tab,
   },
   openDiagrams,
@@ -481,7 +491,7 @@ const extensions = [
     }
     clearTimeout(timer);
     timer = setTimeout(() => {
-      void publish(update.state.doc.toString());
+      void publish();
       void following.refresh();
     }, DELAY_MS);
   }),
@@ -496,8 +506,7 @@ const open = (next: OpenedDiagram) => {
   toolbar.restore(renderer);
   // A new state, so that the editor's own undo can't bring back the diagram before.
   editor.setState(EditorState.create({ doc: source, extensions }));
-  const text = editor.state.doc.toString();
-  versions = createHistory(text);
+  versions = createHistory(editor.state.doc.toString());
   showHistory();
   // Another diagram, not an edit: nothing of the last one is kept, on screen or off.
   shown = linksBeforeDrawn = undefined;
@@ -511,17 +520,19 @@ const open = (next: OpenedDiagram) => {
     // The last diagram stays until this one is laid out, only to be looked at.
     element("view").inert = true;
   }
-  void publish(text);
+  void publish();
   void following.refresh();
 };
 
 /** A share link opened in this tab changes only the fragment, so nothing reloads. */
 window.addEventListener("hashchange", () => {
-  sharedText(location.hash).then(async (text) => {
-    if (text === undefined || text === editor.state.doc.toString()) return;
+  sharedDiagram(location.hash, rendererNames()).then(async (link) => {
+    if (!link) return;
+    // It may say less than the address did.
+    if (isShared(onScreen(), link)) return publish();
     welcome.close();
     openDiagram.flush();
-    open(diagramToOpen({ shared: text }, await openDiagram.list(), demo));
+    open(diagramToOpen({ shared: link }, await openDiagram.list(), demo));
   }, unreadableLink);
 });
 
@@ -547,6 +558,7 @@ showHistory();
 const toolbar = createToolbar({
   onPick() {
     openDiagram.change(editor.state.doc.toString(), toolbar.renderer());
+    void publish();
     // Restyle what is on screen even if the text is currently broken.
     try {
       if (view && shown) {
@@ -579,7 +591,7 @@ const settle = () => {
   const text = editor.state.doc.toString();
   if (text !== shown?.text) {
     clearTimeout(timer);
-    void publish(text);
+    void publish();
   }
   return following.settle();
 };
@@ -737,7 +749,9 @@ const openSaved = async (id: string) => {
 const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved, () => openNew(), {
   rename({ id, name }) {
     const to = window.prompt("Name this diagram", name);
-    if (to !== null) void openDiagram.rename(id, to);
+    if (to === null) return;
+    void openDiagram.rename(id, to);
+    void publish();
   },
   duplicate: ({ id }) => void openDiagram.duplicate(id),
   async remove({ id, name }) {
@@ -763,6 +777,8 @@ const welcome = createWelcome({
 });
 toolbar.restore(first.renderer);
 openDiagram.show({ ...first, renderer: toolbar.renderer() });
+// A link made before names and Renderers were in them gains what opened.
+if (shared) void publish();
 // What is left unsaved is written as the page goes, or is put away.
 window.addEventListener("pagehide", openDiagram.leave);
 document.addEventListener("visibilitychange", () => {

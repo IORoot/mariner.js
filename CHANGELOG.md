@@ -16,6 +16,7 @@
 
 ### Bug fixes
 
+- Keeps editing panels usable on short screens, fits colour-theme swatches to the sidebar, and bounds icon pickers without CSS anchor support.
 - Bounds diagram properties, live metrics and icon pickers to narrow and short panes, with scrolling and reachable touch controls when overlays coexist.
 - Lets touch gestures on Library tiles scroll naturally, while preserving tap-to-add and mouse dragging onto the diagram.
 

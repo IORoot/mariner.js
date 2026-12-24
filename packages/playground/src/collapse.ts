@@ -1,4 +1,4 @@
-/** Separate phone pane selection from the saved desktop sidebar preference; keep both panes and their controls alive. */
+/** Separate phone panes from saved desktop collapse; keep controls alive and provide pane bounds for top-layer dialogs. */
 const KEY = "mariner.sidebar.collapsed";
 
 export const createCollapse = (toggle: HTMLButtonElement) => {
@@ -13,6 +13,12 @@ export const createCollapse = (toggle: HTMLButtonElement) => {
   const footerHome = document.createComment("footer");
   toolbar.before(toolbarHome);
   footer.before(footerHome);
+  // Top-layer dialogs need viewport coordinates when CSS anchors are unavailable.
+  new ResizeObserver(() => {
+    const { left, top, width, height } = view.getBoundingClientRect();
+    for (const [name, value] of Object.entries({ left, top, width, height }))
+      view.style.setProperty(`--diagram-${name}`, `${value}px`);
+  }).observe(view);
   const narrow = matchMedia("(width < 48rem)");
   let collapsed = localStorage.getItem(KEY) === "true";
   let pane = "diagram";

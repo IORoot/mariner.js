@@ -1,21 +1,31 @@
-/** Drag, or use the arrow keys on, the bar beside the text to size the sidebar. */
+/** Drag or use arrow keys to size the desktop sidebar; resizing clamps its display without changing the saved preference. */
 const KEY = "mariner.sidebar";
-const LEAST = 220;
-/** Px always left to the diagram. */
-const VIEW_LEAST = 200;
+const LEAST = 320;
+/** Px always left to the diagram, besides the splitter. */
+const VIEW_LEAST = 320;
 const KEY_STEP = 20;
 
 export const createSplitter = (splitter: HTMLElement) => {
   const layout = splitter.parentElement!;
-  const set = (width: number) => {
-    const next = Math.round(Math.max(LEAST, Math.min(width, window.innerWidth - VIEW_LEAST)));
+  const saved = Number(localStorage.getItem(KEY) ?? localStorage.getItem("infrastructuremap.sidebar"));
+  let preferred = saved > 0 && Number.isFinite(saved) ? saved : undefined;
+  const show = () => {
+    const most = Math.max(LEAST, layout.clientWidth - VIEW_LEAST - splitter.offsetWidth);
+    const next = Math.round(Math.max(LEAST, Math.min(preferred ?? layout.clientWidth / 3, most)));
     layout.style.setProperty("--sidebar", `${next}px`);
-    localStorage.setItem(KEY, `${next}`);
+    splitter.setAttribute("aria-valuemin", `${LEAST}`);
+    splitter.setAttribute("aria-valuemax", `${most}`);
+    splitter.setAttribute("aria-valuenow", `${next}`);
+  };
+  const set = (width: number) => {
+    preferred = width;
+    show();
+    preferred = Number(splitter.getAttribute("aria-valuenow"));
+    localStorage.setItem(KEY, `${preferred}`);
   };
   const width = () => splitter.getBoundingClientRect().left - layout.getBoundingClientRect().left;
-
-  const saved = Number(localStorage.getItem(KEY) ?? localStorage.getItem("infrastructuremap.sidebar"));
-  if (saved > 0) set(saved);
+  new ResizeObserver(show).observe(layout);
+  show();
 
   splitter.addEventListener("pointerdown", (down) => {
     down.preventDefault();
@@ -26,6 +36,9 @@ export const createSplitter = (splitter: HTMLElement) => {
   });
   splitter.addEventListener("keydown", (event) => {
     const way = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
-    if (way) set(width() + way * KEY_STEP);
+    if (way) {
+      event.preventDefault();
+      set(width() + way * KEY_STEP);
+    }
   });
 };

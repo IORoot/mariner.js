@@ -1,7 +1,7 @@
 /**
  * What an editable view shows on the selected node: a button that turns it a
  * quarter clockwise and, on a container, an arrow on each side that drags it in or out.
- * HTML over the canvas, so they stay the same size at any zoom.
+ * HTML over the canvas, so they stay the same size at any zoom; stable action hooks let hosts restyle them.
  */
 import {
   type MarinerMap,
@@ -72,23 +72,24 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
   const element = document.createElement("div");
   element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
 
-  const button = (paths: string, title: string) => {
+  const button = (paths: string, title: string, action: string) => {
     const made = document.createElement("button");
     made.type = "button";
     made.innerHTML = icon(paths);
     made.title = title;
+    made.dataset.action = action;
     made.style.cssText =
       "position:absolute;z-index:3;display:none;align-items:center;justify-content:center;box-sizing:border-box;transform:translate(-50%,-50%);width:24px;height:24px;padding:0;border-radius:50%;" +
       "border:1px solid #fff;background:#222c;color:#fff;cursor:pointer;pointer-events:auto;touch-action:none";
     element.append(made);
     return made;
   };
-  const turner = button(ICONS.turn, "Turn 90°");
-  const smaller = button(ICONS.smaller, "Smaller");
-  const bigger = button(ICONS.bigger, "Bigger");
+  const turner = button(ICONS.turn, "Turn 90°", "turn");
+  const smaller = button(ICONS.smaller, "Smaller", "smaller");
+  const bigger = button(ICONS.bigger, "Bigger", "bigger");
   const arrows = Object.fromEntries(
     SIDE_NAMES.map((side) => {
-      const arrow = button(ICONS.stretch, "Drag to resize");
+      const arrow = button(ICONS.stretch, "Drag to resize", "resize");
       arrow.style.cursor = "grab";
       return [side, arrow];
     }),

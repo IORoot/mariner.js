@@ -4,6 +4,7 @@
 
 ### New features
 
+- Gives phones full-width Diagram and Edit panes with a persistent switch, keeps diagram controls and Export/Share reachable, and preserves the resizable desktop workspace and its preferences.
 - Keeps this changelog: every change is listed here when it is merged, and under its version when it is released.
 - Puts Import and Export at the bottom of the playground's sidebar, on every tab. Export opens a window with a preview of the picture, and names the file after the diagram.
 - Exports the whole diagram, trimmed, or what is on screen, as a PNG at 1×, 2× or 4×. `view.exportPng()` takes the same choices as `{ area, scale }`.

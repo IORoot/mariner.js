@@ -185,7 +185,7 @@ export const capture = (
     const look = {
       colour: `#${material.color.getHexString()}`,
       width: (wide ? (material as LineMaterial).linewidth : 1) / density,
-      opacity: material.opacity * (wide ? shaderOpacity(material as LineMaterial) : 1),
+      opacity: material.opacity * shaderOpacity(material),
     };
     for (let i = 0; i < starts!.count; i += wide ? 1 : 2) {
       const seen = within(cornerAt(starts!, i), cornerAt(ends!, wide ? i : i + 1), width, height);
@@ -221,15 +221,13 @@ export const capture = (
   const addMesh = (mesh: Mesh, material: Material, start: number, end: number) => {
     const { geometry } = mesh;
     const { position, normal, color, uv } = geometry.attributes as Record<string, BufferAttribute | undefined>;
-    const { uniforms, fragmentShader } = material as Partial<ShaderMaterial>;
+    const { uniforms } = material as Partial<ShaderMaterial>;
     const { map, color: own, vertexColors } = material as MeshBasicMaterial;
     const part = meshes.length;
     // A shadow has no edges, and a glow that fades out across a face no one colour.
     if ((material as { isShadowMaterial?: boolean }).isShadowMaterial) return;
-    if (material.transparent && color?.itemSize === 4) return;
-    const opacity =
-      ((uniforms?.opacity?.value as number | undefined) ?? material.opacity) *
-      (fragmentShader ? shaderOpacity({ fragmentShader }) : 1);
+    if (mesh.userData.glow) return;
+    const opacity = ((uniforms?.opacity?.value as number | undefined) ?? material.opacity) * shaderOpacity(material);
     const clear = material.transparent;
     const order = mesh.renderOrder * 1e9 + (clear ? 5e8 : 0);
     const depthOf = () => {
@@ -249,10 +247,11 @@ export const capture = (
       return;
     }
 
+    const { shell } = material.userData;
     /** How far out along its normals a shell is pushed; what it is coloured is known too. */
-    const push = uniforms?.width?.value as number | undefined;
-    const lit = !(material as MeshBasicMaterial).isMeshBasicMaterial && push === undefined;
-    const base = (push === undefined ? own : (uniforms!.colour!.value as Color))?.clone();
+    const push = shell ? (uniforms!.width!.value as number) : 0;
+    const lit = !(material as MeshBasicMaterial).isMeshBasicMaterial && !shell;
+    const base = (shell ? (uniforms!.colour!.value as Color) : own)?.clone();
     const tone = new Color();
     const corner = new Color();
     const facing = new Vector3();

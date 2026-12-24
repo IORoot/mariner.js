@@ -108,7 +108,9 @@ export interface ThreeDrawing {
    * `userData.ref` (an `ElementRef`) on it or on an ancestor. Geometries and
    * materials in the result are disposed when it is replaced. Nodes are labelled
    * already; `userData.label` (a string) labels any other object.
-   * `userData.animate` (an `Animate`) on an object animates it. Call
+   * `userData.animate` (an `Animate`) on an object animates it. An SVG leaves out a mesh with `userData.glow`, which
+   * fades out across a face, and reads a material with `userData.shell` as back faces pushed out along their
+   * normals by its `width` uniform, in its `colour` one. Call
    * `redraw` if the objects change later, e.g. when an image arrives.
    */
   build(map: MarinerMap, theme: Theme, redraw?: () => void): Object3D;

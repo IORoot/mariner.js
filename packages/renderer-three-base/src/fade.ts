@@ -34,8 +34,10 @@ export const separateFinishes = (map: MarinerMap) => {
 
 const see = (material: Material, opacity: number) => {
   if (material instanceof ShaderMaterial) {
-    // A shader has no opacity to set, so it is scaled where it ends.
-    material.fragmentShader = material.fragmentShader.replace(/}\s*$/, `gl_FragColor.a *= ${opacity.toFixed(3)};\n}`);
+    // A shader has no opacity to set, so it is scaled where it ends, and by how much is kept for `shaderOpacity`.
+    const by = opacity.toFixed(3);
+    material.fragmentShader = material.fragmentShader.replace(/}\s*$/, `gl_FragColor.a *= ${by};\n}`);
+    material.userData.scaled = shaderOpacity(material) * Number(by);
   } else {
     material.opacity *= opacity;
     // Or what is cut out below a threshold, as icons are, would vanish altogether.
@@ -47,8 +49,7 @@ const see = (material: Material, opacity: number) => {
 };
 
 /** What `see` has scaled a shader's opacity by. */
-export const shaderOpacity = ({ fragmentShader }: Pick<ShaderMaterial, "fragmentShader">): number =>
-  [...fragmentShader.matchAll(/gl_FragColor\.a \*= ([\d.]+);/g)].reduce((all, [, by]) => all * Number(by), 1);
+export const shaderOpacity = ({ userData }: Material): number => (userData.scaled as number | undefined) ?? 1;
 
 /** How far the lighter of traffic's two colours is towards white. */
 const TINT = 0.6;
@@ -128,9 +129,11 @@ export const fadeUnlit = (drawn: Object3D, lit: Highlight): (() => void) => {
   const inPlace = (material: Material) => {
     const { opacity, alphaTest, transparent } = material;
     const shader = material instanceof ShaderMaterial ? material.fragmentShader : undefined;
+    const { scaled } = material.userData;
     see(material, FADED);
     restore.push(() => {
       Object.assign(material, { opacity, alphaTest, transparent, needsUpdate: true });
+      material.userData.scaled = scaled;
       if (shader !== undefined) (material as ShaderMaterial).fragmentShader = shader;
     });
   };

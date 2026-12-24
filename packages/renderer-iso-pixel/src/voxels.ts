@@ -84,6 +84,15 @@ const FACES: readonly { normal: Point; corners: readonly Point[]; colour: keyof 
  * from the model's minimum corner. Bottom faces are never seen and are left out.
  */
 export const voxelGeometry = ({ layers }: VoxelSkin, colourOf: (key: string) => FaceColours): BufferGeometry => {
+  // Asked once a key: a large platform has thousands of voxels in a few colours.
+  const paints = new Map(
+    [...new Set(layers.flat().join(""))]
+      .filter((key) => key !== ".")
+      .map((key) => {
+        const { top, front, side } = colourOf(key);
+        return [key, { top: new Color(top), front: new Color(front), side: new Color(side) }];
+      }),
+  );
   const at = (x: number, y: number, z: number) => layers[y]?.[z]?.[x] ?? ".";
   const positions: number[] = [];
   const colours: number[] = [];
@@ -93,11 +102,11 @@ export const voxelGeometry = ({ layers }: VoxelSkin, colourOf: (key: string) => 
     layer.forEach((row, z) => {
       [...row].forEach((key, x) => {
         if (key === ".") return;
-        const faceColours = colourOf(key);
+        const paint = paints.get(key)!;
         for (const { normal, corners, colour } of FACES) {
           if (at(x + normal[0], y + normal[1], z + normal[2]) !== ".") continue;
           const first = positions.length / 3;
-          const { r, g, b } = new Color(faceColours[colour]);
+          const { r, g, b } = paint[colour];
           for (const [dx, dy, dz] of corners) {
             positions.push(x + dx, y + dy, z + dz);
             colours.push(r, g, b);

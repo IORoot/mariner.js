@@ -26,6 +26,14 @@ _Avoid_: voxel, pixel, grid square
 A diagram the playground keeps in the browser: its **Source**, a name, the **Renderer** picked for it, a picture and when it was made and last edited. The name and Renderer are beside the Source, not in it.
 _Avoid_: project, file, document
 
+**Picture**:
+An image file of a diagram, such as a PNG or a PDF: the whole of it or what is on screen, without the marks of editing.
+_Avoid_: image, screenshot, snapshot
+
+**Share link**:
+An address that holds a diagram's **Source**, name and **Renderer**, so that no server sees them. Whoever opens it gets a copy of their own.
+_Avoid_: URL, permalink, invite
+
 ### What is in a diagram
 
 **Node**:

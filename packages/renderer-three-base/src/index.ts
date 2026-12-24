@@ -48,7 +48,7 @@ import {
 } from "three";
 import { createClock } from "./clock.ts";
 import { basis, createControls, type Grab, groundDrag, onScreen, panBy } from "./controls.ts";
-import { around, exportPicture, inkedPart, pictureFrame, pictureSize, TOO_LARGE } from "./export.ts";
+import { around, exportPicture, inkedPart, pictureFrame, pictureSize, type Size, TOO_LARGE } from "./export.ts";
 import { gridDots, gridLines, type GridFrame, reachOf } from "./grid.ts";
 import { fadeUnlit, finish, separateFinishes } from "./fade.ts";
 import { createHandles } from "./handles.ts";
@@ -64,7 +64,7 @@ import { thicken } from "./thicken.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
 export { primitive } from "./primitives.ts";
-export { pictureSize } from "./export.ts";
+export { pictureSize, type Size } from "./export.ts";
 export { richText } from "./rich-text.ts";
 export {
   arrowScale,
@@ -233,6 +233,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     for (const listener of listeners[event]) listener(payload);
   };
 
+  /** Not a pixel look, whose pixels are to be seen. */
+  const smooth = drawing.maxPixelRatio !== undefined;
   const resolution = createResolution();
   /** Set while exporting, which is worth drawing in full however long it takes. */
   let exporting = false;
@@ -241,7 +243,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
   /** Device pixels per rendered pixel. */
   const scaleFor = (ratio: number) => {
-    if (drawing.maxPixelRatio === undefined) return Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio));
+    if (!smooth) return Math.max(1, Math.round((drawing.pixelSize ?? 1) * ratio));
     const full = fullRatio(ratio);
     return Math.max(1, ratio / (exporting ? full : resolution.ratio(full)));
   };
@@ -256,7 +258,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   const clock = createClock(() => {
     const host = gl?.domElement.parentElement;
     if (!host?.clientWidth || !host.clientHeight || !theme) return;
-    if (drawing.maxPixelRatio !== undefined) {
+    if (smooth) {
       const full = fullRatio(window.devicePixelRatio);
       const before = resolution.ratio(full);
       resolution.frame(performance.now(), full);
@@ -525,10 +527,10 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
   /**
    * Everything, from the angle `view` has: the camera that fits it into a view of this size, the part of
-   * that view it takes up, and where its labels go. Nothing if nothing is drawn. Leaves the canvas and the
-   * backdrop changed.
+   * that view it takes up, and where its labels go. Nothing if nothing is drawn. Leaves the canvas
+   * changed.
    */
-  const wholeView = (size: { width: number; height: number }, pixel: number) => {
+  const wholeView = (size: Size, pixel: number) => {
     const bounds = new Box3().setFromObject(content);
     if (bounds.isEmpty()) return;
     // A first view, sure to have all of it: the corners of the box it fits in.
@@ -549,11 +551,21 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     const first = panBy({ ...view, zoom }, -middle.x, -middle.y);
 
     // Then what is really drawn there, shadows and all, on a colour that nothing is.
-    gridGroup.visible = ground.visible = false;
-    scene.background = new Color("#fd02fe");
-    const canvas = expose(first, size.width, size.height, 1, pixel);
-    paint(false);
-    const inked = inkedPart(gl!.domElement);
+    const { background } = scene;
+    const grounded = ground.visible;
+    let canvas: Size;
+    let inked: Box | undefined;
+    try {
+      gridGroup.visible = ground.visible = false;
+      scene.background = new Color("#fd02fe");
+      canvas = expose(first, size.width, size.height, 1, pixel);
+      paint(false);
+      inked = inkedPart(gl!.domElement);
+    } finally {
+      gridGroup.visible = true;
+      ground.visible = grounded;
+      scene.background = background;
+    }
     if (!inked) return;
     /** From the middle of the view, at zoom 1. */
     const drawn: Box = {
@@ -592,7 +604,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
    * next, and a file is to be the size its preview was.
    */
   let measured: { of: readonly unknown[]; whole: ReturnType<typeof wholeView> } | undefined;
-  const wholeViewOnce = (size: { width: number; height: number }, pixel: number) => {
+  const wholeViewOnce = (size: Size, pixel: number) => {
     const of = [content.children[0], view, size.width, size.height, pixel];
     if (!measured || of.some((part, i) => part !== measured!.of[i])) measured = { of, whole: wholeView(size, pixel) };
     return measured.whole;
@@ -604,18 +616,13 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     const { clientWidth: width = 0, clientHeight: height = 0 } = gl?.domElement.parentElement ?? {};
     if (!gl || !labels || !theme || !width || !height) throw new Error("exportPng: the renderer has nothing on screen");
     /** Image px of a rendered one: whole pixels in pixel art, and otherwise every px drawn, however many. */
-    const pixelOf = (at: number) => (drawing.maxPixelRatio === undefined ? scaleFor(at) : 1);
-    const { background } = scene;
-    const grounded = ground.visible;
+    const pixelOf = (at: number) => (smooth ? 1 : scaleFor(at));
     let restore = () => {};
     try {
       clearHighlight();
       clearHighlight = () => {};
       labels.fade(undefined);
       const whole = area === "whole" ? wholeViewOnce({ width, height }, pixelOf(1)) : undefined;
-      gridGroup.visible = true;
-      ground.visible = grounded;
-      scene.background = background;
 
       const frame = whole?.frame ?? pictureFrame({ width, height });
       if (pictureSize(frame, ratio, pictureLimit(), format).tooLarge) throw new Error(TOO_LARGE);
@@ -630,7 +637,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       if (context.drawingBufferWidth < gl.domElement.width || context.drawingBufferHeight < gl.domElement.height)
         throw new Error(TOO_LARGE);
       const screen = window.devicePixelRatio;
-      const onScreenDensity = drawing.maxPixelRatio === undefined ? screen / scaleFor(screen) : fullRatio(screen);
+      const onScreenDensity = smooth ? fullRatio(screen) : screen / scaleFor(screen);
       restore = thicken(scene, ratio / pixel / onScreenDensity);
       paint(false);
       if (context.isContextLost()) throw new Error(TOO_LARGE);
@@ -642,9 +649,6 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       return exportPicture(gl.domElement, frame, ratio, pixel, paintLabels, picture);
     } finally {
       restore();
-      gridGroup.visible = true;
-      ground.visible = grounded;
-      scene.background = background;
       highlight();
       draw();
     }
@@ -652,7 +656,6 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
   return {
     mount(element) {
-      const smooth = drawing.maxPixelRatio !== undefined;
       gl = new WebGLRenderer({ antialias: smooth });
       const canvas = gl.domElement;
       canvas.style.cssText = `position:absolute;top:0;left:0;user-select:none${smooth ? "" : ";image-rendering:pixelated"}`;

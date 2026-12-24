@@ -167,7 +167,11 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
       settings.area = value;
       void preview();
     } else settings.scale = value;
-    localStorage.setItem(KEY, JSON.stringify(settings));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(settings));
+    } catch {
+      // They still apply until the page goes.
+    }
     showProblem();
     refresh();
   });

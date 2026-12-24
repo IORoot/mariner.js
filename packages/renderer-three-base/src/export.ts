@@ -29,10 +29,40 @@ export const pictureFrame = ({ width, height }: Size, drawn?: Box, step = 1): Bo
   return { left, top, width: across, height: down };
 };
 
-/** A picture's size in image px, given the CSS px it shows and the most px a side that can be drawn. */
-export const pictureSize = ({ width, height }: Size, scale: number, limit: number) => {
+/** The largest canvas area known to work, to begin with one that every browser can draw, and the smallest known not to. */
+let [roomy, cramped] = [4096 ** 2, Infinity];
+
+/** Whether a canvas this large can be drawn on. Browsers cap the area, each at its own, and only trying one tells. */
+const canvasHolds = (width: number, height: number) => {
+  const area = width * height;
+  if (area > roomy && area < cramped) {
+    const canvas = Object.assign(document.createElement("canvas"), { width, height });
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context?.fillRect(width - 1, height - 1, 1, 1);
+    if (context && !isBlank(context)) roomy = area;
+    else cramped = area;
+    // Lets go of its memory now, not when it is collected.
+    canvas.width = canvas.height = 0;
+  }
+  return area <= roomy;
+};
+
+/** Whether nothing was drawn at the last px, as when a canvas is too large: drawing on it then does nothing. */
+const isBlank = (context: CanvasRenderingContext2D) => {
+  try {
+    return !context.getImageData(context.canvas.width - 1, context.canvas.height - 1, 1, 1).data[3];
+  } catch {
+    return true;
+  }
+};
+
+/**
+ * A picture's size in image px, given the CSS px it shows and the most px a side that can be drawn.
+ * `holds` says whether a canvas can be that large.
+ */
+export const pictureSize = ({ width, height }: Size, scale: number, limit: number, holds = canvasHolds) => {
   const size = { width: Math.round(width * scale), height: Math.round(height * scale) };
-  return { ...size, tooLarge: Math.max(size.width, size.height) > limit };
+  return { ...size, tooLarge: Math.max(size.width, size.height) > limit || !holds(size.width, size.height) };
 };
 
 /** The box round all of these. */
@@ -90,6 +120,8 @@ export const exportPng = (
   context.drawImage(canvas, 0, 0, canvas.width * pixel, canvas.height * pixel);
   context.scale(ratio, ratio);
   paintLabels?.(context);
+  // The backdrop fills it, so a clear px is a drawing that failed.
+  if (isBlank(context)) throw new Error(TOO_LARGE);
   return new Promise((resolve, reject) => {
     image.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(TOO_LARGE))), "image/png");
   });

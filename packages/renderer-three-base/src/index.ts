@@ -13,6 +13,7 @@ import {
   DEFAULT_CAMERA,
   diagramMiddle,
   type ElementRef,
+  FOCUS_ZOOM,
   type Footprint,
   highlighted,
   type Picked,
@@ -542,7 +543,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     );
     const rough = around(corners);
     const fit = ({ width, height }: Box) => Math.min(size.width / width, size.height / height);
-    const zoom = 0.95 * fit(rough);
+    // A tiny diagram isn't enlarged until its Labels look minute beside it.
+    const zoom = Math.min(FOCUS_ZOOM, 0.95 * fit(rough));
     const middle = { x: (rough.left + rough.width / 2) * zoom, y: (rough.top + rough.height / 2) * zoom };
     const first = panBy({ ...view, zoom }, -middle.x, -middle.y);
 
@@ -562,7 +564,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     };
 
     // Labels stay the same size at any zoom, and stick out: out a little at a time until they fit too.
-    const largest = fit(drawn);
+    const largest = Math.min(FOCUS_ZOOM, fit(drawn));
     let seen: Camera = { ...first, zoom: largest };
     for (let tries = 0; ; tries++) {
       aim(seen, size.width, size.height);

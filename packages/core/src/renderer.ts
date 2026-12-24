@@ -258,7 +258,7 @@ export interface RendererEvents {
 export interface PictureOptions {
   /**
    * `screen` is what the view shows. `whole` is everything, from the angle it is seen at now: fitted into
-   * the view, then trimmed to what is drawn with a small margin.
+   * the view, no closer than focusing on a Node goes, then trimmed to what is drawn with a small margin.
    */
   readonly area: "screen" | "whole";
   /** Image px for each CSS px. Everything grows with it. */

@@ -105,7 +105,7 @@ export interface View {
 }
 
 /** A Node small enough is shown at this zoom when focused on. */
-const FOCUS_ZOOM = 3;
+export const FOCUS_ZOOM = 3;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 /**

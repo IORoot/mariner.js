@@ -144,11 +144,11 @@ A footer at the bottom of the sidebar, on every tab, with three icons: Import, E
 
 - The view's image export takes a format, an area, a scale and a quality. Calling it with nothing gives what it gives today, a PNG of the screen at the device's resolution: the AI connection, the saved pictures and users of the published library rely on that.
 - 1× is one image pixel for each CSS pixel. 2× of what is on screen is what a Retina display shows today.
-- Whole diagram, at 1×, is the diagram fitted to the view from the present yaw and pitch, then trimmed to what is drawn with a small margin†. It measures labels, Links and Heads as well as Nodes, as they can stick out.
+- Whole diagram, at 1×, is the diagram fitted to the view from the present yaw and pitch, then trimmed to what is drawn with a small margin†. It never zooms in further than focusing on a Node does, so that a tiny diagram isn't enlarged until its labels look minute beside it. It measures labels, Links and Heads as well as Nodes, as they can stick out.
 - Platforms that are Collapsed stay so.
 - The picture is drawn at the chosen size, not enlarged afterwards. In the pixel looks each drawn pixel covers a whole number of image pixels.
 - The view's camera, size and selection are the same after an export as before, whether or not it succeeds, with nothing seen to move.
-- The largest size allowed comes from what the browser's WebGL says it can draw. Sizes past it are disabled.
+- The largest size allowed comes from what the browser's WebGL says it can draw. So does the largest canvas area, which some browsers cap and which is found by trying. Sizes past either are disabled, and a picture that still comes out blank is an error, not a file.
 - A JPEG has no transparency. The backdrop is painted, as in a PNG.
 - WebP is made by the browser, like PNG and JPEG. A browser that can't make one hands back a PNG instead of failing, so what comes back is checked: WebP is disabled there, with a reason. Safari has been one of these.
 - WebP allows at most 16,383 pixels a side, so its largest size may be smaller than the others'.

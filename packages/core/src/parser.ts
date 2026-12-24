@@ -1,4 +1,12 @@
-import { DEFAULT_GAP, type Fail, headerSetting, readLinkAttributes, readNodeAttributes } from "./attributes.ts";
+import {
+  checkReach,
+  DEFAULT_GAP,
+  type Fail,
+  headerSetting,
+  MAX_REACH,
+  readLinkAttributes,
+  readNodeAttributes,
+} from "./attributes.ts";
 import { Effect } from "effect";
 import { EntityRegistry, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
@@ -134,11 +142,19 @@ const POINT = /^(-?\d+)\s*,\s*(-?\d+)$/;
 /** A ground point that starts a line, before its link operator. */
 const POINT_FROM = new RegExp(String.raw`^\s*(-?\d+)\s*,\s*(-?\d+)(?=\s*(?:__OP__))`.replace("__OP__", OPERATOR));
 
+/** A loose end's numbers, refused past the reach limit at the number itself. */
+const looseEnd = (text: string, start: number, match: RegExpExecArray, fail: Fail) => {
+  const numbers = [...text.matchAll(/-?\d+/g)].map((found) => ({ n: Number(found[0]), at: start + found.index! }));
+  checkReach(numbers, MAX_REACH, `A loose end is at most ${MAX_REACH} units in either direction`, fail);
+  return { x: Number(match[1]), y: Number(match[2]) };
+};
+
 /** `<from> <operator> <to or x,y> [: label] [[color: value, from: side, to: side, via: x,y x,y]]` */
 const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): LinkStatement => {
   const [from, operator, ...rest] = lexemes as [Lexeme, Lexeme, ...Lexeme[]];
   if (from.kind !== "word" && from.kind !== "point") fail(`Expected an id before "${operator.text}"`, from.start);
   const fromPoint = from.kind === "point" ? POINT.exec(from.text) : null;
+  if (fromPoint) looseEnd(from.text, from.start, fromPoint, fail);
 
   let next = 1;
   let to: Lexeme | undefined;
@@ -150,7 +166,7 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
     const written = rest[0] && source.slice(rest[0].start, rest[next - 1]!.end);
     const match = POINT.exec(written ?? "");
     if (!match) fail(`Expected an id or "x,y" after "${operator.text}"`, rest[0]?.start ?? operator.end);
-    point = { x: Number(match![1]), y: Number(match![2]) };
+    point = looseEnd(written!, rest[0]!.start, match!, fail);
     pointAt = { text: written!, start: rest[0]!.start, end: rest[next - 1]!.end };
   }
 

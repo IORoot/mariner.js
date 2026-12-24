@@ -54,6 +54,25 @@ export const OBJECT_COLOUR = /^([\w-]+|#([\da-f]{3}){1,2})$/i;
 /** Units between two nodes placed beside each other: room for a cable. */
 export const DEFAULT_GAP = 4;
 
+/** A size is at most this many units a side. */
+export const MAX_SIDE = 500;
+
+/** Positions, via points, loose ends, gaps and heights are at most this many units in either direction. */
+export const MAX_REACH = 2000;
+
+/** Each whole number in `text`, with where it starts in the Source. */
+const numbersIn = (text: string, start: number) =>
+  [...text.matchAll(/-?\d+/g)].map((match) => ({ n: Number(match[0]), at: start + match.index! }));
+
+/** Fails at the first of `numbers` that is past `max` in either direction. */
+export const checkReach = (numbers: readonly { n: number; at: number }[], max: number, message: string, fail: Fail) => {
+  const past = numbers.find(({ n }) => Math.abs(n) > max);
+  if (past) fail(message, past.at);
+};
+
+const reachOf = ({ value }: Attribute, fail: Fail, message: string) =>
+  checkReach(numbersIn(value!.text, value!.start), MAX_REACH, message, fail);
+
 export const colourValue = ({ key, value }: Attribute, fail: Fail, valid = OBJECT_COLOUR): Token => {
   if (!value) fail(`Expected "${key.text}: <name or hex>"`, key.end);
   if (!valid.test(value!.text)) fail(`Invalid color "${value!.text}"`, value!.start);
@@ -216,6 +235,11 @@ const units = ({ key, value }: Attribute, count: 1 | 2 | 4, shape: string, fail:
 const distance = (attribute: Attribute, fail: Fail) => {
   const [n] = units(attribute, 1, "n", fail);
   if (n! < 0) fail(`"${attribute.key.text}" cannot be negative`, attribute.value!.start);
+  if (n! > MAX_REACH)
+    fail(
+      attribute.key.text === "gap" ? `"gap" is at most ${MAX_REACH} units` : `"z" is at most ${MAX_REACH} units`,
+      attribute.value!.start,
+    );
   return n!;
 };
 
@@ -239,6 +263,7 @@ const offset = (name: "at" | "nudge", shape: string, example: Example) =>
     check: (attribute, reading) => {
       checkNotCombined(attribute.key, reading);
       const [x, y] = units(attribute, 2, shape, reading.fail);
+      reachOf(attribute, reading.fail, `"${name}" is at most ${MAX_REACH} units in either direction`);
       reading.placement[name] = { x: x!, y: y! };
     },
     example,
@@ -364,6 +389,7 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
       const [, width, depth] = /^(\d+)\s*x\s*(\d+)$/.exec(value?.text ?? "") ?? [];
       if (!(Number(width) > 0 && Number(depth) > 0))
         fail('Expected "size: <width>x<depth>" in whole units', value?.start ?? key.end);
+      checkReach(numbersIn(value!.text, value!.start), MAX_SIDE, `"size" is at most ${MAX_SIDE} units a side`, fail);
       placement.size = { width: Number(width), depth: Number(depth) };
     },
     example: {
@@ -952,9 +978,11 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
   linkSide("from", { text: "from: top 2", expect: { fromSide: "top", fromAt: 2 }, noRemoval: SIDES_STAY }),
   linkSide("to", { text: "to: left", expect: { toSide: "left" }, noRemoval: SIDES_STAY }),
   defineLink("via", {
-    check: ({ key, value }, reading) => {
+    check: (attribute, reading) => {
+      const { key, value } = attribute;
       if (!POINTS.test(value?.text ?? ""))
         reading.fail('Expected "via: x,y x,y" in whole units', value?.start ?? key.end);
+      reachOf(attribute, reading.fail, `"via" is at most ${MAX_REACH} units in either direction`);
       reading.via = [...value!.text.matchAll(/(-?\d+)\s*,\s*(-?\d+)/g)].map(([, x, y]) => ({
         x: Number(x),
         y: Number(y),

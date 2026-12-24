@@ -201,18 +201,27 @@ test("on load: the reloaded tab's diagram, then a share link, then the last edit
   const demo = { name: "Untitled", source: "server demo", renderer: "" };
   const open = (from: Parameters<typeof diagramToOpen>[0], among = list) => diagramToOpen(from, among, demo);
 
-  expect(open({ tab: { id: "older", name: "older" }, shared: "server z" })).toBe(list[2]);
-  expect(open({ tab: { id: "deleted", name: "Gone" }, shared: "server b" })).toBe(list[1]);
-  expect(open({ shared: "server b\r\n" }, [saved("lines", "server b\n")])).toMatchObject({ id: "lines" });
-  expect(open({ shared: "server z" })).toEqual({ name: "Untitled", source: "server z", renderer: "" });
+  expect(open({ tab: { id: "older", name: "older" }, shared: { source: "server z" } })).toBe(list[2]);
+  expect(open({ tab: { id: "deleted", name: "Gone" }, shared: { source: "server b" } })).toBe(list[1]);
+  expect(open({ shared: { source: "server b\r\n" } }, [saved("lines", "server b\n")])).toMatchObject({ id: "lines" });
+  expect(open({ shared: { source: "server z" } })).toEqual({ name: "Untitled", source: "server z", renderer: "" });
   // A template not yet changed keeps its name through a reload.
-  expect(open({ tab: { name: "Nomad" }, shared: "server z" })).toMatchObject({ name: "Nomad" });
+  expect(open({ tab: { name: "Nomad" }, shared: { source: "server z" } })).toMatchObject({ name: "Nomad" });
   // And is not taken for a saved one with the same text, which typing would then overwrite.
-  expect(open({ tab: { name: "Nomad" }, shared: "server b" })).toEqual({
+  expect(open({ tab: { name: "Nomad" }, shared: { source: "server b" } })).toEqual({
     name: "Nomad",
     source: "server b",
     renderer: "",
   });
+  // What a link says of the name and Renderer is used, and a saved one has to agree with it.
+  const link = { source: "server b", name: "older", renderer: "" };
+  expect(open({ shared: link })).toBe(list[2]);
+  expect(open({ shared: { ...link, name: "Mine" } })).toEqual({ ...link, name: "Mine" });
+  expect(open({ shared: { ...link, renderer: "minimal" } })).toEqual({ ...link, renderer: "minimal" });
+  expect(open({ tab: { name: "Nomad" }, shared: link })).toEqual(link);
+  // A name too long for a link is cut in it, and is still that diagram's.
+  const long = { ...saved("long", "server b"), name: "n".repeat(300) };
+  expect(open({ shared: { ...link, name: "n".repeat(100) } }, [long])).toBe(long);
   expect(open({})).toBe(list[0]);
   expect(open({}, [])).toBe(demo);
 });

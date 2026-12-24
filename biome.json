@@ -9,15 +9,6 @@
     }
   },
   "files": {
-    "includes": [
-      "**/*.ts",
-      "**/*.mjs",
-      "**/*.js",
-      "**/*.json",
-      "!**/dist",
-      "!**/node_modules",
-      "!**/diagrams",
-      "!**/.scratch"
-    ]
+    "includes": ["**/*.ts", "**/*.mjs", "**/*.js", "**/*.json", "!**/dist", "!**/node_modules", "!**/diagrams"]
   }
 }

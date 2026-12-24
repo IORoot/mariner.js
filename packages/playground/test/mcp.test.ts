@@ -1,16 +1,20 @@
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createServer as createViteServer } from "vite";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { entityTypeNames, registerIcons, rendererNames } from "mariner-js";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import WebSocket from "ws";
 import { HEADER_SETTINGS, LINK_ATTRIBUTES, NODE_ATTRIBUTES } from "../../core/src/attributes.ts";
+import { introSteps } from "../src/intro/steps-plugin.ts";
 import { type TabBridge, tabBridge } from "../src/mcp/bridge.ts";
 import { mcpControl } from "../src/mcp/control.ts";
 import { type McpServing, startMcpServer } from "../src/mcp/server.ts";
+import { SETTINGS_PATH, settingsEndpoint } from "../src/mcp/settings-endpoint.ts";
 import { revisionOf } from "../src/mcp/source.ts";
 import { TAB_PATH, type ToTab } from "../src/mcp/tab-protocol.ts";
 
@@ -237,6 +241,35 @@ test("only .mariner paths inside the folder are accepted", async () => {
   }
 });
 
+test("MCP listens on this machine when no host is set, and on the host that is set", async () => {
+  const lan = Object.values(networkInterfaces())
+    .flat()
+    .find((entry) => entry?.family === "IPv4" && !entry.internal)?.address;
+  expect(lan).toBeDefined();
+
+  const localOnly = await startMcpServer({
+    root,
+    tabs: bridge(),
+    env: { MARINER_MCP_PORT: "0", XDG_CONFIG_HOME: join(root, "config") },
+  });
+  running.push(localOnly);
+  expect(localOnly.url).toMatch(/^http:\/\/(localhost|127\.0\.0\.1):\d+\/mcp$/);
+  await connect(localOnly.url, localOnly.token);
+  const localPort = new URL(localOnly.url).port;
+  await expect(
+    fetch(`http://${lan}:${localPort}/mcp`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${localOnly.token}`, "content-type": "application/json" },
+      body: "{}",
+    }),
+  ).rejects.toThrow();
+
+  const opened = await start({ MARINER_MCP_HOST: "0.0.0.0" });
+  expect(opened.url).toMatch(/^http:\/\/localhost:\d+\/mcp$/);
+  const openedPort = new URL(opened.url).port;
+  await connect(`http://${lan}:${openedPort}/mcp`, opened.token);
+});
+
 test("a taken port is named, with what to do about it", async () => {
   const port = new URL((await start()).url).port;
   await expect(start({ MARINER_MCP_PORT: port })).rejects.toThrow(`port ${port} is taken: choose a free one`);
@@ -449,6 +482,39 @@ test("a tab's refusal is passed on; with no tab, or no answer, the reply gives t
   expect(silent.text).toContain(PLAYGROUND);
 });
 
+test("the settings endpoint answers this machine and refuses another, even with the playground's headers", async () => {
+  const env = { MARINER_MCP_PORT: "0", MARINER_MCP_HOST: "127.0.0.1", XDG_CONFIG_HOME: join(root, "config") };
+  const control = mcpControl({ root, env, tabs: bridge() });
+  closing.push(() => void control.close());
+  const endpoint = settingsEndpoint(control, []);
+
+  const serve = async (from?: string) => {
+    const server = createServer((request, response) => {
+      if (from) Object.defineProperty(request.socket, "remoteAddress", { value: from });
+      if (request.url === SETTINGS_PATH) void endpoint(request, response);
+      else response.writeHead(404).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    closing.push(() => server.close());
+    const { port } = server.address() as AddressInfo;
+    return `http://127.0.0.1:${port}`;
+  };
+  const post = (origin: string) =>
+    fetch(`${origin}${SETTINGS_PATH}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin },
+      body: JSON.stringify({ action: "token" }),
+    });
+
+  const local = await serve();
+  const answered = await post(local);
+  expect(answered.status).toBe(200);
+  expect(await answered.json()).toMatchObject({ token: expect.stringMatching(/^[\w-]{32,}$/) });
+
+  const remote = await serve("192.168.1.9");
+  expect((await post(remote)).status).toBe(403);
+});
+
 test("only a page of the dev server's own, on this machine, can connect as a tab", async () => {
   const tabs = bridge();
   const { url, origin } = await devServer(tabs);
@@ -527,3 +593,34 @@ test("a port chosen in the playground is used now and by the next dev server", a
   closing.push(() => void next.close());
   expect((await next.start()).port).toBe(second);
 });
+
+test("?steps reads the intro diagram and leaves every other file to Vite", async () => {
+  const playground = fileURLToPath(new URL("..", import.meta.url));
+  const vite = await createViteServer({
+    configFile: false,
+    root: playground,
+    plugins: [introSteps()],
+    server: { host: "127.0.0.1", port: 0 },
+    logLevel: "silent",
+  });
+  await vite.listen();
+  try {
+    const { port } = vite.httpServer!.address() as AddressInfo;
+    const read = async (path: string) => {
+      const response = await fetch(`http://127.0.0.1:${port}${path}`);
+      return { status: response.status, body: await response.text() };
+    };
+
+    const intro = await read("/src/intro/diagram.mariner?import&steps");
+    expect(intro.status).toBe(200);
+    expect(intro.body).toContain("export default");
+    expect(intro.body).toContain("My app");
+    expect(intro.body).toContain('"steps":');
+
+    const other = await read("/src/templates/microservices.mariner?import&steps");
+    expect(other.body).not.toContain('"steps":');
+    expect(other.body).not.toContain('export default {"source":');
+  } finally {
+    await vite.close();
+  }
+}, 20_000);

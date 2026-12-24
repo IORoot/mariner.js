@@ -1,4 +1,4 @@
-/** Whether a request comes from the playground's own page, as the tab bridge and the settings endpoint require. */
+/** Whether a request comes from the playground's own page, on this machine, as the tab bridge and the settings endpoint require. */
 import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
 
@@ -18,3 +18,10 @@ export const ownPage = ({ headers: { origin, host } }: IncomingMessage, allowedH
   const from = origin && URL.canParse(origin) ? new URL(origin) : undefined;
   return from !== undefined && from.host === host && ownName(from.hostname, allowedHosts);
 };
+
+/**
+ * Anything but a browser can say it is any page, so where it connects from is
+ * checked too: a loopback address, or the very one it connected to.
+ */
+export const thisMachine = ({ socket: { remoteAddress, localAddress } }: IncomingMessage) =>
+  remoteAddress !== undefined && (/^(::1$|(::ffff:)?127\.)/.test(remoteAddress) || remoteAddress === localAddress);

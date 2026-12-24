@@ -30,8 +30,8 @@ import { FADED } from "./fade.ts";
 import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
 /** Departure Mono (SIL OFL 1.1, see `fonts/`), a pixel font drawn for 11px. */
-const FONT_URL = new URL("../fonts/departure-mono-latin-400-normal.woff2", import.meta.url).href;
-const FAMILY = "mariner-pixel";
+export const FONT_URL = new URL("../fonts/departure-mono-latin-400-normal.woff2", import.meta.url).href;
+export const FAMILY = "mariner-pixel";
 const FADE = "opacity 150ms";
 
 /** A label's look, shared by the overlay and the PNG export. CSS px. */

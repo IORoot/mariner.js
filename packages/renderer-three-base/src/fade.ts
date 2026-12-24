@@ -46,6 +46,10 @@ const see = (material: Material, opacity: number) => {
   return material;
 };
 
+/** What `see` has scaled a shader's opacity by. */
+export const shaderOpacity = ({ fragmentShader }: Pick<ShaderMaterial, "fragmentShader">): number =>
+  [...fragmentShader.matchAll(/gl_FragColor\.a \*= ([\d.]+);/g)].reduce((all, [, by]) => all * Number(by), 1);
+
 /** How far the lighter of traffic's two colours is towards white. */
 const TINT = 0.6;
 

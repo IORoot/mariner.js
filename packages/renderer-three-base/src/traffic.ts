@@ -24,7 +24,7 @@ const PIXEL_SQUARE = 2 / UNIT_PX;
 const PIXEL_LANES = 4;
 
 /** By kind: the ribbon's width in units, units per second, and the pattern's length in units. */
-const KINDS: Readonly<Record<Exclude<Traffic, "none">, { width: number; speed: number; every: number }>> = {
+export const KINDS: Readonly<Record<Exclude<Traffic, "none">, { width: number; speed: number; every: number }>> = {
   pulses: { width: 0.6, speed: 8, every: 4 },
   comet: { width: 0.6, speed: 14, every: Infinity },
   gradient: { width: 0.35, speed: 6, every: 10 },
@@ -37,7 +37,7 @@ const KINDS: Readonly<Record<Exclude<Traffic, "none">, { width: number; speed: n
 };
 const ORDER = Object.keys(KINDS);
 /** A comet's tail, in units. */
-const TAIL = 9;
+export const TAIL = 9;
 
 const material = (
   kind: keyof typeof KINDS,

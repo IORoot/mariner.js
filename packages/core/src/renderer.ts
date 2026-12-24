@@ -254,8 +254,11 @@ export interface RendererEvents {
   reshape: LinkShape;
 }
 
-/** The kinds of image file a picture can be. A browser may not make every one: Safari has not made WebP. */
-export type PictureFormat = "png" | "jpeg" | "webp";
+/**
+ * The kinds of image file a picture can be. A browser may not make every one: Safari has not made WebP.
+ * An SVG is vector shapes, with Labels as text.
+ */
+export type PictureFormat = "png" | "jpeg" | "webp" | "svg";
 
 /** A picture made for a file, without the marks of editing, such as the selection. */
 export interface PictureOptions {
@@ -264,7 +267,7 @@ export interface PictureOptions {
    * the view, no closer than focusing on a Node goes, then trimmed to what is drawn with a small margin.
    */
   readonly area: "screen" | "whole";
-  /** Image px for each CSS px. Everything grows with it. */
+  /** Image px for each CSS px. Everything grows with it. An SVG has none, and ignores this. */
   readonly scale: number;
   /** PNG unless given. Rejects where the browser can't make it, and never gives another in its place. */
   readonly format?: PictureFormat;

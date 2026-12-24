@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.2 (2026-12-24)
+
+Adds sharing and export, a layout for phones, and flat text on the diagram.
 
 ### New features
 

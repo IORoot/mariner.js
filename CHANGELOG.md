@@ -11,6 +11,7 @@
 - Exports a PDF from the playground: one page in the shape of the picture, titled with the diagram's name.
 - Puts the diagram's name and picked renderer in the playground's address, so a copied link opens with both, and refuses a link that expands past 2 MB.
 - Adds Share at the bottom of the playground's sidebar, which copies a public link to the diagram on screen, with its name and renderer.
+- Fits the welcome, Export and Share windows to smaller screens, with readable diagram tiles and reachable touch controls.
 
 ## 0.4.1 (2026-12-24)
 

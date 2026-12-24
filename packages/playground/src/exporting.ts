@@ -1,7 +1,7 @@
 /**
  * The export modal: a picture of the diagram, previewed, or the code of this diagram or of all of
- * them. The preview is always drawn at 1×, to be quick; Download draws the size chosen. Its X, Cancel,
- * Escape and a click outside close it and save nothing.
+ * them. The preview is always drawn at 1×, to be quick; Download draws the size chosen, but for an SVG,
+ * which has no size, it saves the preview. Its X, Cancel, Escape and a click outside close it and save nothing.
  */
 import { type PictureFormat, type PictureOptions, pictureSize, type Size } from "mariner-js";
 import { fileName } from "./diagram-files.ts";
@@ -26,6 +26,7 @@ const FORMATS = {
   jpeg: { image: "jpeg", extension: "jpg" },
   webp: { image: "webp", extension: "webp" },
   pdf: { image: "jpeg", extension: "pdf" },
+  svg: { image: "svg", extension: "svg" },
 } satisfies Record<string, { image: PictureFormat; extension: string }>;
 const QUALITIES = { low: 0.5, medium: 0.75, high: 0.92 };
 
@@ -65,6 +66,8 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   let asked = 0;
   /** The size at 1× of the picture previewed, once it is. */
   let previewed: Size | undefined;
+  /** The file previewed, which for an SVG is what Download saves: a large one takes seconds to make. */
+  let drawnFile: Blob | undefined;
   let busy = false;
   const radios = <T extends string>(option: string) => [
     ...dialog.querySelectorAll<Choice<T>>(`[name=export-${option}]`),
@@ -120,6 +123,10 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
       const scale = picked(scales);
       const size = sizeAt(scale);
       const title = name();
+      if (format().image === "svg") {
+        const file = drawnFile;
+        return { name: fileName(title, "svg"), size: "Scales to any size", ...(size && file && { make: () => file }) };
+      }
       const wanted = options(scale);
       const pdf = picked(formats) === "pdf";
       const make = async () => {
@@ -150,7 +157,8 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   /** Brings the foot of the modal into step with what is chosen. */
   const refresh = () => {
     const file = chosen();
-    element("quality").hidden = format().image === "png";
+    element("quality").hidden = ["png", "svg"].includes(format().image);
+    element("scale").hidden = format().image === "svg";
     element("name").textContent = file.name;
     element("size").textContent = file.size ?? "";
     button.disabled = busy || !file.make;
@@ -172,6 +180,9 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
     try {
       const blob = await picture(options("1"));
       if (latest !== asked) return;
+      if (format().image === "svg" && !blob.type.startsWith("image/svg"))
+        throw new Error("This renderer can't make an SVG: pick another format");
+      drawnFile = blob;
       next.src = URL.createObjectURL(blob);
       await next.decode();
       if (latest !== asked) return URL.revokeObjectURL(next.src);

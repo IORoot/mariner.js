@@ -15,7 +15,7 @@ const keepUnknown = (html: string, page: Document) =>
   );
 for (const rule of ["html_inline", "html_block"] as const) {
   markdown.renderer.rules[rule] = (tokens, index, _options, env) =>
-    keepUnknown(tokens[index]!.content, env!["document"] as Document);
+    keepUnknown(tokens[index]!.content, env!.document as Document);
 }
 
 /** Formatting only: nothing that loads, runs, takes input or lays itself over the page. */

@@ -106,9 +106,6 @@ const restingPlaces = ({ map, nudges, shifts, anchors }: Previous): Map<string, 
   );
 };
 
-const textsOf = (tokens: Readonly<Record<string, Token>>) =>
-  Object.fromEntries(Object.entries(tokens).map(([key, token]) => [key, token.text]));
-
 const settingsOf = ({
   renderer,
   camera,

@@ -2,8 +2,7 @@
  * The text-edit engine: an edit made in the view becomes a small change to the
  * Source that leaves the user's formatting and comments alone.
  */
-import { leads, LOOK_ATTRIBUTES, lookKey, lookProblem, type SharedLookKey, writeLabel, writtenLook } from "./look.ts";
-import type { Traffic } from "./renderer.ts";
+import { leads, LOOK_ATTRIBUTES, lookKey, lookProblem, writeLabel, writtenLook } from "./look.ts";
 import { Effect } from "effect";
 import type { MapLink, MapNode, MarinerMap } from "./map.ts";
 import { EditError } from "./errors.ts";
@@ -35,7 +34,6 @@ import {
   type Camera,
   type ElementRef,
   type LinkShape,
-  type NewLink,
   NODE_SIDES,
   type NodeMove,
   type NodeResize,
@@ -46,7 +44,7 @@ import {
 import { type Point, sidePoint } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
 import { getEntityType } from "./entities.ts";
-import type { Attribute, Document, LinkOperator, LinkStatement, NodeStatement, Offset } from "./syntax.ts";
+import type { Document, LinkOperator, LinkStatement, NodeStatement } from "./syntax.ts";
 import { clearShift, type Item, itemsOf, resized, settle, shifted, subtree, turnedBy } from "./world.ts";
 
 /** Changes mustn't overlap. Insertions at one spot go in the order given. */

@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "format": "biome format --write .",
     "format:check": "biome format .",
+    "lint": "biome lint .",
     "test": "vitest run",
     "test:changed": "vitest run --changed",
     "drive": "node scripts/drive.mjs",

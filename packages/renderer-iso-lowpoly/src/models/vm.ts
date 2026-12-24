@@ -1,5 +1,5 @@
 /** A machine within a machine: an open cage with a smaller one floating inside. */
-import { DARK, METAL, model, shade } from "./kit.ts";
+import { DARK, METAL, model } from "./kit.ts";
 
 export const vm = model([8, 8, 8], (kit, { body, accent, light }) => {
   kit.box(DARK, [0.2, 0, 0.2], [7.8, 0.6, 7.8], { bevel: 0.25 });

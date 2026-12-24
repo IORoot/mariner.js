@@ -1,5 +1,5 @@
 /** One way in, fanning out to three machines: a diagram of itself, on a slab. */
-import { DARK, METAL, model, shade } from "./kit.ts";
+import { DARK, METAL, model } from "./kit.ts";
 
 export const loadBalancer = model([14, 4, 11], (kit, { body, accent, light }) => {
   kit.box(DARK, [0, 0, 0], [14, 0.7, 11], { bevel: 0.3 });

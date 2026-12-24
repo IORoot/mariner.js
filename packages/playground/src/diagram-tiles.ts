@@ -59,7 +59,7 @@ export const createDiagramTiles = (
       mark.setAttribute("aria-hidden", "true");
       const plus = createTile("New", "New diagram", mark, create);
       // No diagram's id, so that it keeps the keyboard when the tiles are redrawn.
-      plus.dataset["diagram"] = "";
+      plus.dataset.diagram = "";
       grid.replaceChildren(
         plus,
         ...diagrams.map((diagram) => {
@@ -72,7 +72,7 @@ export const createDiagramTiles = (
             Object.assign(image, { src: url, alt: "" });
           }
           const tile = createTile(name, name, image, () => pick(id));
-          tile.dataset["diagram"] = id;
+          tile.dataset.diagram = id;
           tile.setAttribute("aria-current", `${id === current}`);
           if (!actions) return tile;
           const row = document.createElement("div");
@@ -82,8 +82,8 @@ export const createDiagramTiles = (
               const button = document.createElement("button");
               button.type = "button";
               button.className = "btn btn-xs btn-ghost btn-square";
-              button.dataset["diagram"] = id;
-              button.dataset["action"] = does;
+              button.dataset.diagram = id;
+              button.dataset.action = does;
               button.title = says;
               button.setAttribute("aria-label", `${says} ${name}`);
               button.innerHTML = svg;

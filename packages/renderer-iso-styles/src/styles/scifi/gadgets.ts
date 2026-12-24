@@ -1,5 +1,5 @@
 /** The newer objects as this style's consoles: moulded casings on skids, thick with screens, keys and hoses. */
-import type { Kit, Point } from "../../kit.ts";
+import type { Kit } from "../../kit.ts";
 import { designed, type Paint } from "../design.ts";
 import {
   aerial,

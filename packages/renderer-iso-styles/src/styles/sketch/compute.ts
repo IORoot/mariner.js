@@ -22,8 +22,8 @@ import {
 } from "./draw.ts";
 
 /** A tower house whose storeys are the drive bays of a rack. */
-export const server: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const server: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 5, 6);
   kit.box(paint.wash(body!), [0.55, 0.9, 0.7], [4.45, 7.1, 5]);
   for (const [face, from, to] of walls([0.55, 0.9, 0.7], [4.45, 7.1, 5])) bricks(kit, face, from, 0.9, to, 7.1, 0.16);
@@ -76,8 +76,8 @@ export const server: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A house inside the timber frame of a bigger one. */
-export const vm: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const vm: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 8, 8);
   // The frame, which is the host.
   const posts = [
@@ -136,8 +136,8 @@ export const vm: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A shipping container: corrugated sides and doors with their locking bars. */
-export const container: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const container: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 10, 5, 0.6);
   const skin = paint.wash(body!);
   kit.box(skin, [0.5, 0.8, 0.5], [9.5, 4.4, 4.5]);
@@ -200,8 +200,8 @@ export const container: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A great stone lambda with a workshop's lamp at its head. */
-export const lambda: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const lambda: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 10, 3);
   const stone = paint.wash(body!);
   kit.slab(

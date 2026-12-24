@@ -65,34 +65,6 @@ export const pico8: Theme = {
   boxes: ["blue", "green", "orange", "pink", "yellow"],
 };
 
-/** The original Game Boy's four greens. */
-export const gameboy: Theme = {
-  name: "gameboy",
-  background: "#9bbc0f",
-  outline: "#0f380f",
-  text: "#9bbc0f",
-  textBackground: "#0f380f",
-  palette: { darkest: "#0f380f", dark: "#306230", light: "#8bac0f", lightest: "#9bbc0f" },
-  shades: { lightest: "light", light: "dark", dark: "darkest" },
-  roles: {
-    body: "lightest",
-    accent: "dark",
-    light: "darkest",
-    link: "darkest",
-    highlight: "dark",
-    "database.body": "lightest",
-    "cache.body": "light",
-    "cloud.body": "lightest",
-    "zone.body": "light",
-    "region.body": "dark",
-    "vpc.body": "light",
-    "subnet.body": "dark",
-    "rack.body": "darkest",
-    "cluster.body": "light",
-  },
-  boxes: ["lightest", "light", "dark"],
-};
-
 const HEX = /^#([\da-f]{3}){1,2}$/i;
 
 /**

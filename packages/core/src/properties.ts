@@ -3,7 +3,7 @@ import { spaceStart, replace, resetStyle, setColour, setFlag, setIcon, setLook, 
 import type { Change, PropertyEdit } from "./edit-types.ts";
 import { EditError } from "./errors.ts";
 import { getEntityType } from "./entities.ts";
-import { type LookKey, writeLabel } from "./look.ts";
+import { writeLabel } from "./look.ts";
 import type { Document, NodeStatement } from "./syntax.ts";
 
 /** What an id can be: a word that a link can be written against with no space. */

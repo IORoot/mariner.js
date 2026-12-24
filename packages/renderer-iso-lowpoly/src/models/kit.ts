@@ -123,7 +123,8 @@ const screenMaterial = (colour: string) => {
   map.colorSpace = SRGBColorSpace;
   map.wrapT = RepeatWrapping;
   map.needsUpdate = true;
-  screens.set(colour, (material = new MeshBasicMaterial({ map })));
+  material = new MeshBasicMaterial({ map });
+  screens.set(colour, material);
   return material;
 };
 

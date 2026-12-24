@@ -150,7 +150,8 @@ export const createIconPainter = (style: IconStyle) => {
         (image) => (added.image = image),
         () => {},
       );
-      images.set(url, (entry = added));
+      entry = added;
+      images.set(url, entry);
     }
     return entry;
   };

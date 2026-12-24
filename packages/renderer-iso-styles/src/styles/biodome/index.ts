@@ -1,7 +1,7 @@
 /** A greenhouse habitat painted on white: rounded pods, portholes, turquoise water and soft leaves. */
 import { atThickness, linkLook, type Theme } from "@mariner/core";
 import { cable, outerLook, bodyPath } from "@mariner/renderer-three-base";
-import { BufferGeometry, CircleGeometry, Mesh, MeshBasicMaterial } from "three";
+import { type BufferGeometry, CircleGeometry, Mesh, MeshBasicMaterial } from "three";
 import { inkLines } from "../../kit.ts";
 import { cel, shell } from "../../shaders.ts";
 import type { Style } from "../../style.ts";

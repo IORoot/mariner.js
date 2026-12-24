@@ -336,7 +336,7 @@ export const queue: Model = (kit, { body, accent, light }) => {
   kit.box("#a8957a", [0, 0, 0.3], [14, 0.2, 4.7]);
   for (let x = 0.3; x < 13.5; x += 1.15) kit.box(WOOD, [x, 0.2, 0.6], [x + 0.5, 0.4, 4.4]);
   for (const z of [1.1, 3.7]) kit.box(DARK, [0, 0.4, z], [14, 0.6, z + 0.2]);
-  [0.5, 5.1, 9.7].forEach((x, i) => {
+  [0.5, 5.1, 9.7].forEach((x, _i) => {
     for (const wx of [x + 0.8, x + 3]) {
       for (const z of [1, 4]) kit.cylinder(DARK, [wx, 1.05, z], 0.5, 0.3, { axis: "z", sides: 14 });
       kit.cylinder(STONE, [wx, 1.05, 4.18], 0.18, 0.1, { axis: "z", sides: 8 });

@@ -70,7 +70,8 @@ export const createLearn = ({ panel, lessons, host, spot, narrow: tooNarrow = ()
     host.hold(true);
     const gesture = new AbortController();
     const pace = new Pace();
-    const current = (stage = createStage());
+    stage = createStage();
+    const current = stage;
     const stop = () => gesture.abort();
     running = { stop };
     current.showCaptions(readCaptions());
@@ -124,7 +125,7 @@ export const createLearn = ({ panel, lessons, host, spot, narrow: tooNarrow = ()
     const tile = document.createElement("button");
     tile.type = "button";
     tile.className = "tile lesson-tile";
-    tile.dataset["lesson"] = `lesson:${lesson.id}`;
+    tile.dataset.lesson = `lesson:${lesson.id}`;
     const icon = document.createElement("span");
     icon.className = "lesson-icon";
     icon.innerHTML = lesson.icon;

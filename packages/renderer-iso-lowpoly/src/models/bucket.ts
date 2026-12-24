@@ -1,5 +1,5 @@
 /** A pail of objects: banded, open-topped, its handle up, contents floating inside. */
-import { DARK, METAL, model, shade } from "./kit.ts";
+import { METAL, model, shade } from "./kit.ts";
 
 export const bucket = model([10, 13, 10], (kit, { body, accent, light }) => {
   const sides = 20;

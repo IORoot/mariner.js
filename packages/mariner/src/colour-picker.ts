@@ -28,7 +28,7 @@ export const createColourPicker = (
 ): HTMLElement => {
   const create = <K extends keyof HTMLElementTagNameMap>(tag: K, hook: string, css = "") => {
     const made = document.createElement(tag);
-    made.dataset["mariner"] = hook;
+    made.dataset.mariner = hook;
     made.style.cssText = css;
     return made;
   };

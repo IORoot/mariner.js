@@ -2,7 +2,6 @@
  * The pen: washes of colour, and the things every drawing here is made of
  * (stonework, shingles, planks, windows), laid on a face of a model.
  */
-import type { Theme } from "@mariner/core";
 import type { Kit, Point } from "../../kit.ts";
 import { mix } from "../../themes.ts";
 
@@ -22,17 +21,14 @@ export interface Paints {
   deep(colour: string): string;
 }
 
-export const paints = ({ name }: Theme): Paints => {
-  const mono = name === "mono";
-  return {
-    stone: mono ? "#e4e4e4" : "#e8dcc4",
-    wood: mono ? "#cbcbcb" : "#cfa97c",
-    paper: PALE,
-    hair: mono ? "#a2a2a2" : "#a98a70",
-    wash: (colour) => mix(colour, "#ffffff", mono ? 0.55 : 0.2),
-    deep: (colour) => mix(colour, "#ffffff", mono ? 0.3 : 0.05),
-  };
-};
+export const paints = (): Paints => ({
+  stone: "#e8dcc4",
+  wood: "#cfa97c",
+  paper: PALE,
+  hair: "#a98a70",
+  wash: (colour) => mix(colour, "#ffffff", 0.2),
+  deep: (colour) => mix(colour, "#ffffff", 0.05),
+});
 
 /** The same every run. 0 to 1. */
 export const chance = (seed: number) => {

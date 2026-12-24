@@ -43,6 +43,8 @@ export const awsLambda = awsProduct({
       "..bbb.....",
       "..bb......",
     ];
-    rows.forEach((row, up) => v.paint("b", [0, 9], [3, 4], up + 1, (x) => row[x] === "b"));
+    rows.forEach((row, up) => {
+      v.paint("b", [0, 9], [3, 4], up + 1, (x) => row[x] === "b");
+    });
   },
 });

@@ -108,7 +108,7 @@ const kept = <T extends object>(key: string): T => {
 const createRow = (kind: "node" | "link"): Row => {
   const element = document.createElement("tr");
   element.className = "infra-row";
-  element.dataset["kind"] = kind;
+  element.dataset.kind = kind;
   const picture = part("picture", "td");
   if (kind === "node") {
     const image = document.createElement("img");
@@ -117,7 +117,7 @@ const createRow = (kind: "node" | "link"): Row => {
   }
   const cell = (key: string, value: HTMLElement) => {
     const made = part("editable", "td");
-    made.dataset["column"] = key;
+    made.dataset.column = key;
     made.append(value);
     return made;
   };
@@ -246,14 +246,14 @@ export const createInfra = (options: InfraOptions) => {
       if (event.shiftKey && !own(event)) event.preventDefault();
     });
     element.addEventListener("click", (event) => {
-      if (own(event) || element.dataset["lost"]) return;
+      if (own(event) || element.dataset.lost) return;
       const mods = { toggle: event.metaKey || event.ctrlKey, range: event.shiftKey };
       const next = clickedRows(selected(), listedRefs, anchor, ref, mods);
       if (!mods.range) anchor = ref;
       pick(next);
     });
     element.addEventListener("dblclick", (event) => {
-      if (!own(event) && !element.dataset["lost"]) focus(ref);
+      if (!own(event) && !element.dataset.lost) focus(ref);
     });
   };
 
@@ -327,14 +327,14 @@ export const createInfra = (options: InfraOptions) => {
     row.cells.get("label")!.append(row.refusal);
     row.element.hidden = false;
     // Its clicks would pick whatever has the id now.
-    row.element.dataset["lost"] = "true";
+    row.element.dataset.lost = "true";
     row.element.setAttribute("aria-current", "false");
   };
 
   /** A column's header: its name, which sorts by it, and which way it is sorted. */
   const header = (name: TableName, { key, title }: Column) => {
     const cell = document.createElement("th");
-    cell.dataset["column"] = key;
+    cell.dataset.column = key;
     const sort = sorts[name]?.key === key ? sorts[name] : undefined;
     cell.ariaSort = sort ? (sort.down ? "descending" : "ascending") : "none";
     const button = part("sort", "button");
@@ -453,12 +453,12 @@ export const createInfra = (options: InfraOptions) => {
       return { id: row.id, label: row.label, inside, from, to }[key];
     };
 
-    const update = (name: TableName, row: InfraRow, on: readonly Column[]) => {
+    const update = (_name: TableName, row: InfraRow, on: readonly Column[]) => {
       const key = rowKey(row.ref);
       const drawn = rows.get(key) ?? make(row);
       current.set(key, drawn);
       // Lessons point at a row by its kind and id; the picture is in sight however far the row runs.
-      drawn.picture.dataset["lesson"] = `infra-${row.ref.kind}:${row.id}`;
+      drawn.picture.dataset.lesson = `infra-${row.ref.kind}:${row.id}`;
       showMark(drawn, key);
       // A box being typed in stays in sight.
       drawn.element.hidden = !row.shown && !drawn.box;
@@ -471,7 +471,7 @@ export const createInfra = (options: InfraOptions) => {
         let cell = drawn.cells.get(column);
         if (!cell) {
           cell = part(column.startsWith(METRIC) ? "metric" : "field", "td");
-          cell.dataset["column"] = column;
+          cell.dataset.column = column;
           drawn.cells.set(column, cell);
         }
         if (column === "id" || column === "label") return cell;

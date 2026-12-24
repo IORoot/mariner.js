@@ -27,7 +27,9 @@ const fake = () => {
       seen.map = map;
       seen.theme = theme.name;
     },
-    setEditable: (editable) => void (seen.editable = editable),
+    setEditable: (editable) => {
+      seen.editable = editable;
+    },
     setSelection() {},
     on(event, listener) {
       if (event === "move") seen.move = listener as never;
@@ -240,7 +242,8 @@ class PageEventSource extends EventTarget {
       this.dispatchEvent(new Event("open"));
       let text = "";
       res.setEncoding("utf8").on("data", (chunk: string) => {
-        const events = (text += chunk).split("\n\n");
+        text += chunk;
+        const events = text.split("\n\n");
         text = events.pop()!;
         for (const event of events) {
           const [, type, data] = /^event: (.*)\ndata: (.*)$/.exec(event) ?? [];
@@ -383,7 +386,7 @@ test("every value goes stale after the Header's stale-after, which the host's st
     vi.advanceTimersByTime(11_000);
     expect(drawn[0]!.map!.nodes[0]!.live).toEqual({ cpu: { value: 95, unit: "%", stale: true, colour: STALE_COLOUR } });
     expect(drawn[0]!.map!.links[0]!.bandwidth).toEqual({ stale: true, colour: STALE_COLOUR });
-    expect(drawn[1]!.map!.nodes[0]!.live!["cpu"]).not.toHaveProperty("stale");
+    expect(drawn[1]!.map!.nodes[0]!.live!.cpu).not.toHaveProperty("stale");
   } finally {
     vi.useRealTimers();
   }
@@ -417,14 +420,14 @@ vpc b</pre>`;
     );
   view!.setSelection({ kind: "node", id: "b" });
   expect(menu().value).toBe("vpc");
-  expect(groups()["Standard"]).toContain("subnet");
-  expect(groups()["Standard"]).not.toContain("laptop");
+  expect(groups().Standard).toContain("subnet");
+  expect(groups().Standard).not.toContain("laptop");
   // Every shape is an object, so a platform has no such group.
   expect(groups()).not.toHaveProperty("Shapes");
   view!.setSelection({ kind: "node", id: "a" });
-  expect(groups()["Standard"]).toContain("laptop");
-  expect(groups()["Standard"]).not.toContain("vpc");
-  expect(groups()["Shapes"]).toContain("cylinder");
+  expect(groups().Standard).toContain("laptop");
+  expect(groups().Standard).not.toContain("vpc");
+  expect(groups().Shapes).toContain("cylinder");
   expect(groups()).not.toHaveProperty("Templates");
   const type = menu();
   type.value = "laptop";

@@ -1,5 +1,5 @@
 /** The newer objects as this style's symbols: one plain solid apiece, with a bold white glyph. */
-import type { Kit, Point } from "../../kit.ts";
+import type { Kit } from "../../kit.ts";
 import { designed, type Paint } from "../design.ts";
 import {
   arrow,

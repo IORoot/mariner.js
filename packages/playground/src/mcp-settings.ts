@@ -48,9 +48,9 @@ export const connectMcpSettings = async (section: HTMLDetailsElement): Promise<v
   const face = (button: HTMLButtonElement, label: string, second: boolean) => {
     button.title = label;
     button.setAttribute("aria-label", label);
-    button
-      .querySelectorAll("svg")
-      .forEach((icon, index) => (icon.style.display = (index === 1) === second ? "" : "none"));
+    button.querySelectorAll("svg").forEach((icon, index) => {
+      icon.style.display = (index === 1) === second ? "" : "none";
+    });
   };
   /** Shows the token, or with none, hides it. */
   const reveal = (token: string | undefined) => {

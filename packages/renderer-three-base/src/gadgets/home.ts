@@ -220,11 +220,11 @@ const lightbulb: Gadget = {
         [3.85, 7.2],
       ],
     ] as const;
-    rays.forEach(([[x0, y0], [x1, y1]], i) =>
+    rays.forEach(([[x0, y0], [x1, y1]], i) => {
       b.move("blink", [x1, y1, 2], (ray) => ray.beam(p.amber, [x0, y0, 2], [x1, y1, 2], 0.22), {
         period: 1.2 + i * 0.2,
-      }),
-    );
+      });
+    });
   },
 };
 

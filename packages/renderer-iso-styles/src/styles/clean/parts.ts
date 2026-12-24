@@ -97,7 +97,9 @@ export const screen = (
   rect(accent, 0.08, 0.1, 0.92, 0.9, 0.2);
   if (!chart) return;
   rect(PALE, 0.15, 0.73, 0.55, 0.8);
-  [0.22, 0.38, 0.3].forEach((tall, i) => rect(CASE, 0.16 + i * 0.11, 0.2, 0.23 + i * 0.11, 0.2 + tall));
+  [0.22, 0.38, 0.3].forEach((tall, i) => {
+    rect(CASE, 0.16 + i * 0.11, 0.2, 0.23 + i * 0.11, 0.2 + tall);
+  });
   // The newest reading.
   winking(kit, 2, (live) =>
     patch(live, light, face, u0 + 0.49 * w, v0 + 0.2 * h, u0 + 0.56 * w, v0 + 0.66 * h, 0.22, "glow"),

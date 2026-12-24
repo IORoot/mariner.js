@@ -463,7 +463,7 @@ export const createLineHandles = ({ document, camera, size, origin, locate, conn
       for (const { side, screen } of sideDots(node)) {
         const made = element("circle", { cx: screen.x, cy: screen.y, r: 5, ...dot, fill: "#29adff" });
         // The playground's lessons point at a dot by this name.
-        made.dataset["lesson"] = `side-dot:${side}`;
+        made.dataset.lesson = `side-dot:${side}`;
         grip(made, "Drag to draw a line", "crosshair", (down) => drawFrom(node, side, down));
       }
     }

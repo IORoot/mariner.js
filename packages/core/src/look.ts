@@ -43,7 +43,7 @@ export const FONTS = ["pixel", "sans", "serif", "mono"] as const;
 /** Only addresses that can't run anything: http, https, mail, or one relative to the page. */
 export const isSafeAddress = (address: string): boolean =>
   // A browser skips control characters and spaces, which would hide a scheme from the test after this.
-  !/[\u0000-\u0020\u007f]/.test(address.trim()) &&
+  !/[\p{Cc} ]/u.test(address.trim()) &&
   (/^(https?:\/\/|mailto:)/i.test(address) || !/^[a-z][a-z\d+.-]*:/i.test(address.trim()));
 
 /** A name, or a hex value with or without opacity. */

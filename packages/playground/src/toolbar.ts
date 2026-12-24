@@ -64,19 +64,19 @@ const backgroundControls = (onPick: () => void) => {
     }
   })();
   if (saved) {
-    custom.checked = saved["custom"] === true;
-    if (typeof saved["colour"] === "string") colour.value = saved["colour"];
+    custom.checked = saved.custom === true;
+    if (typeof saved.colour === "string") colour.value = saved.colour;
     // Only the grids still offered: a setting saved for a removed one falls back to none.
-    if (typeof saved["grid"] === "string" && ["none", "line", "dot", "cross", "triangle"].includes(saved["grid"]))
-      grid.value = saved["grid"];
-    if (typeof saved["size"] === "number") size.value = String(saved["size"]);
-    if (typeof saved["unit"] === "string") unit.value = saved["unit"];
-    if (typeof saved["gridColour"] === "string") gridColour.value = saved["gridColour"];
+    if (typeof saved.grid === "string" && ["none", "line", "dot", "cross", "triangle"].includes(saved.grid))
+      grid.value = saved.grid;
+    if (typeof saved.size === "number") size.value = String(saved.size);
+    if (typeof saved.unit === "string") unit.value = saved.unit;
+    if (typeof saved.gridColour === "string") gridColour.value = saved.gridColour;
     if (
-      typeof saved["texture"] === "string" &&
-      ["none", "grass", "fields", "sea", "sand", "forest", "snow", "tarmac"].includes(saved["texture"])
+      typeof saved.texture === "string" &&
+      ["none", "grass", "fields", "sea", "sand", "forest", "snow", "tarmac"].includes(saved.texture)
     )
-      texture.value = saved["texture"];
+      texture.value = saved.texture;
   }
 
   for (const input of all) {

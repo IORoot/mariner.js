@@ -1,5 +1,5 @@
 /** A desktop computer: a monitor on its stand, keyboard and mouse. */
-import { DARK, METAL, model, shade } from "./kit.ts";
+import { DARK, METAL, model } from "./kit.ts";
 
 export const client = model([10, 10, 8], (kit, { body, accent, light }) => {
   // Stand.

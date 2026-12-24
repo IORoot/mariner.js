@@ -16,12 +16,10 @@ import {
   side,
   SLATE,
   STEEL,
-  stick,
   stroke,
   top,
   vents,
   wheel,
-  YELLOW,
 } from "./parts.ts";
 
 /** Three fat round tins stacked, with a gauge strapped to the front. */

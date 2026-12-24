@@ -14,7 +14,9 @@ export const azureContainerRegistry = azureProduct({
   },
   voxels(v) {
     const rows = [".bbbbbbbb.", "bbbbbbbbbb", "bbbbbbbbbb", "bbbbbbbbbb", ".bbbbbbbb.", "..bbbbb...", "...bbb...."];
-    rows.forEach((row, up) => v.paint("b", [0, 9], [1, 2], up + 2, (x) => row[x] === "b"));
+    rows.forEach((row, up) => {
+      v.paint("b", [0, 9], [1, 2], up + 2, (x) => row[x] === "b");
+    });
     v.paint("b", [2, 7], [1, 2], 1);
     for (const z of [1, 3]) {
       v.paint("l", [4, 9], [4, 6], [z, z + 1]);

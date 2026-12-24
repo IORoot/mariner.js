@@ -49,7 +49,10 @@ export const sharedSkin = (type: string): LowpolySkin | undefined => {
   const gadget = sharedDrawing(type);
   if (!gadget) return undefined;
   let made = shared.get(gadget);
-  if (!made) shared.set(gadget, (made = skin(gadget)));
+  if (!made) {
+    made = skin(gadget);
+    shared.set(gadget, made);
+  }
   return made;
 };
 

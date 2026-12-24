@@ -26,7 +26,7 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
   const document = element.ownerDocument;
   const box = document.createElement("aside");
   box.setAttribute("aria-label", "Metrics");
-  box.dataset["mariner"] = "metrics";
+  box.dataset.mariner = "metrics";
   box.style.cssText =
     "position:absolute;z-index:2;right:8px;bottom:8px;display:none;width:260px;max-height:40%;overflow:auto;" +
     "box-sizing:border-box;padding:8px;font:12px/16px monospace;text-align:left;" +
@@ -50,7 +50,7 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
   /** A part of the list, named so that a host page can restyle it. */
   const part = <K extends keyof HTMLElementTagNameMap>(tag: K, hook: string, style = "") => {
     const made = create(tag, style);
-    made.dataset["mariner"] = hook;
+    made.dataset.mariner = hook;
     return made;
   };
 
@@ -78,7 +78,7 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
     head.append(label, value);
     if (name !== UP) {
       const remove = button("×", `Remove ${name}`, () => changes.remove(id, name));
-      remove.dataset["mariner"] = "metric-remove";
+      remove.dataset.mariner = "metric-remove";
       head.append(remove);
     }
     row.append(head, arrived);
@@ -106,7 +106,7 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
       });
       if (metric.ownBands) {
         const reset = button("reset", `Reset ${name} thresholds`, () => changes.setThresholds(id, name, undefined));
-        reset.dataset["mariner"] = "metric-reset";
+        reset.dataset.mariner = "metric-reset";
         limits.append(reset);
       }
       row.append(limits);
@@ -131,7 +131,10 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
   /** What the list last showed, to fill it again as the ages count on. */
   let last: [string | undefined, readonly LiveMetric[]] = [undefined, []];
   const tick = setInterval(() => {
-    if (box.style.display !== "none") rows.forEach(({ fill }, index) => fill(last[1][index]!));
+    if (box.style.display !== "none")
+      rows.forEach(({ fill }, index) => {
+        fill(last[1][index]!);
+      });
   }, TICK_MS);
 
   return {
@@ -153,7 +156,9 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
         heading.textContent = id ?? "";
         box.replaceChildren(heading, ...rows.map(({ row }) => row));
       }
-      rows.forEach(({ fill }, index) => fill(metrics[index]!));
+      rows.forEach(({ fill }, index) => {
+        fill(metrics[index]!);
+      });
     },
     dispose() {
       clearInterval(tick);

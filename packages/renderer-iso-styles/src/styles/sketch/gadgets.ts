@@ -3,7 +3,7 @@ import { village } from "../village.ts";
 import { bricks, DARK, door, front, paints, panel, plinth, right, roof, walls, window } from "./draw.ts";
 
 export const gadgets = village((theme) => {
-  const paint = paints(theme);
+  const paint = paints();
   return {
     wood: paint.wood,
     stone: paint.stone,

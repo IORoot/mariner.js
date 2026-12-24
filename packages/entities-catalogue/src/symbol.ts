@@ -227,7 +227,10 @@ const squares = (shapes: readonly Outline[], side: number): ReadonlySet<number> 
 const kept = new WeakMap<readonly Part[], readonly ReadonlySet<number>[]>();
 const filled = (parts: readonly Part[], side: number) => {
   let found = kept.get(parts);
-  if (!found) kept.set(parts, (found = parts.map(([, ...shapes]) => squares(shapes, side))));
+  if (!found) {
+    found = parts.map(([, ...shapes]) => squares(shapes, side));
+    kept.set(parts, found);
+  }
   return found;
 };
 

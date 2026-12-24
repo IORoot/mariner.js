@@ -42,12 +42,12 @@ test("diagrams are listed newest edit first, and only Source and renderer change
   await diagrams.save(first.id, { source: "server a", renderer: "" });
   await expect(names()).resolves.toEqual(["Second", "First"]);
 
-  await diagrams.save(first.id, { renderer: "sketch" });
+  await diagrams.save(first.id, { renderer: "minimal" });
   await expect(names()).resolves.toEqual(["First", "Second"]);
   await diagrams.save(second.id, { source: "server c [" });
   await expect(names()).resolves.toEqual(["Second", "First"]);
 
-  await expect(diagrams.get(first.id)).resolves.toMatchObject({ source: "server a", renderer: "sketch", made: 1 });
+  await expect(diagrams.get(first.id)).resolves.toMatchObject({ source: "server a", renderer: "minimal", made: 1 });
   await expect(diagrams.save("gone", { source: "" })).resolves.toBeUndefined();
 });
 
@@ -102,9 +102,9 @@ test("an opened diagram is saved only once changed, after a pause, with a pictur
   await expect(saved()).resolves.toEqual([{ name: "Nomad", source: "server ab", renderer: "", picture: "server ab" }]);
 
   // A Source that can't be drawn is saved too, and keeps the last picture.
-  open.change("broken [", "sketch");
+  open.change("broken [", "minimal");
   await expect(saved()).resolves.toEqual([
-    { name: "Nomad", source: "broken [", renderer: "sketch", picture: "server ab" },
+    { name: "Nomad", source: "broken [", renderer: "minimal", picture: "server ab" },
   ]);
 });
 
@@ -222,7 +222,7 @@ test("what a closing page had no time to write is written on the next load, once
   const never = () => new Promise<never>(() => {});
   const { open, noted } = opened({ ...storage, add: never }, left);
   open.show({ name: "Nomad", source: "server a", renderer: "" });
-  open.change("server ab", "sketch");
+  open.change("server ab", "minimal");
   open.leave();
   // Before any write has been made, a reload has to know which diagram it had.
   expect(noted.at(-1)).toEqual(expect.any(String));
@@ -231,7 +231,7 @@ test("what a closing page had no time to write is written on the next load, once
   await recover(diagrams, left);
   await recover(diagrams, left);
   await expect(diagrams.list()).resolves.toMatchObject([
-    { id: open.current().id, name: "Nomad", source: "server ab", renderer: "sketch" },
+    { id: open.current().id, name: "Nomad", source: "server ab", renderer: "minimal" },
   ]);
 });
 
@@ -266,19 +266,19 @@ test("any diagram can be renamed, which is not an edit, and the open one keeps i
 
 test("a duplicate is a separate copy, and the open one is copied as it is on screen", async () => {
   const { diagrams, open, saved } = opened();
-  const other = await diagrams.create({ name: "Core", source: "server o", renderer: "sketch" });
+  const other = await diagrams.create({ name: "Core", source: "server o", renderer: "minimal" });
   await diagrams.save(other.id, { picture: new Blob(["drawn"]) });
   await open.duplicate(other.id);
   await expect(saved()).resolves.toEqual([
-    { name: "Core copy", source: "server o", renderer: "sketch", picture: "drawn" },
-    { name: "Core", source: "server o", renderer: "sketch", picture: "drawn" },
+    { name: "Core copy", source: "server o", renderer: "minimal", picture: "drawn" },
+    { name: "Core", source: "server o", renderer: "minimal", picture: "drawn" },
   ]);
 
   // The open one, with a change not yet written; later changes leave the copy alone.
   open.show(other);
-  open.change("server oo", "sketch");
+  open.change("server oo", "minimal");
   await open.duplicate(other.id);
-  open.change("server ooo", "sketch");
+  open.change("server ooo", "minimal");
   await expect(saved()).resolves.toMatchObject([
     { name: "Core", source: "server ooo" },
     { name: "Core copy", source: "server oo", picture: "server oo" },
@@ -410,7 +410,7 @@ test("Export all imports back with the same names and Sources, as they are on sc
 
   const sources = ["", "server a\n", 'server b "```\n```mariner\n  ````\n"', "broken [\n\n"];
   for (const [index, source] of sources.entries())
-    await diagrams.create({ name: `# ${index} #`, source, renderer: "sketch" });
+    await diagrams.create({ name: `# ${index} #`, source, renderer: "minimal" });
   const list = await diagrams.list();
   const names = list.map(({ name, source }) => ({ name, source }));
   const read = async () =>

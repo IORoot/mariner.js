@@ -96,7 +96,7 @@ export interface MeterOptions {
 export const createMeter = ({ document, gl, camera, countLabels, redraw, visible }: MeterOptions) => {
   const element = document.createElement("div");
   // A bar of readings; a host page restyles it by its `data-mariner` hooks.
-  element.dataset["mariner"] = "meter";
+  element.dataset.mariner = "meter";
   element.style.cssText =
     "position:absolute;top:8px;left:8px;max-width:calc(100% - 130px);display:flex;flex-wrap:wrap;align-items:center;" +
     "gap:4px 12px;padding:6px 10px;border-radius:8px;pointer-events:none;contain:content;" +

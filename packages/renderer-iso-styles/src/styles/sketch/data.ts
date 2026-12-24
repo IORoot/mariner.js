@@ -11,7 +11,6 @@ import {
   planks,
   plinth,
   right,
-  roof,
   rounds,
   stipple,
   stroke,
@@ -22,8 +21,8 @@ import {
 } from "./draw.ts";
 
 /** Three stone drums stacked, each with its mouldings and slit windows. */
-export const database: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const database: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 7, 7);
   const [c, r] = [3.5, 2.8];
   for (let drum = 0; drum < 3; drum++) {
@@ -74,8 +73,8 @@ export const database: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A squat strongroom struck by its own lightning: the same store, but fast. */
-export const cache: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const cache: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 12, 6);
   kit.box(paint.wash(body!), [1.2, 0.9, 0.8], [10.8, 4.4, 5.2]);
   for (const [face, from, to] of walls([1.2, 0.9, 0.8], [10.8, 4.4, 5.2])) bricks(kit, face, from, 0.9, to, 4.4, 0.28);
@@ -163,8 +162,8 @@ export const cache: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A coopered pail: staves, iron hoops, a wire handle and an open mouth. */
-export const bucket: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const bucket: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 10, 10);
   const c = 5;
   const radius = (y: number) => 2.9 + ((y - 0.9) / 7.6) * 1.4;
@@ -248,8 +247,8 @@ export const bucket: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** Messages in a line: three loaded wagons on a track. */
-export const queue: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const queue: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 14, 5, 0.6);
   for (let x = 0.4; x < 13.5; x += 1.3) {
     kit.box(paint.wood, [x, 0.6, 0.4], [x + 0.55, 0.85, 4.6]);

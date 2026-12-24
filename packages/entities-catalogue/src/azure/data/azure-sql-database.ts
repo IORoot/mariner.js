@@ -20,6 +20,8 @@ export const azureSqlDatabase = azureProduct({
     drumVoxels(v, 1, 0, 7, 9);
     v.paint("b", [0, 9], [5, 6], [1, 6]);
     const rows = ["lllb.lblll", "..lblllbl.", "lllbl.lbl.", "l..bl.lbl.", "lllblllbl."];
-    rows.forEach((row, up) => v.paint("l", [0, 9], 6, up + 1, (x) => row[x] === "l"));
+    rows.forEach((row, up) => {
+      v.paint("l", [0, 9], 6, up + 1, (x) => row[x] === "l");
+    });
   },
 });

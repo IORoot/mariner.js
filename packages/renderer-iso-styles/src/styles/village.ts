@@ -294,7 +294,9 @@ const tablet: Draw = (kit, b, { body, accent, light }) => {
   kit.cylinder(b.wall(body), [6.3, 6.5, 5.45], 0.55, 0.15, { axis: "z" });
   // A palette, and the brush still at work.
   kit.cylinder(b.wood, [8, 0.55, 5.8], 0.75, 0.2, { sides: 14 });
-  [accent, light, body].forEach((colour, i) => kit.sphere(colour, [7.6 + i * 0.4, 0.75, 6 - (i % 2) * 0.3], 0.2));
+  [accent, light, body].forEach((colour, i) => {
+    kit.sphere(colour, [7.6 + i * 0.4, 0.75, 6 - (i % 2) * 0.3], 0.2);
+  });
   kit.animate(
     "bob",
     [4, 5.5, 6],
@@ -659,7 +661,9 @@ const iotHub: Draw = (kit, b, { body, accent, light }) => {
   for (const x of [3, 6.6]) kit.box(b.wood, [x, 0.5, 2.8], [x + 0.4, 2, 5.2]);
   kit.box(b.wood, [2.6, 2, 2.4], [7.4, 2.4, 5.6]);
   const straw = b.wall(body);
-  [2.2, 2.4, 2.2, 1.75, 1.1].forEach((r, i) => kit.sphere(straw, [5, 2.9 + i * 0.95, 4], r, { scale: [1, 0.55, 1] }));
+  [2.2, 2.4, 2.2, 1.75, 1.1].forEach((r, i) => {
+    kit.sphere(straw, [5, 2.9 + i * 0.95, 4], r, { scale: [1, 0.55, 1] });
+  });
   kit.cylinder(b.dark, [5, 3, 6.05], 0.55, 0.4, { axis: "z" });
   b.roof(kit, b.trim(accent), [3.6, 2.6, 6.4, 5.4], 7.4, 1.2, straw);
   for (const [r, y, period] of [

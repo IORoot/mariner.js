@@ -1,5 +1,5 @@
 /** The newer objects as this style's appliances: soft casings on little feet, with slots, handles and screens. */
-import type { Kit, Point } from "../../kit.ts";
+import type { Kit } from "../../kit.ts";
 import { designed, type Paint } from "../design.ts";
 import {
   CASE,

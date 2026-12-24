@@ -38,6 +38,8 @@ export const azureFunctions = azureProduct({
       "....ll....",
       ".....ll...",
     ];
-    rows.forEach((row, up) => v.paint("l", [0, 9], [4, 5], up + 1, (x) => row[x] === "l"));
+    rows.forEach((row, up) => {
+      v.paint("l", [0, 9], [4, 5], up + 1, (x) => row[x] === "l");
+    });
   },
 });

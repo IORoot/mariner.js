@@ -58,7 +58,7 @@ const approach = async (context: Context, target: string) => {
 };
 
 export const handlers: Handlers = {
-  async clear({}, { host }) {
+  async clear(_, { host }) {
     await host.replace("");
   },
   async openTab({ tab }, context) {

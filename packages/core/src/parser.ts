@@ -1,6 +1,6 @@
 import { DEFAULT_GAP, type Fail, headerSetting, readLinkAttributes, readNodeAttributes } from "./attributes.ts";
 import { Effect } from "effect";
-import { EntityRegistry, type EntityType, type Registry } from "./entities.ts";
+import { EntityRegistry, type Registry } from "./entities.ts";
 import { ParseError, UnknownEntityError } from "./errors.ts";
 import type { Camera } from "./renderer.ts";
 import type { Attribute, Document, Header, LinkOperator, LinkStatement, NodeStatement, Token } from "./syntax.ts";
@@ -69,7 +69,7 @@ const parseAttributes = (source: string, lexemes: readonly Lexeme[], fail: Fail)
       key = { ...key!, text: source.slice(key!.start, end), end };
       [colon, ...value] = value.slice(1);
     }
-    if (!key || key.kind !== "word") fail("Expected an attribute name", (key ?? lexemes[close]!).start);
+    if (key?.kind !== "word") fail("Expected an attribute name", (key ?? lexemes[close]!).start);
     if (!colon) return { key: token(key!) };
     const [first, last] = [value[0], value.at(-1)];
     if (colon.text !== ":" || !first) fail(`Expected "${key!.text}: <value>"`, key!.end);
@@ -296,7 +296,7 @@ const parseStatements = (source: string, registry: Registry): Document => {
       if (link.to) targets.push({ id: link.to, fail });
     } else if (type) {
       if (type.kind !== "word") fail("Expected an entity type", type.start);
-      if (!id || id.kind !== "word") fail(`Expected an id after "${type.text}"`, id?.start ?? type.end);
+      if (id?.kind !== "word") fail(`Expected an id after "${type.text}"`, id?.start ?? type.end);
       else {
         const entityType = registry.type(type.text);
         if (!entityType) throw new UnknownEntityError(type.text, index + 1, type.start - start + 1);

@@ -30,8 +30,8 @@ it("draws a type's own colours over the theme's and under the Source's, in the n
         });
         return [...colours].join();
       });
-  // Of duotone's yellow, black and white; of cobalt's blue, white and dark blue; of the pen's greys.
-  const nearest: Record<string, string> = { duotone: "#24201a", cobalt: "#2a5ae0", sketch: "#8a8a8a" };
+  // Of duotone's yellow, black and white.
+  const nearest: Record<string, string> = { duotone: "#24201a" };
   for (const style of styles)
     expect([style.name, ...painted(style)]).toEqual([style.name, nearest[style.name] ?? "#1030c0", "#123456"]);
 });

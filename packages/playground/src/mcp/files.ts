@@ -1,4 +1,5 @@
 /** The `.mariner` files of one folder, and nothing outside it. Paths are relative to it, with `/`. */
+import type { Dirent } from "node:fs";
 import { lstat, mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { SourceHolder } from "./source.ts";
@@ -67,7 +68,7 @@ export const diagramFolder = (folder: string): DiagramFolder => {
 
   /** The files under a directory. A link to a directory is not followed, so there are no loops. */
   const walk = async (directory: string): Promise<string[]> => {
-    let entries;
+    let entries: Dirent[];
     try {
       entries = await readdir(directory, { withFileTypes: true });
     } catch (error) {

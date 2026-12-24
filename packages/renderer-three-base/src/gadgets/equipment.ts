@@ -17,11 +17,11 @@ const accessPoint: Gadget = {
       period: 2.4,
     });
     // Waves going out from the crown.
-    [0.7, 1.05, 1.4].forEach((radius, i) =>
+    [0.7, 1.05, 1.4].forEach((radius, i) => {
       b.move("throb", [4, 2.82, 4], (wave) => wave.ring(p.blue, [4, 2.82, 4], radius, 0.07, { glow: true }), {
         period: 1 + i * 0.4,
-      }),
-    );
+      });
+    });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       b.cylinder(p.dark, [4 + 2.6 * Math.cos(a), 2.18, 4 + 2.6 * Math.sin(a)], 0.14, 0.1);
@@ -118,21 +118,23 @@ const printer: Gadget = {
       [5, 1.62, 7],
       (sheet) => {
         sheet.box(p.white, [2.5, 1.55, 6.6], [7.5, 1.68, 7.5], { bevel: 0 });
-        [p.blue, p.dark, p.red].forEach((ink, i) =>
-          sheet.box(ink, [3, 1.66, 6.75 + i * 0.23], [6.8 - i, 1.71, 6.85 + i * 0.23], { bevel: 0 }),
-        );
+        [p.blue, p.dark, p.red].forEach((ink, i) => {
+          sheet.box(ink, [3, 1.66, 6.75 + i * 0.23], [6.8 - i, 1.71, 6.85 + i * 0.23], { bevel: 0 });
+        });
       },
       { period: 2.4, by: [0, 0, 0.45] },
     );
     // Control panel with its little screen and keys.
     b.box(p.dark, [5.4, 4.55, 5], [9.3, 4.8, 5.95], { bevel: 0.08 });
     b.box(p.blue, [5.6, 4.75, 5.15], [7.2, 4.9, 5.8], { bevel: 0, glow: true });
-    [p.green, p.amber, p.red].forEach((key, i) => b.cylinder(key, [7.7 + i * 0.55, 4.85, 5.48], 0.22, 0.15));
+    [p.green, p.amber, p.red].forEach((key, i) => {
+      b.cylinder(key, [7.7 + i * 0.55, 4.85, 5.48], 0.22, 0.15);
+    });
     lamp(b, p.green, [0.6, 2.9, 6.95], [1.2, 3.3, 7.1], 0.9);
     // Ink wells showing through the front.
-    [p.blue, p.red, p.amber, p.dark].forEach((ink, i) =>
-      b.box(ink, [6.4 + i * 0.6, 2.9, 6.95], [6.85 + i * 0.6, 3.45, 7.08], { bevel: 0.05 }),
-    );
+    [p.blue, p.red, p.amber, p.dark].forEach((ink, i) => {
+      b.box(ink, [6.4 + i * 0.6, 2.9, 6.95], [6.85 + i * 0.6, 3.45, 7.08], { bevel: 0.05 });
+    });
   },
 };
 
@@ -160,9 +162,9 @@ const cellTower: Gadget = {
     CORNERS.forEach((corner, i) => {
       const next = CORNERS[(i + 1) % 4]!;
       // Red and white bands, as a mast is painted.
-      [1.6, 3.8, 6, 8.2].forEach((y, band) =>
-        b.beam(band % 2 ? p.white : p.red, leg(corner, y), leg(corner, y + 2.2), 0.55),
-      );
+      [1.6, 3.8, 6, 8.2].forEach((y, band) => {
+        b.beam(band % 2 ? p.white : p.red, leg(corner, y), leg(corner, y + 2.2), 0.55);
+      });
       for (const [from, to] of [
         [2.2, 4.8],
         [4.8, 7.4],
@@ -269,9 +271,9 @@ const deskPhone: Gadget = {
         b.box(p.metal, [x, 1.55, z], [x + 0.85, 1.9, z + 0.7], { bevel: 0.1 });
       }
     }
-    [p.green, p.amber, p.red].forEach((key, i) =>
-      b.box(key, [6.55, 1.55, 3.4 + i * 1.05], [7.6, 1.85, 4.1 + i * 1.05], { bevel: 0.1 }),
-    );
+    [p.green, p.amber, p.red].forEach((key, i) => {
+      b.box(key, [6.55, 1.55, 3.4 + i * 1.05], [7.6, 1.85, 4.1 + i * 1.05], { bevel: 0.1 });
+    });
     b.move("blink", [7.2, 2.8, 0.7], (ring) => ring.ball(p.red, [7.2, 2.75, 0.75], 0.35, { glow: true }), {
       period: 0.6,
     });
@@ -347,7 +349,9 @@ const gamesConsole: Gadget = {
       [p.red, 7.8, 6.55],
       [p.blue, 6.9, 6.55],
       [p.amber, 7.35, 6.1],
-    ].forEach(([colour, x, z]) => b.cylinder(colour as string, [x as number, 1.3, z as number], 0.24, 0.18));
+    ].forEach(([colour, x, z]) => {
+      b.cylinder(colour as string, [x as number, 1.3, z as number], 0.24, 0.18);
+    });
     lamp(b, p.blue, [4.7, 1.25, 5.7], [5.3, 1.4, 5.95], 1.1);
   },
 };

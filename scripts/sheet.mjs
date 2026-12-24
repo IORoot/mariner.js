@@ -3,7 +3,7 @@
  *
  *   pnpm drive sheet                              every type, in every renderer
  *   pnpm drive sheet iphone azure                 types of that name, or in that Library section
- *   pnpm drive sheet aws-lambda --renderers=sketch,gameboy
+ *   pnpm drive sheet aws-lambda --renderers=minimal,tech
  *   pnpm drive sheet --out=/tmp/sheets            where to put them (default contact-sheets/)
  *
  * It writes, for the types asked for:

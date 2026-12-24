@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "header": { "renderer": "gameboy" },
+  "header": { "renderer": "minimal" },
   "nodes": [
     {
       "id": "internet",

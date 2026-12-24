@@ -618,7 +618,9 @@ const laptop: Model = (kit, { body, accent }, _theme, { width, depth, height }) 
   lid(DARK, 0.75, width - 0.75, 0.06, 0.96, -0.05, 0.06);
   lid(mix(accent!, "#ffffff", 0.8), 1.05, width - 1.05, 0.11, 0.91, 0, 0.12);
   lid(accent!, 1.05, width - 1.05, 0.77, 0.91, 0.05, 0.16);
-  [0.58, 0.42, 0.26].forEach((v, i) => lid(accent!, 1.6, width - 1.8 - (i % 2) * 2, v, v + 0.07, 0.05, 0.16));
+  [0.58, 0.42, 0.26].forEach((v, i) => {
+    lid(accent!, 1.6, width - 1.8 - (i % 2) * 2, v, v + 0.07, 0.05, 0.16);
+  });
   const cursor = width - 1.5;
   kit.animate(
     "blink",

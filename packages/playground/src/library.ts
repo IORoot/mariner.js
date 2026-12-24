@@ -255,7 +255,7 @@ export const createLibrary = ({
     const item = document.createElement("button");
     item.type = "button";
     item.className = "tile";
-    if (lessonName) item.dataset["lesson"] = `library-item:${lessonName}`;
+    if (lessonName) item.dataset.lesson = `library-item:${lessonName}`;
     item.append(label);
     item.title = `Drag ${label} onto the diagram`;
     /** Whether the gesture in hand has moved far enough to be a drag. */
@@ -384,7 +384,7 @@ export const createLibrary = ({
     const item = document.createElement("button");
     item.type = "button";
     item.className = "tile template-tile";
-    item.dataset["template"] = template.id;
+    item.dataset.template = template.id;
     item.title = `New diagram from ${template.name}`;
     const image = blankPicture();
     pictures.push({

@@ -357,7 +357,9 @@ export const route = (
         let first = state;
         for (; previous[first]! >= 0; first = previous[first]!) cells.push(previous[first]! >> 2);
         cells.reverse();
-        cells.slice(1).forEach((next, index) => used.add(segment(cells[index]!, next)));
+        cells.slice(1).forEach((next, index) => {
+          used.add(segment(cells[index]!, next));
+        });
         const start = starting.get(first)!;
         const between = cells.map((c) => ({ x: (c % columns) + left, y: Math.floor(c / columns) + top }));
         return reach(drape([start, ...between, goal], platforms), source, target);

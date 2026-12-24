@@ -63,6 +63,8 @@ export const lambda = () => {
     ".bbb...bbb",
     "bbb....bbb",
   ];
-  glyph.forEach((row, down) => v.paint("b", [0, 9], [0, 2], 10 - down, (x) => row[x] === "b"));
+  glyph.forEach((row, down) => {
+    v.paint("b", [0, 9], [0, 2], 10 - down, (x) => row[x] === "b");
+  });
   return entity(v.skin(), [{ name: "top", face: "top", u: 1, v: 0, width: 4, height: 3 }]);
 };

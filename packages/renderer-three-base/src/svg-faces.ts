@@ -18,10 +18,10 @@ export interface Paint {
   readonly lit?: boolean;
 }
 
-/** A picture instead of a colour. */
-export interface Picture {
+/** An image on a face instead of a colour, such as an icon or a screen. */
+export interface Bitmap {
   readonly url: string;
-  /** SVG's `matrix(...)` numbers, which take the unit square to where the picture goes. */
+  /** SVG's `matrix(...)` numbers, which take the unit square to where the image goes. */
   readonly matrix: readonly number[];
   /** Its px are to stay sharp squares. */
   readonly crisp?: boolean;
@@ -35,7 +35,7 @@ export interface Face {
   readonly near: number;
   readonly far: number;
   readonly paint: Paint;
-  readonly picture?: Picture | undefined;
+  readonly bitmap?: Bitmap | undefined;
   /** What it is part of: only faces of the same part are joined. */
   readonly part: number;
   /** Of faces at the same depth, the highest is in front. */
@@ -51,7 +51,7 @@ export interface Face {
 interface FaceOptions {
   readonly part: number;
   readonly order: number;
-  readonly picture?: Picture | undefined;
+  readonly bitmap?: Bitmap | undefined;
   readonly clear?: boolean;
   readonly veil?: boolean;
 }
@@ -88,14 +88,21 @@ export const faceOf = (given: readonly Corner[], paint: Paint, options: FaceOpti
     near = Math.min(near, z);
     far = Math.max(far, z);
   }
-  const { part, order, picture, veil, clear = paint.opacity < 1 } = options;
+  const { part, order, bitmap, veil, clear = paint.opacity < 1 } = options;
   const plane = [across, down, a[2] - across * a[0] - down * a[1]] as const;
-  return { corners, plane, near, far, paint, picture, part, order, clear, veil };
+  return { corners, plane, near, far, paint, bitmap, part, order, clear, veil };
 };
 
 /** How far a face is at a point on it. Held to the face's own depths: one seen nearly edge on is steep. */
 export const depthAt = ({ plane, near, far }: Face, x: number, y: number) =>
   Math.min(far, Math.max(near, plane[0] * x + plane[1] * y + plane[2]));
+
+/** The point `t` of the way from one to the other. */
+export const between = (from: Corner, to: Corner, t: number): Corner => [
+  from[0] + (to[0] - from[0]) * t,
+  from[1] + (to[1] - from[1]) * t,
+  from[2] + (to[2] - from[2]) * t,
+];
 
 /** The part of a convex shape where `value` is 0 or less. */
 export const clip = (corners: readonly Corner[], value: (corner: Corner) => number): Corner[] => {
@@ -105,24 +112,24 @@ export const clip = (corners: readonly Corner[], value: (corner: Corner) => numb
   let was = value(from);
   for (const to of corners) {
     const is = value(to);
-    if ((was < 0 && is > 0) || (was > 0 && is < 0)) {
-      const t = was / (was - is);
-      kept.push([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t]);
-    }
+    if ((was < 0 && is > 0) || (was > 0 && is < 0)) kept.push(between(from, to, was / (was - is)));
     if (is <= 0) kept.push(to);
     [from, was] = [to, is];
   }
   return kept;
 };
 
+/** Ms to work for before letting the page draw a frame, which it has 16 for. */
+const STRETCH = 12;
+
 /**
  * Lets the page do something else, once this has gone on a while, and throws if `signal` has been aborted.
  * Unlike a timer, a hidden tab doesn't slow it.
  */
-export const createRests = (signal?: AbortSignal, longest = 12) => {
+export const createRests = (signal?: AbortSignal) => {
   let since = performance.now();
   return async () => {
-    if (performance.now() - since < longest) return;
+    if (performance.now() - since < STRETCH) return;
     await new Promise<void>((resolve) => {
       const { port1, port2 } = new MessageChannel();
       port1.onmessage = () => {
@@ -138,7 +145,7 @@ export const createRests = (signal?: AbortSignal, longest = 12) => {
 export type Rest = ReturnType<typeof createRests>;
 
 /** The view in samples, `density` of them to a px each way, and the face seen at each. */
-export interface Samples {
+interface Samples {
   readonly columns: number;
   readonly rows: number;
   readonly density: number;
@@ -181,6 +188,8 @@ const MOST_SAMPLES = 12e6;
 
 /** `limit` is the most to a side. */
 export const sampleGrid = (width: number, height: number, limit = Infinity) => {
+  // 3 to a px finds all but the slightest faces, which are looked for by their corners. One less than the limit, as it
+  // is rounded up.
   const density = Math.min(3, Math.sqrt(MOST_SAMPLES / (width * height)), (limit - 1) / Math.max(width, height));
   return { columns: Math.ceil(width * density), rows: Math.ceil(height * density), density };
 };
@@ -238,12 +247,12 @@ export const readColours = async (faces: readonly Face[], samples: Samples, pixe
     // Of what no sample landed on, the colour it was given will do.
     if (!sum) return;
     const [r, g, b] = [...sum].map((all) => Math.round(all / sum[3]!));
-    paint.colour = hex(r!, g!, b!);
+    paint.colour = hex((r! << 16) | (g! << 8) | b!);
   });
 };
 
-export const hex = (r: number, g: number, b: number) =>
-  `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+/** CSS hex of a colour that is one number, two hex digits each for red, green and blue. */
+export const hex = (colour: number) => `#${colour.toString(16).padStart(6, "0")}`;
 
 /** Depths this close, in units, are the same: which is in front goes by `order`. */
 const LEVEL = 2e-4;
@@ -255,6 +264,7 @@ const apart = (a: readonly Corner[], b: readonly Corner[]) => {
   let from = a[a.length - 1]!;
   for (const to of a) {
     const [ex, ey] = [to[0] - from[0], to[1] - from[1]];
+    // About a hundredth of a px, which is as fine as the file's numbers are.
     const hair = 0.01 * (Math.abs(ex) + Math.abs(ey));
     let outside = true;
     for (const p of b)
@@ -327,7 +337,10 @@ const boxed = (face: Face): Boxed => {
 /** Side of the squares that faces are looked up by, in px. */
 const CELL = 16;
 
-/** Cuts faces that pass through each other or go behind a veil, and says which of every two that overlap is in front. */
+/**
+ * Cuts faces that pass through each other or go behind a veil, and says which of every two that overlap is in front.
+ * Some of the rules are about faces that were cut afterwards, and so aren't among those it returns.
+ */
 const compare = async (faces: readonly Face[], width: number, height: number, rest: Rest) => {
   const columns = Math.ceil(width / CELL);
   const rows = Math.ceil(height / CELL);
@@ -345,6 +358,12 @@ const compare = async (faces: readonly Face[], width: number, height: number, re
   const kept = new Set<Face>();
   const gone = new Set<Face>();
   const rules: Rule[] = [];
+  /** Has the pieces a face was cut into compared in its place. */
+  const replace = (cut: Face, pieces: readonly (readonly Corner[])[]) => {
+    for (const corners of pieces) waiting.push({ ...cut, corners, whole: cut.whole ?? cut });
+    gone.add(cut);
+    kept.delete(cut);
+  };
   let count = 0;
   next: while (waiting.length) {
     if (!(count++ & 63)) await rest();
@@ -370,36 +389,31 @@ const compare = async (faces: readonly Face[], width: number, height: number, re
           const ahead = turn(clip(shared, gap)) / 2;
           front = ahead > area / 2;
           if (ahead > SHOWS && area - ahead > SHOWS) {
-            // The smaller is cut, so that a Platform isn't by all that stands in it. A picture can't be.
-            const small = other.picture || (!face.picture && turn(face.corners) <= turn(other.corners)) ? face : other;
+            // The smaller is cut, so that a Platform isn't by all that stands in it. A bitmap can't be.
+            const small = other.bitmap || (!face.bitmap && turn(face.corners) <= turn(other.corners)) ? face : other;
             const [p, q] = [face.plane, other.plane];
             const side = ([x, y]: Corner) => (p[0] - q[0]) * x + (p[1] - q[1]) * y + p[2] - q[2];
             const pieces = [clip(small.corners, side), clip(small.corners, (corner) => -side(corner))];
-            if (!small.picture && pieces.every((corners) => turn(corners) > SPECK)) {
-              for (const corners of pieces) waiting.push({ ...small, corners, whole: small.whole ?? small });
+            if (!small.bitmap && pieces.every((corners) => turn(corners) > SPECK)) {
+              replace(small, pieces);
               if (small === face) continue next;
-              gone.add(other);
-              kept.delete(other);
               continue;
             }
           }
         }
         const [under, over] = front ? [other, face] : [face, other];
-        if (over.veil && under.clear && under.order > over.order && !under.picture) {
-          for (const corners of outside(under.corners, over.corners))
-            waiting.push({ ...under, corners, whole: under.whole ?? under });
+        if (over.veil && under.clear && under.order > over.order && !under.bitmap) {
+          replace(under, outside(under.corners, over.corners));
           if (under === face) continue next;
-          gone.add(under);
-          kept.delete(under);
           continue;
         }
-        found.push(front ? { under: other, over: face, area } : { under: face, over: other, area });
+        found.push({ under, over, area });
       }
     for (const rule of found) rules.push(rule);
     for (const cell of own) cell.push(box);
     kept.add(face);
   }
-  return { faces: [...kept], rules: rules.filter(({ under, over }) => kept.has(under) && kept.has(over)) };
+  return { faces: [...kept], rules };
 };
 
 /** What is nearest at each sample, among the solid faces and among the veils. */
@@ -408,7 +422,7 @@ export interface Sights {
   readonly veils: Sight;
 }
 
-export interface Sight {
+interface Sight {
   readonly faces: readonly Face[];
   /** They count by those. */
   readonly samples: Samples;
@@ -442,6 +456,7 @@ const inSight = async (faces: readonly Face[], { solid, veils }: Sights, rest: R
     if (!shows) {
       const middle = [0, 1].map((k) => face.corners.reduce((sum, corner) => sum + corner[k]!, 0) / face.corners.length);
       shows = face.corners.some((corner) => {
+        // Most of the way out, but clear of the edge, where the sample may be of a neighbour.
         const [x, y] = [0, 1].map((k) => middle[k]! + 0.7 * (corner[k]! - middle[k]!)) as [number, number];
         const at = Math.floor(y * density) * columns + Math.floor(x * density);
         return isBefore(solid.faces[samples.seen[at]!], x, y) && isUnveiled(at, x, y);
@@ -456,7 +471,7 @@ const inSight = async (faces: readonly Face[], { solid, veils }: Sights, rest: R
 export interface Shape {
   readonly faces: Face[];
   readonly paint: Paint;
-  readonly picture?: Picture | undefined;
+  readonly bitmap?: Bitmap | undefined;
   readonly clear: boolean;
 }
 
@@ -466,12 +481,12 @@ const shapesOf = (faces: readonly Face[]) => {
   const flat = new Map<string, Shape[]>();
   const shapes: Shape[] = [];
   for (const face of faces) {
-    const { part, paint, plane, picture, clear, corners } = face;
-    const key = `${part} ${paint.colour} ${paint.opacity} ${clear} ${picture?.url}`;
+    const { part, paint, plane, bitmap, clear, corners } = face;
+    const key = `${part} ${paint.colour} ${paint.opacity} ${clear} ${bitmap?.url}`;
     if (!flat.has(key)) flat.set(key, []);
     const others = flat.get(key)!;
     const slack = LEVEL * (1 + Math.abs(plane[0]) + Math.abs(plane[1]));
-    // Faces of one plane come one after another, or nearly.
+    // Faces of one plane come one after another, or nearly: looking only at the last few keeps a model of thousands quick.
     const same = others
       .slice(-32)
       .find(({ faces: [first] }) =>
@@ -479,7 +494,7 @@ const shapesOf = (faces: readonly Face[]) => {
       );
     if (same) same.faces.push(face);
     else {
-      const shape = { faces: [face], paint, picture, clear };
+      const shape = { faces: [face], paint, bitmap, clear };
       others.push(shape);
       shapes.push(shape);
     }
@@ -524,8 +539,8 @@ const untangle = async (shapes: readonly Shape[], rules: readonly Rule[], rest: 
     }
   }
   return shapes.flatMap((shape, i) =>
-    // A picture is painted whole, whatever faces it is on.
-    left.has(i) && !shape.picture ? shape.faces.map((face) => ({ ...shape, faces: [face] })) : [shape],
+    // A bitmap is painted whole, whatever faces it is on.
+    left.has(i) && !shape.bitmap ? shape.faces.map((face) => ({ ...shape, faces: [face] })) : [shape],
   );
 };
 
@@ -583,7 +598,7 @@ const paintingOrder = async (shapes: readonly Shape[], rules: readonly Rule[], r
 const MOST_FACES = 120_000;
 
 /** What to paint: shapes, first to last, and then the samples of those in `dust`, which are too small and too many. */
-export interface Arrangement {
+interface Arrangement {
   readonly shapes: Shape[];
   readonly dust: ReadonlySet<Face>;
 }
@@ -611,131 +626,4 @@ export const arrange = async (
   const told = rules.filter(({ under, over }) => pieces.has(under) && pieces.has(over));
   const shapes = await untangle(shapesOf([...pieces]), told, rest);
   return { shapes: await paintingOrder(shapes, told, rest), dust };
-};
-
-/** Round to round, a hundredth of a px apart, corners are the same. */
-export const keyOf = ([x, y]: Corner) => Math.round(x * 100) * 1e7 + Math.round(y * 100);
-
-type Edge = readonly [Corner, Corner];
-
-const edgesOf = ({ corners }: Face): Edge[] => corners.map((corner, i) => [corner, corners[(i + 1) % corners.length]!]);
-
-const edgeKey = ([from, to]: Edge) => {
-  const [a, b] = [keyOf(from), keyOf(to)];
-  return a < b ? `${a} ${b}` : `${b} ${a}`;
-};
-
-/** Whether an edge is part of another. */
-const liesOn = (edge: Edge, [p, q]: Edge) => {
-  const [ex, ey] = [q[0] - p[0], q[1] - p[1]];
-  const hair = 0.002 * Math.hypot(ex, ey);
-  return edge.every(([x, y]) => Math.abs(ex * (y - p[1]) - ey * (x - p[0])) <= hair);
-};
-
-/** How much of an edge, painted as wide as a seam, to leave out for its corners not to cross the edge it ends at. */
-const shortBy = ([a, b]: Edge, [c, d]: Edge) => {
-  const [x, y, u, v] = [b[0] - a[0], b[1] - a[1], d[0] - c[0], d[1] - c[1]];
-  return ((SEAM / 2) * Math.abs((x * u + y * v) / (x * v - y * u))) / Math.hypot(x, y);
-};
-
-/** How wide the edge that goes on under the next shape is, half of it on either side. */
-export const SEAM = 0.4;
-
-/**
- * For each layer, painted in turn, the edges it shares with a later one. Those are where the paint has to go
- * on a little under the next, or what is behind would show through as a hairline. Everywhere else a shape
- * ends exactly where it should.
- */
-export const seamsOf = (layers: readonly (readonly Shape[])[]): Edge[][] => {
-  /** By edge, before any cutting: the faces on it. */
-  const sharing = new Map<string, Face[]>();
-  /** The last layer that has any of a face. */
-  const last = new Map<Face, number>();
-  layers.forEach((shapes, i) => {
-    for (const { faces } of shapes)
-      for (const face of faces) {
-        const whole = face.whole ?? face;
-        if (!last.has(whole))
-          for (const edge of edgesOf(whole)) {
-            const key = edgeKey(edge);
-            if (sharing.has(key)) sharing.get(key)!.push(whole);
-            else sharing.set(key, [whole]);
-          }
-        last.set(whole, i);
-      }
-  });
-  return layers.map((shapes, i) =>
-    shapes.flatMap(({ faces, clear, picture }) =>
-      clear || picture
-        ? []
-        : faces.flatMap((face) => {
-            const uncut = face.whole && edgesOf(face.whole);
-            const edges = edgesOf(face);
-            /** The faces on the other side of each. Of an edge that was cut, or is an outline, there are none. */
-            const beside = edges.map((edge) => {
-              const on = uncut ? uncut.find((whole) => liesOn(edge, whole)) : edge;
-              return (on && sharing.get(edgeKey(on))!.filter((other) => other !== (face.whole ?? face))) ?? [];
-            });
-            return edges.flatMap((edge, k) => {
-              if (!beside[k]!.some((other) => last.get(other)! > i)) return [];
-              // It stops short of an outline or a cut, so as not to stick out past it.
-              const [before, after] = [(k || edges.length) - 1, (k + 1) % edges.length];
-              const start = beside[before]!.length ? 0 : shortBy(edge, edges[before]!);
-              const end = beside[after]!.length ? 1 : 1 - shortBy(edge, edges[after]!);
-              const at = (t: number) => edge[0].map((from, n) => from + (edge[1][n]! - from) * t) as unknown as Corner;
-              return start < end ? [[at(start), at(end)] as const] : [];
-            });
-          }),
-    ),
-  );
-};
-
-/** A line drawn on or round what is there. */
-export interface Ink {
-  readonly from: Corner;
-  readonly to: Corner;
-  readonly colour: string;
-  readonly width: number;
-  readonly opacity: number;
-}
-
-/** How far into a face a line can be, in units, and still be drawn on it. */
-const SUNK = 0.06;
-
-/** The stretches of a line that aren't hidden, with how much of it shows through what is in front. */
-export const stretches = (
-  { from, to, opacity }: Ink,
-  { solid, veils }: Sights,
-): (readonly [from: Corner, to: Corner, shows: number])[] => {
-  const { columns, rows, density } = solid.samples;
-  const steps = Math.max(1, Math.ceil(4 * Math.hypot(to[0] - from[0], to[1] - from[1])));
-  const at = (i: number) => from.map((value, k) => value + ((to[k]! - value) * i) / steps) as unknown as Corner;
-  const isBehind = (face: Face | undefined, [x, y, z]: Corner) => face && z > depthAt(face, x, y) + SUNK;
-  const showsAt = (corner: Corner) => {
-    const [column, row] = [Math.floor(corner[0] * density), Math.floor(corner[1] * density)];
-    let most = 0;
-    // An edge is seen if either of the faces beside it is there.
-    for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++)
-      for (let c = Math.max(0, column - 1); c <= Math.min(columns - 1, column + 1); c++) {
-        const sample = r * columns + c;
-        if (isBehind(solid.faces[solid.samples.seen[sample]!], corner)) continue;
-        const veil = veils.faces[veils.samples.seen[sample]!];
-        if (!isBehind(veil, corner)) return 1;
-        // A faded line is on a faded model, which hides its own insides.
-        if (opacity === 1) most = Math.max(most, 1 - veil!.paint.opacity);
-      }
-    return most;
-  };
-  const found: (readonly [Corner, Corner, number])[] = [];
-  let start = 0;
-  let shows = showsAt(from);
-  for (let i = 1; i <= steps + 1; i++) {
-    const next = i <= steps ? showsAt(at(i)) : -1;
-    if (next === shows) continue;
-    // Of a longer line, less than half a px at an end shows round a corner, and less than 2 px midway past a rim.
-    const least = start === 0 || i > steps ? 2 : 8;
-    if (shows && i - 1 - start >= Math.min(least, steps)) found.push([at(start), at(i - 1), shows]);
-    [start, shows] = [i, next];
-  }
-  return found;
 };

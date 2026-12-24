@@ -5,21 +5,18 @@
 import { FAMILY, FONT_URL } from "./labels.ts";
 import {
   arrange,
+  type Bitmap,
   type Corner,
   createRests,
   type Face,
-  type Ink,
-  keyOf,
+  hex,
   look,
-  type Picture,
   readColours,
   type Rest,
   sampleGrid,
-  SEAM,
-  seamsOf,
   type Shape,
-  stretches,
 } from "./svg-faces.ts";
+import { type Ink, keyOf, SEAM, seamsOf, stretches } from "./svg-lines.ts";
 import { type Capture, capture } from "./svg-scene.ts";
 
 /** Text on one line. */
@@ -81,7 +78,7 @@ const attributes = (values: Readonly<Record<string, string | number | undefined>
 const short = (hundredths: number) => String(hundredths / 100).replace(/^(-?)0\./, "$1.");
 /** As few characters as can be, to a hundredth of a px. */
 const number = (value: number) => short(Math.round(value * 100));
-const see = (opacity: number, name = "opacity") => ({ [name]: opacity < 1 ? +opacity.toFixed(3) : undefined });
+const see = (opacity: number) => ({ opacity: opacity < 1 ? +opacity.toFixed(3) : undefined });
 
 /** Path data through these points, each written as the step from the one before. */
 const pathOf = (points: readonly Corner[], closed: boolean) => {
@@ -122,7 +119,7 @@ const outlineOf = (faces: readonly Face[]) => {
       loop.push(corner);
       at = to;
     }
-    // A corner on a straight stretch says nothing.
+    // A corner on a straight stretch says nothing. Within half a hundredth of a px, as the file's numbers are rounded.
     const bends = loop.filter((p, i) => {
       const [o, q] = [loop.at(i - 1)!, loop[(i + 1) % loop.length]!];
       const off = (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
@@ -198,8 +195,6 @@ const documentOf = (
   `<svg${attributes({ xmlns: "http://www.w3.org/2000/svg", width, height, viewBox: `0 0 ${width} ${height}` })}>\n` +
   `<rect${attributes({ width, height, fill: background })}/>\n${parts.join("\n")}\n</svg>\n`;
 
-const css = (colour: number) => `#${colour.toString(16).padStart(6, "0")}`;
-
 const NOTHING = -1;
 
 /** A grid of px, each a colour or `NOTHING`, joined into rectangles of one colour: a path for each. */
@@ -221,7 +216,7 @@ const rectangles = async (columns: number, rows: number, colourAt: (at: number) 
       paths.set(colour, `${paths.get(colour) ?? ""}M${x} ${y}h${across}v${down}h-${across}z`);
     }
   }
-  return [...paths].map(([colour, d]) => `<path${attributes({ fill: css(colour), d })}/>`);
+  return [...paths].map(([colour, d]) => `<path${attributes({ fill: hex(colour), d })}/>`);
 };
 
 export const drawSvg = async (drawing: Drawing, rest = createRests()): Promise<string> => {
@@ -236,25 +231,25 @@ export const drawSvg = async (drawing: Drawing, rest = createRests()): Promise<s
   const veils = faces.filter(({ veil }) => veil);
   const sights = { solid: { faces: solid, samples }, veils: { faces: veils, samples: await look(veils, grid, rest) } };
 
-  const pictures = new Map<string, { readonly id: string; readonly picture: Picture }>();
+  const bitmaps = new Map<string, { readonly id: string; readonly bitmap: Bitmap }>();
   const painted: string[] = [];
   /** Shapes that follow each other in one colour are one path. */
   const layers: Shape[][] = [];
   const { shapes, dust } = await arrange(faces, sights, [width, height], rest);
   for (const shape of shapes) {
     const before = layers.at(-1)?.[0];
-    const alone = shape.clear || shape.picture || before?.clear || before?.picture;
+    const alone = shape.clear || shape.bitmap || before?.clear || before?.bitmap;
     if (!alone && before?.paint.colour === shape.paint.colour) layers.at(-1)!.push(shape);
     else layers.push([shape]);
   }
   const seams = seamsOf(layers);
   for (let i = 0; i < layers.length; i++) {
     if (!(i & 63)) await rest();
-    const { paint, picture, clear: isClear } = layers[i]![0]!;
-    if (picture) {
-      if (!pictures.has(picture.url)) pictures.set(picture.url, { id: `picture${pictures.size}`, picture });
-      const matrix = `matrix(${picture.matrix.map((n) => +n.toFixed(4)).join(" ")})`;
-      const href = `#${pictures.get(picture.url)!.id}`;
+    const { paint, bitmap, clear: isClear } = layers[i]![0]!;
+    if (bitmap) {
+      if (!bitmaps.has(bitmap.url)) bitmaps.set(bitmap.url, { id: `picture${bitmaps.size}`, bitmap });
+      const matrix = `matrix(${bitmap.matrix.map((n) => +n.toFixed(4)).join(" ")})`;
+      const href = `#${bitmaps.get(bitmap.url)!.id}`;
       painted.push(`<use${attributes({ href, transform: matrix, ...see(paint.opacity) })}/>`);
       continue;
     }
@@ -274,7 +269,7 @@ export const drawSvg = async (drawing: Drawing, rest = createRests()): Promise<s
     painted.push(...(await rectangles(samples.columns, samples.rows, colourAt, rest)), "</g>");
   }
 
-  const defs = [...pictures.values()].map(({ id, picture: { url, crisp } }) => {
+  const defs = [...bitmaps.values()].map(({ id, bitmap: { url, crisp } }) => {
     const style = crisp ? "image-rendering:pixelated" : undefined;
     return `<image${attributes({ id, width: 1, height: 1, preserveAspectRatio: "none", style, href: url })}/>`;
   });
@@ -375,7 +370,7 @@ const drawPixels = async (
   // The commonest is the backdrop: one rectangle under the rest.
   const ground = [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
   const colourOver = (i: number) => (colourAt(i) === ground ? NOTHING : colourAt(i));
-  return documentOf({ width, height, background: css(ground) }, [
+  return documentOf({ width, height, background: hex(ground) }, [
     `<g${attributes({ "shape-rendering": "crispEdges", transform: `scale(${pixel})` })}>`,
     ...(await rectangles(columns, rows, colourOver, rest)),
     "</g>",

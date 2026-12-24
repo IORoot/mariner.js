@@ -1,4 +1,4 @@
-/** Reads what an SVG needs from a Three.js scene: its faces, lines and pictures as they are on screen, and their colours. */
+/** Reads what an SVG needs from a Three.js scene: its faces, lines and bitmaps as they are on screen, and their colours. */
 import {
   BackSide,
   type BufferAttribute,
@@ -32,16 +32,17 @@ import type { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { shaderOpacity } from "./fade.ts";
 import type { Drawing } from "./svg.ts";
 import {
+  between,
+  type Bitmap,
   clip,
   type Corner,
   type Face,
   faceOf,
-  type Ink,
   type Paint,
-  type Picture,
   type Rest,
   sampleGrid,
 } from "./svg-faces.ts";
+import type { Ink } from "./svg-lines.ts";
 import { trafficMarkers } from "./svg-traffic.ts";
 
 export interface Capture {
@@ -64,7 +65,10 @@ export interface Capture {
   paint(): void;
 }
 
-/** Units nearer for each step of a material's polygon offset. */
+/**
+ * Units nearer for each step of a material's polygon offset: enough to settle which of two faces is in front, and
+ * at Traffic's 3 steps less than the 0.05 it is lifted by.
+ */
 const NUDGE = 0.01;
 
 /**
@@ -90,17 +94,17 @@ const within = (from: Corner, to: Corner, width: number, height: number): [Corne
     else if (speed < 0) start = Math.max(start, room / speed);
     else if (room < 0) return;
   }
-  const at = (t: number) => from.map((value, k) => value + (to[k]! - value) * t) as unknown as Corner;
-  return start < end ? [at(start), at(end)] : undefined;
+  return start < end ? [between(from, to, start), between(from, to, end)] : undefined;
 };
 
-/** The part of a texture that `uvs` span, as a picture, and the numbers that put it on the triangle they belong to. */
-const createPictures = () => {
+/** Makes bitmaps of textures, each part of one only once. */
+const createBitmaps = () => {
   const urls = new Map<string, string>();
+  /** The part of a texture that `uvs` span, and the numbers that put it on the triangle they belong to. */
   return ({ image, flipY, offset: { x: shiftX, y: shiftY }, uuid }: Texture) =>
-    (uvs: readonly (readonly [number, number])[], corners: readonly Corner[]): Picture => {
+    (uvs: readonly (readonly [number, number])[], corners: readonly Corner[]): Bitmap => {
       const { width, height } = image as { width: number; height: number };
-      // Down from the top of the picture, in pictures.
+      // Down from the top of the texture, as parts of it.
       const at = uvs.map(([u, v]) => [u + shiftX, flipY ? 1 - v - shiftY : v + shiftY] as const);
       const [left, top] = [Math.min(...at.map(([u]) => u)), Math.min(...at.map(([, v]) => v))];
       const [across, down] = [Math.max(...at.map(([u]) => u)) - left, Math.max(...at.map(([, v]) => v)) - top];
@@ -124,7 +128,7 @@ const createPictures = () => {
             );
         urls.set(key, canvas.toDataURL());
       }
-      // The camera has no perspective, so flat pictures are only skewed.
+      // The camera has no perspective, so a flat image is only skewed.
       const [[u0, v0], [u1, v1], [u2, v2]] = at.map(([u, v]) => [(u - left) / across, (v - top) / down]) as [
         number,
         number,
@@ -142,6 +146,42 @@ const createPictures = () => {
         crisp: Boolean((image as { data?: unknown }).data),
       };
     };
+};
+
+/**
+ * How the triangles of a mesh are painted, as far as can be told without drawing it. Those that come out in the same
+ * colour share a paint, across meshes too.
+ */
+const createPaints = () => {
+  const paints = new Map<string, Paint>();
+  const [tone, corner, normalAt, facing] = [new Color(), new Color(), new Vector3(), new Vector3()];
+  return ({ geometry }: Mesh, material: Material) => {
+    const { normal, color } = geometry.attributes as Record<string, BufferAttribute | undefined>;
+    const { uniforms } = material as Partial<ShaderMaterial>;
+    const { color: own, vertexColors, isMeshBasicMaterial } = material as MeshBasicMaterial;
+    const { shell } = material.userData;
+    const base = (shell ? (uniforms!.colour!.value as Color) : own)?.clone();
+    const opacity = ((uniforms?.opacity?.value as number | undefined) ?? material.opacity) * shaderOpacity(material);
+    const lit = !isMeshBasicMaterial && !shell;
+    /** Given the numbers of its corners, whether it is turned to us, and what turns normals to where the mesh points. */
+    const paintOf = (three: readonly number[], front: boolean, turned: Matrix3): Paint => {
+      if (vertexColors && color)
+        tone.setRGB(...middleOf(three.map((k) => corner.fromBufferAttribute(color, k).toArray())));
+      else tone.set(1, 1, 1);
+      if (base) tone.multiply(base);
+      const colour = `#${tone.getHexString()}`;
+      let key = `${colour} ${opacity}`;
+      if (lit) {
+        // Faces of one material and colour that look the same way, to about a degree, come out the same.
+        const ways = three.map((k) => normalAt.fromBufferAttribute(normal!, k).applyNormalMatrix(turned).toArray());
+        facing.set(...middleOf(ways)).normalize();
+        key = [colour, material.id, front, ...facing.toArray().map((value) => Math.round(value * 50))].join();
+      }
+      if (!paints.has(key)) paints.set(key, { colour, opacity, lit });
+      return paints.get(key)!;
+    };
+    return { lit, paintOf };
+  };
 };
 
 /** What can change is read before this returns. `gather` then makes the faces out of that. */
@@ -169,8 +209,8 @@ export const capture = (
   const faces: Face[] = [];
   const lines: Ink[] = [];
   const passes = { solid: [] as Mesh[], clear: [] as Mesh[] };
-  const paints = new Map<string, Paint>();
-  const pictureOf = createPictures();
+  const paintsOf = createPaints();
+  const bitmapOf = createBitmaps();
   /** For each mesh, what makes its faces, and how far it is if it is clear: those are drawn from the back. */
   const meshes: { readonly depth: number; readonly make: (rest: Rest) => Promise<void> }[] = [];
   let count = 0;
@@ -218,43 +258,46 @@ export const capture = (
     if (face) faces.push(face);
   };
 
+  /** Where a mesh goes among the others, for its material. */
+  const placeOf = (mesh: Mesh, material: Material) => {
+    const clear = material.transparent;
+    const { boundingSphere } = (mesh as InstancedMesh).isInstancedMesh ? (mesh as InstancedMesh) : mesh.geometry;
+    return {
+      clear,
+      // Which of two faces at one depth is in front: by the order asked for, then clear over solid, then as they come,
+      // with room for half a billion faces of each.
+      order: mesh.renderOrder * 1e9 + (clear ? 5e8 : 0),
+      depth: clear
+        ? point.copy(boundingSphere!.center).applyMatrix4(mesh.matrixWorld).applyMatrix4(toClip).z
+        : Infinity,
+      nudge: material.polygonOffset ? material.polygonOffsetFactor * NUDGE : 0,
+    };
+  };
+
+  const addTraffic = (mesh: Mesh) => {
+    const part = meshes.length;
+    const { order, depth, nudge } = placeOf(mesh, mesh.material as Material);
+    matrix.multiplyMatrices(toClip, mesh.matrixWorld);
+    const position = mesh.geometry.getAttribute("position");
+    const markers = trafficMarkers(mesh, (i) => cornerAt(position, i, nudge));
+    const make = async () => {
+      for (const { corners, paint } of markers)
+        add(corners, paint, { part, order: order + count++, clear: paint.opacity < 1 });
+    };
+    meshes.push({ depth, make });
+  };
+
   const addMesh = (mesh: Mesh, material: Material, start: number, end: number) => {
     const { geometry } = mesh;
-    const { position, normal, color, uv } = geometry.attributes as Record<string, BufferAttribute | undefined>;
-    const { uniforms } = material as Partial<ShaderMaterial>;
-    const { map, color: own, vertexColors } = material as MeshBasicMaterial;
+    const { position, normal, uv } = geometry.attributes as Record<string, BufferAttribute | undefined>;
     const part = meshes.length;
     // A shadow has no edges, and a glow that fades out across a face no one colour.
-    if ((material as { isShadowMaterial?: boolean }).isShadowMaterial) return;
-    if (mesh.userData.glow) return;
-    const opacity = ((uniforms?.opacity?.value as number | undefined) ?? material.opacity) * shaderOpacity(material);
-    const clear = material.transparent;
-    const order = mesh.renderOrder * 1e9 + (clear ? 5e8 : 0);
-    const depthOf = () => {
-      const { boundingSphere } = (mesh as InstancedMesh).isInstancedMesh ? (mesh as InstancedMesh) : geometry;
-      return point.copy(boundingSphere!.center).applyMatrix4(mesh.matrixWorld).applyMatrix4(toClip).z;
-    };
-    const depth = clear ? depthOf() : Infinity;
-    const nudge = material.polygonOffset ? material.polygonOffsetFactor * NUDGE : 0;
-    if (mesh.userData.traffic) {
-      matrix.multiplyMatrices(toClip, mesh.matrixWorld);
-      const markers = trafficMarkers(mesh, (i) => cornerAt(position!, i, nudge));
-      const make = async () => {
-        for (const { corners, paint } of markers)
-          add(corners, paint, { part, order: order + count++, clear: paint.opacity < 1 });
-      };
-      meshes.push({ depth, make });
-      return;
-    }
-
-    const { shell } = material.userData;
-    /** How far out along its normals a shell is pushed; what it is coloured is known too. */
-    const push = shell ? (uniforms!.width!.value as number) : 0;
-    const lit = !(material as MeshBasicMaterial).isMeshBasicMaterial && !shell;
-    const base = (shell ? (uniforms!.colour!.value as Color) : own)?.clone();
-    const tone = new Color();
-    const corner = new Color();
-    const facing = new Vector3();
+    if ((material as { isShadowMaterial?: boolean }).isShadowMaterial || mesh.userData.glow) return;
+    const { clear, order, depth, nudge } = placeOf(mesh, material);
+    const { lit, paintOf } = paintsOf(mesh, material);
+    /** How far out along its normals a shell is pushed. */
+    const push = material.userData.shell ? ((material as ShaderMaterial).uniforms.width!.value as number) : 0;
+    const out = new Vector3();
     const turned = new Matrix3();
     const world = mesh.matrixWorld.clone();
     const mirrored = world.determinant() < 0;
@@ -264,10 +307,11 @@ export const capture = (
     const placed = new Float64Array(position!.count * 3);
     if (lit) passes[clear ? "clear" : "solid"].push(mesh);
     const { side, depthWrite } = material;
+    const { map } = material as MeshBasicMaterial;
     // As Three.js does: all the back faces of something see-through are drawn before any of its front ones.
     const twice = clear && side === DoubleSide && !material.forceSinglePass;
     /** What a texture shows, if it scrolls, is as of now. */
-    const pictureNow = map && uv ? pictureOf(map) : undefined;
+    const bitmapNow = map && uv ? bitmapOf(map) : undefined;
     const drawInstance = (instance: number, shown: Side) => {
       const at = world.clone();
       if ((mesh as InstancedMesh).isInstancedMesh) {
@@ -278,7 +322,7 @@ export const capture = (
       matrix.multiplyMatrices(toClip, at);
       for (let i = 0; i < position!.count; i++) {
         point.fromBufferAttribute(position!, i);
-        if (push) point.addScaledVector(facing.fromBufferAttribute(normal!, i), push);
+        if (push) point.addScaledVector(out.fromBufferAttribute(normal!, i), push);
         placed.set(cornerOf(nudge), i * 3);
       }
       for (let i = start; i + 2 < end; i += 3) {
@@ -292,24 +336,12 @@ export const capture = (
         if (shown !== DoubleSide && front === (shown === BackSide)) continue;
         const corners = [a, b, c].map((k): Corner => [placed[k]!, placed[k + 1]!, placed[k + 2]!]);
 
-        if (vertexColors && color)
-          tone.setRGB(...middleOf(three.map((k) => corner.fromBufferAttribute(color, k).toArray())));
-        else tone.set(1, 1, 1);
-        if (base) tone.multiply(base);
-        const colour = `#${tone.getHexString()}`;
-        let key = `${colour} ${opacity}`;
-        if (lit) {
-          // Faces of one material and colour that look the same way come out the same.
-          const ways = three.map((k) => point.fromBufferAttribute(normal!, k).applyNormalMatrix(turned).toArray());
-          facing.set(...middleOf(ways)).normalize();
-          key = [colour, material.id, front, ...facing.toArray().map((value) => Math.round(value * 50))].join();
-        }
-        if (!paints.has(key)) paints.set(key, { colour, opacity, lit });
-        const picture = pictureNow?.(
+        const bitmap = bitmapNow?.(
           three.map((k) => [uv!.getX(k), uv!.getY(k)] as const),
           corners,
         );
-        add(corners, paints.get(key)!, { part, order: order + count++, clear, veil: clear && depthWrite, picture });
+        const paint = paintOf(three, front, turned);
+        add(corners, paint, { part, order: order + count++, clear, veil: clear && depthWrite, bitmap });
       }
     };
     const make = async (rest: Rest) => {
@@ -334,7 +366,9 @@ export const capture = (
     const parts = Array.isArray(material) ? geometry.groups : [{ start: 0, count: total, materialIndex: 0 }];
     for (const { start, count: length, materialIndex } of parts) {
       const own = [material].flat()[materialIndex ?? 0];
-      if (own?.visible) addMesh(mesh, own, start, Math.min(total, start + length));
+      if (!own?.visible) continue;
+      if (mesh.userData.traffic) addTraffic(mesh);
+      else addMesh(mesh, own, start, Math.min(total, start + length));
     }
   });
 

@@ -613,6 +613,32 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     return measured.whole;
   };
 
+  /** Paints Labels where they were placed, for a picture of this part of the view. */
+  const labelPainter =
+    ({ left, top }: Box, placed: Placed[]) =>
+    (onto: CanvasRenderingContext2D) => {
+      onto.translate(-left, -top);
+      if (options.labels !== false) labels!.paint(onto, placed);
+    };
+
+  /** What `seen` shows in a view the size of `frame`, as vector shapes. Leaves the ground hidden and the camera moved. */
+  const takeShapes = (
+    svg: typeof import("./svg.ts"),
+    seen: Camera,
+    frame: Box,
+    placed: Placed[] | undefined,
+    signal: AbortSignal | undefined,
+  ): Promise<Blob> => {
+    // A texture isn't shapes: an SVG has the colour alone.
+    ground.visible = false;
+    const { width, height } = frame;
+    const screen = window.devicePixelRatio;
+    drawGrid(seen, aim(seen, width, height), camera.right, camera.top, screen);
+    const paintLabels = labelPainter(frame, placed ?? placeLabels(width, height, 1, true));
+    const shot = { gl: gl!, scene, content, backdrop: gridGroup, camera, width, height, limit: pictureLimit() };
+    return svg.exportSvg({ ...shot, density: fullRatio(screen), paint: () => paint(false) }, paintLabels, signal);
+  };
+
   /** Call with nothing moving. All in one task, at the end of which the screen is as it was: none of this is seen. */
   const takePicture = (picture: PictureOptions, svg?: typeof import("./svg.ts")): Promise<Blob> => {
     const { area, format } = picture;
@@ -623,39 +649,21 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     const pixelOf = (at: number) => (smooth ? 1 : scaleFor(at));
     const grounded = ground.visible;
     let restore = () => {};
-    let placed: Placed[] = [];
     try {
       clearHighlight();
       clearHighlight = () => {};
       labels.fade(undefined);
       const whole = area === "whole" ? wholeViewOnce({ width, height }, pixelOf(1)) : undefined;
-      // A texture isn't shapes: an SVG has the colour alone.
-      if (svg && smooth) ground.visible = false;
-
       const frame = whole?.frame ?? pictureFrame({ width, height });
       if (!svg && pictureSize(frame, ratio, pictureLimit(), format).tooLarge) throw new Error(TOO_LARGE);
       // The picture's middle goes in the middle of a canvas of its size.
       const seen = whole
         ? panBy(whole.seen, width / 2 - (frame.left + frame.width / 2), height / 2 - (frame.top + frame.height / 2))
         : view;
+      if (svg && smooth) return takeShapes(svg, seen, frame, whole?.placed, picture.signal);
       const pixel = pixelOf(ratio);
       const screen = window.devicePixelRatio;
       const onScreenDensity = smooth ? fullRatio(screen) : screen / scaleFor(screen);
-      const paintLabels = (onto: CanvasRenderingContext2D) => {
-        onto.translate(-frame.left, -frame.top);
-        if (options.labels !== false) labels!.paint(onto, placed);
-      };
-      if (svg && smooth) {
-        drawGrid(seen, aim(seen, frame.width, frame.height), camera.right, camera.top, screen);
-        placed = whole?.placed ?? placeLabels(frame.width, frame.height, ratio, true);
-        const { width, height } = frame;
-        const shot = { gl, scene, content, backdrop: gridGroup, camera, width, height, limit: pictureLimit() };
-        return svg.exportSvg(
-          { ...shot, density: onScreenDensity, paint: () => paint(false) },
-          paintLabels,
-          picture.signal,
-        );
-      }
       const canvas = expose(seen, frame.width, frame.height, ratio, pixel);
       // A browser short of memory gives a smaller canvas than it was asked for.
       const context = gl.getContext();
@@ -664,7 +672,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       restore = thicken(scene, ratio / pixel / onScreenDensity);
       paint(false);
       if (context.isContextLost()) throw new Error(TOO_LARGE);
-      placed = whole?.placed ?? placeLabels(canvas.width, canvas.height, ratio, true);
+      const paintLabels = labelPainter(frame, whole?.placed ?? placeLabels(canvas.width, canvas.height, ratio, true));
       if (svg)
         return svg.exportSvg(
           { canvas: gl.domElement, width: frame.width, height: frame.height, pixel },

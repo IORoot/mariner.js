@@ -21,14 +21,24 @@ const download = (blob: Blob, name: string) => {
 /** Where the picture's settings are kept between visits. */
 const KEY = "mariner.export";
 
-/** What Format offers: for each, the image the view makes and the file's extension. A PDF is a page round a JPEG. */
+interface Format {
+  readonly image: PictureFormat;
+  readonly extension: string;
+  readonly lossy?: boolean;
+  readonly vector?: boolean;
+}
+
+/**
+ * What Format offers: for each, the image the view makes, the file's extension, and whether Quality applies or it has
+ * no size in px. A PDF is a page round a JPEG.
+ */
 const FORMATS = {
   png: { image: "png", extension: "png" },
-  jpeg: { image: "jpeg", extension: "jpg" },
-  webp: { image: "webp", extension: "webp" },
-  pdf: { image: "jpeg", extension: "pdf" },
-  svg: { image: "svg", extension: "svg" },
-} satisfies Record<string, { image: PictureFormat; extension: string }>;
+  jpeg: { image: "jpeg", extension: "jpg", lossy: true },
+  webp: { image: "webp", extension: "webp", lossy: true },
+  pdf: { image: "jpeg", extension: "pdf", lossy: true },
+  svg: { image: "svg", extension: "svg", vector: true },
+} satisfies Record<string, Format>;
 const QUALITIES = { low: 0.5, medium: 0.75, high: 0.92 };
 
 /** A radio button for one of these choices. */
@@ -98,7 +108,7 @@ export const createExporting = ({ dialog, name, source, picture, subject, pictur
   check(qualities, settings.quality);
   check(scales, settings.scale);
   const picked = <T extends string>(inputs: Choice<T>[]): T => inputs.find((input) => input.checked)!.value;
-  const format = () => FORMATS[picked(formats)];
+  const format = (): Format => FORMATS[picked(formats)];
   const options = (scale: string): PictureOptions => ({
     format: format().image,
     area: picked(areas),
@@ -125,25 +135,25 @@ export const createExporting = ({ dialog, name, source, picture, subject, pictur
   const chosen = (): { name: string; size?: string; make?: (signal: AbortSignal) => Blob | Promise<Blob> } => {
     if (pictureTab.ariaSelected === "true") {
       const scale = picked(scales);
-      const size = sizeAt(scale);
       const title = name();
       const wanted = options(scale);
-      if (format().image === "svg") {
-        const shown = previewed;
-        const make = async (signal: AbortSignal) => {
+      const { vector, extension } = format();
+      const pdf = picked(formats) === "pdf";
+      const shown = previewed;
+      const make = async (signal: AbortSignal) => {
+        if (vector) {
           // The diagram can change under the modal: live values come in, or an AI edits it.
           const now = await subject();
-          return shown!.of.every((part, i) => part === now[i]) ? shown!.file : picture({ ...wanted, signal });
-        };
-        return { name: fileName(title, "svg"), size: "Scales to any size", ...(shown && { make }) };
-      }
-      const pdf = picked(formats) === "pdf";
-      const make = async (signal: AbortSignal) => {
+          if (shown!.of.every((part, i) => part === now[i])) return shown!.file;
+        }
         const made = await picture({ ...wanted, signal });
         return pdf ? pdfOf(made, title, wanted.scale) : made;
       };
+      const file = fileName(title, extension);
+      if (vector) return { name: file, size: "Scales to any size", ...(shown && { make }) };
+      const size = sizeAt(scale);
       return {
-        name: fileName(title, format().extension),
+        name: file,
         ...(size && { size: `${size.width} × ${size.height} px` }),
         ...(size && !size.tooLarge && { make }),
       };
@@ -166,8 +176,8 @@ export const createExporting = ({ dialog, name, source, picture, subject, pictur
   /** Brings the foot of the modal into step with what is chosen. */
   const refresh = () => {
     const file = chosen();
-    element("quality").hidden = ["png", "svg"].includes(format().image);
-    element("scale").hidden = format().image === "svg";
+    element("quality").hidden = !format().lossy;
+    element("scale").hidden = Boolean(format().vector);
     element("name").textContent = file.name;
     element("size").textContent = file.size ?? "";
     button.disabled = busy || !file.make;

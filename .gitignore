@@ -7,3 +7,5 @@ coverage/
 .astro/
 .mariner-mcp-token
 contact-sheets/
+# Copied there by the build.
+packages/mariner/fonts/

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### New features
+
+- Adds `recolourRenderer(from, changes)`, which draws a built-in look in your own colours, under its own name or a new one.
+- Exports the types for extending Mariner: `Renderer`, `RendererEvents` and `ViewState` for a renderer, and `Gadget`, `Brush` and `Paint` for drawing an Entity type.
+
+### Bug fixes
+
+- Publishes the labels' pixel font with the package. Without it, sites built with webpack or Rspack, such as Docusaurus, failed to build, and others drew labels in another font.
+
 ## 0.4.2 (2026-12-24)
 
 Adds sharing and export, a layout for phones, and flat text on the diagram.

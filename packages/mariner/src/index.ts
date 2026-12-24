@@ -14,8 +14,10 @@ import {
   parse,
   registerEntities,
   splitAlpha,
+  extendTheme,
   type Renderer,
   type Theme,
+  type ThemeChanges,
   type View as CoreView,
   type CoreViewEvents,
 } from "@mariner/core";
@@ -74,6 +76,8 @@ export {
   sourceSpans,
   registerEntities,
   registerIcons,
+  type Renderer,
+  type RendererEvents,
   setIconUrlLoading,
   type Theme,
   TRAFFIC,
@@ -91,12 +95,15 @@ export {
   type LineStyle,
   type Thickness,
   type TrafficWidth,
+  type ViewState,
 } from "@mariner/core";
 export { navy } from "@mariner/renderer-iso-lowpoly";
 export { pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-pixel";
 
 export { primitiveNames } from "@mariner/entities-basic";
 export { pictureSize, type Size } from "@mariner/renderer-three-base";
+/** What an Entity pack draws a type with, under the skin name `shared-drawing`, for every modelled renderer. */
+export type { Brush, Gadget, Paint } from "@mariner/renderer-three-base/brush";
 /** A Label's Markdown or HTML, made safe to show outside the diagram. */
 export { richText } from "@mariner/renderer-three-base";
 export { canListFonts, fontMenu, installedFonts, loadInstalledFonts } from "./system-fonts.ts";
@@ -136,12 +143,29 @@ const renderers = new Map<string, Registered>([
   ]),
 ]);
 
+const registeredAs = (name: string): Registered => {
+  const registered = renderers.get(name);
+  if (!registered) throw new Error(`Unknown renderer "${name}"`);
+  return registered;
+};
+
 /**
  * Adds a renderer, which the Source's header can then name. `theme` is the
  * colours it draws in; without one it takes iso-pixel's.
  */
 export const registerRenderer = (name: string, create: CreateRenderer, theme: Theme = pico8): void =>
   void renderers.set(name, { create, theme });
+
+/**
+ * Adds a renderer that draws as `from` does, in its theme with `changes`, which
+ * merge as in `extendTheme`. It is registered as `changes.name`; giving `from`'s
+ * own name recolours that renderer. Throws if there is no renderer `from`.
+ */
+export const recolourRenderer = (from: string, changes: ThemeChanges): void => {
+  const registered = registeredAs(from);
+  renderers.set(changes.name, { ...registered, theme: extendTheme(registered.theme, changes) });
+};
+
 export const rendererNames = (): string[] => [...renderers.keys()];
 
 export interface RenderOptions {
@@ -228,9 +252,7 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
 /** Throws if the setting, or the header, asks for a renderer there isn't. */
 const rendererFor = ({ header }: MarinerMap, { renderer: setting }: RenderOptions) => {
   const name = setting ?? header?.renderer ?? DEFAULT_RENDERER;
-  const registered = renderers.get(name);
-  if (!registered) throw new Error(`Unknown renderer "${name}"`);
-  return { name, ...registered };
+  return { name, ...registeredAs(name) };
 };
 
 const themeFor = (map: MarinerMap, settings: RenderOptions): Theme => rendererFor(map, settings).theme;

@@ -1,5 +1,14 @@
 import { expect, test, vi } from "vitest";
-import { linkColours, type MarinerMap, navy, parse, pico8, registerRenderer, render } from "../src/index.ts";
+import {
+  linkColours,
+  type MarinerMap,
+  navy,
+  parse,
+  pico8,
+  recolourRenderer,
+  registerRenderer,
+  render,
+} from "../src/index.ts";
 
 /** Just enough DOM to see what `render` puts in the element; tests run in Node. */
 interface FakeNode {
@@ -67,6 +76,20 @@ a --> b [color: #12345680]`);
   expect(faint).toBe("#12345680");
   // A palette-bound renderer draws the nearest of its own.
   expect(Object.values(pico8.palette)).toContain(colours("iso-pixel")[2]!.slice(0, 7));
+});
+
+test("recolours a built-in renderer, which goes on treating written colours as it did", async () => {
+  recolourRenderer("iso-pixel", { name: "brand", background: "#010203", palette: { mine: "#123456" } });
+  const map = await parse("server a\na --> a [color: #123457]\na --> a [color: red]");
+  const colours = (renderer: string) => map.links.map((link) => linkColours(map, link, { renderer }));
+
+  // The nearest of the palette, so what was added counts; the rest is as it was.
+  expect(colours("brand")).toEqual([
+    { line: "#123456", background: "#010203" },
+    { line: pico8.palette.red, background: "#010203" },
+  ]);
+  expect(colours("iso-pixel")[0]!.background).toBe(pico8.background);
+  expect(() => recolourRenderer("nope", { name: "nope" })).toThrow('Unknown renderer "nope"');
 });
 
 /** What the "none" renderer was last given to draw. */

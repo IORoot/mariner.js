@@ -515,7 +515,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
   const pictureLimit = () => {
     const context = gl?.getContext();
-    if (!context) return Infinity;
+    // One that is lost can't say.
+    if (!context || context.isContextLost()) return Infinity;
     return Math.min(
       context.getParameter(context.MAX_RENDERBUFFER_SIZE) as number,
       ...(context.getParameter(context.MAX_VIEWPORT_DIMS) as Int32Array),
@@ -647,7 +648,11 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         placed = whole?.placed ?? placeLabels(frame.width, frame.height, ratio, true);
         const { width, height } = frame;
         const shot = { gl, scene, content, backdrop: gridGroup, camera, width, height, limit: pictureLimit() };
-        return svg.exportSvg({ ...shot, density: onScreenDensity, paint: () => paint(false) }, paintLabels);
+        return svg.exportSvg(
+          { ...shot, density: onScreenDensity, paint: () => paint(false) },
+          paintLabels,
+          picture.signal,
+        );
       }
       const canvas = expose(seen, frame.width, frame.height, ratio, pixel);
       // A browser short of memory gives a smaller canvas than it was asked for.
@@ -659,7 +664,11 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       if (context.isContextLost()) throw new Error(TOO_LARGE);
       placed = whole?.placed ?? placeLabels(canvas.width, canvas.height, ratio, true);
       if (svg)
-        return svg.exportSvg({ canvas: gl.domElement, width: frame.width, height: frame.height, pixel }, paintLabels);
+        return svg.exportSvg(
+          { canvas: gl.domElement, width: frame.width, height: frame.height, pixel },
+          paintLabels,
+          picture.signal,
+        );
       return exportPicture(gl.domElement, frame, ratio, pixel, paintLabels, picture);
     } finally {
       restore();
@@ -877,6 +886,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         labels?.ready,
         drawing.settled?.(),
       ]);
+      picture?.signal?.throwIfAborted();
       // Where things are heading, not part-way there: in a hidden tab they would never arrive.
       motion.finish();
       // Drawn and copied in one task: the WebGL canvas is cleared once it reaches the screen.

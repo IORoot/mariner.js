@@ -273,6 +273,8 @@ export interface PictureOptions {
   readonly format?: PictureFormat;
   /** Of a JPEG or a WebP, from 0 to 1: lower is a smaller file. The browser's own unless given. */
   readonly quality?: number;
+  /** Aborted once the picture is no longer wanted. A renderer may then stop, and reject with its reason, or carry on. */
+  readonly signal?: AbortSignal;
 }
 
 export interface Renderer {

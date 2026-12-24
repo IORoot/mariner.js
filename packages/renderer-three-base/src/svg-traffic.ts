@@ -40,6 +40,7 @@ const markersOn = (material: ShaderMaterial, low: number, high: number): Marker[
     opacity,
   });
   const plain = paint();
+  const faded = shaderOpacity(material);
   const markers: Marker[] = [];
   /** Calls `draw` with where each repeat starts, of those that come within `spread` of the stretch. */
   const each = (draw: (start: number) => void, spread = repeat, rate = speed) => {
@@ -54,8 +55,15 @@ const markersOn = (material: ShaderMaterial, low: number, high: number): Marker[
   else if (kind === "packets") {
     const edge = paint(0.45, new Color(0, 0, 0));
     each((x) => {
-      add(box(x, x + 1.4), edge);
-      add(box(x + 0.25, x + 1.15, -0.65, 0.65));
+      const [outer, inner] = [box(x, x + 1.4), box(x + 0.25, x + 1.15, -0.65, 0.65)];
+      // A whole box under the middle would show through one that is see-through, so that has a frame round it.
+      if (faded === 1) add(outer, edge);
+      else
+        outer.forEach((corner, i) => {
+          const next = (i + 1) % 4;
+          add([corner, outer[next]!, inner[next]!, inner[i]!], edge);
+        });
+      add(inner);
     });
   } else if (kind === "chevrons") {
     each((x) => {
@@ -119,7 +127,6 @@ const markersOn = (material: ShaderMaterial, low: number, high: number): Marker[
       );
     }
   }
-  const faded = shaderOpacity(material);
   return faded === 1
     ? markers
     : markers.map((m) => ({ ...m, paint: { ...m.paint, opacity: m.paint.opacity * faded } }));

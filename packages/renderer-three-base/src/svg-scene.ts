@@ -5,6 +5,7 @@ import {
   type Camera,
   Color,
   DoubleSide,
+  FrontSide,
   type InstancedMesh,
   type LineBasicMaterial,
   type Material,
@@ -19,6 +20,7 @@ import {
   type PointsMaterial,
   type Scene,
   type ShaderMaterial,
+  type Side,
   SRGBColorSpace,
   type Texture,
   Vector3,
@@ -145,7 +147,10 @@ const createPictures = () => {
 /** What can change is read before this returns. `gather` then makes the faces out of that. */
 export const capture = (
   options: Capture,
-): Omit<Drawing, "labels" | "faces"> & { gather(rest: Rest): Promise<Face[]> } => {
+): Omit<Drawing, "labels" | "faces" | "pixels"> & {
+  readonly pixels: ReturnType<typeof readPixels>;
+  gather(rest: Rest): Promise<Face[]>;
+} => {
   const { gl, scene, content, backdrop, camera, width, height, density, limit, paint: draw } = options;
   scene.updateMatrixWorld();
   const span = camera.far - camera.near;
@@ -260,9 +265,11 @@ export const capture = (
     const placed = new Float64Array(position!.count * 3);
     if (lit) passes[clear ? "clear" : "solid"].push(mesh);
     const { side, depthWrite } = material;
+    // As Three.js does: all the back faces of something see-through are drawn before any of its front ones.
+    const twice = clear && side === DoubleSide && !material.forceSinglePass;
     /** What a texture shows, if it scrolls, is as of now. */
     const pictureNow = map && uv ? pictureOf(map) : undefined;
-    const drawInstance = (instance: number) => {
+    const drawInstance = (instance: number, shown: Side) => {
       const at = world.clone();
       if ((mesh as InstancedMesh).isInstancedMesh) {
         (mesh as InstancedMesh).getMatrixAt(instance, matrix);
@@ -283,7 +290,7 @@ export const capture = (
           (placed[b + 1]! - placed[a + 1]!) * (placed[c]! - placed[a]!);
         // On screen y goes down, so a face turned to us goes round the other way.
         const front = area < 0 !== mirrored;
-        if (side !== DoubleSide && front === (side === BackSide)) continue;
+        if (shown !== DoubleSide && front === (shown === BackSide)) continue;
         const corners = [a, b, c].map((k): Corner => [placed[k]!, placed[k + 1]!, placed[k + 2]!]);
 
         if (vertexColors && color)
@@ -307,10 +314,11 @@ export const capture = (
       }
     };
     const make = async (rest: Rest) => {
-      for (let instance = 0; instance < instances; instance++) {
-        await rest();
-        drawInstance(instance);
-      }
+      for (const shown of twice ? [BackSide, FrontSide] : [side])
+        for (let instance = 0; instance < instances; instance++) {
+          await rest();
+          drawInstance(instance, shown);
+        }
     };
     meshes.push({ depth, make });
   };
@@ -371,7 +379,12 @@ interface Reading {
   readonly passes: Readonly<Record<"solid" | "clear", readonly Mesh[]>>;
 }
 
-/** Draws the solid meshes, then the clear ones, each alone and in no shadow. Leaves the scene as it was. */
+const STOPPED = "The browser stopped drawing before the picture was done: try again";
+
+/**
+ * Draws the solid meshes, then the clear ones, each alone and in no shadow. Leaves the scene as it was by the
+ * time it returns. Rejects if the WebGL context is lost.
+ */
 const readPixels = ({ gl, scene, camera, draw, grid: { columns, rows }, passes }: Reading) => {
   const undo: (() => void)[] = [];
   const lights: Object3D[] = [];
@@ -389,8 +402,9 @@ const readPixels = ({ gl, scene, camera, draw, grid: { columns, rows }, passes }
     Object.assign(material, { blending: NoBlending, depthWrite: true });
     undo.push(() => Object.assign(material, { blending, depthWrite }));
   }
-  const read = (meshes: readonly Mesh[], layer: number) => {
-    if (!meshes.length) return Promise.resolve(new Uint8Array(columns * rows * 4));
+  const read = async (meshes: readonly Mesh[], layer: number) => {
+    const pixels = new Uint8Array(columns * rows * 4);
+    if (!meshes.length) return pixels;
     for (const object of [...meshes, ...lights]) {
       const { mask } = object.layers;
       object.layers.set(layer);
@@ -398,18 +412,24 @@ const readPixels = ({ gl, scene, camera, draw, grid: { columns, rows }, passes }
     }
     camera.layers.set(layer);
     const target = new WebGLRenderTarget(columns, rows, { colorSpace: SRGBColorSpace });
-    gl.setRenderTarget(target);
-    draw();
-    const pixels = new Uint8Array(columns * rows * 4);
-    return gl.readRenderTargetPixelsAsync(target, 0, 0, columns, rows, pixels).then(() => {
-      target.dispose();
+    try {
+      gl.setRenderTarget(target);
+      draw();
+      // Reading from a lost context never ends.
+      if (gl.getContext().isContextLost()) throw new Error(STOPPED);
+      await gl.readRenderTargetPixelsAsync(target, 0, 0, columns, rows, pixels);
       return pixels;
-    });
+    } catch (cause) {
+      // Three.js gives no reason when the context is lost while it waits.
+      throw cause ?? new Error(STOPPED);
+    } finally {
+      target.dispose();
+    }
   };
   const { mask } = camera.layers;
   const before = gl.getRenderTarget();
   try {
-    return { solid: read(passes.solid, 1), clear: read(passes.clear, 2) };
+    return Promise.all([read(passes.solid, 1), read(passes.clear, 2)]).then(([solid, clear]) => ({ solid, clear }));
   } finally {
     gl.setRenderTarget(before);
     camera.layers.mask = mask;

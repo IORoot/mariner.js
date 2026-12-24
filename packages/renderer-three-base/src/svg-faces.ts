@@ -115,8 +115,11 @@ export const clip = (corners: readonly Corner[], value: (corner: Corner) => numb
   return kept;
 };
 
-/** Lets the page do something else, once this has gone on a while. Unlike a timer, a hidden tab doesn't slow it. */
-export const createRests = (longest = 12) => {
+/**
+ * Lets the page do something else, once this has gone on a while, and throws if `signal` has been aborted.
+ * Unlike a timer, a hidden tab doesn't slow it.
+ */
+export const createRests = (signal?: AbortSignal, longest = 12) => {
   let since = performance.now();
   return async () => {
     if (performance.now() - since < longest) return;
@@ -128,6 +131,7 @@ export const createRests = (longest = 12) => {
       };
       port2.postMessage(0);
     });
+    signal?.throwIfAborted();
     since = performance.now();
   };
 };

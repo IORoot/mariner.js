@@ -44,7 +44,7 @@ test("an SVG leaves out what is hidden, paints the nearer shape last and holds L
         width: 40,
         colour: "#000000",
         opacity: 1,
-        font: "normal 400 11px sans",
+        font: "oblique 10deg 700 11px mono, sans",
       },
     ],
   });
@@ -54,6 +54,7 @@ test("an SVG leaves out what is hidden, paints the nearer shape last and holds L
   // Each is seen on its own side of the middle, where the later one is cut.
   expect(svg.indexOf("#222222")).toBeGreaterThan(svg.indexOf("#111111"));
   expect(svg).toContain(`fill="#222222" d="M70 10l10 0 0 20-10 0z"`);
+  expect(svg).toContain(`font-style="oblique 10deg" font-weight="700" font-size="11px" font-family="mono, sans"`);
   expect(svg).toContain("&lt;b&gt;&quot;R&amp;D&quot;&lt;/b&gt;</text>");
   expect(svg).not.toMatch(/<script|\son\w+=|https?:(?!\/\/www\.w3\.org)/);
 });

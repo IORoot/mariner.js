@@ -57,7 +57,7 @@ export interface Drawing {
   /** Over everything, in order. */
   readonly labels: readonly (Words | Block)[];
   /** The lit faces as they are drawn, solid ones and clear ones apart, `grid` px to the picture. */
-  readonly pixels?: Readonly<Record<"solid" | "clear", Promise<Uint8Array>>>;
+  readonly pixels?: Readonly<Record<"solid" | "clear", Uint8Array>>;
   readonly grid?: ReturnType<typeof sampleGrid>;
 }
 
@@ -176,7 +176,8 @@ const labelsOf = (labels: Drawing["labels"]) =>
   labels.map((label) => {
     if (!("text" in label)) return blockOf(label);
     const { text, x, y, width, colour, opacity, font } = label;
-    const [, style, weight, size, family] = /^(\S+) (\S+) (\S+) (.*)$/.exec(font)!;
+    // A style can have a space in it: `oblique 10deg`.
+    const [, style, weight, size, family] = /^(.+?) ([\d.]+) (\S+px) (.*)$/.exec(font)!;
     return `<text${attributes({
       x: number(x),
       y: number(y),
@@ -223,15 +224,14 @@ const rectangles = async (columns: number, rows: number, colourAt: (at: number) 
   return [...paths].map(([colour, d]) => `<path${attributes({ fill: css(colour), d })}/>`);
 };
 
-export const drawSvg = async (drawing: Drawing): Promise<string> => {
+export const drawSvg = async (drawing: Drawing, rest = createRests()): Promise<string> => {
   const { width, height, faces, lines, behind = [], labels, pixels } = drawing;
-  const rest = createRests();
   const grid = drawing.grid ?? sampleGrid(width, height);
   const [solid, clear] = [faces.filter((face) => !face.clear), faces.filter((face) => face.clear)];
   if (pixels && clear.some(({ paint }) => paint.lit))
-    await readColours(clear, await look(clear, grid, rest), await pixels.clear, rest);
+    await readColours(clear, await look(clear, grid, rest), pixels.clear, rest);
   const samples = await look(solid, grid, rest);
-  if (pixels) await readColours(solid, samples, await pixels.solid, rest);
+  if (pixels) await readColours(solid, samples, pixels.solid, rest);
 
   const veils = faces.filter(({ veil }) => veil);
   const sights = { solid: { faces: solid, samples }, veils: { faces: veils, samples: await look(veils, grid, rest) } };
@@ -359,7 +359,11 @@ interface PixelView {
 }
 
 /** A pixel look's own px, joined into rectangles of one colour. */
-const drawPixels = async ({ canvas, width, height, pixel }: PixelView, labels: Drawing["labels"]): Promise<string> => {
+const drawPixels = async (
+  { canvas, width, height, pixel }: PixelView,
+  labels: Drawing["labels"],
+  rest: Rest,
+): Promise<string> => {
   const [columns, rows] = [Math.ceil(width / pixel), Math.ceil(height / pixel)];
   const copy = Object.assign(document.createElement("canvas"), { width: columns, height: rows });
   const context = copy.getContext("2d", { willReadFrequently: true })!;
@@ -373,24 +377,34 @@ const drawPixels = async ({ canvas, width, height, pixel }: PixelView, labels: D
   const colourOver = (i: number) => (colourAt(i) === ground ? NOTHING : colourAt(i));
   return documentOf({ width, height, background: css(ground) }, [
     `<g${attributes({ "shape-rendering": "crispEdges", transform: `scale(${pixel})` })}>`,
-    ...(await rectangles(columns, rows, colourOver, createRests())),
+    ...(await rectangles(columns, rows, colourOver, rest)),
     "</g>",
     ...labelsOf(labels),
   ]);
 };
 
-const drawScene = async ({ gather, ...shot }: ReturnType<typeof capture>, labels: Drawing["labels"]) =>
-  drawSvg({ ...shot, faces: await gather(createRests()), labels });
+const drawScene = async (
+  { gather, pixels: reading, ...shot }: ReturnType<typeof capture>,
+  labels: Drawing["labels"],
+  rest: Rest,
+) => {
+  // Together, so that either can fail first and nothing is left to fail unheard.
+  const [faces, pixels] = await Promise.all([gather(rest), reading]);
+  return drawSvg({ ...shot, faces, pixels, labels }, rest);
+};
 
 /**
  * Everything that may change is read from the scene, or from a pixel look's canvas, before this returns.
- * What follows only works on that, a little at a time, so that the page stays usable.
+ * What follows only works on that, a little at a time, so that the page stays usable, and so that `signal` can
+ * stop it: it then rejects with the signal's reason.
  */
 export const exportSvg = (
   view: Capture | PixelView,
   paintLabels: (context: CanvasRenderingContext2D) => void,
+  signal?: AbortSignal,
 ): Promise<Blob> => {
   const labels = recordLabels(paintLabels);
-  const drawn = "canvas" in view ? drawPixels(view, labels) : drawScene(capture(view), labels);
+  const rest = createRests(signal);
+  const drawn = "canvas" in view ? drawPixels(view, labels, rest) : drawScene(capture(view), labels, rest);
   return drawn.then(withFont).then((svg) => new Blob([svg], { type: "image/svg+xml" }));
 };

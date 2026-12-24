@@ -3,7 +3,7 @@
  * them. The preview is always drawn at 1×, to be quick; Download draws the size chosen. Its X, Cancel,
  * Escape and a click outside close it and save nothing.
  */
-import { type PictureOptions, pictureSize } from "mariner-js";
+import { type PictureFormat, type PictureOptions, pictureSize } from "mariner-js";
 import { fileName } from "./diagram-files.ts";
 import { createTabs } from "./tabs.ts";
 
@@ -19,13 +19,19 @@ const download = (blob: Blob, name: string) => {
 /** Where the picture's settings are kept between visits. */
 const KEY = "mariner.export";
 
+const EXTENSIONS: Record<PictureFormat, string> = { png: "png", jpeg: "jpg", webp: "webp" };
+const QUALITIES: Record<string, number> = { low: 0.5, medium: 0.75, high: 0.92 };
+
+/** A browser that can't make a WebP gives a PNG. */
+const makesWebp = () => document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp");
+
 export interface ExportingOptions {
   readonly dialog: HTMLDialogElement;
   /** The open diagram's name. */
   name(): string;
   /** The open diagram's Source. */
   source(): string;
-  /** The diagram as a PNG. Rejects, saying why, if there is nothing to draw. */
+  /** The diagram as an image file. Rejects, saying why, if there is nothing to draw. */
   picture(options: PictureOptions): Promise<Blob>;
   /** The most px a side that a picture can have. */
   pictureLimit(): number;
@@ -51,8 +57,8 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   let previewed: { width: number; height: number } | undefined;
   let busy = false;
   const radios = (option: string) => [...dialog.querySelectorAll<HTMLInputElement>(`[name=export-${option}]`)];
-  const [areas, scales] = [radios("area"), radios("scale")];
-  const settings = { area: "whole", scale: "2" };
+  const [formats, areas, scales, qualities] = [radios("format"), radios("area"), radios("scale"), radios("quality")];
+  const settings = { format: "png", area: "whole", scale: "2", quality: "high" };
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem(KEY) ?? "{}"));
   } catch {
@@ -62,10 +68,23 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   const check = (inputs: HTMLInputElement[], value: string) => {
     for (const input of inputs) if (input.value === value) input.checked = true;
   };
+  const webp = formats.find((input) => input.value === "webp")!;
+  webp.disabled = !makesWebp();
+  element("no-webp").hidden = !webp.disabled;
+  check(formats, webp.disabled && settings.format === "webp" ? "png" : settings.format);
   check(areas, settings.area);
+  check(qualities, settings.quality);
   check(scales, settings.scale);
   const picked = (inputs: HTMLInputElement[]) => inputs.find((input) => input.checked)!.value;
-  const sizeAt = (scale: string) => previewed && pictureSize(previewed, Number(scale), pictureLimit());
+  const format = () => picked(formats) as PictureFormat;
+  const options = (scale: string): PictureOptions => ({
+    format: format(),
+    area: picked(areas) as PictureOptions["area"],
+    scale: Number(scale),
+    quality: QUALITIES[picked(qualities)]!,
+  });
+  const sizeAt = (scale: string, as = format()) =>
+    previewed && pictureSize(previewed, Number(scale), pictureLimit(), as);
 
   /** Disables the sizes too large for this picture, with the largest of the others in place of one chosen. */
   const offerScales = () => {
@@ -73,21 +92,22 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
     for (const input of scales) input.disabled = sizeAt(input.value)?.tooLarge ?? false;
     const offered = scales.filter((input) => !input.disabled);
     if (offered.length && !offered.some((input) => input.checked)) offered.at(-1)!.checked = true;
-    element("too-large").hidden = offered.length === scales.length;
+    const refused = scales.filter((input) => input.disabled);
+    element("too-large").hidden = !refused.length;
+    element("too-large").textContent = refused.some((input) => sizeAt(input.value, "png")?.tooLarge)
+      ? "The larger sizes are more than this browser can draw."
+      : "The larger sizes are more than a WebP can hold, which is 16,383 px a side.";
   };
 
   /** What Download saves as things are; no `make` while there is nothing to save. */
   const chosen = (): { name: string; size?: string; make?: () => Blob | Promise<Blob> } => {
     if (pictureTab.ariaSelected === "true") {
-      const options: PictureOptions = {
-        area: picked(areas) as PictureOptions["area"],
-        scale: Number(picked(scales)),
-      };
-      const size = sizeAt(picked(scales));
+      const scale = picked(scales);
+      const size = sizeAt(scale);
       return {
-        name: fileName(name(), "png"),
+        name: fileName(name(), EXTENSIONS[format()]),
         ...(size && { size: `${size.width} × ${size.height} px` }),
-        ...(size && !size.tooLarge && { make: () => picture(options) }),
+        ...(size && !size.tooLarge && { make: () => picture(options(scale)) }),
       };
     }
     const text = (content: string) => new Blob([content], { type: "text/plain" });
@@ -105,6 +125,7 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   /** Brings the foot of the modal into step with what is chosen. */
   const refresh = () => {
     const file = chosen();
+    element("quality").hidden = format() === "png";
     element("name").textContent = file.name;
     element("size").textContent = file.size ?? "";
     button.disabled = busy || !file.make;
@@ -124,7 +145,7 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
     refresh();
     const next = new Image();
     try {
-      const blob = await picture({ area: picked(areas) as PictureOptions["area"], scale: 1 });
+      const blob = await picture(options("1"));
       if (latest !== asked) return;
       next.src = URL.createObjectURL(blob);
       await next.decode();
@@ -163,11 +184,14 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
     });
   element("options").addEventListener("change", ({ target }) => {
     const { name, value } = target as HTMLInputElement;
-    if (name === "export-area") {
-      settings.area = value;
-      void preview();
-    } else settings.scale = value;
-    localStorage.setItem(KEY, JSON.stringify(settings));
+    settings[name.slice("export-".length) as keyof typeof settings] = value;
+    // The size is all that a preview doesn't show.
+    if (name !== "export-scale") void preview();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(settings));
+    } catch {
+      // They still apply until the page goes.
+    }
     showProblem();
     refresh();
   });

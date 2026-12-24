@@ -13,6 +13,7 @@ import {
   DEFAULT_CAMERA,
   diagramMiddle,
   type ElementRef,
+  FOCUS_ZOOM,
   type Footprint,
   highlighted,
   type Picked,
@@ -47,7 +48,7 @@ import {
 } from "three";
 import { createClock } from "./clock.ts";
 import { basis, createControls, type Grab, groundDrag, onScreen, panBy } from "./controls.ts";
-import { around, exportPng, inkedPart, pictureFrame, pictureSize, TOO_LARGE } from "./export.ts";
+import { around, exportPicture, inkedPart, pictureFrame, pictureSize, TOO_LARGE } from "./export.ts";
 import { gridDots, gridLines, type GridFrame, reachOf } from "./grid.ts";
 import { fadeUnlit, finish, separateFinishes } from "./fade.ts";
 import { createHandles } from "./handles.ts";
@@ -542,7 +543,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     );
     const rough = around(corners);
     const fit = ({ width, height }: Box) => Math.min(size.width / width, size.height / height);
-    const zoom = 0.95 * fit(rough);
+    // A tiny diagram isn't enlarged until its Labels look minute beside it.
+    const zoom = Math.min(FOCUS_ZOOM, 0.95 * fit(rough));
     const middle = { x: (rough.left + rough.width / 2) * zoom, y: (rough.top + rough.height / 2) * zoom };
     const first = panBy({ ...view, zoom }, -middle.x, -middle.y);
 
@@ -562,7 +564,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     };
 
     // Labels stay the same size at any zoom, and stick out: out a little at a time until they fit too.
-    const largest = fit(drawn);
+    const largest = Math.min(FOCUS_ZOOM, fit(drawn));
     let seen: Camera = { ...first, zoom: largest };
     for (let tries = 0; ; tries++) {
       aim(seen, size.width, size.height);
@@ -585,8 +587,20 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     }
   };
 
+  /**
+   * The last whole view, and what it was of. Animated parts stick out more or less from one moment to the
+   * next, and a file is to be the size its preview was.
+   */
+  let measured: { of: readonly unknown[]; whole: ReturnType<typeof wholeView> } | undefined;
+  const wholeViewOnce = (size: { width: number; height: number }, pixel: number) => {
+    const of = [content.children[0], view, size.width, size.height, pixel];
+    if (!measured || of.some((part, i) => part !== measured!.of[i])) measured = { of, whole: wholeView(size, pixel) };
+    return measured.whole;
+  };
+
   /** Call with nothing moving. All in one task, at the end of which the screen is as it was: none of this is seen. */
-  const takePicture = ({ area, scale: ratio }: PictureOptions): Promise<Blob> => {
+  const takePicture = (picture: PictureOptions): Promise<Blob> => {
+    const { area, scale: ratio, format } = picture;
     const { clientWidth: width = 0, clientHeight: height = 0 } = gl?.domElement.parentElement ?? {};
     if (!gl || !labels || !theme || !width || !height) throw new Error("exportPng: the renderer has nothing on screen");
     /** Image px of a rendered one: whole pixels in pixel art, and otherwise every px drawn, however many. */
@@ -598,13 +612,13 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       clearHighlight();
       clearHighlight = () => {};
       labels.fade(undefined);
-      const whole = area === "whole" ? wholeView({ width, height }, pixelOf(1)) : undefined;
+      const whole = area === "whole" ? wholeViewOnce({ width, height }, pixelOf(1)) : undefined;
       gridGroup.visible = true;
       ground.visible = grounded;
       scene.background = background;
 
       const frame = whole?.frame ?? pictureFrame({ width, height });
-      if (pictureSize(frame, ratio, pictureLimit()).tooLarge) throw new Error(TOO_LARGE);
+      if (pictureSize(frame, ratio, pictureLimit(), format).tooLarge) throw new Error(TOO_LARGE);
       // The picture's middle goes in the middle of a canvas of its size.
       const seen = whole
         ? panBy(whole.seen, width / 2 - (frame.left + frame.width / 2), height / 2 - (frame.top + frame.height / 2))
@@ -621,10 +635,11 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       paint(false);
       if (context.isContextLost()) throw new Error(TOO_LARGE);
       const placed = whole?.placed ?? placeLabels(canvas.width, canvas.height, ratio, true);
-      return exportPng(gl.domElement, frame, ratio, pixel, (onto) => {
+      const paintLabels = (onto: CanvasRenderingContext2D) => {
         onto.translate(-frame.left, -frame.top);
         if (options.labels !== false) labels!.paint(onto, placed);
-      });
+      };
+      return exportPicture(gl.domElement, frame, ratio, pixel, paintLabels, picture);
     } finally {
       restore();
       gridGroup.visible = true;
@@ -849,7 +864,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       exporting = false;
       if (!gl || !labels || !scale) throw new Error("exportPng: the renderer has nothing on screen");
       const { clientWidth: width, clientHeight: height } = gl.domElement.parentElement!;
-      return exportPng(
+      return exportPicture(
         gl.domElement,
         { width, height },
         window.devicePixelRatio,

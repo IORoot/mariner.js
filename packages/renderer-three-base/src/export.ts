@@ -1,7 +1,8 @@
 /**
  * Pictures: what of the view one shows and how large it is, and the rendered canvas and the labels
- * composited into a PNG at that size.
+ * composited into an image file at that size.
  */
+import type { PictureFormat, PictureOptions } from "@mariner/core";
 import type { Box } from "./labels.ts";
 
 interface Size {
@@ -10,6 +11,9 @@ interface Size {
 }
 
 export const TOO_LARGE = "The picture is too large for this browser to draw: try a smaller size";
+
+/** The most px a side that a WebP can have. */
+const WEBP_LIMIT = 16_383;
 
 /** CSS px left round everything drawn. */
 const MARGIN = 16;
@@ -29,10 +33,47 @@ export const pictureFrame = ({ width, height }: Size, drawn?: Box, step = 1): Bo
   return { left, top, width: across, height: down };
 };
 
-/** A picture's size in image px, given the CSS px it shows and the most px a side that can be drawn. */
-export const pictureSize = ({ width, height }: Size, scale: number, limit: number) => {
+/** The largest canvas area known to work, to begin with one that every browser can draw, and the smallest known not to. */
+let [roomy, cramped] = [4096 ** 2, Infinity];
+
+/** Whether a canvas this large can be drawn on. Browsers cap the area, each at its own, and only trying one tells. */
+const canvasHolds = (width: number, height: number) => {
+  const area = width * height;
+  if (area > roomy && area < cramped) {
+    const canvas = Object.assign(document.createElement("canvas"), { width, height });
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context?.fillRect(width - 1, height - 1, 1, 1);
+    if (context && !isBlank(context)) roomy = area;
+    else cramped = area;
+    // Lets go of its memory now, not when it is collected.
+    canvas.width = canvas.height = 0;
+  }
+  return area <= roomy;
+};
+
+/** Whether nothing was drawn at the last px, as when a canvas is too large: drawing on it then does nothing. */
+const isBlank = (context: CanvasRenderingContext2D) => {
+  try {
+    return !context.getImageData(context.canvas.width - 1, context.canvas.height - 1, 1, 1).data[3];
+  } catch {
+    return true;
+  }
+};
+
+/**
+ * A picture's size in image px, given the CSS px it shows and the most px a side that can be drawn.
+ * It is too large if the browser can't draw it or the format can't hold it. `holds` says whether a canvas can be that large.
+ */
+export const pictureSize = (
+  { width, height }: Size,
+  scale: number,
+  limit: number,
+  format: PictureFormat = "png",
+  holds = canvasHolds,
+) => {
   const size = { width: Math.round(width * scale), height: Math.round(height * scale) };
-  return { ...size, tooLarge: Math.max(size.width, size.height) > limit };
+  const most = format === "webp" ? Math.min(limit, WEBP_LIMIT) : limit;
+  return { ...size, tooLarge: Math.max(size.width, size.height) > most || !holds(size.width, size.height) };
 };
 
 /** The box round all of these. */
@@ -74,12 +115,13 @@ export const inkedPart = (canvas: HTMLCanvasElement): Box | undefined => {
  * Call in the same task as the render. `size` is the picture's in CSS px, `ratio` its image px for each
  * of them, and `pixel` the image px of a rendered one; `canvas` may overhang the picture.
  */
-export const exportPng = (
+export const exportPicture = (
   canvas: HTMLCanvasElement,
   size: Size,
   ratio: number,
   pixel: number,
   paintLabels?: (context: CanvasRenderingContext2D) => void,
+  { format = "png", quality }: Partial<PictureOptions> = {},
 ): Promise<Blob> => {
   const image = canvas.ownerDocument.createElement("canvas");
   image.width = Math.round(size.width * ratio);
@@ -90,7 +132,20 @@ export const exportPng = (
   context.drawImage(canvas, 0, 0, canvas.width * pixel, canvas.height * pixel);
   context.scale(ratio, ratio);
   paintLabels?.(context);
+  // The backdrop fills it, so a clear px is a drawing that failed.
+  if (isBlank(context)) throw new Error(TOO_LARGE);
   return new Promise((resolve, reject) => {
-    image.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(TOO_LARGE))), "image/png");
+    const type = `image/${format}`;
+    image.toBlob(
+      (blob) => {
+        if (!blob) reject(new Error(TOO_LARGE));
+        // A browser hands back a PNG for a format it can't make.
+        else if (blob.type !== type)
+          reject(new Error("This browser can't make that kind of picture: pick another format"));
+        else resolve(blob);
+      },
+      type,
+      quality,
+    );
   });
 };

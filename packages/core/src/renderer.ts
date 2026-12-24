@@ -254,15 +254,22 @@ export interface RendererEvents {
   reshape: LinkShape;
 }
 
+/** The kinds of image file a picture can be. A browser may not make every one: Safari has not made WebP. */
+export type PictureFormat = "png" | "jpeg" | "webp";
+
 /** A picture made for a file, without the marks of editing, such as the selection. */
 export interface PictureOptions {
   /**
    * `screen` is what the view shows. `whole` is everything, from the angle it is seen at now: fitted into
-   * the view, then trimmed to what is drawn with a small margin.
+   * the view, no closer than focusing on a Node goes, then trimmed to what is drawn with a small margin.
    */
   readonly area: "screen" | "whole";
   /** Image px for each CSS px. Everything grows with it. */
   readonly scale: number;
+  /** PNG unless given. Rejects where the browser can't make it, and never gives another in its place. */
+  readonly format?: PictureFormat;
+  /** Of a JPEG or a WebP, from 0 to 1: lower is a smaller file. The browser's own unless given. */
+  readonly quality?: number;
 }
 
 export interface Renderer {

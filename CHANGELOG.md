@@ -5,6 +5,7 @@
 ### New features
 
 - Keeps this changelog: every change is listed here when it is merged, and under its version when it is released.
+- Puts the diagram's name and picked renderer in the playground's address, so a copied link opens with both, and refuses a link that expands past 2 MB.
 
 ## 0.4.1 (2026-12-24)
 

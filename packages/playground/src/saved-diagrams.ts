@@ -4,7 +4,7 @@
  * browser; `diagram-storage.ts` is the browser's. A diagram is only removed when the user asks.
  * `open-diagram.ts` saves the one on screen, and `diagram-files.ts` reads and writes files of them.
  */
-import { isShareLink } from "./share.ts";
+import { isShareLink, nameInLink, type SharedDiagram } from "./share.ts";
 
 export interface SavedDiagram {
   readonly id: string;
@@ -108,8 +108,14 @@ export const showsWelcome = (
   return !tab && !isShareLink(hash) && !params.has("nodes") && !params.has("updates");
 };
 
+/** Whether a diagram is the one a share link holds, in all that the link says of it. */
+export const isShared = (diagram: NewDiagram, { source, name, renderer }: SharedDiagram) =>
+  diagram.source === lines(source) &&
+  (name === undefined || nameInLink(diagram.name) === name) &&
+  (renderer === undefined || diagram.renderer === renderer);
+
 /**
- * Which diagram opens: `tab` is what a reloaded tab had open, `shared` the text of a share link,
+ * Which diagram opens: `tab` is what a reloaded tab had open, `shared` what a share link holds,
  * `list` the saved ones, newest edit first.
  */
 export const diagramToOpen = (
@@ -117,7 +123,7 @@ export const diagramToOpen = (
     shared,
     tab,
   }: {
-    readonly shared?: string | undefined;
+    readonly shared?: SharedDiagram | undefined;
     readonly tab?: TabDiagram | undefined;
   },
   list: readonly ListedDiagram[],
@@ -126,8 +132,7 @@ export const diagramToOpen = (
   const reloaded = list.find(({ id }) => id === tab?.id);
   if (reloaded) return reloaded;
   if (shared === undefined) return list[0] ?? demo;
-  const source = lines(shared);
   // One the tab had not saved is not another that happens to read the same.
-  const matched = tab && tab.id === undefined ? undefined : list.find((diagram) => diagram.source === source);
-  return matched ?? newDiagram(tab?.name, shared);
+  const matched = tab && tab.id === undefined ? undefined : list.find((diagram) => isShared(diagram, shared));
+  return matched ?? { ...newDiagram(shared.name ?? tab?.name, shared.source), renderer: shared.renderer ?? "" };
 };

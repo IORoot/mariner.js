@@ -1,4 +1,4 @@
-import { editSource, parse, registerEntities } from "@mariner/core";
+import { editSource, isWordsType, parse, registerEntities } from "@mariner/core";
 import { expect, test } from "vitest";
 import source from "../examples/all-entities.mariner?raw";
 import { basicEntities, primitiveNames } from "../src/index.ts";
@@ -24,7 +24,7 @@ test("every entity of the starter pack but text has a skin that fits it, and is 
 
   for (const name of SPEC) {
     // Words are drawn by the renderers' shared base.
-    if (basicEntities.types![name]!.words) continue;
+    if (isWordsType(basicEntities.types![name])) continue;
     // A plain shape has no flat face promised for an icon.
     checkSkin(name, { iconSlots: !primitiveNames.includes(name) });
   }

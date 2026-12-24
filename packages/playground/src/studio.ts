@@ -5,6 +5,7 @@
 import {
   type Camera,
   getEntityType,
+  isWordsType,
   type MapLink,
   type MapNode,
   type MarinerMap,
@@ -60,8 +61,8 @@ export const createStudio = () => {
   let shots = 0;
 
   const shoot = async (node: MapNode, options: RenderOptions) => {
-    const label = getEntityType(node.type)?.words;
-    const drawn = label ? { ...node, label, size: WORDS_BOX } : node;
+    const type = getEntityType(node.type);
+    const drawn = isWordsType(type) ? { ...node, label: type.words, size: WORDS_BOX } : node;
     // A new id each time, so that the view doesn't move the last one into its place.
     const map: MarinerMap = {
       version: 1,

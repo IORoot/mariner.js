@@ -444,7 +444,17 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     emit("hover", next);
   };
 
-  /** Call when the pointer, the camera or the Map changes: any of them moves what is under it. */
+  /**
+   * The link a click on this follows, if it is text that leads somewhere. Where it can be edited a first click only
+   * selects it, or it couldn't be selected without leaving.
+   */
+  const linkAt = (ref: ElementRef | null) => {
+    if (ref?.kind !== "node") return;
+    const alone = selection?.kind === "node" && selection.id === ref.id;
+    return editable && !alone ? undefined : words?.linkOf(ref.id);
+  };
+
+  /** Call when the pointer, the camera, the Map or the selection changes: any of them changes what a click there does. */
   const point = () => {
     const host = gl?.domElement.parentElement;
     if (!host) return;
@@ -452,7 +462,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     const node = hovered?.kind === "node" ? hovered.id : undefined;
     // Flat text says it all itself, unless some of it is cut off.
     const lines = shown && node !== undefined && words?.isCut(node) !== false ? tooltipLines(shown, node) : [];
-    gl!.domElement.style.cursor = node !== undefined && words?.linkOf(node) ? "pointer" : "";
+    gl!.domElement.style.cursor = linkAt(hovered) ? "pointer" : "";
     const bounds = host.getBoundingClientRect();
     tooltip?.show(lines, (pointer?.x ?? 0) - bounds.left, (pointer?.y ?? 0) - bounds.top);
   };
@@ -774,8 +784,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         if (controls.wasDrag()) return;
         const ref = pick(event.clientX, event.clientY);
         if (event.metaKey || event.ctrlKey) return emit("toggle", ref);
-        // Before it is selected, which may bring a new Map.
-        const link = ref?.kind === "node" ? words?.linkOf(ref.id) : undefined;
+        // Before it is selected, which changes the answer and may bring a new Map.
+        const link = linkAt(ref);
         emit("click", ref);
         link?.click();
       });
@@ -995,6 +1005,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       showHandles();
       showLines();
       draw();
+      point();
     },
 
     on(event, listener) {
@@ -1024,7 +1035,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       resetButton?.remove();
       labels?.dispose();
       labels = undefined;
-      words?.element.remove();
+      words?.dispose();
       words = undefined;
       gl?.dispose();
       gl?.forceContextLoss();

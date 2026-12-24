@@ -1,6 +1,6 @@
 # Flat text on the diagram
 
-Status: agreed in conversation on 2026-12-24. Not started.
+Status: agreed in conversation on 2026-12-24. Built in #129, #131 and #132.
 
 Second of four changes agreed together: [version](2026-12-24-playground-version-design.md), this, [spacing](2026-12-24-spacing-design.md) and [auto-arrange](2026-12-24-auto-arrange-design.md). Points marked † were not discussed: they are defaults chosen while writing this, and are open to change.
 
@@ -86,6 +86,7 @@ text note1 "**Remember**\nback up nightly" [size: 20x8, text-color: navy]
 - `text-position` and `text-offset` place a floating Label, so they do nothing here. They aren't an error, as the Header can set them for every Label, but the Properties panel doesn't offer them for text.†
 - With no `text-color`, the colour is chosen to stand out from the background, or from the Renderer's ground or Platform if there is none.†
 - `href` and `opens` make the whole text clickable. A link inside the words is underlined but can't be clicked on its own.†
+- In a read-only view, a click on such text follows its link. In an editable view a click selects it, and a click when it is already the only thing selected follows, so that it can be edited without leaving. A drag never follows, Cmd/Ctrl-click only changes the selection, and the link can be reached and followed by keyboard in both.
 
 ### Drawing
 
@@ -93,7 +94,7 @@ text note1 "**Remember**\nback up nightly" [size: 20x8, text-color: navy]
 - The words are laid out by the browser and painted onto a surface in the scene, reusing what paints Labels into pictures today.
 - They are painted finely enough to stay sharp at the zoom being shown, up to a limit on memory, and again for an export at its size.
 - `iso-pixel` draws the words smooth, not in its large pixels, as they couldn't be read. Its depth still hides them behind Objects.†
-- Words are painted again when the text, size, style or Renderer changes, or a font finishes loading, and not on every frame.
+- Words are painted again when the text, size, style or Renderer changes, or a font finishes loading, and not on every frame. A change to something else, such as a live value, keeps what is painted.
 - What doesn't fit is cut at the box's edge, with an ellipsis in the last visible line.
 - Turning the Node turns the words. Seen from the other side of the diagram they are upside down, which is accepted.
 - The Top view's Flip leaves text readable.

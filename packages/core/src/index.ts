@@ -8,6 +8,7 @@ export {
   getEntityType,
   getSkin,
   type IconSlot,
+  isWordsType,
   registerEntities,
   type Side,
 } from "./entities.ts";

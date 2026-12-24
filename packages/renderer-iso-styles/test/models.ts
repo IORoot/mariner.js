@@ -3,7 +3,7 @@
  * most of the suite's work, so `models-*.test.ts` share the styles out: vitest runs
  * files side by side, and tests in one file in turn.
  */
-import { entityTypeNames, getEntityType, parse, refit, registerEntities } from "@mariner/core";
+import { entityTypeNames, getEntityType, isWordsType, parse, refit, registerEntities } from "@mariner/core";
 import { basicEntities, primitiveNames } from "@mariner/entities-basic";
 import { catalogue, languages } from "@mariner/entities-catalogue";
 import { sharedDrawing } from "@mariner/renderer-three-base";
@@ -21,7 +21,7 @@ for (const pack of Object.values(catalogue)) registerEntities(pack);
 const seen = new Set<string>();
 const languageTypes = new Set(Object.values(languages).flatMap(({ types }) => Object.keys(types!)));
 const objects = entityTypeNames().filter((name) => {
-  if (getEntityType(name)!.platform || getEntityType(name)!.words) return false;
+  if (getEntityType(name)!.platform || isWordsType(getEntityType(name))) return false;
   if (!languageTypes.has(name)) return true;
   const idea = name.slice(name.indexOf("-") + 1);
   return !seen.has(idea) && seen.add(idea);

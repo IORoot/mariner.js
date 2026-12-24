@@ -122,6 +122,10 @@ export const registerEntities = (pack: EntityPack): void => {
 /** The registered entity type of this name, if any. */
 export const getEntityType = (name: string): EntityType | undefined => registry.type(name);
 
+/** Whether a type is only words, even if a new one has none. */
+export const isWordsType = (type: EntityType | undefined): type is EntityType & { readonly words: string } =>
+  type?.words !== undefined;
+
 /** Every registered type's name, in the order they arrived. */
 export const entityTypeNames = (): string[] => [...types.keys()];
 

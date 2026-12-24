@@ -2,7 +2,7 @@
  * The diagram as boxes on the ground, which is what a view edit changes: the
  * world is the anchor, and who stands on which platform follows from it.
  */
-import { getEntityType } from "./entities.ts";
+import { getEntityType, isWordsType } from "./entities.ts";
 import type { MarinerMap } from "./map.ts";
 import { NODE_SIDES, type NodeSide } from "./renderer.ts";
 import { type Rect, turnRect, turnSize, turnsOf } from "./turn.ts";
@@ -35,7 +35,7 @@ export const itemsOf = ({ nodes }: MarinerMap): Item[] => {
     depth: node.size.depth,
     turns: turnsOf(node),
     platform: parents.has(node.id) || Boolean(getEntityType(node.type)?.platform),
-    words: getEntityType(node.type)?.words !== undefined,
+    words: isWordsType(getEntityType(node.type)),
     closed: Boolean(node.collapsed),
   }));
 };
@@ -54,9 +54,9 @@ export const subtree = (items: readonly Item[], id: string): Set<string> => {
 const APART = 1;
 /** Units an edge stops short of what it meets. */
 const MARGIN = 1;
-const SMALLEST = 2;
-/** The widest and deepest text can be. */
-const LARGEST = 64;
+/** The least that anything can be across, and the most that an object can. */
+export const SMALLEST = 2;
+export const LARGEST = 64;
 
 /**
  * How far to shift the `moving` objects, together, so that none sits on another:
@@ -167,10 +167,19 @@ export const settle = (items: readonly Item[]): Item[] => {
   });
 };
 
+/** The axis a side moves along, the one it lies along, and whether it is at the high end of its own. */
+const axesOf = (side: NodeSide) => {
+  const [x, y] = [["x", "width"] as const, ["y", "depth"] as const];
+  const [along, across] = side === "left" || side === "right" ? [x, y] : [y, x];
+  return { along, across, high: side === "right" || side === "bottom" };
+};
+
 const roomOn = (items: readonly Item[], id: string, side: NodeSide): number => {
   const platform = items.find((item) => item.id === id)!;
-  const [axis, extent] = side === "left" || side === "right" ? (["x", "width"] as const) : (["y", "depth"] as const);
-  const high = side === "right" || side === "bottom";
+  const {
+    along: [axis, extent],
+    high,
+  } = axesOf(side);
   // Measured inwards from the side being dragged.
   const inwards = (item: Rect) =>
     high ? platform[axis] + platform[extent] - item[axis] - item[extent] : item[axis] - platform[axis];
@@ -188,10 +197,11 @@ const roomOn = (items: readonly Item[], id: string, side: NodeSide): number => {
 const roomBeyond = (items: readonly Item[], id: string, side: NodeSide): number => {
   const text = items.find((item) => item.id === id)!;
   if (text.platform) return Infinity;
-  const horizontal = side === "left" || side === "right";
-  const [axis, extent] = horizontal ? (["x", "width"] as const) : (["y", "depth"] as const);
-  const [across, breadth] = horizontal ? (["y", "depth"] as const) : (["x", "width"] as const);
-  const high = side === "right" || side === "bottom";
+  const {
+    along: [axis, extent],
+    across: [across, breadth],
+    high,
+  } = axesOf(side);
   const room = items
     .filter(
       (item) =>

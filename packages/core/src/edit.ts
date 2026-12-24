@@ -43,9 +43,20 @@ import {
 } from "./renderer.ts";
 import { type Point, sidePoint } from "./lines.ts";
 import { turnRect, turnSize } from "./turn.ts";
-import { getEntityType } from "./entities.ts";
+import { getEntityType, isWordsType } from "./entities.ts";
 import type { Document, LinkOperator, LinkStatement, NodeStatement } from "./syntax.ts";
-import { clearShift, type Item, itemsOf, resized, settle, shifted, subtree, turnedBy } from "./world.ts";
+import {
+  clearShift,
+  type Item,
+  itemsOf,
+  LARGEST,
+  resized,
+  settle,
+  shifted,
+  SMALLEST,
+  subtree,
+  turnedBy,
+} from "./world.ts";
 
 /** Changes mustn't overlap. Insertions at one spot go in the order given, ahead of a change that starts there. */
 const apply = (source: string, changes: readonly Change[]) => {
@@ -532,9 +543,6 @@ const resize = (source: string, map: MarinerMap, { id, side, by }: NodeResize): 
   return same ? source : write(source, settle(next));
 };
 
-/** The smallest and largest an object can be across. */
-const SCALE = { least: 2, most: 64 };
-
 const scale = (source: string, map: MarinerMap, { id, by }: NodeScale): string => {
   const items = itemsOf(map);
   const item = items.find((one) => one.id === id);
@@ -542,7 +550,7 @@ const scale = (source: string, map: MarinerMap, { id, by }: NodeScale): string =
   const own = turnSize(item, item.turns);
   const width = own.width + by;
   // A step that would go too far is not taken, so that sizes stay a whole number of steps apart.
-  if (by === 0 || width < SCALE.least || width > SCALE.most) return source;
+  if (by === 0 || width < SMALLEST || width > LARGEST) return source;
   const depth = Math.max(1, Math.round((width * item.natural.depth) / item.natural.width));
   const next = turnSize({ width, depth }, item.turns);
   // Grows about its middle.
@@ -633,7 +641,7 @@ const add = (source: string, map: MarinerMap, { entity, parent, at }: Edit & { t
   return write(
     apply(
       source,
-      insert(source, documentOf(source), home, [`${entity} ${id}${type?.words ? ` "${type.words}"` : ""}`]),
+      insert(source, documentOf(source), home, [`${entity} ${id}${isWordsType(type) ? ` "${type.words}"` : ""}`]),
     ),
     next,
   );

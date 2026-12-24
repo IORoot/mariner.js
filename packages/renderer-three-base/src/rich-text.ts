@@ -157,19 +157,30 @@ export const paintText = (context: CanvasRenderingContext2D, label: HTMLElement,
   const page = label.ownerDocument;
   const view = page.defaultView!;
   const origin = label.getBoundingClientRect();
-  const place = (rect: DOMRect) => [at.left + rect.left - origin.left, at.top + rect.top - origin.top] as const;
+  const { width, height } = view.getComputedStyle(label);
+  // The page may show the diagram scaled, which the browser's rectangles have in them and its styles don't.
+  // shortcut: only scaling is undone, so words are out of place in a page that turns or slants the diagram.
+  const [across, down] = [Number.parseFloat(width) / origin.width || 1, Number.parseFloat(height) / origin.height || 1];
+  /** A rectangle of the browser's as it is in the label itself, from `at`. */
+  const place = (rect: DOMRect) =>
+    [
+      at.left + (rect.left - origin.left) * across,
+      at.top + (rect.top - origin.top) * down,
+      rect.width * across,
+      rect.height * down,
+    ] as const;
   for (const element of [label, ...label.querySelectorAll<HTMLElement>("*")]) {
     const { backgroundColor, borderTopColor, borderTopWidth } = view.getComputedStyle(element);
     context.fillStyle = backgroundColor;
     // An SVG would have a shape for each, and not every design tool reads this as clear.
     const clear = backgroundColor === "rgba(0, 0, 0, 0)";
-    for (const rect of clear ? [] : element.getClientRects()) context.fillRect(...place(rect), rect.width, rect.height);
+    for (const rect of clear ? [] : element.getClientRects()) context.fillRect(...place(rect));
     // The line across that an `hr` is.
     const rule = Number.parseFloat(borderTopWidth);
     if (!rule) continue;
-    const rect = element.getBoundingClientRect();
+    const [left, top, length] = place(element.getBoundingClientRect());
     context.fillStyle = borderTopColor;
-    context.fillRect(...place(rect), rect.width, rule);
+    context.fillRect(left, top, length, rule);
   }
   const texts = page.createTreeWalker(label, view.NodeFilter.SHOW_TEXT);
   const range = page.createRange();
@@ -180,7 +191,10 @@ export const paintText = (context: CanvasRenderingContext2D, label: HTMLElement,
     context.textBaseline = "alphabetic";
     // Where CSS puts the baseline: the font centred in the line box.
     const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText("M");
-    const baselineOf = (rect: DOMRect) => place(rect)[1] + (rect.height - ascent - descent) / 2 + ascent;
+    const baselineOf = (rect: DOMRect) => {
+      const [, top, , height] = place(rect);
+      return top + (height - ascent - descent) / 2 + ascent;
+    };
     const write = (text: string, from: number) => {
       range.setStart(node, from);
       range.setEnd(node, from + text.length);
@@ -205,6 +219,9 @@ export const paintText = (context: CanvasRenderingContext2D, label: HTMLElement,
     if (!heights.length || !node.textContent!.trim()) continue;
     range.selectNodeContents(node);
     for (const rect of range.getClientRects())
-      for (const height of heights) context.fillRect(place(rect)[0], baselineOf(rect) + height, rect.width, 1);
+      for (const height of heights) {
+        const [left, , length] = place(rect);
+        context.fillRect(left, baselineOf(rect) + height, length, 1);
+      }
   }
 };

@@ -9,6 +9,7 @@ import {
   type ElementRef,
   HEAD_SHAPES,
   getEntityType,
+  isWordsType,
   LINE_STYLES,
   linkLook,
   moveOffset,
@@ -395,7 +396,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
 
     const { id } = node!;
     const type = getEntityType(node!.type);
-    const words = type?.words !== undefined;
+    const words = isWordsType(type);
     const entityType = create("select", `${control};width:100%`, { name: "entityType" });
     entityType.dataset.mariner = "entity-type";
     for (const section of librarySections()) {

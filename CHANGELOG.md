@@ -24,6 +24,7 @@
 - Keeps the welcome window's title clear on phones, with the code typed over the diagram below it, and opens it at the top.
 - Bounds diagram properties, live metrics and icon pickers to narrow and short panes, with scrolling and reachable touch controls when overlays coexist.
 - Lets touch gestures on Library tiles scroll naturally, while preserving tap-to-add and mouse dragging onto the diagram.
+- Shows strikethrough and rules in the labels of exported pictures, keeps their words in place where the page scales the diagram, and measures labels again when one of the page's fonts loads.
 
 ## 0.4.1 (2026-12-24)
 

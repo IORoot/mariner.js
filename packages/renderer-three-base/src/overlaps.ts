@@ -2,7 +2,7 @@
  * Where two platforms partly overlap, the shared area in a blend of their
  * colours, with its grid and edge. It also hides the two slabs fighting there.
  */
-import { getEntityType, type MarinerMap, type MapNode } from "@mariner/core";
+import { getEntityType, isWordsType, type MarinerMap, type MapNode } from "@mariner/core";
 import {
   BoxGeometry,
   BufferGeometry,
@@ -23,7 +23,7 @@ export const isPlatform = (map: MarinerMap, node: MapNode): boolean =>
 
 /** Whether a Node is flat text, drawn by `words.ts`. One that something has been put in is a Platform like any other. */
 export const isWords = (map: MarinerMap, node: MapNode): boolean =>
-  getEntityType(node.type)?.words !== undefined && node.childCount === undefined && !isPlatform(map, node);
+  isWordsType(getEntityType(node.type)) && node.childCount === undefined && !isPlatform(map, node);
 
 export const platformOverlaps = (
   map: MarinerMap,

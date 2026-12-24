@@ -3,8 +3,8 @@
  * browser lays the words out, unseen, in a box of the Object's size, and they are painted from there onto a
  * surface in the scene. Every Renderer has them from here, so none draws these Objects itself.
  *
- * They are painted as finely as the view shows them, again only when that or the words change, and with an
- * ellipsis where they don't all fit.
+ * They are painted as finely as the view shows them, again only when that, the words or how they look changes, and
+ * with an ellipsis where they don't all fit. A new Map keeps what is painted of the texts it leaves as they were.
  */
 import { type LabelLook, type MapNode, type MarinerMap, type Theme, UNIT_PX } from "@mariner/core";
 import {
@@ -68,6 +68,15 @@ const inkOf = (map: CanvasTexture) =>
       }`,
   });
 
+const textureOf = (canvas: HTMLCanvasElement) => {
+  const texture = new CanvasTexture(canvas);
+  texture.premultiplyAlpha = true;
+  texture.minFilter = LinearMipmapLinearFilter;
+  // It is always seen at a slant.
+  texture.anisotropy = 16;
+  return texture;
+};
+
 const contrast = (a: Color, b: Color) => {
   // Three keeps colours in linear light, as WCAG's formula wants them.
   const [dark, light] = [a, b].map(({ r, g, b }) => 0.2126 * r + 0.7152 * g + 0.0722 * b).sort((x, y) => x - y);
@@ -128,8 +137,10 @@ export interface Written {
   paint(context: CanvasRenderingContext2D): void;
 }
 
-interface Text {
+interface FlatText {
   readonly id: string;
+  /** All that its box was made from: while this is the same, so is what is painted. */
+  readonly made: string;
   readonly box: HTMLElement;
   /** Of the box, in CSS px at zoom 1. */
   readonly width: number;
@@ -151,7 +162,8 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
   // Unseen but there: the browser lays it out, and a screen reader reads it.
   element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
   element.dataset.mariner = "words";
-  let texts: Text[] = [];
+  const style = element.appendChild(document.createElement("style"));
+  let texts: FlatText[] = [];
   /** What is drawn of them. */
   let shown: "words" | "solid" | "nothing" = "words";
   const solid = new MeshBasicMaterial({ color: "#fd02fe" });
@@ -169,7 +181,28 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     return new Color(`rgb(${r},${g},${b})`);
   };
 
-  const boxOf = ({ id, label, size }: MapNode, look: LabelLook, theme: Theme, under: () => Color[]) => {
+  /** The CSS colours of a text's words and background. `under` gives what it lies on. */
+  const coloursOf = (look: LabelLook, theme: Theme, under: () => Color[]) => {
+    const background = look.background && colourIn(theme, look.background);
+    const colour = look.color
+      ? colourIn(theme, look.color)
+      : readableOn(
+          under().map((ground) =>
+            over(ground, (context) => {
+              if (background) context.fillStyle = background;
+              context.fillRect(0, 0, 1, 1);
+            }),
+          ),
+          theme,
+        );
+    return { background, colour };
+  };
+
+  const boxOf = (
+    { id, label, size }: MapNode,
+    look: LabelLook,
+    { background, colour }: ReturnType<typeof coloursOf>,
+  ): HTMLElement => {
     const box = document.createElement("div");
     box.dataset.mariner = "label";
     box.style.cssText =
@@ -177,19 +210,8 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
       `overflow-wrap:break-word;width:${size.width * UNIT_PX}px;height:${size.depth * UNIT_PX}px`;
     box.style.font = fontOf(look, own);
     box.style.padding = paddingOf(look);
-    const background = look.background && colourIn(theme, look.background);
     if (background) box.style.background = background;
-    box.style.color = look.color
-      ? colourIn(theme, look.color)
-      : readableOn(
-          under().map((colour) =>
-            over(colour, (context) => {
-              if (background) context.fillStyle = background;
-              context.fillRect(0, 0, 1, 1);
-            }),
-          ),
-          theme,
-        );
+    box.style.color = colour;
     const linked = Boolean(look.href || look.opens);
     const body = bodyOf(document, look, opened);
     if (label === undefined) body.textContent = id;
@@ -216,7 +238,7 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     return cut;
   };
 
-  const repaint = (text: Text, density: number) => {
+  const repaint = (text: FlatText, density: number) => {
     const { box, width, height, texture } = text;
     const canvas = texture.image;
     const [columns, rows] = [width, height].map((side) => Math.max(1, Math.round(side * density))) as [number, number];
@@ -229,6 +251,11 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     text.cut = write(context, box);
     texture.needsUpdate = true;
     text.density = density;
+  };
+
+  const free = ({ box, texture }: FlatText) => {
+    box.remove();
+    texture.dispose();
   };
 
   /** The link that a text is, if it has an address or a diagram to lead to. */
@@ -257,32 +284,30 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     /** Adds the Map's texts to what a Renderer `built` of the rest, which must be in place. */
     add(map: MarinerMap, built: Object3D, theme: Theme, { colour, picture }: Ground) {
       const nodes = map.nodes.filter((node) => isWords(map, node));
-      element.textContent = "";
+      const before = new Map(texts.map((text) => [text.id, text]));
       texts = [];
-      if (!nodes.length) return;
+      if (!nodes.length) return before.forEach(free);
       // A link reached by keyboard comes into view, over the diagram, as it can't be seen to have the focus there.
       const focused =
         `[data-mariner="words"] :has(> :focus-visible){opacity:1!important;z-index:1;color:${theme.text}!important;` +
         `background:${theme.textBackground}!important}[data-mariner="words"] pre{white-space:pre-wrap}`;
-      element.append(Object.assign(document.createElement("style"), { textContent: RICH_CSS + focused }));
+      if (style.textContent !== RICH_CSS + focused) style.textContent = RICH_CSS + focused;
       const ground = picture ? over(colour, (context) => context.drawImage(picture, 0, 0, 1, 1)) : colour;
       built.updateMatrixWorld(true);
-      const made = nodes.map((placed) => {
+      const objects = nodes.map((placed) => {
         const node = unturned(placed);
         const { width, depth } = node.size;
-        const box = boxOf(node, { ...map.header?.look, ...node.look }, theme, () =>
-          coloursUnder(map, placed, built, ground),
-        );
-        element.append(box);
-        const texture = new CanvasTexture(document.createElement("canvas"));
-        texture.premultiplyAlpha = true;
-        texture.minFilter = LinearMipmapLinearFilter;
-        // It is always seen at a slant.
-        texture.anisotropy = 16;
+        const look = { ...map.header?.look, ...node.look };
+        const colours = coloursOf(look, theme, () => coloursUnder(map, placed, built, ground));
+        const made = JSON.stringify([node.label, width, depth, look, colours]);
+        const was = before.get(node.id);
+        const kept = was?.made === made ? was : undefined;
+        if (kept) before.delete(node.id);
+        const box = kept?.box ?? boxOf(node, look, colours);
+        const texture = kept?.texture ?? textureOf(document.createElement("canvas"));
 
         const flat = new PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(width / 2, LIFT, depth / 2);
         const ink = inkOf(texture);
-        ink.addEventListener("dispose", () => texture.dispose());
         const surface = new Mesh(flat, ink);
         surface.layers.set(WORDS_LAYER);
         // After whatever else is see-through, or a faded Platform would be drawn over its words.
@@ -291,7 +316,8 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
         surface.userData.decal = true;
         const size = { width: width * UNIT_PX, height: depth * UNIT_PX };
         surface.userData.words = { ...size, paint: (context) => void write(context, box) } satisfies Written;
-        texts.push({ id: placed.id, box, ...size, surface, ink, texture, density: 0, cut: false });
+        const { density, cut } = kept ?? { density: 0, cut: false };
+        texts.push({ id: placed.id, made, box, ...size, surface, ink, texture, density, cut });
         const whole = new Group();
         whole.add(surface);
         whole.userData.outline = flat;
@@ -301,7 +327,13 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
         object.userData.ref = { kind: "node", id: placed.id };
         return object;
       });
-      built.add(...made);
+      built.add(...objects);
+      before.forEach(free);
+      // In the Map's order, after the style. One already in its place isn't touched, or a link in it would lose the focus.
+      texts.forEach(({ box }, i) => {
+        const there = element.children[i + 1];
+        if (there !== box) element.insertBefore(box, there ?? null);
+      });
     },
 
     /** Call when the words would be laid out otherwise than they were, such as once a font has loaded. */
@@ -331,6 +363,12 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
         const next = Math.min(wanted[i]!, most);
         if (text.density !== next && element.offsetWidth) repaint(text, next);
       });
+    },
+
+    dispose() {
+      texts.forEach(free);
+      texts = [];
+      element.remove();
     },
   };
 };

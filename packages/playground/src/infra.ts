@@ -457,8 +457,6 @@ export const createInfra = (options: InfraOptions) => {
       const key = rowKey(row.ref);
       const drawn = rows.get(key) ?? make(row);
       current.set(key, drawn);
-      // Lessons point at a row by its kind and id; the picture is in sight however far the row runs.
-      drawn.picture.dataset.lesson = `infra-${row.ref.kind}:${row.id}`;
       showMark(drawn, key);
       // A box being typed in stays in sight.
       drawn.element.hidden = !row.shown && !drawn.box;

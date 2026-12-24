@@ -9,7 +9,6 @@
  * starts in idle time, before the Library is on show, one picture at a time, and holds off while the
  * author is busy. Those saved on an earlier visit, or when the look was last used, are put on their
  * tiles first, without waiting.
- * Items carry `data-lesson="library-item:<name>"`, so a lesson can point at and drag from them.
  */
 import {
   type Edit,
@@ -96,13 +95,8 @@ const typeNames = (entity: string): string[] => {
 /** A panel of the Library, as `createSection` makes it. */
 interface Section {
   readonly card: HTMLElement;
-  readonly grid: HTMLElement;
-  /** Opens or closes it, without remembering that. */
-  setOpen(open: boolean): void;
   /** Lists what `query` finds, and says whether it found any. */
   search(query: string): boolean;
-  /** The panels inside it, if it is a group. */
-  readonly nested: readonly Section[];
 }
 
 /**
@@ -144,12 +138,6 @@ const createSection = (
     toggle.disabled = searching;
   };
   show();
-  /** Shows or hides the tiles, without remembering it. */
-  const setOpen = (to: boolean) => {
-    open = to;
-    show();
-    if (open) opened();
-  };
   /** Lists only the tiles with `query` in a name, open or not, and says whether there are any. With no query, all is as it was. */
   const search = (query: string) => {
     searching = query !== "";
@@ -161,10 +149,12 @@ const createSection = (
     return !card.hidden;
   };
   toggle.addEventListener("click", () => {
-    setOpen(!open);
+    open = !open;
+    show();
+    if (open) opened();
     localStorage.setItem(key, open ? "open" : "closed");
   });
-  return { card, grid, setOpen, search, nested };
+  return { card, search };
 };
 
 export interface LibraryOptions {
@@ -250,16 +240,10 @@ export const createLibrary = ({
    * Makes a tile that is dragged from the list and released over the diagram. With `onClick`, a click
    * (or Enter or Space) does that instead; the click that ends a drag does not.
    */
-  const tile = (
-    label: string,
-    lessonName: string | undefined,
-    release: (x: number, y: number) => void,
-    onClick?: () => void,
-  ) => {
+  const tile = (label: string, release: (x: number, y: number) => void, onClick?: () => void) => {
     const item = document.createElement("button");
     item.type = "button";
     item.className = "tile";
-    if (lessonName) item.dataset.lesson = `library-item:${lessonName}`;
     item.append(label);
     item.title = `Drag ${label} onto the diagram`;
     /** Whether the gesture in hand has moved far enough to be a drag. */
@@ -270,10 +254,7 @@ export const createLibrary = ({
     item.addEventListener("pointerdown", (down) => {
       if (down.button !== 0) return;
       down.preventDefault();
-      // A lesson's pointer is made up, so there is nothing to capture.
-      try {
-        item.setPointerCapture(down.pointerId);
-      } catch {}
+      item.setPointerCapture(down.pointerId);
       carrying = true;
       dragged = false;
       const ghost = document.createElement("div");
@@ -326,7 +307,6 @@ export const createLibrary = ({
   const entityTile = (entity: string) => {
     const item = tile(
       entity,
-      entity,
       (x, y) => drop(entity, x, y),
       () => {
         const { x, y } = centre();
@@ -360,7 +340,7 @@ export const createLibrary = ({
       const at = locate(x, y);
       if (at) add(connectionAt(at, look));
     };
-    const item = tile(look.name, undefined, place, () => place(centre().x, centre().y));
+    const item = tile(look.name, place, () => place(centre().x, centre().y));
     // Drawn as the line would be on the ground, centred on the origin, so the picture is the line itself.
     const half = LINE_LENGTH / 2;
     const line: MapLink = {
@@ -536,15 +516,6 @@ export const createLibrary = ({
     void run();
   };
 
-  /** Opens each panel holding `element`, from the outside in. */
-  const openAround = (panels: readonly Section[], element: HTMLElement) => {
-    for (const panel of panels) {
-      if (!panel.grid.contains(element)) continue;
-      panel.setOpen(true);
-      openAround(panel.nested, element);
-    }
-  };
-
   const instruction = hint.textContent;
   const find = () => {
     const query = search.value.trim().toLowerCase();
@@ -556,18 +527,6 @@ export const createLibrary = ({
   search.addEventListener("input", find);
 
   return {
-    /**
-     * Clears the search and opens the section an element is in, if it is in one, for a lesson to
-     * point at. What the user chose stays remembered.
-     */
-    reveal(element: HTMLElement) {
-      if (!sections.some(({ grid }) => grid.contains(element))) return;
-      if (search.value) {
-        search.value = "";
-        find();
-      }
-      openAround(sections, element);
-    },
     /**
      * Takes the pictures wanting, all of them again if the diagram's look has changed.
      * Call when it may have, and when the list comes on show.

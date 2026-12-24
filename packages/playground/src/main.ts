@@ -792,6 +792,12 @@ const exporting = createExporting({
       throw new Error(`There is nothing to draw${why ? `: ${why}` : ""}`);
     return view.exportPng(options);
   },
+  async subject() {
+    await settle();
+    const { clientWidth, clientHeight } = element("view");
+    // Every change to what is drawn gives the view a new state.
+    return [view?.getViewState(), clientWidth, clientHeight];
+  },
   pictureLimit: () => view?.pictureLimit() ?? Infinity,
   backup: openDiagram.backup,
 });

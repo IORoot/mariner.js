@@ -9,6 +9,8 @@
 - Puts Import and Export at the bottom of the playground's sidebar, on every tab. Export opens a window with a preview of the picture, and names the file after the diagram.
 - Exports the whole diagram, trimmed, or what is on screen, as a PNG at 1×, 2× or 4×. `view.exportPng()` takes the same choices as `{ area, scale }`.
 - Exports a JPEG or a WebP as well as a PNG, at low, medium or high quality. `view.exportPng()` takes them as `{ format, quality }`.
+- Exports an SVG of vector shapes, with labels as text, in every renderer. `view.exportPng()` makes one with `{ format: "svg" }`.
+- `view.exportPng()` takes a `signal` that stops it, and rejects if a custom renderer gives another format than the one asked for.
 - Exports a PDF from the playground: one page in the shape of the picture, titled with the diagram's name.
 - Puts the diagram's name and picked renderer in the playground's address, so a copied link opens with both, and refuses a link that expands past 2 MB.
 - Adds Share at the bottom of the playground's sidebar, which copies a public link to the diagram on screen, with its name and renderer.

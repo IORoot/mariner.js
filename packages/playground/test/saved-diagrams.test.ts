@@ -423,7 +423,7 @@ test("each mariner or inframap block of a Markdown file is a diagram, named by t
   expect(() => diagramsInFile("readme.md", "# Title\n```sh\nls\n```\n")).toThrow("no mariner block");
 });
 
-test("Export all imports back with the same names and Sources, as they are on screen", async () => {
+test("All diagrams, exported, imports back with the same names and Sources, as they are on screen", async () => {
   const storage = memory();
   let full = false;
   const { diagrams, open } = opened({

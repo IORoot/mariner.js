@@ -1,11 +1,11 @@
 import { expect, test } from "vitest";
-import { pictureFrame, pictureSize } from "../src/export.ts";
+import { pictureFrame, pictureSize, pictureSizeWhere, type Size } from "../src/export.ts";
 
 test("a picture is the view or what is drawn with a margin, at each scale, and may be too large to draw", () => {
   const view = { width: 1400, height: 851 };
-  const sizes = (frame: { width: number; height: number }, limit: number) =>
+  const sizes = (frame: Size, limit: number) =>
     [1, 2, 4].map((scale) => {
-      const { width, height, tooLarge } = pictureSize(frame, scale, limit, "png", () => true);
+      const { width, height, tooLarge } = pictureSizeWhere(() => true, frame, scale, limit);
       return `${width} × ${height}${tooLarge ? " too large" : ""}`;
     });
   expect(sizes(pictureFrame(view), 5600)).toEqual(["1400 × 851", "2800 × 1702", "5600 × 3404"]);
@@ -20,7 +20,7 @@ test("a picture is the view or what is drawn with a margin, at each scale, and m
   expect(
     [1, 2, 4].map((scale) => {
       const holds = (width: number, height: number) => width * height <= 4096 ** 2;
-      return pictureSize(view, scale, 16384, "png", holds).tooLarge;
+      return pictureSizeWhere(holds, view, scale, 16384).tooLarge;
     }),
   ).toEqual([false, false, true]);
   // A WebP's sides stop at 16,383 px, whatever the browser can draw.

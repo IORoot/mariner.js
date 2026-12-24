@@ -92,6 +92,8 @@ export const cel = ({
 export const shell = (colour: string, width: number): Material =>
   new ShaderMaterial({
     side: BackSide,
+    // For an SVG, which has to draw what the shader does.
+    userData: { shell: true },
     uniforms: { colour: { value: new Color(colour) }, width: { value: width } },
     vertexShader: `
       uniform float width;

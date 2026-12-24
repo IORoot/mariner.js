@@ -5,7 +5,8 @@
 import type { PictureFormat, PictureOptions } from "@mariner/core";
 import type { Box } from "./labels.ts";
 
-interface Size {
+/** In px, on a screen or in an image. */
+export interface Size {
   readonly width: number;
   readonly height: number;
 }
@@ -62,14 +63,18 @@ const isBlank = (context: CanvasRenderingContext2D) => {
 
 /**
  * A picture's size in image px, given the CSS px it shows and the most px a side that can be drawn.
- * It is too large if the browser can't draw it or the format can't hold it. `holds` says whether a canvas can be that large.
+ * It is too large if the browser can't draw it or the format can't hold it.
  */
-export const pictureSize = (
+export const pictureSize = (size: Size, scale: number, limit: number, format?: PictureFormat) =>
+  pictureSizeWhere(canvasHolds, size, scale, limit, format);
+
+/** `pictureSize` where `holds` says whether a canvas can be that large, for tests, which have no canvas. */
+export const pictureSizeWhere = (
+  holds: typeof canvasHolds,
   { width, height }: Size,
   scale: number,
   limit: number,
   format: PictureFormat = "png",
-  holds = canvasHolds,
 ) => {
   const size = { width: Math.round(width * scale), height: Math.round(height * scale) };
   const most = format === "webp" ? Math.min(limit, WEBP_LIMIT) : limit;

@@ -1,5 +1,6 @@
 import { deflateRawSync } from "node:zlib";
 import { expect, test } from "vitest";
+import { isShared } from "../src/saved-diagrams.ts";
 import { shareHash, sharedDiagram, shareLink } from "../src/share.ts";
 
 const RENDERERS = ["minimal", "blueprint"];
@@ -27,9 +28,12 @@ test("a link without a name and Renderer still opens, and what it can't use of t
   const old = "#text=K04tKkstUkgEAA";
   await expect(read(old)).resolves.toEqual({ source: "server a", name: undefined, renderer: undefined });
   await expect(read(`${old}&name=+&renderer=gone`)).resolves.toMatchObject({ name: undefined, renderer: "" });
-  // One line, so that it can't pass for a diagram of its own in "Export all".
+  // One line, so that it can't pass for a diagram of its own in "All diagrams".
   await expect(read(`${old}&name=%0AA%0A%0Ab`)).resolves.toMatchObject({ name: "A b" });
   await expect(read(`${old}&name=${"🚀".repeat(500)}`)).resolves.toMatchObject({ name: "🚀".repeat(100) });
+  // Cut just after a space, a name still matches its own link.
+  const cut = { source: "server a", name: `${"a".repeat(99)} tail`, renderer: "" };
+  expect(isShared(cut, (await read((await shareHash(cut))!))!)).toBe(true);
 });
 
 test("a text over 2 MB makes no link, and one that expands past it is refused before its end", async () => {

@@ -91,7 +91,8 @@ export interface View {
   focus(id: string): void;
   /**
    * The view as it is on screen as a PNG, at device resolution; or the picture `options` ask for, which
-   * leaves the view as it was. Rejects if it is too large for the browser to draw: see `pictureLimit`.
+   * leaves the view as it was. Rejects if it is too large for the browser to draw: see `pictureLimit`, or if
+   * the renderer gives another format than the one asked for.
    */
   exportPng(options?: PictureOptions): Promise<Blob>;
   /** The most image px a side that a picture can have here. */
@@ -365,7 +366,14 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     focus(id) {
       setCamera(focusedOn(visible, onShow(id), viewState.camera, element));
     },
-    exportPng: (options) => renderer.exportPng(options),
+    async exportPng(options) {
+      const picture = await renderer.exportPng(options);
+      const { format = "png" } = options ?? {};
+      // A renderer may ignore the options, and give a PNG whatever is asked for.
+      if (format !== "png" && picture.type !== (format === "svg" ? "image/svg+xml" : `image/${format}`))
+        throw new Error("This renderer can't make that kind of picture: pick another format");
+      return picture;
+    },
     pictureLimit: () => renderer.pictureLimit?.() ?? Infinity,
     locate: (clientX, clientY) => renderer.locate(clientX, clientY),
     project: (x, y) => renderer.project(x, y),

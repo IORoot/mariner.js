@@ -27,8 +27,48 @@ html[data-theme="light"] {
   --color-error-content: #f6f7f2;
 }
 
-/* Layout */
-main { position: relative; display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; }
+/* Bounded Utopia-style spacing and headings, without scaling down editor text. */
+:root {
+  --space-xs: clamp(0.5rem, 0.39rem + 0.45vw, 0.75rem);
+  --space-s: clamp(0.75rem, 0.64rem + 0.45vw, 1rem);
+  --heading: clamp(1.125rem, 1.07rem + 0.23vw, 1.25rem);
+}
+/* Layout: only the playground fills the dynamic viewport and respects display cutouts. */
+body { margin: 0; }
+main { box-sizing: border-box; position: relative; display: grid; grid-template-columns: var(--sidebar, 33.333%) 6px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#workspace-controls, #workspace-switch { display: none; }
+#source > header, #source > footer, #toolbar, #tabs { flex-shrink: 0; }
+#tabs { overflow-x: auto; flex-wrap: nowrap; }
+#tabs .tab { flex: 1 0 auto; padding-inline: var(--space-xs); }
+#source > header, #source > footer { padding-inline: var(--space-s); }
+#toolbar { gap: var(--space-xs); padding-inline: var(--space-s); padding-top: var(--space-s); }
+#tabs { margin-inline: var(--space-s); margin-top: var(--space-s); }
+#splitter { position: relative; z-index: 5; }
+#splitter::before { content: ""; position: absolute; inset: 0 -19px; }
+:where(main, dialog) :is(.btn, .tab, select, summary, input:not([type="checkbox"], [type="radio"]), .label:has(input)) { min-height: 44px; }
+:where(main, dialog) :is(.btn-square, .btn-circle) { min-width: 44px; }
+:where(main, dialog) :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+#editor .cm-content { font-size: 1rem; }
+dialog h2 { font-size: var(--heading); }
+@media (width < 48rem) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  #workspace-switch { display: flex; grid-column: 1; grid-row: 3; gap: var(--space-xs); padding: var(--space-xs) var(--space-s); border-top: 1px solid var(--color-base-300); }
+  #workspace-switch button { flex: 1; }
+  #workspace-switch button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-primary-content); }
+  #workspace-controls { display: flex; grid-column: 1; grid-row: 1; flex-wrap: wrap; align-items: center; max-height: 40dvh; overflow: auto; border-bottom: 1px solid var(--color-base-300); background: var(--color-base-100); }
+  #workspace-controls #toolbar { flex: 1 1 100%; padding-block: var(--space-xs); }
+  #workspace-controls footer { display: flex; flex: 1 1 100%; border: 0; padding: 0 var(--space-s) var(--space-xs); }
+  #source, #view { grid-column: 1; grid-row: 2; }
+  #splitter, #sidebar-toggle { display: none; }
+  main[data-pane="diagram"] #source, main[data-pane="edit"] #view, main[data-pane="edit"] #workspace-controls { display: none; }
+  #source > header { padding-block: var(--space-xs); }
+  .laying-out { grid-column: 1; bottom: 4.5rem; }
+  main[data-pane="edit"] .laying-out { display: none; }
+}
+@media (pointer: coarse) {
+  :where(main, dialog) :is(button, [role="button"]) { min-height: 44px; min-width: 44px; }
+  :where(main, dialog) :is(input[type="checkbox"], input[type="radio"]) { min-width: 44px; min-height: 44px; }
+}
 /* Collapsed: the sidebar takes no width at all, and only the toggle is left, floating over the diagram's top left. */
 main[data-collapsed] { grid-template-columns: 0 minmax(0, 1fr); }
 main[data-collapsed] #splitter { display: none; }
@@ -45,7 +85,7 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 
 /* Sidebar */
 @layer components {
-  .panel { flex: 1; min-height: 0; overflow: auto; margin: 0.5rem 0.75rem 0.75rem; border: 1px solid var(--color-base-300); border-radius: var(--radius-box); background: var(--color-base-100); }
+  .panel { flex: 1; min-height: 0; overflow: auto; margin: var(--space-xs) var(--space-s) var(--space-s); border: 1px solid var(--color-base-300); border-radius: var(--radius-box); background: var(--color-base-100); }
   .tile { @apply btn h-auto flex-col gap-1 bg-base-100 p-2 font-mono text-xs font-normal; cursor: grab; touch-action: none; }
   .tile:hover { border-color: var(--color-primary); }
 }

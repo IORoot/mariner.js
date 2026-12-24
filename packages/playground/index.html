@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>mariner.js playground</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
@@ -11,6 +11,11 @@
   </head>
   <body>
     <main>
+      <div id="workspace-controls" aria-label="Diagram controls"></div>
+      <div id="workspace-switch" role="group" aria-label="Workspace" class="bg-base-100">
+        <button type="button" data-pane="diagram" aria-controls="view workspace-controls" aria-pressed="true" class="btn btn-sm">Diagram</button>
+        <button type="button" data-pane="edit" aria-controls="source" aria-pressed="false" class="btn btn-sm">Edit</button>
+      </div>
       <section id="source" class="bg-base-200">
         <header class="navbar min-h-0 gap-2 border-b border-base-300 bg-base-100 px-3 py-2">
           <button id="sidebar-toggle" type="button" class="btn btn-sm btn-ghost btn-square" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">

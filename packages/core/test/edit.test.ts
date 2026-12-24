@@ -341,7 +341,7 @@ server1 --> v
 
     const label = "# Don't forget\n<b style='color: red'>back up</b>, nightly";
     const written = await edited(added, { type: "label", id: "text1", label });
-    expect(written).toContain(`text text1 "${label.replace("\n", "\\n")}" [at: 10,0]`);
+    expect(written).toContain(`text text1 "${label.replaceAll("\n", "\\n")}" [at: 10,0]`);
     expect((await nodeIn(written, "text1")).label).toBe(label);
   });
 });

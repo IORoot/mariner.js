@@ -11,6 +11,7 @@ export {
   registerEntities,
   type Side,
 } from "./entities.ts";
+export { carried } from "./carry-edit.ts";
 export { type Edit, editSource, previousFor, sourceSpans } from "./edit.ts";
 export { resizeLimit } from "./world.ts";
 export * from "./lines.ts";

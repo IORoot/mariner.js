@@ -1,5 +1,5 @@
 /** Draws the diagrams already on a web page, as Mermaid's `run()` does. */
-import { type Edit, editSource, type MarinerMap, parse, previousFor } from "@mariner/core";
+import { carried, type Edit, editSource, type MarinerMap, parse, previousFor } from "@mariner/core";
 import { render, type RenderOptions, type View } from "./index.ts";
 
 /** What the Markdown plugins emit, and what a plain Markdown renderer makes of a fence. */
@@ -29,8 +29,8 @@ const follow = (
   let text = source;
   let map = parsed;
   let busy = false;
-  /** Edits made while the one before was being laid out. */
-  const waiting: Edit[] = [];
+  /** Edits made while the one before was being laid out, in terms of `map`. */
+  let waiting: Edit[] = [];
   /** Throws if the edit can't be made, which the properties panel shows. */
   const apply = (edit: Edit) => {
     const next = editSource(text, map, edit);
@@ -39,9 +39,15 @@ const follow = (
     busy = true;
     void parse(next, { previous: previousFor(map, edit) })
       .then((laidOut) => {
+        const kept = waiting.map((later) => carried(later, { before: map, after: laidOut, by: edit, fresh: false }));
+        waiting = kept.filter((later) => typeof later === "object");
         map = laidOut;
         text = next;
         view.setMap(map);
+        for (const later of kept) {
+          if (later === "gone")
+            report(new Error("An edit made during a layout was left out: what it was made on has changed"));
+        }
         onChange?.(text, element);
       })
       // The diagram stays as it was.

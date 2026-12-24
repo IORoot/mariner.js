@@ -486,3 +486,33 @@ a --> b : "three"`;
   await expect.poll(links).toEqual(["three"]);
   expect(view!.selected()).toEqual([]);
 });
+
+test("an edit made during a layout goes to the Link it was made on, or is left out and reported", async () => {
+  document.body.innerHTML = `<pre class="mariner"></pre>`;
+  document.querySelector("pre")!.textContent = `server a
+server b
+a --> b : "red"
+a --> b : "green"
+a --> b : "blue"`;
+  drawn.length = 0;
+  const reported = vi.spyOn(console, "error").mockImplementation(() => {});
+  const [view] = await run({ renderer: "fake", editable: true });
+  const element = document.querySelector('[data-mariner="properties"]')!.parentElement!;
+  const remove = (id: string) => {
+    view!.select(id);
+    element.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+  };
+  const links = () => drawn[0]!.map!.links.map((link) => link.label);
+
+  remove("a>b");
+  remove("a>b#2");
+  await expect.poll(links).toEqual(["blue"]);
+  expect(reported).not.toHaveBeenCalled();
+
+  // Its Object is gone by the time this one's turn comes.
+  remove("a");
+  drawn[0]!.move!({ id: "a", dx: 1, dy: 0 });
+  await expect.poll(() => reported.mock.calls).toHaveLength(1);
+  expect(drawn[0]!.map!.nodes.map(({ id }) => id)).toEqual(["b"]);
+  reported.mockRestore();
+});

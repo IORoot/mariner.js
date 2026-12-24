@@ -47,11 +47,11 @@ import { getEntityType } from "./entities.ts";
 import type { Document, LinkOperator, LinkStatement, NodeStatement } from "./syntax.ts";
 import { clearShift, type Item, itemsOf, resized, settle, shifted, subtree, turnedBy } from "./world.ts";
 
-/** Changes mustn't overlap. Insertions at one spot go in the order given. */
+/** Changes mustn't overlap. Insertions at one spot go in the order given, ahead of a change that starts there. */
 const apply = (source: string, changes: readonly Change[]) => {
   let done = 0;
   let result = "";
-  for (const { start, end, text } of [...changes].sort((a, b) => a.start - b.start)) {
+  for (const { start, end, text } of [...changes].sort((a, b) => a.start - b.start || a.end - b.end)) {
     result += source.slice(done, start) + text;
     done = end;
   }

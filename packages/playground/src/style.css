@@ -258,8 +258,35 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 #view [data-mariner="group"] > summary { @apply btn btn-sm btn-block; list-style: none; }
 #view [data-mariner="group"] > summary::-webkit-details-marker { display: none; }
 
+/* Playground dialogs stay inside the dynamic viewport and scroll without losing their actions. */
+:is(#welcome, #export, #share-link) {
+  padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+}
+:is(#welcome, #export, #share-link) > .modal-box {
+  min-width: 0; max-width: 100%; max-height: 100%; overflow-x: hidden; overscroll-behavior: contain;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+}
+#welcome > .modal-box { width: 90vw; height: 85vh; height: min(85dvh, 100%); padding: 0; }
+#share-link > .modal-box { max-width: min(32rem, 100%); }
+#export > .modal-box { max-width: min(56rem, 100%); height: min(85vh, 40rem); height: min(85dvh, 40rem, 100%); }
+:is(#export, #share-link) header, #export footer { flex-shrink: 0; }
+#export footer > p { flex-wrap: wrap; }
+#export-name { max-width: 100%; }
+#export-problem { max-height: 25%; overflow-y: auto; }
+.export-preview { min-height: 10rem; }
+#export-image { width: 100%; height: 100%; min-height: 0; }
+.welcome-content { gap: clamp(1rem, 2.5vw, 1.5rem); padding: clamp(1rem, 2.5vw, 1.5rem); }
+.welcome-tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(140px, 17vw, 300px)), 1fr)); }
+.welcome-tiles .diagram-tile > :last-child { white-space: normal; overflow-wrap: anywhere; }
+:is(#welcome, #export, #share-link) :is(.btn, .tab, .input) { min-height: 44px; }
+:is(#welcome, #export, #share-link) .btn-circle { min-width: 44px; }
+#export-code .card { min-height: 44px; }
+@media (max-width: 48rem) {
+  :is(#welcome, #export, #share-link) > .modal-box { width: 100%; }
+}
+
 /* The welcome modal's intro panel: the ground is the renderer's own, so that the drawing has no edge. */
-.intro { --ground: 17 25 54; container-type: inline-size; position: relative; isolation: isolate; overflow: hidden; height: clamp(240px, 36vh, 400px); color: #f6f7f2; background: rgb(var(--ground)); }
+.intro { --ground: 17 25 54; container-type: inline-size; position: relative; isolation: isolate; overflow: hidden; height: clamp(240px, 36vh, 400px); height: clamp(240px, 36dvh, 400px); color: #f6f7f2; background: rgb(var(--ground)); }
 .intro-diagram { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
 .intro-diagram button { display: none !important; }
 /* The labels' layer, which lies beside the drawing's. */
@@ -281,3 +308,11 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 .intro-text { color: #ffd98a; }
 .intro-link { color: #58d6c4; }
 .intro-close { border: 1px solid rgb(246 247 242 / 0.25); background: rgb(5 13 18 / 0.55); color: #f6f7f2; backdrop-filter: blur(6px); }
+/* Keep the intro's words and animated Source in separate bands when they cannot fit side by side. */
+@container (max-width: 44rem) {
+  .intro-words { inset: 3.75rem 1rem auto; padding-left: 0; justify-content: start; }
+  .intro-name { font-size: clamp(32px, 8cqw, 48px); }
+  .intro-line { margin-top: 0.75em; font-size: 12px; }
+  .intro-editor { inset: 9rem 1rem 0; width: auto; mask: linear-gradient(#000 0, #000 75%, transparent); }
+  .intro-code { top: 0; }
+}

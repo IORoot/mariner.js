@@ -21,8 +21,8 @@ export interface SharedDiagram {
   readonly renderer?: string | undefined;
 }
 
-/** A name as a link holds it: one line, cut to length. */
-export const nameInLink = (name: string) => [...name.replace(/\s+/g, " ").trim()].slice(0, MAX_NAME).join("");
+/** A name as a link holds it: one line, cut to length, and with no space left at the cut. */
+export const nameInLink = (name: string) => [...name.replace(/\s+/g, " ").trim()].slice(0, MAX_NAME).join("").trimEnd();
 
 const compress = async (bytes: Uint8Array<ArrayBuffer>) =>
   new Uint8Array(

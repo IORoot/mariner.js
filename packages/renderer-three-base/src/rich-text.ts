@@ -1,6 +1,6 @@
 /**
  * A label's Markdown or HTML, made safe to show: a diagram's text can come from
- * anyone, by a share link. And the same, painted onto a canvas for PNG export.
+ * anyone, by a share link. And the same, painted onto a canvas for a picture.
  */
 import { isSafeAddress } from "@mariner/core";
 import DOMPurify from "dompurify";

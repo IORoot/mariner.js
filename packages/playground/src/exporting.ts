@@ -3,7 +3,7 @@
  * them. The preview is always drawn at 1×, to be quick; Download draws the size chosen. Its X, Cancel,
  * Escape and a click outside close it and save nothing.
  */
-import { type PictureFormat, type PictureOptions, pictureSize } from "mariner-js";
+import { type PictureFormat, type PictureOptions, pictureSize, type Size } from "mariner-js";
 import { fileName } from "./diagram-files.ts";
 import { pdfOf } from "./pdf.ts";
 import { createTabs } from "./tabs.ts";
@@ -21,13 +21,16 @@ const download = (blob: Blob, name: string) => {
 const KEY = "mariner.export";
 
 /** What Format offers: for each, the image the view makes and the file's extension. A PDF is a page round a JPEG. */
-const FORMATS: Record<string, { image: PictureFormat; extension: string }> = {
+const FORMATS = {
   png: { image: "png", extension: "png" },
   jpeg: { image: "jpeg", extension: "jpg" },
   webp: { image: "webp", extension: "webp" },
   pdf: { image: "jpeg", extension: "pdf" },
-};
-const QUALITIES: Record<string, number> = { low: 0.5, medium: 0.75, high: 0.92 };
+} satisfies Record<string, { image: PictureFormat; extension: string }>;
+const QUALITIES = { low: 0.5, medium: 0.75, high: 0.92 };
+
+/** A radio button for one of these choices. */
+type Choice<T extends string> = HTMLInputElement & { value: T };
 
 /** A browser that can't make a WebP gives a PNG. */
 const makesWebp = () => document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp");
@@ -61,10 +64,15 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   /** Counts previews asked for: only the latest is shown. */
   let asked = 0;
   /** The size at 1× of the picture previewed, once it is. */
-  let previewed: { width: number; height: number } | undefined;
+  let previewed: Size | undefined;
   let busy = false;
-  const radios = (option: string) => [...dialog.querySelectorAll<HTMLInputElement>(`[name=export-${option}]`)];
-  const [formats, areas, scales, qualities] = [radios("format"), radios("area"), radios("scale"), radios("quality")];
+  const radios = <T extends string>(option: string) => [
+    ...dialog.querySelectorAll<Choice<T>>(`[name=export-${option}]`),
+  ];
+  const formats = radios<keyof typeof FORMATS>("format");
+  const areas = radios<PictureOptions["area"]>("area");
+  const scales = radios("scale");
+  const qualities = radios<keyof typeof QUALITIES>("quality");
   const settings = { format: "png", area: "whole", scale: "2", quality: "high" };
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem(KEY) ?? "{}"));
@@ -82,13 +90,13 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
   check(areas, settings.area);
   check(qualities, settings.quality);
   check(scales, settings.scale);
-  const picked = (inputs: HTMLInputElement[]) => inputs.find((input) => input.checked)!.value;
-  const format = () => FORMATS[picked(formats)]!;
+  const picked = <T extends string>(inputs: Choice<T>[]): T => inputs.find((input) => input.checked)!.value;
+  const format = () => FORMATS[picked(formats)];
   const options = (scale: string): PictureOptions => ({
     format: format().image,
-    area: picked(areas) as PictureOptions["area"],
+    area: picked(areas),
     scale: Number(scale),
-    quality: QUALITIES[picked(qualities)]!,
+    quality: QUALITIES[picked(qualities)],
   });
   const sizeAt = (scale: string, as = format().image) =>
     previewed && pictureSize(previewed, Number(scale), pictureLimit(), as);
@@ -106,25 +114,29 @@ export const createExporting = ({ dialog, name, source, picture, pictureLimit, b
       : "The larger sizes are more than a WebP can hold, which is 16,383 px a side.";
   };
 
-  const pictureFile = async (scale: string, title: string) => {
-    const pdf = picked(formats) === "pdf";
-    const made = await picture(options(scale));
-    return pdf ? pdfOf(made, title, Number(scale)) : made;
-  };
-
-  /** What Download saves as things are; no `make` while there is nothing to save. */
+  /** What Download saves as things are, whatever is changed before `make` is called; no `make` while there is nothing to save. */
   const chosen = (): { name: string; size?: string; make?: () => Blob | Promise<Blob> } => {
     if (pictureTab.ariaSelected === "true") {
       const scale = picked(scales);
       const size = sizeAt(scale);
+      const title = name();
+      const wanted = options(scale);
+      const pdf = picked(formats) === "pdf";
+      const make = async () => {
+        const made = await picture(wanted);
+        return pdf ? pdfOf(made, title, wanted.scale) : made;
+      };
       return {
-        name: fileName(name(), format().extension),
+        name: fileName(title, format().extension),
         ...(size && { size: `${size.width} × ${size.height} px` }),
-        ...(size && !size.tooLarge && { make: () => pictureFile(scale, name()) }),
+        ...(size && !size.tooLarge && { make }),
       };
     }
     const text = (content: string) => new Blob([content], { type: "text/plain" });
-    if (!all.checked) return { name: fileName(name(), "mariner"), make: () => text(source()) };
+    if (!all.checked) {
+      const code = source();
+      return { name: fileName(name(), "mariner"), make: () => text(code) };
+    }
     return {
       name: "mariner-diagrams.md",
       async make() {

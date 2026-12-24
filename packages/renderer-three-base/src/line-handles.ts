@@ -28,6 +28,7 @@ import {
   squared,
 } from "@mariner/core";
 import { type Camera, Vector3 } from "three";
+import type { Size } from "./export.ts";
 import { isPlatform } from "./overlaps.ts";
 
 /** Screen px within which a platform's side dot takes a dropped end. */
@@ -43,7 +44,7 @@ export interface LineHandlesOptions {
   readonly document: Document;
   readonly camera: Camera;
   /** The canvas's size in CSS px. */
-  size(): { width: number; height: number };
+  size(): Size;
   /** The canvas's top left corner in client px. */
   origin(): { left: number; top: number };
   locate(clientX: number, clientY: number): Location | undefined;

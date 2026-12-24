@@ -1,6 +1,7 @@
 /**
  * What an editable view shows on the selected node: a button that turns it a
- * quarter clockwise and, on a container, an arrow on each side that drags it in or out.
+ * quarter clockwise; on a container or flat text, an arrow on each side that drags it
+ * in or out; and on any other object, buttons that make it smaller or bigger.
  * HTML over the canvas, so they stay the same size at any zoom.
  */
 import {
@@ -10,11 +11,11 @@ import {
   type NodeScale,
   type NodeSide,
   type NodeTurn,
-  resizeLimit,
+  resizeLimits,
 } from "@mariner/core";
 import { BufferGeometry, type Camera, Line, LineBasicMaterial, type Object3D, Vector3 } from "three";
 import type { Size } from "./export.ts";
-import { isPlatform } from "./overlaps.ts";
+import { isPlatform, isWords } from "./overlaps.ts";
 
 /** Per side: the axis it moves along, which way is outwards, and the middle of its edge as a share of the footprint. */
 const SIDES: Record<NodeSide, { readonly x: number; readonly y: number; readonly at: readonly [number, number] }> = {
@@ -47,7 +48,7 @@ const stretched = ({ position, size }: MapNode, side: NodeSide, by: number) => {
   };
 };
 
-/** Px between a platform's edge and its arrow, and between a node's top and its turn buttons. */
+/** Px between an edge and its arrow, and between a node's top and its turn buttons. */
 const ARROW_GAP = 18;
 const TURN_GAP = 34;
 /** Px from the turn button to the ones either side of it. */
@@ -95,7 +96,8 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
   ) as Record<NodeSide, HTMLButtonElement>;
 
   let node: MapNode | undefined;
-  let container = false;
+  /** Whether each side moves alone, as a platform's and flat text's do. */
+  let sided = false;
   let map: MarinerMap | undefined;
   /** The side being dragged, and how far out. */
   let preview: { side: NodeSide; by: number } | undefined;
@@ -124,13 +126,14 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
     if (!node) return;
     const { position, size: footprint } = node;
     const rect = preview ? stretched(node, preview.side, preview.by) : { ...position, ...footprint };
-    const top = position.z + footprint.height;
-    // A platform's middle is full of its contents: its button goes over the far corner.
-    const middle = container
+    // Text lies flat, whatever height the Map gives it.
+    const top = position.z + (isWords(map!, node) ? 0 : footprint.height);
+    // The middle is full of contents or words: the button goes over the far corner.
+    const middle = sided
       ? project(rect.x, rect.y, top)
       : project(rect.x + rect.width / 2, rect.y + rect.depth / 2, top);
     put(turner, { x: middle.x, y: middle.y - TURN_GAP });
-    if (!container) {
+    if (!sided) {
       put(smaller, { x: middle.x - BESIDE, y: middle.y - TURN_GAP });
       put(bigger, { x: middle.x + BESIDE, y: middle.y - TURN_GAP });
       return;
@@ -171,7 +174,7 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
       const dragged = node;
       const { x, y } = SIDES[side];
       const { position } = dragged;
-      const least = resizeLimit(map!, dragged.id, side);
+      const { least, most } = resizeLimits(map!, dragged.id, side);
       const from = project(position.x, position.y, position.z);
       const to = project(position.x + x, position.y + y, position.z);
       /** One unit outwards, on screen. */
@@ -192,8 +195,8 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
           // Looking straight down an axis, it can't be dragged along.
           if (squared < 1) return;
           const units = ((move.clientX - down.clientX) * unit.x + (move.clientY - down.clientY) * unit.y) / squared;
-          // Stops where the side meets what is on the platform.
-          preview = { side, by: Math.max(least, Math.round(units)) };
+          // Stops where the side meets what is on the platform, or what is beside the text.
+          preview = { side, by: Math.min(most, Math.max(least, Math.round(units))) };
           redraw();
         },
         { signal },
@@ -214,7 +217,7 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
       map = next;
       node = map?.nodes.find((n) => n.id === id);
       // A collapsed container is a block with no platform to size.
-      container = !!node && node.childCount === undefined && isPlatform(map!, node);
+      sided = !!node && node.childCount === undefined && (isPlatform(map!, node) || isWords(map!, node));
       preview = undefined;
     },
     dispose() {

@@ -1,32 +1,96 @@
 /**
- * PNG export: the rendered canvas and the labels composited at device
- * resolution, so the file matches the screen pixel for pixel.
+ * Pictures: what of the view one shows and how large it is, and the rendered canvas and the labels
+ * composited into a PNG at that size.
  */
-import type { createLabelOverlay } from "./labels.ts";
+import type { Box } from "./labels.ts";
+
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+export const TOO_LARGE = "The picture is too large for this browser to draw: try a smaller size";
+
+/** CSS px left round everything drawn. */
+const MARGIN = 16;
 
 /**
- * Call in the same task as the render. `scale` is the device pixels per rendered
- * pixel; `canvas` must sit in a parent that clips it to the visible view.
+ * What a picture shows, in CSS px from the view's top left: the view, or with `drawn`, all of that and
+ * a margin, wherever it is. `step` is the CSS px of a drawn pixel, which the edges don't cut through.
+ */
+export const pictureFrame = ({ width, height }: Size, drawn?: Box, step = 1): Box => {
+  if (!drawn) return { left: 0, top: 0, width, height };
+  const span = (from: number, length: number) => {
+    const start = Math.floor((from - MARGIN) / step) * step;
+    return [start, Math.ceil((from + length + MARGIN) / step) * step - start] as const;
+  };
+  const [left, across] = span(drawn.left, drawn.width);
+  const [top, down] = span(drawn.top, drawn.height);
+  return { left, top, width: across, height: down };
+};
+
+/** A picture's size in image px, given the CSS px it shows and the most px a side that can be drawn. */
+export const pictureSize = ({ width, height }: Size, scale: number, limit: number) => {
+  const size = { width: Math.round(width * scale), height: Math.round(height * scale) };
+  return { ...size, tooLarge: Math.max(size.width, size.height) > limit };
+};
+
+/** The box round all of these. */
+export const around = (boxes: readonly Box[]): Box => {
+  const left = Math.min(...boxes.map((box) => box.left));
+  const top = Math.min(...boxes.map((box) => box.top));
+  return {
+    left,
+    top,
+    width: Math.max(...boxes.map((box) => box.left + box.width)) - left,
+    height: Math.max(...boxes.map((box) => box.top + box.height)) - top,
+  };
+};
+
+/** A canvas's own px that differ from its top left one, boxed. Call in the same task as the render. */
+export const inkedPart = (canvas: HTMLCanvasElement): Box | undefined => {
+  const { width, height } = canvas;
+  const copy = Object.assign(canvas.ownerDocument.createElement("canvas"), { width, height });
+  const context = copy.getContext("2d", { willReadFrequently: true })!;
+  context.drawImage(canvas, 0, 0);
+  const { data } = context.getImageData(0, 0, width, height);
+  let [left, top, right, bottom] = [width, height, -1, -1];
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const at = 4 * (y * width + x);
+      const apart =
+        Math.abs(data[at]! - data[0]!) + Math.abs(data[at + 1]! - data[1]!) + Math.abs(data[at + 2]! - data[2]!);
+      // Less is the last of a soft shadow, which nobody sees end.
+      if (apart < 12) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = y;
+    }
+  return right < 0 ? undefined : { left, top, width: right + 1 - left, height: bottom + 1 - top };
+};
+
+/**
+ * Call in the same task as the render. `size` is the picture's in CSS px, `ratio` its image px for each
+ * of them, and `pixel` the image px of a rendered one; `canvas` may overhang the picture.
  */
 export const exportPng = (
   canvas: HTMLCanvasElement,
-  scale: number,
-  labels: ReturnType<typeof createLabelOverlay> | undefined,
+  size: Size,
+  ratio: number,
+  pixel: number,
+  paintLabels?: (context: CanvasRenderingContext2D) => void,
 ): Promise<Blob> => {
-  const view = canvas.parentElement!;
-  const ratio = window.devicePixelRatio;
-  const image = view.ownerDocument.createElement("canvas");
-  image.width = Math.round(view.clientWidth * ratio);
-  image.height = Math.round(view.clientHeight * ratio);
-  const context = image.getContext("2d")!;
+  const image = canvas.ownerDocument.createElement("canvas");
+  image.width = Math.round(size.width * ratio);
+  image.height = Math.round(size.height * ratio);
+  const context = image.getContext("2d");
+  if (!context) throw new Error(TOO_LARGE);
   context.imageSmoothingEnabled = false;
-  context.drawImage(canvas, 0, 0, canvas.width * scale, canvas.height * scale);
+  context.drawImage(canvas, 0, 0, canvas.width * pixel, canvas.height * pixel);
   context.scale(ratio, ratio);
-  labels?.paint(context);
+  paintLabels?.(context);
   return new Promise((resolve, reject) => {
-    image.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("exportPng: could not encode the image"))),
-      "image/png",
-    );
+    image.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(TOO_LARGE))), "image/png");
   });
 };

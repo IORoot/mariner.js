@@ -65,6 +65,7 @@ export {
   type NodeMove,
   parse,
   ParseError,
+  type PictureOptions,
   type Backdrop,
   type BackdropGrid,
   previousFor,
@@ -94,7 +95,7 @@ export { pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-pixel";
 
 export { primitiveNames } from "@mariner/entities-basic";
 /** A Label's Markdown or HTML, made safe to show outside the diagram. */
-export { richText } from "@mariner/renderer-three-base";
+export { pictureSize, richText } from "@mariner/renderer-three-base";
 export { canListFonts, fontMenu, installedFonts, loadInstalledFonts } from "./system-fonts.ts";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";

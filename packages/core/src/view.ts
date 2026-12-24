@@ -7,7 +7,17 @@ import { DEFAULT_YAW, diagramMiddle, TILT, UNIT_PX } from "./camera.ts";
 import { collapse } from "./collapse.ts";
 import { getEntityType } from "./entities.ts";
 import type { MarinerMap, MapNode } from "./map.ts";
-import type { Backdrop, Camera, ElementRef, Location, Renderer, RendererEvents, Theme, ViewState } from "./renderer.ts";
+import type {
+  Backdrop,
+  Camera,
+  ElementRef,
+  Location,
+  PictureOptions,
+  Renderer,
+  RendererEvents,
+  Theme,
+  ViewState,
+} from "./renderer.ts";
 
 export const DEFAULT_CAMERA: Camera = { panX: 0, panY: 0, zoom: 1, yaw: 0 };
 
@@ -79,7 +89,13 @@ export interface View {
    * Platform. Fires no event.
    */
   focus(id: string): void;
-  exportPng(): Promise<Blob>;
+  /**
+   * The view as it is on screen as a PNG, at device resolution; or the picture `options` ask for, which
+   * leaves the view as it was. Rejects if it is too large for the browser to draw: see `pictureLimit`.
+   */
+  exportPng(options?: PictureOptions): Promise<Blob>;
+  /** The most image px a side that a picture can have here. */
+  pictureLimit(): number;
   /** What is at these client px; see `Renderer.locate`. */
   locate(clientX: number, clientY: number): Location | undefined;
   /** Where a ground point (map x, y) is at client px; see `Renderer.project`. */
@@ -349,7 +365,8 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     focus(id) {
       setCamera(focusedOn(visible, onShow(id), viewState.camera, element));
     },
-    exportPng: () => renderer.exportPng(),
+    exportPng: (options) => renderer.exportPng(options),
+    pictureLimit: () => renderer.pictureLimit?.() ?? Infinity,
     locate: (clientX, clientY) => renderer.locate(clientX, clientY),
     project: (x, y) => renderer.project(x, y),
     on(event, listener) {

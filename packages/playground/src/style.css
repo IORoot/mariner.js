@@ -80,6 +80,11 @@ main[data-collapsed] #source > #unsaved:not([hidden]) { display: grid; position:
 main[data-collapsed] #view [data-mariner="meter"] { left: 3.25rem !important; }
 main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5rem; z-index: 20; background: var(--color-base-100); box-shadow: 0 1px 6px rgb(0 0 0 / 0.2); }
 #source { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* Short workspaces scroll as a whole instead of squeezing the active editing panel away. */
+@media (height < 32rem) {
+  #source { overflow: auto; overscroll-behavior: contain; }
+  #source > .panel { flex-shrink: 0; min-height: min(16rem, 50dvh); }
+}
 #splitter { cursor: col-resize; touch-action: none; }
 #view { min-width: 0; min-height: 0; overflow: hidden; container-type: size; anchor-name: --diagram; }
 
@@ -231,11 +236,10 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 #view :is(button, summary, select, textarea, input) { min-height: 44px; }
 #view :is(button, input[type="checkbox"], input[type="color"]) { min-width: 44px; }
 /* The selection buttons were spaced for 24px controls; keep 44px targets separate. */
-#view button[title="Smaller"] { translate: -16px -12px; }
-#view button[title="Bigger"] { translate: 16px -12px; }
-#view button[title="Turn 90°"] { translate: 0 -12px; }
+#view button[data-action="smaller"] { translate: -16px -12px; }
+#view button[data-action="bigger"] { translate: 16px -12px; }
+#view button[data-action="turn"] { translate: 0 -12px; }
 #view [data-mariner="properties"] label:has(input[type="checkbox"]) { display: flex !important; align-items: center; min-height: 44px; }
-#view [data-mariner="picker-body"] { grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); }
 #view [data-mariner="picker-value"] { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #view [data-mariner="metric-bands"] { flex-wrap: wrap !important; max-width: 100%; }
 #view [data-mariner="metric-head"] { flex-wrap: wrap; }
@@ -253,22 +257,28 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 [data-mariner="metric-limit"] { @apply input input-xs px-1; width: 3rem !important; }
 [data-mariner="metric-reset"] { @apply btn btn-xs btn-ghost; margin: 0 !important; }
 
-/* A colour theme is one row: its name, a chip for each colour, opacity and delete. */
+/* Colour themes wrap their name, chips, opacity and delete within the sidebar. */
 #settings .section[data-section="themes"][open], #settings .section[data-section="themes"][open] > .collapse-content { overflow: visible; }
-.theme-row { position: relative; display: flex; align-items: center; gap: 0.25rem; }
+.theme-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.theme-row > input { min-width: 5rem; }
 .theme-row [data-mariner="picker"] { margin: 0 !important; flex: none; }
 .theme-row [data-mariner="picker-button"] { @apply btn-square; width: 2rem; justify-content: center; }
 .theme-row :is([data-mariner="picker-label"], [data-mariner="picker-value"]) { display: none; }
-.theme-row [data-mariner="picker-body"] { position: absolute; top: calc(100% + 0.25rem); right: 0; z-index: 20; width: 15rem; margin: 0 !important; box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); }
+.theme-row [data-mariner="picker-body"] { position: absolute; top: calc(100% + 0.25rem); right: 0; z-index: 20; width: min(15rem, 100%); margin: 0 !important; box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); }
 
 /* The icon picker, a modal opened from the properties panel. */
 #view [data-mariner="icon-picker"] {
-  position: fixed; position-anchor: --diagram; inset: auto; top: anchor(top); left: anchor(left); margin: 12px;
-  width: min(560px, calc(100vw - 24px)) !important; height: min(600px, calc(100dvh - 24px)) !important;
-  width: min(560px, calc(anchor-size(width) - 24px)) !important; height: min(600px, calc(anchor-size(height) - 24px)) !important;
+  position: fixed; inset: auto; top: var(--diagram-top, 0px); left: var(--diagram-left, 0px); margin: 12px;
+  width: min(560px, calc(var(--diagram-width, 100vw) - 24px)) !important; height: min(600px, calc(var(--diagram-height, 100dvh) - 24px)) !important;
   max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
   border: 1px solid var(--color-base-300) !important; border-radius: var(--radius-box); padding: 12px !important;
   background: var(--color-base-100) !important; color: var(--color-base-content) !important; font-family: var(--font-sans) !important;
+}
+@supports (position-anchor: --diagram) {
+  #view [data-mariner="icon-picker"] {
+    position-anchor: --diagram; top: anchor(top); left: anchor(left);
+    width: min(560px, calc(anchor-size(width) - 24px)) !important; height: min(600px, calc(anchor-size(height) - 24px)) !important;
+  }
 }
 #view [data-mariner="icon-picker-body"] { height: auto !important; min-height: 100%; }
 #view [data-mariner="icon-picker-head"] { position: sticky; top: -12px; z-index: 1; background: var(--color-base-100); padding-block: 4px; }
@@ -285,11 +295,11 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 [data-mariner="picker-value"] { font-family: var(--font-mono); font-size: 0.7rem; }
 [data-mariner="chip"] { width: 1.1rem !important; height: 1.1rem !important; border-radius: 999px; border-color: var(--color-base-300) !important; }
 [data-mariner="chip"][style$="height: 14px;"] { background: repeating-linear-gradient(45deg, var(--color-base-300) 0 3px, transparent 3px 6px); }
-[data-mariner="picker-body"] { @apply rounded-box border border-base-300 bg-base-100 p-2; display: grid !important; grid-template-columns: repeat(8, 1fr); gap: 0.3rem !important; margin-top: 0.3rem !important; }
+[data-mariner="picker-body"] { @apply rounded-box border border-base-300 bg-base-100 p-2; display: grid !important; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 0.3rem !important; margin-top: 0.3rem !important; }
 #view [data-mariner="swatch"], [data-mariner="swatch"] { width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: 999px !important; border: 1px solid var(--color-base-300) !important; }
 [data-mariner="swatch"][aria-pressed="true"] { outline: 2px solid var(--color-primary); outline-offset: 1px; }
-[data-mariner="custom"] { grid-column: span 4; width: 100% !important; height: 1.75rem !important; border: 0 !important; padding: 0 !important; background: none !important; }
-#view [data-mariner="properties"] [data-mariner="clear"], [data-mariner="clear"] { @apply btn btn-xs btn-ghost; grid-column: span 4; }
+[data-mariner="custom"] { grid-column: 1 / -1; width: 100% !important; height: 1.75rem !important; border: 0 !important; padding: 0 !important; background: none !important; }
+#view [data-mariner="properties"] [data-mariner="clear"], [data-mariner="clear"] { @apply btn btn-xs btn-ghost; grid-column: 1 / -1; }
 [data-mariner="picker-label"] { text-align: left; }
 [data-mariner="opacity"] { grid-column: 1 / -1; font-size: 0.75rem; }
 [data-mariner="alpha"] { accent-color: var(--color-primary); }
@@ -317,8 +327,6 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 .welcome-content { gap: clamp(1rem, 2.5vw, 1.5rem); padding: clamp(1rem, 2.5vw, 1.5rem); }
 .welcome-tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(140px, 17vw, 300px)), 1fr)); }
 .welcome-tiles .diagram-tile > :last-child { white-space: normal; overflow-wrap: anywhere; }
-:is(#welcome, #export, #share-link) :is(.btn, .tab, .input) { min-height: 44px; }
-:is(#welcome, #export, #share-link) .btn-circle { min-width: 44px; }
 #export-code .card { min-height: 44px; }
 @media (max-width: 48rem) {
   :is(#welcome, #export, #share-link) > .modal-box { width: 100%; }

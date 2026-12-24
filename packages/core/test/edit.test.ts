@@ -70,6 +70,12 @@ vpc w [at: 16,0, size: 12x12]
     expect(await nodeIn(out, "a")).toMatchObject({ position: { x: 2, y: 22 } });
     expect((await nodeIn(out, "a")).parent).toBeUndefined();
 
+    // Dragged over an object on the next line, the last: with a line break after it or not.
+    for (const end of ["", "\n"]) {
+      const over = await drag(`vpc p [at: 0,0]\nserver b [at: 20,0]${end}`, "p", 20, 0);
+      expect(over).toBe(`vpc p [at: 20,0, size: 4x4] {\n  server b [at: 0,0]\n}${end}`);
+    }
+
     // A platform dragged half under the object shares it, and carries only what is its own.
     const shared = await drag(source, "w", -12, 0);
     expect(shared).toContain("server a [at: 2,2, also-in: w]");

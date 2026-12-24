@@ -2,7 +2,9 @@ name: Publish mariner-js to npm
 
 # Publishes the library when started by hand. Give the version to publish; it must already be the
 # version in packages/mariner/package.json, so the commit that bumps it is the one that is released.
-# Needs the repository secret NPM_TOKEN: a granular npm token that can publish mariner-js.
+# The job uses the GitHub environment `release`: only `main`, and the maintainer must approve it.
+# npm trusted publishing: this job does not pass NPM_TOKEN. The secret stays until a real release
+# has gone out this way.
 
 on:
   workflow_dispatch:
@@ -19,6 +21,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: release
     steps:
       - uses: actions/checkout@v4
 
@@ -28,7 +31,14 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          registry-url: https://registry.npmjs.org
+
+      # Trusted publishing needs npm 11.5.1 or later, on Node 22.14 or later.
+      - name: Use npm that can trusted-publish
+        run: |
+          node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 14)) { console.error("Need Node 22.14 or later, got " + process.versions.node); process.exit(1); }'
+          npm install -g npm@11.5.1
+          npm --version
+          node --version
 
       - run: pnpm install --frozen-lockfile
 
@@ -52,13 +62,18 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-      # pnpm, not npm: only pnpm applies publishConfig (the dist/ exports) to the uploaded package.json.
-      # `prepublishOnly` in packages/mariner builds dist/ before the upload.
+      # pnpm pack applies publishConfig (the dist/ exports); npm pack does not.
+      # pnpm 10.31.0 publish is not used: that release can fail to authenticate, and trusted
+      # publishing talks to the npm CLI. pack does not run prepublishOnly, so dist/ is built first.
+      # Publish from the pack directory so npm uploads the packed package.json.
       - name: Publish
         working-directory: packages/mariner
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: pnpm publish --access public --provenance --no-git-checks
+        run: |
+          pnpm run build
+          PACK_DIR=$(mktemp -d)
+          pnpm pack --pack-destination "$PACK_DIR"
+          cd "$PACK_DIR"
+          npm publish mariner-js-*.tgz --access public --provenance --registry https://registry.npmjs.org
 
       - name: Tag the release
         env:

@@ -143,7 +143,7 @@ describe("editing properties", () => {
     await expect(after(source, set("node", "a", "href", "\u0001javascript:alert(1)"))).rejects.toThrow("address");
     // Lists of numbers, which mustn't swallow what follows them.
     const boxed = await read(
-      "%%{ text-padding: 4,8, renderer: sketch }%%\nserver a [text-position: left, text-offset: -4,12, text-size: 12]\n",
+      "%%{ text-padding: 4,8, renderer: minimal }%%\nserver a [text-position: left, text-offset: -4,12, text-size: 12]\n",
     );
     expect(boxed.look).toEqual({ position: "left", offset: [-4, 12], size: 12 });
   });
@@ -163,17 +163,17 @@ describe("editing properties", () => {
 
   it("sets how all labels look in the header, and clears their own styles", async () => {
     // Only what is asked changes: the odd spacing stays.
-    const spaced = "%%{renderer:sketch,  text-padding: 4,8 }%%\nserver a\n";
+    const spaced = "%%{renderer:minimal,  text-padding: 4,8 }%%\nserver a\n";
     expect(await edited(spaced, { type: "label-defaults", key: "padding", value: "2" })).toBe(
       spaced.replace("4,8", "2"),
     );
-    expect(await edited(spaced, { type: "label-defaults", value: "" })).toBe("%%{renderer:sketch }%%\nserver a\n");
-    const source = "%%{ renderer: sketch }%%\nserver a [text-size: 9, href: /a]\nserver b\na --> b [text-bg: #fff]\n";
+    expect(await edited(spaced, { type: "label-defaults", value: "" })).toBe("%%{renderer:minimal }%%\nserver a\n");
+    const source = "%%{ renderer: minimal }%%\nserver a [text-size: 9, href: /a]\nserver b\na --> b [text-bg: #fff]\n";
     const all = await edited(source, { type: "label-defaults", key: "background", value: "#00000080" });
-    expect(all).toContain("%%{ renderer: sketch, text-bg: #00000080 }%%");
+    expect(all).toContain("%%{ renderer: minimal, text-bg: #00000080 }%%");
     expect(await edited(all, { type: "label-defaults", value: "" })).toBe(source);
     expect(await edited(source, { type: "clear-label-styles" })).toBe(
-      "%%{ renderer: sketch }%%\nserver a [href: /a]\nserver b\na --> b\n",
+      "%%{ renderer: minimal }%%\nserver a [href: /a]\nserver b\na --> b\n",
     );
   });
 
@@ -374,7 +374,7 @@ describe("lines", () => {
     expect(await edited(grounded, { type: "reshape", id: "connection1", from: { x: 2, y: 2 } })).toBe(
       "2,2 --> 6,4 [id: connection1]\n",
     );
-    const attached = await edited("server b\n" + grounded, {
+    const attached = await edited(`server b\n${grounded}`, {
       type: "reshape",
       id: "connection1",
       from: "b",
@@ -678,8 +678,8 @@ describe("saving the view", () => {
     const body = "server a   %% first\n";
     for (const [header, saved] of [
       ["", `%%{ ${camera} }%%\n`],
-      ["%%{ renderer: gameboy }%% %% look\n", `%%{ renderer: gameboy, ${camera} }%% %% look\n`],
-      ["%%{ camera: 0, 0, 2, 45 , renderer: gameboy }%%\n", `%%{ ${camera} , renderer: gameboy }%%\n`],
+      ["%%{ renderer: minimal }%% %% look\n", `%%{ renderer: minimal, ${camera} }%% %% look\n`],
+      ["%%{ camera: 0, 0, 2, 45 , renderer: minimal }%%\n", `%%{ ${camera} , renderer: minimal }%%\n`],
       ["%%{}%%\n", `%%{ ${camera} }%%\n`],
     ]) {
       expect(await save(header + body, [])).toBe(saved + body);

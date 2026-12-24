@@ -4,7 +4,15 @@ import { createMotion, MOVE_MS } from "../src/motion.ts";
 
 test("slides moved nodes to their new places, carrying on from mid-flight", () => {
   let next: ((time: number) => void) | undefined;
-  const motion = createMotion(() => {}, { request: (frame) => ((next = frame), 1), cancel: () => (next = undefined) });
+  const motion = createMotion(() => {}, {
+    request: (frame) => {
+      next = frame;
+      return 1;
+    },
+    cancel: () => {
+      next = undefined;
+    },
+  });
   const at = (x: number) => new Map([["a", { x, y: 0, z: 0 }]]);
   const mesh = new Vector3(10, 0, 0);
 

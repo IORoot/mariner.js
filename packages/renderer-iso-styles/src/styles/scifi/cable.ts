@@ -3,7 +3,7 @@ import { atThickness, linkLook, type MapLink } from "@mariner/core";
 import { cable, type OuterLook, bodyPath } from "@mariner/renderer-three-base";
 import type { Object3D } from "three";
 import { build, type Finish, inkLines } from "../../kit.ts";
-import { CREAM, INK, RED, STEEL } from "./parts.ts";
+import { CREAM, RED, STEEL } from "./parts.ts";
 
 /** The inked sides are the outer part, in `outer`; the clamps keep their own look. */
 export const hoses = (link: MapLink, colour: string, finish: Finish, outer: OuterLook | undefined): Object3D => {

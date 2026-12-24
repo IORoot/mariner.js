@@ -72,7 +72,7 @@ The header sets the same for every label (`%%{ text-size: 14, text-bg: #00000080
 
 `text-font` is `pixel`, `sans`, `serif`, `mono` or a font the page has loaded. Nothing is bundled: a font shows only where it is installed or loaded, and falls back to sans-serif elsewhere. In Chromium the font menus can list the fonts installed on your machine: choose "Load installed fonts…" and allow it once. Lines take the same attributes: `a --> b : label [text-size: 14]`.
 
-A `%%{ renderer: sketch }%%` header picks how a diagram looks; the playground lists the renderers.
+A `%%{ renderer: minimal }%%` header picks how a diagram looks; the playground lists the renderers.
 
 ## Connections
 

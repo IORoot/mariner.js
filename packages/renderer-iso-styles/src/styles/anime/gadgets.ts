@@ -17,7 +17,6 @@ import {
   screws,
   shadow,
   side,
-  SLATE,
   STEEL,
   stick,
   top,

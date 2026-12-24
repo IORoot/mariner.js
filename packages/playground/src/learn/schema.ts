@@ -51,16 +51,16 @@ export const parseLesson = (value: unknown): Lesson => {
   for (const key of ["id", "title", "icon"]) {
     if (typeof value[key] !== "string" || !value[key]) throw new Error(`A lesson needs a ${key}`);
   }
-  if (!Array.isArray(value["steps"]) || !value["steps"].length) throw new Error("A lesson needs steps");
-  value["steps"].forEach((step: unknown, index) => {
+  if (!Array.isArray(value.steps) || !value.steps.length) throw new Error("A lesson needs steps");
+  value.steps.forEach((step: unknown, index) => {
     const where = `steps[${index}]`;
     if (!isRecord(step)) throw new Error(`${where} must be an object`);
-    const shape = SHAPES[step["type"] as Step["type"]];
-    if (!Object.hasOwn(SHAPES, String(step["type"])) || !shape) {
-      throw new Error(`${where} has an unknown type "${String(step["type"])}"`);
+    const shape = SHAPES[step.type as Step["type"]];
+    if (!Object.hasOwn(SHAPES, String(step.type)) || !shape) {
+      throw new Error(`${where} has an unknown type "${String(step.type)}"`);
     }
     for (const [field, kind] of Object.entries(shape)) {
-      if (typeof step[field] !== kind) throw new Error(`${where} (${step["type"]}) needs a ${kind} ${field}`);
+      if (typeof step[field] !== kind) throw new Error(`${where} (${step.type}) needs a ${kind} ${field}`);
     }
   });
   return value as unknown as Lesson;

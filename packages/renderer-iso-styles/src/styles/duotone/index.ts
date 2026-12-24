@@ -90,35 +90,8 @@ const hazard = pair(
   { zone: "#f5bd00", region: "#e3a600", vpc: "#fcc400", subnet: "#ffd21f", cluster: "#eeb200", rack: "#eeb200" },
 );
 
-const cobalt = pair(
-  "cobalt",
-  { world: "blue", mark: "white", lamp: "dark-blue", highlight: "orange" },
-  {
-    black: "#0e1530",
-    "dark-blue": "#112a78",
-    "dark-purple": "#43308f",
-    "dark-green": "#14594f",
-    brown: "#8a5a3c",
-    "dark-grey": "#47506e",
-    grey: "#aab2cc",
-    white: "#fbf4e0",
-    red: "#e2483d",
-    orange: "#ff9a2e",
-    yellow: "#ffd23a",
-    green: "#46c08a",
-    blue: "#2a5ae0",
-    lavender: "#a9b6f5",
-    pink: "#ee7fb0",
-    peach: "#ffc29a",
-    teal: "#27b6c4",
-  },
-  "#1c44b8",
-  { zone: "#2250cc", region: "#173a9e", vpc: "#2451cd", subnet: "#2e62e0", cluster: "#1d47b8", rack: "#1d47b8" },
-);
-
 const SHADES: Readonly<Record<string, Shade>> = {
   hazard: { ambient: [0.62, 0.46, 0.4], ground: "#8a4a00", strength: 0.5 },
-  cobalt: { ambient: [0.4, 0.4, 0.52], ground: "#07124a", strength: 0.5 },
 };
 
 /** The theme in use, which `lights` is not told. It can briefly be another renderer's. */
@@ -159,4 +132,3 @@ const paintedIn = (name: string, colours: Theme): Style => ({
 });
 
 export const duotone = paintedIn("duotone", hazard);
-export const duotoneCobalt = paintedIn("cobalt", cobalt);

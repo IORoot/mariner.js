@@ -1,5 +1,5 @@
 import { entity } from "./entity.ts";
-import { round, voxels } from "./voxels.ts";
+import { voxels } from "./voxels.ts";
 
 /** One way in, fanning out to three machines: a diagram of itself, on a slab. */
 export const loadBalancer = () => {
@@ -130,7 +130,9 @@ export const cloud = () => {
   ];
   // The thin stalk it floats on is the only thing touching the ground.
   const v = voxels(16, 4, 12).paint("a", [7, 8], [1, 2], [0, 3]);
-  outline.forEach((row, down) => v.paint("b", [0, 15], [0, 3], 11 - down, (x) => row[x] === "b"));
+  outline.forEach((row, down) => {
+    v.paint("b", [0, 15], [0, 3], 11 - down, (x) => row[x] === "b");
+  });
   return entity(v.skin(), [
     { name: "front", face: "front", u: 7, v: 5, width: 6, height: 4 },
     { name: "top", face: "top", u: 8, v: 0, width: 4, height: 4 },

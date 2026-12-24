@@ -266,7 +266,7 @@ export const createLabelOverlay = (
     // What the label says for itself wins over what the diagram says for all.
     look = { ...shared, ...look };
     const box = document.createElement("div");
-    box.dataset["mariner"] = "label";
+    box.dataset.mariner = "label";
     const size = look.size;
     box.style.cssText =
       `position:absolute;top:0;left:0;width:max-content;white-space:nowrap;font:${font};` +
@@ -312,12 +312,12 @@ export const createLabelOverlay = (
       // Not an address, so a link only in what it does and says.
       Object.assign(body, { title: `Open ${opens}`, tabIndex: 0 });
       body.setAttribute("role", "link");
-      body.dataset["mariner"] = "label-link";
+      body.dataset.mariner = "label-link";
       body.addEventListener("click", () => opened?.(opens));
       body.addEventListener("keydown", (event) => (event as KeyboardEvent).key === "Enter" && opened?.(opens));
     } else if (look.href) {
       Object.assign(body, { href: look.href, target: "_blank", rel: "noopener noreferrer", title: look.href });
-      body.dataset["mariner"] = "label-link";
+      body.dataset.mariner = "label-link";
     }
     if (badge !== undefined) {
       const mark = document.createElement("span");

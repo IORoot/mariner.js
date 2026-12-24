@@ -145,7 +145,9 @@ export const letters = (kit: Kit, colour: string, z: number, text: string, u: nu
     const x = left + n * (wide + gap);
     for (const path of LETTERS[letter]!) {
       const points = path.map(([a, b]) => [x + a * wide, v + b * tall] as const);
-      points.slice(1).forEach((to, i) => front(kit, colour, z, stroke(points[i]!, to, width)));
+      points.slice(1).forEach((to, i) => {
+        front(kit, colour, z, stroke(points[i]!, to, width));
+      });
     }
   });
 };

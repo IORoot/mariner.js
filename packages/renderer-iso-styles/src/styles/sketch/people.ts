@@ -9,19 +9,17 @@ import {
   front,
   paints,
   panel,
-  planks,
   plinth,
   right,
   stipple,
   stroke,
   top,
   walls,
-  window,
 } from "./draw.ts";
 
 /** A person, head and shoulders, hooded in a travelling cloak. */
-export const user: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const user: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 10, 6, 1);
   for (const [face, from, to] of walls([0, 0, 0], [10, 1, 6])) bricks(kit, face, from, 0, to, 1, 0.25);
   const cloak = paint.wash(accent!);
@@ -112,8 +110,8 @@ export const user: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A desk machine: a deep old monitor on its stand, with a keyboard. */
-export const client: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const client: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   const shell = paint.wash(body!);
   plinth(kit, paint, 0, 0, 10, 8, 0.7);
   kit.box(paint.wood, [3, 0.7, 1.2], [7, 1.3, 4]);
@@ -151,12 +149,12 @@ export const client: Model = (kit, { body, accent, light }, theme) => {
     [2.7, 5.2],
     [2, 3.4],
     [2.7, 7],
-  ].forEach(([from, to], i) =>
+  ].forEach(([from, to], i) => {
     stroke(kit, screen, [
       [from!, 7.35 - i * 0.65],
       [to!, 7.35 - i * 0.65],
-    ]),
-  );
+    ]);
+  });
   kit.animate(
     "blink",
     [8.6, 3.2, 4.3],
@@ -190,8 +188,8 @@ export const client: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** An open laptop. */
-export const laptop: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const laptop: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   const shell = paint.wash(body!);
   plinth(kit, paint, 0, 0, 10, 8, 0.5);
   kit.box(shell, [0.4, 0.5, 1], [9.6, 1.3, 7.8]);
@@ -280,8 +278,8 @@ export const laptop: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A handset standing upright, its screen full of little tiles. */
-export const phone: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const phone: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 6, 2, 0.7);
   const outline: [number, number][] = [
     [1.1, 0.7],

@@ -33,6 +33,8 @@ export const awsDynamodb = awsProduct({
   voxels(v) {
     drumSkin(v, 3);
     const rows = ["..l....", "..ll...", "...ll..", ".lllll.", "..ll...", "...ll.."];
-    rows.forEach((row, up) => v.paint("l", [2, 8], 3, up + 4, (x) => row[x - 2] === "l"));
+    rows.forEach((row, up) => {
+      v.paint("l", [2, 8], 3, up + 4, (x) => row[x - 2] === "l");
+    });
   },
 });

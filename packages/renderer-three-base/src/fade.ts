@@ -68,7 +68,10 @@ export const finish = (content: Object3D, finishes: ReadonlyMap<string, Finish>,
     const made = new Map<Material, Material>();
     const faint = (material: Material) => {
       let copy = made.get(material);
-      if (!copy) made.set(material, (copy = see(material.clone(), wanted.opacity)));
+      if (!copy) {
+        copy = see(material.clone(), wanted.opacity);
+        made.set(material, copy);
+      }
       return copy;
     };
     object.traverse((part) => {
@@ -110,7 +113,10 @@ export const fadeUnlit = (drawn: Object3D, lit: Highlight): (() => void) => {
   const copies = new Map<Material, Material>();
   const faint = (material: Material) => {
     let copy = copies.get(material);
-    if (!copy) copies.set(material, (copy = see(material.clone(), FADED)));
+    if (!copy) {
+      copy = see(material.clone(), FADED);
+      copies.set(material, copy);
+    }
     return copy;
   };
   const restore: (() => void)[] = [];

@@ -1,5 +1,5 @@
 /** A great lambda floating over a charged pad, sparks flickering round it. */
-import { DARK, METAL, model, shade } from "./kit.ts";
+import { DARK, model, shade } from "./kit.ts";
 
 const GLYPH = [
   [1, 11],

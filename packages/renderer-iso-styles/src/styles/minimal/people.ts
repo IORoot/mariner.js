@@ -116,7 +116,9 @@ const app = (
   for (const a of [0.04, 0.1, 0.16]) rect(light, a, 0.9, a + 0.035, 0.96, 0.12);
   rect(PALE, 0, 0, 0.24, 0.86, 0.09);
   for (let i = 0; i < 5; i++) rect(accent, 0.05, 0.7 - i * 0.14, 0.19, 0.75 - i * 0.14, 0.12);
-  [0.2, 0.36, 0.28].forEach((tall, i) => rect(accent, 0.31 + i * 0.09, 0.1, 0.37 + i * 0.09, 0.1 + tall, 0.09));
+  [0.2, 0.36, 0.28].forEach((tall, i) => {
+    rect(accent, 0.31 + i * 0.09, 0.1, 0.37 + i * 0.09, 0.1 + tall, 0.09);
+  });
   for (let i = 0; i < 4; i++) rect(PALE, 0.7, 0.14 + i * 0.12, i % 2 ? 0.88 : 0.94, 0.2 + i * 0.12, 0.09);
   // The newest bar, still coming in.
   kit.animate(
@@ -218,7 +220,9 @@ export const laptop: Model = (kit, { body, accent, light }, _theme, { width, dep
   rect(accent!, 0, 0.84, 1, 1, 0.11);
   rect(PALE, 0, 0, 0.24, 0.84, 0.11);
   for (let i = 0; i < 4; i++) rect(accent!, 0.05, 0.64 - i * 0.17, 0.19, 0.7 - i * 0.17, 0.14);
-  [0.22, 0.4, 0.3].forEach((tall, i) => rect(accent!, 0.3 + i * 0.1, 0.08, 0.37 + i * 0.1, 0.08 + tall, 0.11));
+  [0.22, 0.4, 0.3].forEach((tall, i) => {
+    rect(accent!, 0.3 + i * 0.1, 0.08, 0.37 + i * 0.1, 0.08 + tall, 0.11);
+  });
   kit.animate(
     "blink",
     [width / 2, deck, 1],

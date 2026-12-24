@@ -1,5 +1,5 @@
 /** A smartphone standing in its dock, a notification waiting. */
-import { DARK, METAL, model, shade } from "./kit.ts";
+import { DARK, METAL, model } from "./kit.ts";
 
 export const phone = model([6, 11, 2], (kit, { body, accent, light }) => {
   kit.box(accent, [0, 0, 0], [6, 0.9, 2], { bevel: 0.3 });

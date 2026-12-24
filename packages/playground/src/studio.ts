@@ -2,12 +2,22 @@
  * Pictures of Nodes for Library and Infra, and of whole Maps for Saved diagrams and the welcome
  * modal's templates. One offscreen View takes them all in sequence: browsers allow few WebGL canvases.
  */
-import { type Camera, type MapNode, type MarinerMap, render, type RenderOptions, type View } from "mariner-js";
+import {
+  type Camera,
+  type MapLink,
+  type MapNode,
+  type MarinerMap,
+  render,
+  type RenderOptions,
+  type View,
+} from "mariner-js";
 
 /** A picture's size in CSS px, and what of it the model may fill. */
 const PICTURE = { width: 128, height: 104, fit: 0.86 };
 /** A whole diagram's picture, larger: its tiles fill a good part of the screen. */
 const MAP_PICTURE = { ...PICTURE, width: 384, height: 312 };
+/** The length of a connection's line in units, as the Library draws it. */
+export const LINE_LENGTH = 8;
 /** CSS px per unit at zoom 1. */
 const UNIT_PX = 8;
 
@@ -87,6 +97,16 @@ export const createStudio = () => {
       inTurn(wanted, () => shootMap(map, options, MAP_PICTURE)),
     /** A PNG of `node` alone, drawn as `options` say, if still `wanted` in its turn. */
     take: (node: MapNode, options: RenderOptions, wanted: () => boolean) => inTurn(wanted, () => shoot(node, options)),
+    /** A PNG of a line alone, `LINE_LENGTH` units long and centred on the origin, if still `wanted` in its turn. */
+    takeLine: (line: MapLink, options: RenderOptions, wanted: () => boolean) =>
+      inTurn(wanted, () =>
+        shootMap(
+          { version: 1, nodes: [], links: [line] },
+          options,
+          PICTURE,
+          framing({ width: LINE_LENGTH, depth: 0, height: 0 }),
+        ),
+      ),
   };
 };
 

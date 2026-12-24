@@ -15,7 +15,7 @@
  *
  * Steps, each an object with one of:
  *   { "source": "server a" }          replaces the editor's text
- *   { "renderer": "sketch" }          picks in the sidebar ("" for "from text")
+ *   { "renderer": "minimal" }          picks in the sidebar ("" for "from text")
  *   { "click": [x, y], "mods": ["meta"] }
  *   { "drag": [x1, y1, x2, y2] }
  *   { "hover": [x, y] }

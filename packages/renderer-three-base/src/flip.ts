@@ -23,12 +23,12 @@ export const faceUp = (object: Object3D): Object3D => {
 export const faceUpObjects = (built: Object3D, map: MarinerMap): void => {
   const nodes = new Map(map.nodes.map((node) => [node.id, node]));
   for (const child of [...built.children]) {
-    const ref = child.userData["ref"] as ElementRef | undefined;
+    const ref = child.userData.ref as ElementRef | undefined;
     const node = ref?.kind === "node" ? nodes.get(ref.id) : undefined;
     if (!node || getEntityType(node.type)?.flips === false) continue;
     if (node.childCount !== undefined || isPlatform(map, node)) {
       const emblems: Object3D[] = [];
-      child.traverse((part) => void (part.userData["emblem"] && emblems.push(part)));
+      child.traverse((part) => void (part.userData.emblem && emblems.push(part)));
       for (const emblem of emblems) {
         const { parent } = emblem;
         // Out of its platform first, or it would be measured from the diagram's corner.

@@ -26,7 +26,9 @@ const setUp = async (source: string) => {
       asked.push({ source, fresh: !previous });
       return new Promise((end, fail) => (layout = { source, previous, end, fail }));
     },
-    draw: (map, text) => void (shown = { map, text }),
+    draw(map, text) {
+      shown = { map, text };
+    },
     failed: (error) => failures.push(error),
     write(next) {
       change(next);

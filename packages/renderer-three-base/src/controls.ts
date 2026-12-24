@@ -175,7 +175,7 @@ export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus
   const drawBox = (from: Point, to: Point) => {
     if (!box) {
       box = canvas.ownerDocument.createElement("div");
-      box.dataset["mariner"] = "lasso";
+      box.dataset.mariner = "lasso";
       box.style.cssText =
         "position:fixed;pointer-events:none;border:1px dashed #6b8cff;background:rgba(107,140,255,0.12)";
       canvas.ownerDocument.body.append(box);
@@ -363,7 +363,7 @@ export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus
   const resetButton = canvas.ownerDocument.createElement("button");
   resetButton.type = "button";
   resetButton.textContent = "Reset view";
-  resetButton.dataset["mariner"] = "reset";
+  resetButton.dataset.mariner = "reset";
   resetButton.style.cssText = "position:absolute;top:8px;right:8px;font:12px monospace;cursor:pointer";
   resetButton.addEventListener("click", () => onChange(DEFAULT_CAMERA));
 

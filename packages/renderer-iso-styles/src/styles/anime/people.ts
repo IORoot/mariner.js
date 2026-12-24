@@ -14,7 +14,6 @@ import {
   pale,
   plate,
   screen,
-  screws,
   shadow,
   side,
   SLATE,
@@ -22,7 +21,6 @@ import {
   stroke,
   top,
   vents,
-  wheel,
 } from "./parts.ts";
 
 /** A little person of casings: round head with headlamp eyes, a pack of a body and stubby boots. */

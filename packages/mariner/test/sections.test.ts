@@ -8,8 +8,8 @@ test("every registered type is in exactly one section, and one that no section c
   expect(sections.map(({ name }) => name)).toEqual([
     ...["Standard", "Devices", "Shapes", "Connections"],
     ...["Azure", "AWS", "Google Cloud", "Templates", "Software"],
-    ...["JavaScript", "Python", "Java", "PHP", "C#", "TypeScript", "C++", "Ruby", "C", "Swift"],
-    ...["Go", "R", "Shell", "Kotlin", "Scala", "PowerShell", "Dart", "Objective-C", "Rust", "SQL"],
+    ...["C", "C#", "C++", "Dart", "Go", "Java", "JavaScript", "Kotlin", "Objective-C", "PHP"],
+    ...["PowerShell", "Python", "R", "Ruby", "Rust", "Scala", "Shell", "SQL", "Swift", "TypeScript"],
   ]);
   expect(sections.flatMap(({ types }) => types).sort()).toEqual(entityTypeNames().sort());
 
@@ -17,4 +17,9 @@ test("every registered type is in exactly one section, and one that no section c
   expect(typesIn("Standard")).toEqual(expect.arrayContaining(["server", "subnet", "host-page-type"]));
   expect(typesIn("Devices")).toContain("mac-mini");
   expect(typesIn("Shapes")).toEqual(expect.arrayContaining(["square", "cylinder"]));
+  expect(sections.filter(({ group }) => group === "Providers").map(({ name }) => name)).toEqual([
+    "Azure",
+    "AWS",
+    "Google Cloud",
+  ]);
 });

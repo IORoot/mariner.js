@@ -1,5 +1,5 @@
 /** A flat, fast store with a lightning bolt charging over it. */
-import { DARK, METAL, model, shade } from "./kit.ts";
+import { DARK, model, shade } from "./kit.ts";
 
 const BOLT = [
   [5.6, 18],

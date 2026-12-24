@@ -60,7 +60,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       "box-sizing:border-box;display:none;padding:8px;font:12px/16px monospace;text-align:left",
   );
   panel.setAttribute("aria-label", "Properties");
-  panel.dataset["mariner"] = "properties";
+  panel.dataset.mariner = "properties";
   element.append(panel);
   /** What the fields were last filled in from. */
   let filled: string | undefined;
@@ -114,7 +114,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         onClick,
       );
       made.disabled = !enabled;
-      made.dataset["mariner"] = "action";
+      made.dataset.mariner = "action";
       return made;
     };
     const field = (title: string, ...controls: HTMLElement[]) => {
@@ -150,10 +150,10 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     /** A collapsible group of fields, closed until opened, as `Label style` is. */
     const section = (title: string, ...rows: HTMLElement[]) => {
       const group = create("details", "display:block;margin-top:8px");
-      group.dataset["mariner"] = "group";
+      group.dataset.mariner = "group";
       // Playground lessons point at a section's heading.
       const heading = create("summary", "cursor:pointer", { textContent: title });
-      heading.dataset["lesson"] = `properties-section:${title.toLowerCase()}`;
+      heading.dataset.lesson = `properties-section:${title.toLowerCase()}`;
       group.append(heading, ...rows);
       return group;
     };
@@ -214,7 +214,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       /** A select that writes its own property and no other. */
       const choose = <T extends string>(name: "line" | "startHead" | "endHead", values: readonly T[], current: T) => {
         const made = create("select", `${control};width:100%`, { name });
-        made.dataset["lesson"] = `properties:${name}`;
+        made.dataset.lesson = `properties:${name}`;
         made.append(...values.map((value) => create("option", "", { value, textContent: value })));
         made.value = current;
         made.addEventListener("change", () => void attempt({ type: "restyle", id, [name]: made.value }));
@@ -267,7 +267,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         create("option", "", { value: "", textContent: "the style's own" }),
         ...TRAFFIC.map((value) => create("option", "", { value, textContent: value })),
       );
-      moving.dataset["lesson"] = "properties:traffic";
+      moving.dataset.lesson = "properties:traffic";
       moving.value = link.traffic ?? "";
       moving.addEventListener(
         "change",
@@ -402,7 +402,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     const { id } = node!;
     const type = getEntityType(node!.type);
     const entityType = create("select", `${control};width:100%`, { name: "entityType" });
-    entityType.dataset["mariner"] = "entity-type";
+    entityType.dataset.mariner = "entity-type";
     for (const section of librarySections()) {
       const names = section.types.filter((name) => Boolean(getEntityType(name)?.platform) === Boolean(type?.platform));
       if (!names.length) continue;
@@ -517,7 +517,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       }
       icons.append(row);
     };
-    node!.icons?.forEach(({ source, on }, index) => iconRow(`icon.${index}`, source, on, index));
+    node!.icons?.forEach(({ source, on }, index) => {
+      iconRow(`icon.${index}`, source, on, index);
+    });
     iconRow("icon.new", "", places[0]!);
     rows.push(icons);
     if (node!.icons?.length)

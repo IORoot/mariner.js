@@ -82,7 +82,10 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
 
   const cached = (key: string, make: () => BufferGeometry) => {
     let geometry = cache.get(key);
-    if (!geometry) cache.set(key, (geometry = make()));
+    if (!geometry) {
+      geometry = make();
+      cache.set(key, geometry);
+    }
     return geometry;
   };
 

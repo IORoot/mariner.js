@@ -89,8 +89,8 @@ export const voxelGeometry = ({ layers }: VoxelSkin, colourOf: (key: string) => 
   const colours: number[] = [];
   const indices: number[] = [];
 
-  layers.forEach((layer, y) =>
-    layer.forEach((row, z) =>
+  layers.forEach((layer, y) => {
+    layer.forEach((row, z) => {
       [...row].forEach((key, x) => {
         if (key === ".") return;
         const faceColours = colourOf(key);
@@ -104,9 +104,9 @@ export const voxelGeometry = ({ layers }: VoxelSkin, colourOf: (key: string) => 
           }
           indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
         }
-      }),
-    ),
-  );
+      });
+    });
+  });
 
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));

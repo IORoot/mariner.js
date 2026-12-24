@@ -4,7 +4,6 @@ import {
   type Band,
   createView,
   type Edit,
-  ago,
   type LiveBatch,
   type LiveMetric,
   type LiveReply,
@@ -16,14 +15,13 @@ import {
   registerEntities,
   splitAlpha,
   type Renderer,
-  type RendererEvents,
   type Theme,
   type View as CoreView,
   type CoreViewEvents,
 } from "@mariner/core";
 import { createIsoLowpolyRenderer, hexFor, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
-import { createIsoPixelRenderer, gameboy, paintOf, pico8 } from "@mariner/renderer-iso-pixel";
+import { createIsoPixelRenderer, paintOf, pico8 } from "@mariner/renderer-iso-pixel";
 import { createEditUi } from "./edit-ui.ts";
 import { removeErrorBox, showErrorBox } from "./error-box.ts";
 import { createLiveView } from "./live-view.ts";
@@ -92,7 +90,7 @@ export {
   type TrafficWidth,
 } from "@mariner/core";
 export { navy } from "@mariner/renderer-iso-lowpoly";
-export { gameboy, pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-pixel";
+export { pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-pixel";
 
 export { primitiveNames } from "@mariner/entities-basic";
 /** A Label's Markdown or HTML, made safe to show outside the diagram. */
@@ -100,7 +98,7 @@ export { richText } from "@mariner/renderer-three-base";
 export { canListFonts, fontMenu, installedFonts, loadInstalledFonts } from "./system-fonts.ts";
 export { createColourPicker, type ColourPickerOptions } from "./colour-picker.ts";
 export { run, type RunOptions } from "./run.ts";
-export { librarySections, type LibrarySection, type SectionName } from "./sections.ts";
+export { librarySections, type LibrarySection, type SectionGroup, type SectionName } from "./sections.ts";
 export { connectUpdates } from "./update-stream.ts";
 export { createUpdateHandler, type UpdateHandlerOptions } from "./update-api.ts";
 export { TOKEN_HEADER } from "@mariner/core/protocol";
@@ -127,7 +125,6 @@ const DEFAULT_RENDERER = "standard";
 
 const renderers = new Map<string, Registered>([
   ["iso-pixel", { create: createIsoPixelRenderer, theme: pico8, paint: paintOf }],
-  ["gameboy", { create: createIsoPixelRenderer, theme: gameboy, paint: paintOf }],
   ["iso-lowpoly", { create: createIsoLowpolyRenderer, theme: navy }],
   ...styles.map((style): [string, Registered] => [
     style.name,
@@ -182,7 +179,7 @@ export interface ViewEvents extends CoreViewEvents {
    */
   edit: Edit;
   /** Values have arrived, been removed, gone stale or changed colour: `metrics` has the news. */
-  live: void;
+  live: undefined;
 }
 
 export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {

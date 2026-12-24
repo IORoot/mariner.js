@@ -21,7 +21,9 @@ const standIn = () => {
     onerror: null as ((event: { message: string }) => void) | null,
     onmessageerror: null as (() => void) | null,
     postMessage: (question: Question) => void asked.push(structuredClone(question)),
-    terminate: () => void (worker.ended = true),
+    terminate() {
+      worker.ended = true;
+    },
     say: (data: Answer | typeof READY) => worker.onmessage!({ data: structuredClone(data) }),
     ready: () => worker.say(READY),
     answer: async () => worker.say(await answerTo(asked.at(-1)!)),

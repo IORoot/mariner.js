@@ -365,7 +365,9 @@ const publish = async (text: string) => {
 
 const unreadableLink = () => report(new Error("Couldn't read the shared link"));
 let linkIsBad = false;
-const shared = await sharedText(location.hash).catch(() => void (linkIsBad = true));
+const shared = await sharedText(location.hash).catch(() => {
+  linkIsBad = true;
+});
 
 /** What is opened where nothing is saved: the demo, or the diagram `?nodes=` asks for. */
 const demo = newDiagram(undefined, initial);
@@ -785,7 +787,7 @@ element("diagrams").addEventListener("click", () => {
 if (welcomed) welcome.open();
 // Which sections of the settings are open is remembered between visits.
 for (const section of element("settings").querySelectorAll<HTMLDetailsElement>(":scope > details")) {
-  const key = `mariner.settings.${section.dataset["section"]}`;
+  const key = `mariner.settings.${section.dataset.section}`;
   const kept = localStorage.getItem(key);
   if (kept !== null) section.open = kept === "open";
   section.addEventListener("toggle", () => localStorage.setItem(key, section.open ? "open" : "closed"));

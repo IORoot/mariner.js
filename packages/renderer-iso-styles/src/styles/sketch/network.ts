@@ -17,7 +17,6 @@ import {
   right,
   roof,
   rounds,
-  stipple,
   stroke,
   top,
   walls,
@@ -25,8 +24,8 @@ import {
 } from "./draw.ts";
 
 /** A signal box feeding three sheds, each down its own pipe. */
-export const loadBalancer: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const loadBalancer: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 14, 11, 0.6);
   const hut = (x0: number, z0: number, x1: number, z1: number, height: number) => {
     kit.box(paint.wash(body!), [x0, 0.6, z0], [x1, height, z1]);
@@ -92,8 +91,8 @@ export const loadBalancer: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A fortress wall: battlements, a barred gate and a watch fire at each end. */
-export const firewall: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const firewall: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   const stone = paint.wash(body!);
   plinth(kit, paint, 0, 0, 11, 3);
   kit.box(stone, [1.8, 0.9, 0.7], [9.2, 6.4, 2.3]);
@@ -167,8 +166,8 @@ export const firewall: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A relay hut with two tall aerials, stayed with wire. */
-export const router: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const router: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 10, 6);
   kit.box(paint.wash(body!), [0.7, 0.9, 0.7], [9.3, 3.5, 5.3]);
   for (const [face, from, to] of walls([0.7, 0.9, 0.7], [9.3, 3.5, 5.3])) bricks(kit, face, from, 0.9, to, 3.5, 0.2);
@@ -208,7 +207,7 @@ export const router: Model = (kit, { body, accent, light }, theme) => {
         ],
         0.1,
       );
-    for (let i = 0, y = 4.3; y < 8.8; i++, y += 0.85) {
+    for (let _i = 0, y = 4.3; y < 8.8; _i++, y += 0.85) {
       const w = (k: number) => 0.5 - ((k - 4) / 5.2) * 0.375;
       kit.line([
         [x - w(y), y, 1.75],
@@ -255,8 +254,8 @@ export const router: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** An exchange: a long low hall with two rows of numbered ports. */
-export const networkSwitch: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const networkSwitch: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 14, 6, 0.5);
   kit.box(paint.wash(body!), [0.5, 0.5, 0.7], [13.5, 3.1, 5]);
   kit.box(paint.stone, [0.25, 3.1, 0.45], [13.75, 3.45, 5.25]);
@@ -305,8 +304,8 @@ export const networkSwitch: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A gatehouse: two stone piers, an arch and a roof, with the way through marked. */
-export const gateway: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const gateway: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   const stone = paint.wash(body!);
   plinth(kit, paint, 0, 0, 10, 4, 0.7);
   const arch: [number, number][] = [
@@ -373,8 +372,8 @@ export const gateway: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A signpost: boards with names on, pointing both ways, under a little cap. */
-export const dns: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const dns: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 2.2, 0, 7.8, 3);
   kit.box(paint.stone, [4, 0.9, 0.7], [6, 1.9, 2.3]);
   for (const [face, from, to] of walls([4, 0.9, 0.7], [6, 1.9, 2.3])) bricks(kit, face, from, 0.9, to, 1.9, 0.8);
@@ -434,8 +433,8 @@ export const dns: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A great globe on a pedestal, wired to a little copy of itself at each corner. */
-export const cdn: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const cdn: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 0, 0, 13, 13, 0.6);
   const globe = (x: number, y: number, z: number, r: number, meridians: number, lines = kit) => {
     kit.sphere(paint.wash(body!), [x, y, z], r, { detail: 4 });
@@ -495,8 +494,8 @@ export const cdn: Model = (kit, { body, accent, light }, theme) => {
 };
 
 /** A cloud afloat above its tether, with a cottage riding on it. */
-export const cloud: Model = (kit, { body, accent, light }, theme) => {
-  const paint = paints(theme);
+export const cloud: Model = (kit, { body, accent, light }, _theme) => {
+  const paint = paints();
   plinth(kit, paint, 5.5, 0.3, 10.5, 3.7);
   kit.cylinder(paint.stone, [8, 1.4, 2], 0.6, 1);
   kit.tube(

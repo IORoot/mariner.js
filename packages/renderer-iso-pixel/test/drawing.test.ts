@@ -12,7 +12,7 @@ import { createIsoLowpolyDrawing, glbSkin, navy } from "@mariner/renderer-iso-lo
 import { Box3, Color, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D } from "three";
 import { expect, test, vi } from "vitest";
 import { pixelate } from "../src/icons.ts";
-import { createIsoPixelDrawing, gameboy, pico8, voxSkin } from "../src/index.ts";
+import { createIsoPixelDrawing, pico8, voxSkin } from "../src/index.ts";
 
 const node = (id: string, type: string): MapNode => ({
   id,
@@ -266,7 +266,6 @@ test("colours come from the theme's palette and role mappings, unless the node s
     links: [],
   };
   expect(colours(own, pico8)).toEqual([red, green]);
-  expect(colours(own, gameboy)[0]).toBe(gameboy.palette.light);
   const lowpoly = createIsoLowpolyDrawing().build(own, navy).children as Mesh<never, MeshStandardMaterial>[];
   expect(lowpoly.slice(0, 2).map(({ material }) => `#${material.color.getHexString()}`)).toEqual([
     "#f01050",
@@ -281,10 +280,9 @@ test("colours come from the theme's palette and role mappings, unless the node s
   });
   expect(colours(map("blue"), mine)).toEqual(["#0000ff", "#008080", region, "#0000ff"]);
 
-  const four = new Set(Object.values(gameboy.palette));
-  expect(four.size).toBe(4);
-  // Names from another palette fall back to the theme's own defaults.
-  for (const colour of colours(map("red", { body: "#fe0150" }), gameboy)) expect(four).toContain(colour);
+  // A hex colour outside a palette-bound theme snaps to one of its own entries.
+  const sixteen = new Set(Object.values(pico8.palette));
+  for (const colour of colours(map("red", { body: "#fe0150" }), pico8)) expect(sixteen).toContain(colour);
 });
 
 /** A MagicaVoxel file holding one model. Its axes: x right, y away from the front, z up. */

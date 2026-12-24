@@ -25,7 +25,6 @@ import {
   side,
   skid,
   STEEL,
-  sticker,
   top,
 } from "./parts.ts";
 

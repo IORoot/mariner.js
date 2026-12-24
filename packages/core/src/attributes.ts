@@ -244,7 +244,7 @@ const offset = (name: "at" | "nudge", shape: string, example: Example) =>
     example,
   });
 
-const SIDES = ["right-of", "left-of", "above", "below"] as const satisfies readonly Side[];
+const _SIDES = ["right-of", "left-of", "above", "below"] as const satisfies readonly Side[];
 
 const side = (name: Side, example: Example) =>
   define(name, {
@@ -327,8 +327,9 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
   side("below", { text: "below: b", expect: { position: { x: 0, y: 8 } }, noRemoval: NO_EDIT_REMOVES }),
   define("gap", {
     placing: true,
-    check: (attribute, reading) =>
-      void (reading.gap = { key: attribute.key, units: distance(attribute, reading.fail) }),
+    check: (attribute, reading) => {
+      reading.gap = { key: attribute.key, units: distance(attribute, reading.fail) };
+    },
     resolve: ({ gap, placement, fail }) => {
       if (!gap) return;
       if (!placement.beside) fail('"gap" needs "right-of", "left-of", "above" or "below"', gap.key.start);
@@ -337,7 +338,9 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
     example: { text: "right-of: b, gap: 6", expect: { position: { x: 10, y: 0 } }, noRemoval: NO_EDIT_REMOVES },
   }),
   define("z", {
-    check: (attribute, { placement, fail }) => void (placement.z = distance(attribute, fail)),
+    check: (attribute, { placement, fail }) => {
+      placement.z = distance(attribute, fail);
+    },
     example: { text: "z: 2", expect: { position: { z: 2 } }, noRemoval: NO_EDIT_REMOVES },
   }),
   define("opacity", {
@@ -815,7 +818,9 @@ const linkHead = (name: "start-head" | "end-head", field: "startHead" | "endHead
 
 const linkHeadColour = (name: "start-head-color" | "end-head-color", field: "startHeadColor" | "endHeadColor") =>
   defineLink(name, {
-    check: (attribute, reading) => void (reading[field] = colourValue(attribute, reading.fail, COLOUR)),
+    check: (attribute, reading) => {
+      reading[field] = colourValue(attribute, reading.fail, COLOUR);
+    },
     write: (written) => (written[field] ? [`${name}: ${written[field]}`] : []),
     example: { text: `${name}: red`, expect: { [field]: "red" }, remove: { type: "restyle", [field]: "" } },
   });
@@ -823,7 +828,9 @@ const linkHeadColour = (name: "start-head-color" | "end-head-color", field: "sta
 const linkLooks: LinkAttribute[] = LOOKS.map(({ key, name, places, text, expect }) =>
   defineLink(name, {
     places,
-    check: (attribute, { fail, look }) => void (look[attribute.key.text] = lookValue(attribute, fail)),
+    check: (attribute, { fail, look }) => {
+      look[attribute.key.text] = lookValue(attribute, fail);
+    },
     // All the look attributes a link has, in the order it has them.
     write: (values) =>
       key === LOOK_KEYS[0] ? Object.entries(values.look ?? {}).map(([name, value]) => `${name}: ${value}`) : [],
@@ -847,7 +854,9 @@ export const LINK_ATTRIBUTES: readonly LinkAttribute[] = [
     },
   }),
   defineLink("color", {
-    check: (attribute, reading) => void (reading.color = colourValue(attribute, reading.fail, COLOUR)),
+    check: (attribute, reading) => {
+      reading.color = colourValue(attribute, reading.fail, COLOUR);
+    },
     write: ({ color }) => (color ? [`color: ${color}`] : []),
     example: { text: "color: red", expect: { color: "red" }, remove: { type: "restyle", color: "" } },
   }),

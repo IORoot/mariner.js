@@ -27,6 +27,8 @@ export const awsAurora = awsProduct({
     drumSkin(v, 3);
     // Five points here: with four it is a cross.
     const rows = ["ll...ll", ".ll.ll.", ".lllll.", "lllllll", "..lll..", "...l..."];
-    rows.forEach((row, up) => v.paint("l", [2, 8], 3, up + 4, (x) => row[x - 2] === "l"));
+    rows.forEach((row, up) => {
+      v.paint("l", [2, 8], 3, up + 4, (x) => row[x - 2] === "l");
+    });
   },
 });

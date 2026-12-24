@@ -1,6 +1,6 @@
 /** Diagrams coming in from files, which the welcome modal and Settings both ask for. */
 import { diagramsInFile } from "./diagram-files.ts";
-import { type NewDiagram, newDiagram } from "./saved-diagrams.ts";
+import type { NewDiagram } from "./saved-diagrams.ts";
 
 export interface ImportingOptions {
   /** The file input, which is never shown. */

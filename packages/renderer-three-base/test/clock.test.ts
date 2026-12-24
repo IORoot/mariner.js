@@ -1,13 +1,20 @@
 import { traffic } from "../src/traffic.ts";
 import type { MapLink } from "@mariner/core";
-import { Group, type Mesh, Object3D } from "three";
+import { Group, Object3D } from "three";
 import { expect, test } from "vitest";
-import { cable } from "../src/cables.ts";
 import { createClock } from "../src/clock.ts";
 
 test("one clock drives every animated part, and stops while paused or switched off", () => {
   let next: ((time: number) => void) | undefined;
-  const frames = { request: (frame: (time: number) => void) => ((next = frame), 1), cancel: () => (next = undefined) };
+  const frames = {
+    request: (frame: (time: number) => void) => {
+      next = frame;
+      return 1;
+    },
+    cancel: () => {
+      next = undefined;
+    },
+  };
   const tick = (time: number) => {
     const frame = next!;
     next = undefined;

@@ -26,7 +26,7 @@ Write the spec in `docs/superpowers/specs/` before the first code change. Don't 
 
 ## Formatting
 
-Biome formats TS, JS and JSON: run `pnpm format` before committing. The pre-commit hook and CI run `pnpm format:check`. Review standards: `CODING_STANDARDS.md`.
+Biome formats TS, JS and JSON: run `pnpm format` before committing. The pre-commit hook and CI run `pnpm format:check` and `pnpm lint` (Biome's linter; errors fail, warnings are shown). Review standards: `CODING_STANDARDS.md`.
 
 ## Seeing it run
 

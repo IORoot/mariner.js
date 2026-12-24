@@ -30,7 +30,9 @@ export const azureAppGateway = azureProduct({
       return away < 3.7 && away > 2.4;
     });
     const rows = [".....bbb", "....b.bb", "...b...b", "bbbbbbbb", "...b...b", "....b.bb", ".....bbb"];
-    rows.forEach((row, down) => v.paint("b", [2, 9], 3, 8 - down, (x) => row[x - 2] === "b"));
+    rows.forEach((row, down) => {
+      v.paint("b", [2, 9], 3, 8 - down, (x) => row[x - 2] === "b");
+    });
     v.paint("l", 0, 3, 5);
   },
 });

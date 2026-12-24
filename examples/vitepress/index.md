@@ -23,7 +23,7 @@ customer ||--o{ order : places
 The header picks this one's renderer:
 
 ```mariner
-%%{ renderer: gameboy }%%
+%%{ renderer: minimal }%%
 client browser
 server api
 browser <--> api

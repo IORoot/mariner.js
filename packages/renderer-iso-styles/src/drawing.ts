@@ -21,7 +21,7 @@ import {
   turned,
   unturned,
 } from "@mariner/renderer-three-base";
-import { BoxGeometry, Color, Group, MeshBasicMaterial } from "three";
+import { BoxGeometry, type Color, Group, MeshBasicMaterial } from "three";
 import { standing } from "./devices.ts";
 import { build, mould } from "./kit.ts";
 import type { Model, Style } from "./style.ts";
@@ -65,8 +65,10 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
   const outline = (width: number, height: number, depth: number) => {
     const key = [width, height, depth].join();
     let geometry = outlines.get(key);
-    if (!geometry)
-      outlines.set(key, (geometry = new BoxGeometry(width, height, depth).translate(width / 2, height / 2, depth / 2)));
+    if (!geometry) {
+      geometry = new BoxGeometry(width, height, depth).translate(width / 2, height / 2, depth / 2);
+      outlines.set(key, geometry);
+    }
     return geometry;
   };
 

@@ -1,5 +1,5 @@
 /** An arched gate with a glowing threshold and something passing through. */
-import { DARK, METAL, model, shade } from "./kit.ts";
+import { DARK, METAL, model } from "./kit.ts";
 
 export const gateway = model([10, 10, 4], (kit, { body, accent, light }) => {
   kit.box(DARK, [0, 0, 0], [10, 0.5, 4], { bevel: 0.2 });

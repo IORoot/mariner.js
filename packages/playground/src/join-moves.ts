@@ -18,7 +18,14 @@ const clear = (moves: readonly Move[], { nodes, links }: MarinerMap): boolean =>
   // A Platform comes before what is on it.
   for (const { id, parent } of nodes) if (parent !== undefined && moving.has(parent)) moving.add(id);
   let [x, y] = [0, 0];
-  const stops = [{ x, y }, ...moves.map(({ dx, dy }) => ({ x: (x += dx), y: (y += dy) }))];
+  const stops = [
+    { x, y },
+    ...moves.map(({ dx, dy }) => {
+      x += dx;
+      y += dy;
+      return { x, y };
+    }),
+  ];
   const [xs, ys] = [stops.map((stop) => stop.x), stops.map((stop) => stop.y)];
   /** The ground a Node covers on its way. */
   const swept = ({ position, size }: MapNode) => ({

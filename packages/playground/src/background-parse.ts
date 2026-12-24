@@ -58,7 +58,10 @@ export const createBackgroundParse = ({ start, onPage, waiting = () => {}, limit
     clearTimeout(limiter);
     clearTimeout(timer);
     timer = undefined;
-    if (told) waiting((told = false));
+    if (told) {
+      told = false;
+      waiting(false);
+    }
     settle();
   };
 
@@ -138,7 +141,10 @@ export const createBackgroundParse = ({ start, onPage, waiting = () => {}, limit
       if (ready) endWorker();
     }
     // Not begun again for newer text: it is the same wait to whoever is waiting.
-    timer ??= setTimeout(() => waiting((told = true)), NOTE_MS);
+    timer ??= setTimeout(() => {
+      told = true;
+      waiting(true);
+    }, NOTE_MS);
     let settle!: Pick<Job, "resolve" | "reject">;
     const result = new Promise<MarinerMap | undefined>((resolve, reject) => (settle = { resolve, reject }));
     const job: Job = { source, previous, result, ...settle };

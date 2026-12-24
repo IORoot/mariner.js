@@ -17,7 +17,6 @@ import {
   shadow,
   side,
   SLATE,
-  STEEL,
   stick,
   stroke,
   top,

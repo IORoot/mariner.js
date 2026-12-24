@@ -8,7 +8,10 @@ export default {
   Layout: defineComponent(() => {
     const { frontmatter } = useData();
     let views: View[] = [];
-    const dispose = () => views.splice(0).forEach((view) => view.dispose());
+    const dispose = () =>
+      views.splice(0).forEach((view) => {
+        view.dispose();
+      });
     // Runs in the browser only, on first load and after every page change.
     onContentUpdated(async () => {
       // Imported here because the library needs a browser, and pages are also rendered on the server.

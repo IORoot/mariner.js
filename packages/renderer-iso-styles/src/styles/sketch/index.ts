@@ -1,4 +1,4 @@
-/** Ink line art with hatched shade, in black and white or coloured pencil. */
+/** Ink line art with hatched shade, in coloured pencil. */
 import { linkLook, type Theme } from "@mariner/core";
 import { cable, bodyPath } from "@mariner/renderer-three-base";
 import { inkLines, type Ink } from "../../kit.ts";
@@ -32,15 +32,6 @@ const pencils: Record<PaletteName, string> = {
   teal: "#86bdb6",
 };
 
-/** Each pencil as the grey of the same lightness. */
-const greys = Object.fromEntries(
-  Object.entries(pencils).map(([name, hex]) => {
-    const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number];
-    const value = Math.round(0.3 * r + 0.59 * g + 0.11 * b);
-    return [name, mix(`#${value.toString(16).padStart(2, "0").repeat(3)}`, "#ffffff", 0.35)];
-  }),
-) as Record<PaletteName, string>;
-
 const paper = {
   background: PAPER,
   outline: INK,
@@ -48,13 +39,6 @@ const paper = {
   textBackground: "#fffefa",
   roles: { link: "black", highlight: "red" },
 };
-export const mono = theme({
-  name: "mono",
-  ...paper,
-  background: "#f5f5f5",
-  textBackground: "#fefefe",
-  palette: { ...greys, black: INK, red: "#8a8a8a" },
-});
 export const colourPencil = theme({ name: "colour-pencil", ...paper, palette: pencils });
 
 const pen = (colour: string): Ink => ({
@@ -65,20 +49,18 @@ const pen = (colour: string): Ink => ({
   fine: { colour: mix(colour, PAPER, 0.2), width: 1.1 },
 });
 
-/** The same hand in either of its two papers-and-pencils. */
+/** The hand the pencil renderer draws in, on its paper and with its pencils. */
 const drawnIn = (name: string, colours: Theme): Style => ({
   traffic: (shown) => ({ kind: "dashes", colour: shown.palette.red!, width: 2.4, lift: 0.3 }),
   name,
   theme: colours,
-  // The pencils come in any colour, the pen in black and greys alone.
-  ...(colours === mono && { limit: ({ palette }) => Object.keys(palette) }),
   models,
   footprints: roomy,
   finish(shown) {
-    const streaks = shown.name === "mono" ? 0.08 : 0.3;
+    const streaks = 0.3;
     const solid = cel({
       tones: [1, 0.95, 0.78],
-      shadow: shown.name === "mono" ? "#4c4c4c" : "#4a4a55",
+      shadow: "#4a4a55",
       hatch: { colour: shown.outline, strength: 0.85, spacing: 5 },
       grain: 0.07,
       streaks,
@@ -93,7 +75,7 @@ const drawnIn = (name: string, colours: Theme): Style => ({
   },
   /** A cut slab of ground: its layers showing at the sides and paving drawn on top. */
   platform(kit, { width, depth, height }, colour, shown) {
-    const paint = mix(colour, shown.background, shown.name === "mono" ? 0.7 : 0.55);
+    const paint = mix(colour, shown.background, 0.55);
     kit.box(paint, [0, 0, 0], [width, height, depth]);
     for (const [face, from, to] of walls([0, 0, 0], [width, height, depth])) {
       const wave: [number, number][] = [];
@@ -180,5 +162,4 @@ const drawnIn = (name: string, colours: Theme): Style => ({
   },
 });
 
-export const sketch = drawnIn("sketch", mono);
 export const pencil = drawnIn("colour-pencil", colourPencil);

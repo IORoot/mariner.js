@@ -60,7 +60,9 @@ export const checkModels = (share: number) =>
           if (!sharedDrawing(node.type)) continue;
           // Drawn from the shared drawing, which has a moving part, not as a plain box.
           let moving = false;
-          object.traverse((part) => void (moving ||= "animate" in part.userData));
+          object.traverse((part) => {
+            moving ||= "animate" in part.userData;
+          });
           expect(moving, node.type).toBe(true);
         }
         // Under 2 s when the machine is free, but it needn't be: slow is not wrong.

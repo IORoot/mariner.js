@@ -218,12 +218,12 @@ export const mould = (finish: Finish, draw: (kit: Kit) => void): (() => Group) =
     const [low, high] = [Math.min(...reach), Math.max(...reach)];
     const from = new Color().fromArray(colours);
     const paint = new Color();
-    reach.forEach((at, i) =>
+    reach.forEach((at, i) => {
       paint
         .copy(from)
         .lerp(to, (at - low) / (high - low || 1))
-        .toArray(colours, i * 3),
-    );
+        .toArray(colours, i * 3);
+    });
   };
 
   const along = (geometry: BufferGeometry, axis: Axis) => {

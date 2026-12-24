@@ -18,14 +18,18 @@ const turn =
     const rest = part.rotation[axis];
     const { period } = part.userData as { period?: number };
     const speed = period ? (2 * Math.PI) / period : radiansPerSecond;
-    return (t) => void (part.rotation[axis] = rest + speed * t + phase);
+    return (t) => {
+      part.rotation[axis] = rest + speed * t + phase;
+    };
   };
 
 const KINDS: Readonly<Record<string, Kind>> = {
   /** Blinks: showing for most of each `userData.period` seconds. */
   led: (part, phase) => {
     const period = (part.userData.period ?? 1.4) as number;
-    return (t) => void (part.visible = fraction(t / period + phase) < 0.6);
+    return (t) => {
+      part.visible = fraction(t / period + phase) < 0.6;
+    };
   },
   fan: turn(7),
   dish: turn(0.9),
@@ -52,13 +56,17 @@ const KINDS: Readonly<Record<string, Kind>> = {
   sweep: (part, phase) => {
     const rest = part.rotation.y;
     const period = (part.userData.period ?? 6) as number;
-    return (t) => void (part.rotation.y = rest + 0.5 * Math.sin(2 * Math.PI * (t / period + phase)));
+    return (t) => {
+      part.rotation.y = rest + 0.5 * Math.sin(2 * Math.PI * (t / period + phase));
+    };
   },
   /** Floats up and down, `userData.amplitude` units either way. */
   bob: (part, phase) => {
     const rest = part.position.y;
     const amplitude = (part.userData.amplitude ?? 0.2) as number;
-    return (t) => void (part.position.y = rest + amplitude * Math.sin(2 * Math.PI * (t / 3 + phase)));
+    return (t) => {
+      part.position.y = rest + amplitude * Math.sin(2 * Math.PI * (t / 3 + phase));
+    };
   },
 };
 

@@ -23,7 +23,7 @@ import { createOutlinePass } from "./outline.ts";
 import { contrasting, darker, hexOf, limitOf, pick } from "./themes.ts";
 import { type FaceColours, type Skin, voxelGeometry, type VoxelSkin } from "./voxels.ts";
 
-export { gameboy, pico8 } from "./themes.ts";
+export { pico8 } from "./themes.ts";
 /** The CSS hex a colour written in the Source is drawn in, else that of the palette's `fallback`. */
 export const paintOf = (theme: Theme, written: string | undefined, fallback: string): string =>
   hexOf(theme, pick(theme, written, fallback));
@@ -150,7 +150,10 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
           hexOf(theme, pick(theme, undefined, colour === hexOf(theme, "blue") ? "white" : "blue")),
         );
         const border = borderOf(link, theme);
-        if (border) object.traverse((part) => void (part.userData.border = border));
+        if (border)
+          object.traverse((part) => {
+            part.userData.border = border;
+          });
         group.add(object);
       }
       return group;

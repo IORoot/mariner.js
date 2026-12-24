@@ -27,11 +27,11 @@ export interface GridFrame {
 }
 
 const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.z * b.z;
-const unit = (a: Vec2): Vec2 => {
+const _unit = (a: Vec2): Vec2 => {
   const length = Math.hypot(a.x, a.z);
   return { x: a.x / length, z: a.z / length };
 };
-const scale = (a: Vec2, k: number): Vec2 => ({ x: a.x * k, z: a.z * k });
+const _scale = (a: Vec2, k: number): Vec2 => ({ x: a.x * k, z: a.z * k });
 /** Turned a quarter, so it is at right angles to `a`. */
 const perpendicular = (a: Vec2): Vec2 => ({ x: -a.z, z: a.x });
 

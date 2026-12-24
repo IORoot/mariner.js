@@ -17,7 +17,7 @@ export interface Product {
   readonly iconSlots: readonly IconSlot[];
   /** For the modelled renderers: x right, y up, z towards the front, filling `size`. At least one part moves. */
   draw(brush: Brush, paint: Paint): void;
-  /** For iso-pixel and gameboy: x right, y towards the front, z up, in whole units. */
+  /** For iso-pixel: x right, y towards the front, z up, in whole units. */
   voxels(grid: ReturnType<typeof voxels>): void;
 }
 

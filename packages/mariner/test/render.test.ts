@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { gameboy, linkColours, type MarinerMap, navy, parse, registerRenderer, render } from "../src/index.ts";
+import { linkColours, type MarinerMap, navy, parse, pico8, registerRenderer, render } from "../src/index.ts";
 
 /** Just enough DOM to see what `render` puts in the element; tests run in Node. */
 interface FakeNode {
@@ -63,10 +63,10 @@ a --> b [color: #12345680]`);
   expect(linkColours(map, map.links[0]!, { renderer: "iso-lowpoly" }).background).toBe(navy.background);
   const [plain, red, faint] = colours("iso-lowpoly");
   expect(plain).toBe(navy.palette[navy.roles.link!]);
-  expect(red).toBe(navy.palette["red"]);
+  expect(red).toBe(navy.palette.red);
   expect(faint).toBe("#12345680");
   // A palette-bound renderer draws the nearest of its own.
-  expect(Object.values(gameboy.palette)).toContain(colours("gameboy")[2]!.slice(0, 7));
+  expect(Object.values(pico8.palette)).toContain(colours("iso-pixel")[2]!.slice(0, 7));
 });
 
 /** What the "none" renderer was last given to draw. */

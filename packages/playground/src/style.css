@@ -70,6 +70,8 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 .library-heading svg { transition: transform 150ms ease; }
 .library-heading[aria-expanded="false"] svg { transform: rotate(-90deg); }
 #learn .tiles, #library .tiles:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0.5rem; align-content: start; }
+/* A group's panels stack, each a card of its own. */
+#library .library-nested:not([hidden]) { display: flex; flex-direction: column; gap: 0.5rem; }
 #library img { width: 100%; aspect-ratio: 128 / 104; object-fit: contain; }
 #library .template-tile { aspect-ratio: 1; cursor: pointer; touch-action: auto; min-width: 0; }
 #library .template-tile img { min-height: 0; flex: 1; }
@@ -80,7 +82,9 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 .diagram-tile > :last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The bar reaches the panel's edges, and a tile a lesson scrolls to stops short of it. */
 .library-search { margin-inline: -0.75rem; }
-#library .tile { scroll-margin-top: 3.5rem; }
+#library .tile { scroll-margin-top: 3.5rem; position: relative; }
+/* A type that can hold other things. */
+#library .tile-holds { position: absolute; top: 0.25rem; right: 0.25rem; font-size: 0.625rem; font-weight: 600; line-height: 1; opacity: 0.75; }
 /* The tables scroll both ways inside the panel, under a bar that stays. */
 :is(.infra-search, .library-search) { position: sticky; top: 0; left: 0; z-index: 4; height: 3rem; padding: 0.5rem; border-bottom: 1px solid var(--color-base-300); background: var(--color-base-100); }
 .infra-heading { position: sticky; left: 0; padding-inline: 0.5rem; }

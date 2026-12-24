@@ -1,7 +1,7 @@
 /** Database, cache, bucket and queue. */
 import type { Point } from "../../kit.ts";
 import type { Model } from "../../style.ts";
-import { block, chance, DARK, fan, front, lot, LOT, patch, PALE, right, STONE, stroke, unit, WHITE } from "./parts.ts";
+import { block, chance, DARK, fan, front, lot, LOT, patch, PALE, right, stroke, unit, WHITE } from "./parts.ts";
 
 /** Points round a circle flat on the ground. */
 const ring = (cx: number, y: number, cz: number, radius: number): Point[] =>

@@ -1,5 +1,5 @@
 /** An open laptop. */
-import { DARK, METAL, model, shade } from "./kit.ts";
+import { DARK, METAL, model } from "./kit.ts";
 
 export const laptop = model([10, 8, 8], (kit, { body, accent, light }) => {
   kit.box(body, [0, 0, 0.2], [10, 0.9, 8], { bevel: 0.3 });

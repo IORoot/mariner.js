@@ -1,4 +1,4 @@
-%%{ renderer: gameboy }%%
+%%{ renderer: minimal }%%
 %% A small web stack
 cloud internet [z: 2]
 region eu "EU West" {

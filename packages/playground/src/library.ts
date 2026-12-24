@@ -1,5 +1,6 @@
 /**
- * The Library: collapsible sections, Connections first and the rest as `librarySections` orders them. Entity types,
+ * The Library: collapsible sections, Templates then Connections first, and the rest as `librarySections` orders them,
+ * the language sections nested in one Languages panel. Entity types,
  * pictured, are dragged onto the diagram as new nodes; the six Connections looks, drawn as
  * lines, are dragged onto the ground; a pictured template makes a new diagram when clicked.
  * Which sections are open is kept in localStorage. While there is text in the search box, only
@@ -21,12 +22,12 @@ import {
   type Point,
   roundPoint,
   type RenderOptions,
+  type SectionGroup,
   type SectionName,
   type View,
 } from "mariner-js";
-import { lineSample } from "./line-sample.ts";
 import { pictureName, type SavedPictures } from "./saved-pictures.ts";
-import type { Studio } from "./studio.ts";
+import { LINE_LENGTH, type Studio } from "./studio.ts";
 import { templates } from "./templates.ts";
 
 /** One line in the Connections panel: its operator, and how its picture is drawn. */
@@ -47,7 +48,13 @@ export const CONNECTION_LOOKS: readonly ConnectionLook[] = [
 ];
 
 /** The sections that start open, until the user opens or closes them. */
-const OPEN_AT_FIRST: ReadonlySet<SectionName> = new Set(["Standard", "Shapes", "Connections", "Templates"]);
+const OPEN_AT_FIRST: ReadonlySet<string> = new Set(["Standard", "Shapes", "Connections"]);
+
+/** Marks a type that can hold other things, in the top right of its tile. */
+const HOLDS_LABEL = `<span class="tile-holds" aria-hidden="true">Nestable</span>`;
+
+/** How far a pointer has to move before its gesture is a drag rather than a click. */
+const DRAG_PX = 4;
 
 const CHEVRON = `<svg viewBox="0 0 12 12" aria-hidden="true" width="10" height="10"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -86,8 +93,28 @@ const typeNames = (entity: string): string[] => {
   return name ? [entity, name] : [entity];
 };
 
-/** A titled card of tiles that its heading opens and closes. `opened` is told when it opens later. */
-const createSection = (name: SectionName, items: readonly LibraryItem[], opened: () => void) => {
+/** A panel of the Library, as `createSection` makes it. */
+interface Section {
+  readonly card: HTMLElement;
+  readonly grid: HTMLElement;
+  /** Opens or closes it, without remembering that. */
+  setOpen(open: boolean): void;
+  /** Lists what `query` finds, and says whether it found any. */
+  search(query: string): boolean;
+  /** The panels inside it, if it is a group. */
+  readonly nested: readonly Section[];
+}
+
+/**
+ * A titled card that its heading opens and closes: of tiles, or, for a group, of the panels in it.
+ * `opened` is told when it opens later.
+ */
+const createSection = (
+  name: string,
+  items: readonly LibraryItem[],
+  opened: () => void,
+  nested: readonly Section[] = [],
+): Section => {
   const id = name.toLowerCase().replaceAll(" ", "-");
   const key = `mariner.library.${id}`;
   const card = document.createElement("section");
@@ -101,10 +128,11 @@ const createSection = (name: SectionName, items: readonly LibraryItem[], opened:
   toggle.title = `Show or hide ${name}`;
   heading.append(toggle);
   const grid = document.createElement("div");
-  grid.className = "tiles";
+  // A group's panels stack; a panel's tiles are a grid.
+  grid.className = nested.length ? "library-nested" : "tiles";
   grid.id = `library-${id}`;
   toggle.setAttribute("aria-controls", grid.id);
-  grid.append(...items.map((item) => item.tile));
+  grid.append(...items.map((item) => item.tile), ...nested.map((panel) => panel.card));
   card.append(heading, grid);
   const kept = localStorage.getItem(key);
   let open = kept === null ? OPEN_AT_FIRST.has(name) : kept === "open";
@@ -126,7 +154,9 @@ const createSection = (name: SectionName, items: readonly LibraryItem[], opened:
   const search = (query: string) => {
     searching = query !== "";
     for (const { tile, names } of items) tile.hidden = !names.some((text) => text.toLowerCase().includes(query));
-    card.hidden = items.every(({ tile }) => tile.hidden);
+    // Every panel searches, not only until one is found, so that each shows what it holds.
+    const nestedFound = nested.map((panel) => panel.search(query)).some(Boolean);
+    card.hidden = !nestedFound && items.every(({ tile }) => tile.hidden);
     show();
     return !card.hidden;
   };
@@ -134,7 +164,7 @@ const createSection = (name: SectionName, items: readonly LibraryItem[], opened:
     setOpen(!open);
     localStorage.setItem(key, open ? "open" : "closed");
   });
-  return { card, grid, setOpen, search };
+  return { card, grid, setOpen, search, nested };
 };
 
 export interface LibraryOptions {
@@ -216,14 +246,27 @@ export const createLibrary = ({
   /** A tile is being dragged. */
   let carrying = false;
 
-  /** Makes a tile that is dragged from the list and released over the diagram. */
-  const tile = (label: string, lessonName: string | undefined, release: (x: number, y: number) => void) => {
+  /**
+   * Makes a tile that is dragged from the list and released over the diagram. With `onClick`, a click
+   * (or Enter or Space) does that instead; the click that ends a drag does not.
+   */
+  const tile = (
+    label: string,
+    lessonName: string | undefined,
+    release: (x: number, y: number) => void,
+    onClick?: () => void,
+  ) => {
     const item = document.createElement("button");
     item.type = "button";
     item.className = "tile";
-    if (lessonName) item.dataset["lesson"] = `library-item:${lessonName}`;
+    if (lessonName) item.dataset.lesson = `library-item:${lessonName}`;
     item.append(label);
     item.title = `Drag ${label} onto the diagram`;
+    /** Whether the gesture in hand has moved far enough to be a drag. */
+    let dragged = false;
+    item.addEventListener("click", () => {
+      if (!dragged) onClick?.();
+    });
     item.addEventListener("pointerdown", (down) => {
       if (down.button !== 0) return;
       down.preventDefault();
@@ -232,11 +275,14 @@ export const createLibrary = ({
         item.setPointerCapture(down.pointerId);
       } catch {}
       carrying = true;
+      dragged = false;
       const ghost = document.createElement("div");
       ghost.className = "ghost badge badge-outline bg-base-100 font-mono shadow-md";
       ghost.textContent = label;
-      const follow = ({ clientX, clientY }: PointerEvent) =>
+      const follow = ({ clientX, clientY }: PointerEvent) => {
+        if (Math.hypot(clientX - down.clientX, clientY - down.clientY) > DRAG_PX) dragged = true;
         Object.assign(ghost.style, { left: `${clientX + 8}px`, top: `${clientY + 8}px` });
+      };
       follow(down);
       document.body.append(ghost);
       const gesture = new AbortController();
@@ -247,10 +293,25 @@ export const createLibrary = ({
         ghost.remove();
       };
       item.addEventListener("pointermove", follow, { signal });
-      item.addEventListener("pointerup", (up) => (finish(), release(up.clientX, up.clientY)), { signal });
+      item.addEventListener(
+        "pointerup",
+        (up) => {
+          finish();
+          release(up.clientX, up.clientY);
+          // The click, if there is one, follows this release at once.
+          setTimeout(() => (dragged = false));
+        },
+        { signal },
+      );
       item.addEventListener("pointercancel", finish, { signal });
     });
     return item;
+  };
+
+  /** The centre of the diagram on screen: where a click adds, as a drop there would. */
+  const centre = () => {
+    const { left, top, width, height } = diagram.getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
   };
 
   const blankPicture = () => {
@@ -263,10 +324,22 @@ export const createLibrary = ({
   /** Every tile's picture, in the order listed. */
   const pictures: TilePicture[] = [];
   const entityTile = (entity: string) => {
-    const item = tile(entity, entity, (x, y) => drop(entity, x, y));
+    const item = tile(
+      entity,
+      entity,
+      (x, y) => drop(entity, x, y),
+      () => {
+        const { x, y } = centre();
+        drop(entity, x, y);
+      },
+    );
     // The tile shows what is typed in the Source; a product's own name is its tooltip.
     const { name } = getEntityType(entity)!;
     if (name) item.title = name;
+    if (getEntityType(entity)!.holds) {
+      item.insertAdjacentHTML("beforeend", HOLDS_LABEL);
+      item.title = `${item.title}. Can hold other things`;
+    }
     const image = blankPicture();
     const source = `${entity} picture`;
     pictures.push({
@@ -283,11 +356,32 @@ export const createLibrary = ({
   };
 
   const connectionTile = (look: ConnectionLook) => {
-    const item = tile(look.name, undefined, (x, y) => {
+    const place = (x: number, y: number) => {
       const at = locate(x, y);
       if (at) add(connectionAt(at, look));
+    };
+    const item = tile(look.name, undefined, place, () => place(centre().x, centre().y));
+    // Drawn as the line would be on the ground, centred on the origin, so the picture is the line itself.
+    const half = LINE_LENGTH / 2;
+    const line: MapLink = {
+      id: "line",
+      fromPoint: { x: -half, y: 0 },
+      toPoint: { x: half, y: 0 },
+      path: [
+        { x: -half, y: 0, z: 0 },
+        { x: half, y: 0, z: 0 },
+      ],
+      style: look.style,
+      arrows: look.arrows,
+      ...(look.color && { color: look.color }),
+    };
+    const image = blankPicture();
+    pictures.push({
+      image,
+      source: `${look.name} line`,
+      take: (options, wanted) => studio.takeLine(line, options, wanted),
     });
-    item.prepend(lineSample(look, look.color ?? "currentColor"));
+    item.prepend(image);
     return item;
   };
 
@@ -295,7 +389,7 @@ export const createLibrary = ({
     const item = document.createElement("button");
     item.type = "button";
     item.className = "tile template-tile";
-    item.dataset["template"] = template.id;
+    item.dataset.template = template.id;
     item.title = `New diagram from ${template.name}`;
     const image = blankPicture();
     pictures.push({
@@ -316,26 +410,43 @@ export const createLibrary = ({
     Connections: () => CONNECTION_LOOKS.map((look) => ({ tile: connectionTile(look), names: [look.name] })),
     Templates: () => templates.map((template) => ({ tile: templateTile(template), names: [template.name] })),
   };
-  const onTop = ({ name }: { name: SectionName }) => Number(name === "Connections");
-  const inOrder = librarySections().sort((a, b) => onTop(b) - onTop(a));
-  const sections = inOrder.flatMap(({ name, types }) => {
+  /** Templates first, then Connections, then the rest in `librarySections` order. */
+  const rank = ({ name }: { name: SectionName }) => (name === "Templates" ? 0 : name === "Connections" ? 1 : 2);
+  const inOrder = librarySections().sort((a, b) => rank(a) - rank(b));
+  const built = inOrder.flatMap(({ name, group, types }) => {
     const items = [
       ...types.map((entity) => ({ tile: entityTile(entity), names: typeNames(entity) })),
       ...(others[name]?.() ?? []),
     ];
-    if (!items.length) return [];
-    const section = createSection(name, items, () => start());
-    list.append(section.card);
-    return [section];
+    return items.length ? [{ name, group, items }] : [];
   });
+  // A group is listed where its first section is, and holds all of them, in order.
+  const groups = new Map<SectionGroup, Section>();
+  const sections: Section[] = [];
+  for (const { name, group, items } of built) {
+    if (!group) {
+      sections.push(createSection(name, items, () => start()));
+    } else if (!groups.has(group)) {
+      const inside = built
+        .filter((entry) => entry.group === group)
+        .map((entry) => createSection(entry.name, entry.items, () => start()));
+      const panel = createSection(group, [], () => start(), inside);
+      groups.set(group, panel);
+      sections.push(panel);
+    }
+  }
+  for (const { card } of sections) list.append(card);
 
   /** The look the pictures are to have, once there is a diagram to follow, and its options. */
   let wanted: string | undefined;
   let options: RenderOptions = {};
 
-  /** Whether a picture's tile is one the Library lists now, on show or not. */
-  const listed = ({ image }: TilePicture) =>
-    !image.closest<HTMLElement>(".tile")!.hidden && !sections.find(({ grid }) => grid.contains(image))!.grid.hidden;
+  /** Whether a picture's tile is one the Library lists now, on show or not: none of the panels holding it is closed. */
+  const listed = ({ image }: TilePicture) => {
+    for (let el: HTMLElement | null = image.closest<HTMLElement>(".tile"); el && el !== list; el = el.parentElement)
+      if (el.hidden) return false;
+    return true;
+  };
 
   const inSight = ({ image }: TilePicture) => {
     if (list.hidden) return false;
@@ -425,6 +536,15 @@ export const createLibrary = ({
     void run();
   };
 
+  /** Opens each panel holding `element`, from the outside in. */
+  const openAround = (panels: readonly Section[], element: HTMLElement) => {
+    for (const panel of panels) {
+      if (!panel.grid.contains(element)) continue;
+      panel.setOpen(true);
+      openAround(panel.nested, element);
+    }
+  };
+
   const instruction = hint.textContent;
   const find = () => {
     const query = search.value.trim().toLowerCase();
@@ -441,13 +561,12 @@ export const createLibrary = ({
      * point at. What the user chose stays remembered.
      */
     reveal(element: HTMLElement) {
-      const section = sections.find(({ grid }) => grid.contains(element));
-      if (!section) return;
+      if (!sections.some(({ grid }) => grid.contains(element))) return;
       if (search.value) {
         search.value = "";
         find();
       }
-      section.setOpen(true);
+      openAround(sections, element);
     },
     /**
      * Takes the pictures wanting, all of them again if the diagram's look has changed.

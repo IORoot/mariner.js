@@ -1,5 +1,5 @@
 /** A network switch: a long, low unit with two rows of ports and their lamps. */
-import { DARK, METAL, model, shade } from "./kit.ts";
+import { DARK, METAL, model } from "./kit.ts";
 
 export const networkSwitch = model([14, 4, 6], (kit, { body, accent, light }) => {
   for (const x of [0.8, 12.2]) for (const z of [0.5, 4.5]) kit.box(DARK, [x, 0, z], [x + 1, 0.5, z + 1]);

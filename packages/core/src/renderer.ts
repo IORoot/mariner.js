@@ -169,7 +169,7 @@ export const MAX_LINK_UNITS = 5;
 export const NODE_SIDES = ["left", "top", "right", "bottom"] as const;
 export type NodeSide = (typeof NODE_SIDES)[number];
 
-/** One side of a container's platform dragged `by` units outwards (inwards if negative). */
+/** One side of a container's platform, or of flat text, dragged `by` units outwards (inwards if negative). */
 export interface NodeResize {
   readonly id: string;
   readonly side: NodeSide;
@@ -242,7 +242,7 @@ export interface RendererEvents {
    * put the node back.
    */
   move: NodeMove;
-  /** The user dragged a selected container's size handle (only when editable). */
+  /** The user dragged a size handle of a selected container or text (only when editable). */
   resize: NodeResize;
   /** The user pressed a selected node's turn button (only when editable). */
   rotate: NodeTurn;

@@ -4,7 +4,7 @@ import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { Registry } from "./entities.ts";
 import type { MarinerMap, MapHeader, MapLink, MapNode } from "./map.ts";
 import { place, type Resting } from "./place.ts";
-import { route } from "./route.ts";
+import { decidingLinks, route, type Routed } from "./route.ts";
 import { turnRect, turnSize, turnsOf } from "./turn.ts";
 import {
   type Document,
@@ -60,7 +60,48 @@ const FLAT_OPTIONS = { ...OPTIONS, "elk.layered.considerModelOrder.strategy": "N
 /** elk doesn't hand spacing down to a container's contents, so each one gets it all again. */
 const CONTAINER_OPTIONS = { ...OPTIONS, "elk.padding": "[top=4,left=4,bottom=4,right=4]" };
 
-/** What went into a Map's positions that the Map itself doesn't say. */
+/**
+ * What decided a layout: two that are equal in this have the same places and
+ * Routes. All else in a Source only changes how they look.
+ */
+export interface Decided {
+  /** Every node's, in order. */
+  readonly ids: readonly string[];
+  /** The rest, as JSON that names nodes by their place in `ids`, so that a rename changes only those. */
+  readonly rest: string;
+}
+
+const decidedBy = ({ nodes }: Document, links: readonly Routed[], registry: Registry): Decided => {
+  const ids = nodes.map(({ id }) => id.text);
+  const indexOf = new Map(ids.map((id, index) => [id, index]));
+  const types = [...new Set(nodes.map(({ type }) => type.text))];
+  return {
+    ids,
+    rest: JSON.stringify([
+      // Packs can arrive at any time, and replace a type.
+      types.map((name) => {
+        const { size, platform, anchors } = registry.type(name)!;
+        return [name, size, Boolean(platform), anchors];
+      }),
+      // All of a placement, so that one more way of placing can't be missed here.
+      nodes.map(({ type, parent, placement: { beside, ...placement } }) => [
+        type.text,
+        parent === undefined ? null : indexOf.get(parent),
+        placement,
+        beside && { ...beside, target: indexOf.get(beside.target.text) },
+      ]),
+      decidingLinks(links, indexOf),
+    ]),
+  };
+};
+
+const sameDecided = (a: Decided, b: Decided) =>
+  a.rest === b.rest && a.ids.length === b.ids.length && a.ids.every((id, index) => id === b.ids[index]);
+
+/**
+ * What went into a Map's positions that the Map itself doesn't say. Plain data,
+ * so that it can be copied between threads.
+ */
 export interface Memory {
   /** The nudges it includes, by node. */
   readonly nudges: ReadonlyMap<string, Offset>;
@@ -71,6 +112,8 @@ export interface Memory {
   readonly shifts: ReadonlyMap<string, Offset>;
   /** By container: the same as its parent sees it, which differs if it is turned. */
   readonly anchors: ReadonlyMap<string, Offset>;
+  /** Absent for a Map that `parse` didn't make. */
+  readonly decided?: Decided;
 }
 
 /** The layout to stay close to. */
@@ -171,12 +214,20 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
   };
   visit(graph, 0, 0);
 
-  const { boxes, shifts, anchors } = place(nodes, corners, sizeOf, previous && restingPlaces(previous));
+  return place(nodes, corners, sizeOf, previous && restingPlaces(previous));
+};
 
+type Boxes = ReturnType<typeof place>["boxes"];
+
+/** Where a Map has its nodes, as `place` gives it. */
+const boxesIn = ({ nodes }: MarinerMap): Boxes =>
+  new Map(nodes.map(({ id, position, size, rotate }) => [id, { position, size, ...(rotate && { rotate }) }]));
+
+const mapNodes = (nodes: Document["nodes"], boxes: Boxes): MapNode[] => {
   // Keys go in this order, so the Map's raw JSON reads the same as it always has.
   const only = (fields: Partial<MapNode>, keys: (keyof MapNode)[]) =>
     Object.fromEntries(keys.filter((key) => key in fields).map((key) => [key, fields[key]]));
-  const placed: MapNode[] = nodes.map((node) => {
+  return nodes.map((node) => {
     const fields = nodeFields(node);
     return {
       id: node.id.text,
@@ -189,7 +240,6 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
       ...only(fields, ["icons", "collapsed", "alsoIn"]),
     };
   });
-  return { nodes: placed, shifts, anchors };
 };
 
 /** The `look` of a node or link, given its label attributes as written. */
@@ -198,7 +248,6 @@ const looked = (written: readonly (readonly [string, string])[]) => {
   return look && { look };
 };
 
-/** Places the nodes, then routes the links between them. */
 /**
  * The heads a link's Map records: those written, else its relationship operator's, which
  * `arrowheads` takes off an end it leaves out.
@@ -215,24 +264,31 @@ const headsOf = (
   return { ...(start && { startHead: start }), ...(far && { endHead: far }) };
 };
 
+/**
+ * Places the nodes, then routes the links between them. If all that decides
+ * those is as it was in `previous`, they are taken from it.
+ */
 export const layout = async (document: Document, registry: Registry, previous?: Previous) => {
-  const { nodes, shifts, anchors } = await placeNodes(document, registry, previous);
-
+  const routed = document.links.map(({ from, fromPoint, to, point, fromSide, toSide, fromAt, toAt, via }) => ({
+    ...(fromPoint ? { fromPoint } : { from: from.text }),
+    ...(to && { to: to.text }),
+    ...(point && { toPoint: point }),
+    ...(fromSide && { fromSide }),
+    ...(toSide && { toSide }),
+    ...(fromAt !== undefined && { fromAt }),
+    ...(toAt !== undefined && { toAt }),
+    ...(via && { via }),
+  }));
+  const decided = decidedBy(document, routed, registry);
+  const kept = previous?.decided && sameDecided(previous.decided, decided) ? previous : undefined;
+  const { boxes, shifts, anchors } = kept
+    ? { ...kept, boxes: boxesIn(kept.map) }
+    : await placeNodes(document, registry, previous);
+  const nodes = mapNodes(document.nodes, boxes);
   // elk's own edge routes don't survive snapping or manual placement, so ours replace them.
-  const paths = route(
-    nodes,
-    document.links.map(({ from, fromPoint, to, point, fromSide, toSide, fromAt, toAt, via }) => ({
-      ...(fromPoint ? { fromPoint } : { from: from.text }),
-      ...(to && { to: to.text }),
-      ...(point && { toPoint: point }),
-      ...(fromSide && { fromSide }),
-      ...(toSide && { toSide }),
-      ...(fromAt !== undefined && { fromAt }),
-      ...(toAt !== undefined && { toAt }),
-      ...(via && { via }),
-    })),
-    (type) => registry.type(type)?.anchors,
-  );
+  const { paths, statesSearched } = kept
+    ? { paths: kept.map.links.map(({ path }) => path), statesSearched: 0 }
+    : route(nodes, routed, (type) => registry.type(type)?.anchors);
   const seen = new Map<string, number>();
   // A line between two ground points is named by the next free `connectionN`, of ids not already taken.
   const taken = new Set([...nodes.map(({ id }) => id), ...document.links.flatMap(({ id }) => (id ? [id] : []))]);
@@ -330,5 +386,5 @@ export const layout = async (document: Document, registry: Registry, previous?: 
 
   const { header } = document;
   const map: MarinerMap = { version: 1, ...(header && { header: settingsOf(header) }), nodes, links };
-  return { map, shifts, anchors };
+  return { map, shifts, anchors, decided, statesSearched };
 };

@@ -44,7 +44,7 @@ To connect from another machine, use this one's address in place of `localhost`.
 
 ## Use it on a page
 
-`render(source, element)` draws one diagram, and `run()` draws every `mariner` block on the page. There are plugins for remark (`mariner/remark`) and markdown-it (`mariner/markdown-it`); see `examples/`. The packages are not published yet.
+`render(source, element)` draws one diagram, from its text or from a map that `parse()` made, and `run()` draws every `mariner` block on the page. There are plugins for remark (`mariner/remark`) and markdown-it (`mariner/markdown-it`); see `examples/`. The packages are not published yet.
 
 A label may run to several lines (`\n`) in Markdown or HTML; the HTML is limited to formatting. Attributes set how it looks, and `href` makes it a link:
 

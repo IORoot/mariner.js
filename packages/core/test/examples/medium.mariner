@@ -1,0 +1,95 @@
+%% A mid-sized estate: Platforms four deep, Links that share a way, and Links to Platforms.
+cloud users "Users"
+cloud office "Office" [below: users, gap: 12]
+region west "West" {
+  vpc prod "Production" {
+    subnet edge "Edge" {
+      server waf "WAF"
+      server lb "Load balancer"
+      server vpn "VPN gateway"
+    }
+    subnet apps "Applications" {
+      rack blue "Blue" {
+        server web1 "Web 1"
+        server web2 "Web 2"
+        cache sessions "Sessions"
+      }
+      rack green "Green" {
+        server api1 "API 1"
+        server api2 "API 2"
+        cache queue "Queue" [nudge: 3,2]
+      }
+    }
+    subnet data "Data" {
+      database primary "Primary"
+      database standby "Standby"
+      database reports "Reports" [rotate: 90]
+    }
+  }
+  vpc shared "Shared services" {
+    server logs "Logs"
+    server metrics "Metrics" [z: 4]
+    server secrets "Secrets"
+    server build "Build"
+  }
+}
+region east "East" {
+  vpc recovery "Recovery" {
+    subnet vault "Vault" {
+      database copy "Copy"
+      server restore "Restore"
+    }
+    server watch "Watchdog"
+  }
+}
+
+%% Into the estate and across its Platforms.
+users --> waf : HTTPS
+users --> vpn
+office <--> vpn : IPsec
+office --> build
+waf --> lb
+lb --> web1
+lb --> web2
+lb --> api1
+lb --> api2
+
+%% The same way, side by side.
+web1 --> sessions
+web2 --> sessions
+web1 --> primary
+web2 --> primary
+api1 --> primary
+api2 --> primary
+api1 --> queue
+api2 --> queue
+api2 --> reports [from: bottom, to: left]
+queue --> api1
+primary ==> standby : Replication
+primary --> reports
+web1 -.-> logs
+web2 -.-> logs
+api1 -.-> logs
+api2 -.-> logs
+api1 -.-> metrics
+api2 -.-> metrics
+build --> secrets
+
+%% Platforms: from outside, from a neighbour, between two, and to and from their own contents.
+office --> shared
+lb --> blue
+lb --> green
+build ==> apps : Deploys
+shared --- prod : Peering
+west <--> east : Peering
+data --> vault : Backups
+secrets --> prod
+watch -.-> west
+recovery --> restore
+sessions --> blue
+standby --> west
+
+%% A Link back to its own start, and Loose ends.
+queue --> queue : Retries
+logs --> -6,-4
+-4,30 --> copy

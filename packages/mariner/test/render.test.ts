@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { linkColours, navy, parse, pico8, registerRenderer, render } from "../src/index.ts";
+import { linkColours, type MarinerMap, navy, parse, pico8, registerRenderer, render } from "../src/index.ts";
 
 /** Just enough DOM to see what `render` puts in the element; tests run in Node. */
 interface FakeNode {
@@ -69,10 +69,15 @@ a --> b [color: #12345680]`);
   expect(Object.values(pico8.palette)).toContain(colours("iso-pixel")[2]!.slice(0, 7));
 });
 
+/** What the "none" renderer was last given to draw. */
+let drawn: MarinerMap | undefined;
+
 /** A renderer that draws nothing, as Node has no WebGL. */
 registerRenderer("none", () => ({
   mount() {},
-  update() {},
+  update(map) {
+    drawn = map;
+  },
   setEditable() {},
   locate: () => undefined,
   project: () => undefined,
@@ -83,6 +88,24 @@ registerRenderer("none", () => ({
   on: () => () => {},
   dispose() {},
 }));
+
+test("draws a Map as it is, without laying it out again", async () => {
+  const element = fakeElement();
+  const host = element as unknown as HTMLElement;
+  const parsed = await parse("%%{ renderer: none }%%\nserver a");
+  // Where no layout of that Source would put it.
+  const map = { ...parsed, nodes: [{ ...parsed.nodes[0]!, position: { x: 70, y: 90, z: 0 } }] };
+
+  const view = (await render(map, host))!;
+
+  // The very object: what `parse` remembers of a layout is kept beside it.
+  expect(drawn).toBe(map);
+  view.dispose();
+
+  // What goes wrong is shown as it is for Source.
+  await expect(render(map, host, { renderer: "nope" })).resolves.toBeUndefined();
+  expect(element.children[0]!.children[1]!.textContent).toBe('Unknown renderer "nope"');
+});
 
 test("tells the host every metric of an id, and when one arrives, goes stale or is removed", async () => {
   const element = fakeElement() as unknown as HTMLElement;

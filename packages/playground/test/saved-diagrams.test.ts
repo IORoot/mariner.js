@@ -68,11 +68,19 @@ const opened = (storage = memory(), left = webStorage()) => {
   const problems: unknown[] = [];
   /** The open one's id, as a tab would note it for a reload. */
   const noted: (string | undefined)[] = [];
+  /** The Sources laid out for a picture. */
+  const pictured: string[] = [];
   const open = createOpenDiagram(diagrams, {
     unsaved: left,
     changed: () => void noted.push(open.current().id),
     failed: (error) => problems.push(error),
-    picture: async (source) => (source.includes("broken") ? undefined : new Blob([source])),
+    async picture(source, _, wanted) {
+      // As the playground waits for the diagram on screen to be drawn.
+      if (source.includes("slow")) await new Promise((drawn) => setTimeout(drawn, 2 * PAUSE_MS));
+      if (!wanted() || source.includes("broken")) return undefined;
+      pictured.push(source);
+      return new Blob([source]);
+    },
   });
   const saved = async () => {
     await vi.runAllTimersAsync();
@@ -85,11 +93,11 @@ const opened = (storage = memory(), left = webStorage()) => {
       })),
     );
   };
-  return { diagrams, open, saved, problems, noted };
+  return { diagrams, open, saved, problems, noted, pictured };
 };
 
 test("an opened diagram is saved only once changed, after a pause, with a picture", async () => {
-  const { diagrams, open, saved } = opened();
+  const { diagrams, open, saved, pictured } = opened();
   open.show({ name: "Nomad", source: "server a", renderer: "" });
   open.change("server a", "");
   open.flush();
@@ -106,6 +114,13 @@ test("an opened diagram is saved only once changed, after a pause, with a pictur
   await expect(saved()).resolves.toEqual([
     { name: "Nomad", source: "broken [", renderer: "minimal", picture: "server ab" },
   ]);
+
+  // One that changes while its picture waits is not laid out for it: the change has its own coming.
+  open.change("slow a", "");
+  await vi.advanceTimersByTimeAsync(PAUSE_MS);
+  open.change("slow ab", "");
+  await expect(saved()).resolves.toMatchObject([{ source: "slow ab", picture: "slow ab" }]);
+  expect(pictured).toEqual(["server ab", "slow ab"]);
 });
 
 test("switching saves the last diagram at once, into itself", async () => {

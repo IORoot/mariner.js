@@ -986,9 +986,14 @@ export const previousFor = (map: MarinerMap, edit: Edit): MarinerMap => {
       ...(link.to !== undefined && { to: renamed(link.to) }),
     })),
   };
-  const { nudges, shifts, anchors } = memoryOf(map);
+  const { nudges, shifts, anchors, decided } = memoryOf(map);
   const rekey = <T>(entries: ReadonlyMap<string, T>) =>
     new Map([...entries].map(([id, value]) => [renamed(id), value]));
-  remember(next, { nudges: rekey(nudges), shifts: rekey(shifts), anchors: rekey(anchors) });
+  remember(next, {
+    nudges: rekey(nudges),
+    shifts: rekey(shifts),
+    anchors: rekey(anchors),
+    ...(decided && { decided: { ...decided, ids: decided.ids.map(renamed) } }),
+  });
   return next;
 };

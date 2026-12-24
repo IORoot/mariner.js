@@ -4,7 +4,7 @@
  * close it and change nothing. Templates are pictured while it is open, and their pictures kept
  * with the Library's.
  */
-import { parse } from "mariner-js";
+import type { MarinerMap } from "mariner-js";
 import { createDiagramTiles, createTile } from "./diagram-tiles.ts";
 import { createIntro } from "./intro/intro.ts";
 import type { ListedDiagram } from "./saved-diagrams.ts";
@@ -19,13 +19,15 @@ export interface WelcomeOptions {
   /** Takes the templates' pictures. */
   readonly studio: Studio;
   readonly saved: SavedPictures;
+  /** Parses a template in its turn; `undefined` if it is no longer `wanted` then. */
+  parse(source: string, wanted: () => boolean): Promise<MarinerMap | undefined>;
   /** Opens a Saved diagram. */
   pick(id: string): void;
   /** Opens a new diagram: blank, or a template's. */
   create(name?: string, source?: string): void;
 }
 
-export const createWelcome = ({ dialog, studio, saved, pick, create }: WelcomeOptions) => {
+export const createWelcome = ({ dialog, studio, saved, parse, pick, create }: WelcomeOptions) => {
   const element = (id: string) => dialog.querySelector<HTMLElement>(`#${id}`)!;
   const close = () => dialog.close();
   const intro = createIntro(element("intro"));
@@ -71,7 +73,9 @@ export const createWelcome = ({ dialog, studio, saved, pick, create }: WelcomeOp
         const name = pictureName(look, source);
         let [shot] = await saved.find([name]);
         if (!shot) {
-          shot = await studio.takeMap(await parse(source), {}, () => dialog.open);
+          const wanted = () => dialog.open;
+          const map = await parse(source, wanted);
+          shot = map && (await studio.takeMap(map, {}, wanted));
           if (shot) void saved.save(name, shot);
         }
         // Opened again meanwhile, another run may have put one on.

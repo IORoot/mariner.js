@@ -121,7 +121,9 @@ function main([command, ...args]) {
   if (command === "release") writeFileSync(FILE, release(changelog, args[0], today, args[1]));
   else if (command === "check") {
     if (!hasVersion(changelog, args[0]))
-      throw new Error(`${FILE} has no entry for ${args[0]}. Run: pnpm changelog release ${args[0]} "<sentence>"`);
+      throw new Error(
+        `${FILE} has no entry for ${args[0]}. Run: node scripts/changelog.mjs release ${args[0]} "<sentence>"`,
+      );
   } else if (command === "fill" && args.length >= 2) {
     const [before, after] = args;
     // A new branch has no commit before it.

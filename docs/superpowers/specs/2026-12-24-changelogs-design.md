@@ -48,13 +48,15 @@ What CI does with a commit:
 
 ## Releases
 
-`pnpm changelog release 0.5.0 "Large diagrams lay out much faster."` gives the open section its version, today's date and its sentence. It refuses if there is nothing in it. From another repo: `node ../mariner/scripts/changelog.mjs release ...`.
+`pnpm changelog release 0.5.0 "Large diagrams lay out much faster."` gives the open section its version, today's date and its sentence. It refuses if there is nothing in it. In the other repos: `node scripts/changelog.mjs release ...`.
 
 The npm publish workflow stops if the version has no dated entry.
 
 ## Where the code is
 
-One script, `scripts/changelog.mjs`, and one workflow, `.github/workflows/changelog.yml`, both here. The other five repos call the workflow from `main`.
+Each repo has its own script, `scripts/changelog.mjs`, and its own workflow, `.github/workflows/changelog.yml`. Nothing is shared or called across repos, so that no project's changelog depends on another project. A fix to the script is made in each repo that needs it.
+
+The one exception is a page, not a process: mariner-docs reads mariner.js's `CHANGELOG.md` to show it.
 
 ## The docs sites
 
@@ -70,4 +72,4 @@ mariner.js from 0.1.0, with all before it in 0.1.0. The importer, viewer and pol
 
 ## Testing
 
-`scripts/changelog.test.mjs`: changelog and commits in, changelog out. The commit that CI makes to `main` can only be seen on the first real merge.
+Changelog and commits in, changelog out: `scripts/changelog.test.mjs` here, and `scripts/changelog.check.mjs` in the other repos, which each one's workflow runs with Node's own test runner before it touches the changelog. The commit that CI makes to `main` can only be seen on the first real merge.

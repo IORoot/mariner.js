@@ -16,6 +16,7 @@
 
 ### Bug fixes
 
+- Bounds diagram properties, live metrics and icon pickers to narrow and short panes, with scrolling and reachable touch controls when overlays coexist.
 - Lets touch gestures on Library tiles scroll naturally, while preserving tap-to-add and mouse dragging onto the diagram.
 
 ## 0.4.1 (2026-12-24)

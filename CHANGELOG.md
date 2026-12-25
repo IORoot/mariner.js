@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0 (2026-12-25)
+
+Locks down MCP, icon loading and oversized diagrams.
+
+### Bug fixes
+
+- Limits a size to 500 units a side, and positions, via points, loose ends, gaps and heights to 2,000 units in either direction, so a shared diagram cannot freeze the tab.
+
+### Changes
+
+- Requires `MARINER_MCP_HOST` to connect to MCP from another machine.
+- Loads playground Icons only from registered names, image data in the Source, its own files, jsDelivr and the Icon picker's CDN, and says so when it leaves one out.
+
 ## 0.4.3 (2026-12-24)
 
 Adds recoloured built-in looks, the types for extending Mariner, and the labels' font.
@@ -42,6 +55,7 @@ Adds sharing and export, a layout for phones, and flat text on the diagram.
 - Bounds diagram properties, live metrics and icon pickers to narrow and short panes, with scrolling and reachable touch controls when overlays coexist.
 - Lets touch gestures on Library tiles scroll naturally, while preserving tap-to-add and mouse dragging onto the diagram.
 - Shows strikethrough and rules in the labels of exported pictures, keeps their words in place where the page scales the diagram, and measures labels again when one of the page's fonts loads.
+
 
 ## 0.4.1 (2026-12-24)
 

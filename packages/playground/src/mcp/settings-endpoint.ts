@@ -1,11 +1,11 @@
 /**
  * The dev server's end of the Settings tab's MCP section: one POST path that
- * takes an action, and answers with the status. Only the playground's own page
- * may use it, so only that page can read the token.
+ * takes an action, and answers with the status. Only the playground's own page,
+ * on this machine, may use it, so only that page can read the token.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { McpControl } from "./control.ts";
-import { type AllowedHosts, ownPage } from "./own-page.ts";
+import { type AllowedHosts, ownPage, thisMachine } from "./own-page.ts";
 
 export const SETTINGS_PATH = "/__mariner/mcp";
 
@@ -18,7 +18,7 @@ export const settingsEndpoint = (control: McpControl, allowedHosts: AllowedHosts
   };
 
   return async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
-    if (request.method !== "POST" || !ownPage(request, allowedHosts))
+    if (request.method !== "POST" || !thisMachine(request) || !ownPage(request, allowedHosts))
       return reply(response, 403, { error: "Only the playground page can change MCP." });
 
     let action: Action;

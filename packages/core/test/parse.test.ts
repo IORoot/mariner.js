@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import {
   check,
   fromCopy,
@@ -110,6 +110,56 @@ test("puts icons on a node's slots and faces, from registered names or URLs", as
   });
   expect(resolveIcon("nginx")).toHaveProperty("url");
   setIconUrlLoading(true);
+});
+
+afterEach(() => {
+  setIconUrlLoading(true);
+  vi.unstubAllGlobals();
+});
+
+test("refuses an Icon from a site that is not allowed, and names what is", () => {
+  setIconUrlLoading(["https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("https://example.com/x.svg")).toEqual({
+    problem: 'Icons may load from https://cdn.jsdelivr.net, so "https://example.com/x.svg" is not shown',
+  });
+});
+
+test("lets an Icon load from an allowed origin", () => {
+  setIconUrlLoading(["https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("https://cdn.jsdelivr.net/npm/simple-icons/icons/github.svg")).toEqual({
+    url: "https://cdn.jsdelivr.net/npm/simple-icons/icons/github.svg",
+  });
+});
+
+test("lets a registered Icon load when only some origins are allowed", () => {
+  registerIcons({ nginx: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+  setIconUrlLoading(["https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("nginx")).toHaveProperty("url");
+});
+
+test("lets an Icon load from a page's own file when that origin is allowed", () => {
+  vi.stubGlobal("location", { href: "https://playground.example/app", origin: "https://playground.example" });
+  setIconUrlLoading(["https://playground.example", "https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("./icons/x.svg")).toEqual({ url: "./icons/x.svg" });
+});
+
+test("treats a // address as the site it names, not as the page", () => {
+  vi.stubGlobal("location", { href: "https://playground.example/app", origin: "https://playground.example" });
+  setIconUrlLoading(["https://playground.example", "https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("//example.com/x.svg")).toEqual({
+    problem:
+      'Icons may load from https://playground.example or https://cdn.jsdelivr.net, so "//example.com/x.svg" is not shown',
+  });
+});
+
+test("lets image data in the Source load when only some origins are allowed", () => {
+  setIconUrlLoading(["https://cdn.jsdelivr.net"]);
+  expect(resolveIcon("data:image/svg+xml,<svg/>")).toEqual({ url: "data:image/svg+xml,<svg/>" });
+});
+
+test("lets every Icon address load by default", () => {
+  expect(resolveIcon("https://example.com/x.svg")).toEqual({ url: "https://example.com/x.svg" });
+  expect(resolveIcon("//example.com/x.svg")).toEqual({ url: "//example.com/x.svg" });
 });
 
 test.each([
@@ -544,6 +594,49 @@ test.each([
   ["%%{ them: minimal }%%", 1, 5, 'Unknown header setting "them"'],
   ["%%{ camera: 1,2,0,4 }%%", 1, 13, 'Expected "camera: panX,panY,zoom,yaw"'],
 ])("rejects %j with a ParseError pointing at the mistake", async (text, line, column, message) => {
+  const error = await parse(text).catch((thrown: unknown) => thrown);
+  expect(error).toBeInstanceOf(ParseError);
+  expect(await check(text).catch((thrown: unknown) => thrown)).toEqual(error);
+  expect(error).toMatchObject({ line, column, message: `${line}:${column}: ${message}` });
+});
+
+test("takes a size of 500 units a side, and a position, via point, loose end, gap or height of 2000", async () => {
+  const { nodes, links } = await parse(
+    "server a [at: 2000,-2000, size: 500x500, z: 2000]\n" +
+      "server b [right-of: a, gap: 2000, nudge: -2000,2000]\n" +
+      "a --> b [via: 2000,-2000 -2000,2000]\n" +
+      "2000,0 --> a\n" +
+      "b --> -2000,2000\n",
+  );
+  expect(nodes[0]).toMatchObject({
+    position: { x: 2000, y: -2000, z: 2000 },
+    size: { width: 500, depth: 500 },
+  });
+  expect(links[0]!.via).toEqual([
+    { x: 2000, y: -2000 },
+    { x: -2000, y: 2000 },
+  ]);
+  expect(links[1]).toMatchObject({ fromPoint: { x: 2000, y: 0 } });
+  expect(links[2]).toMatchObject({ toPoint: { x: -2000, y: 2000 } });
+});
+
+test.each([
+  ["server a [size: 501x10]", 1, 17, '"size" is at most 500 units a side'],
+  ["server a [size: 10x501]", 1, 20, '"size" is at most 500 units a side'],
+  ["server a [at: 2001,0]", 1, 15, '"at" is at most 2000 units in either direction'],
+  ["server a [at: 0,-2001]", 1, 17, '"at" is at most 2000 units in either direction'],
+  [
+    "server a [at: 0,0]\nserver b [right-of: a, nudge: 2001,0]",
+    2,
+    31,
+    '"nudge" is at most 2000 units in either direction',
+  ],
+  ["server a [at: 0,0]\nserver b [right-of: a, gap: 2001]", 2, 29, '"gap" is at most 2000 units'],
+  ["server a [z: 2001]", 1, 14, '"z" is at most 2000 units'],
+  ["server a\nserver b\na --> b [via: 2001,0]", 3, 15, '"via" is at most 2000 units in either direction'],
+  ["server a\n2001,0 --> a", 2, 1, "A loose end is at most 2000 units in either direction"],
+  ["server a\na --> 0,-2001", 2, 9, "A loose end is at most 2000 units in either direction"],
+])("rejects %j with a ParseError pointing at the number past the limit", async (text, line, column, message) => {
   const error = await parse(text).catch((thrown: unknown) => thrown);
   expect(error).toBeInstanceOf(ParseError);
   expect(await check(text).catch((thrown: unknown) => thrown)).toEqual(error);

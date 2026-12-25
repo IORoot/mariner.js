@@ -52,6 +52,11 @@ server db [below: web, gap: 6]
     expect(await drag(source, "web", 0, 0)).toBe(source);
   });
 
+  it("refuses a move that would write a position past 2000, and leaves the Source as it was", async () => {
+    const source = "server a [at: 2000,0]\n";
+    expect(await drag(source, "a", 1, 0)).toBe(source);
+  });
+
   it("slides a dropped object off another one", async () => {
     const next = await drag("server a [at: 0,0]\nserver b [at: 20,0]\n", "b", -19, 0);
     expect((await nodeIn(next, "b")).position).toMatchObject({ x: 5, y: 0 });

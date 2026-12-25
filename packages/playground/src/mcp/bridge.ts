@@ -6,7 +6,7 @@
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { type WebSocket, WebSocketServer } from "ws";
-import { type AllowedHosts, ownPage } from "./own-page.ts";
+import { type AllowedHosts, ownPage, thisMachine } from "./own-page.ts";
 import { type FromTab, TAB_PATH, type TabCommands } from "./tab-protocol.ts";
 
 export interface TabBridge {
@@ -40,13 +40,6 @@ export const tabBridge = ({ address, timeout = 10_000, allowedHosts = [] }: TabB
   /** In the order they connected. */
   const tabs = new Map<WebSocket, Tab>();
   let asked = 0;
-
-  /**
-   * Anything but a browser can say it is any page, so where it connects from is
-   * checked too: a loopback address, or the very one it connected to.
-   */
-  const thisMachine = ({ socket: { remoteAddress, localAddress } }: IncomingMessage) =>
-    remoteAddress !== undefined && (/^(::1$|(::ffff:)?127\.)/.test(remoteAddress) || remoteAddress === localAddress);
 
   const connected = (socket: WebSocket) => {
     const tab: Tab = { focused: 0, waiting: new Map() };

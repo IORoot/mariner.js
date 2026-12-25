@@ -13,6 +13,7 @@ import {
   getEntityType,
   render,
   rendererNames,
+  setIconUrlLoading,
   sourceSpans,
   splitAlpha,
   type View,
@@ -61,6 +62,9 @@ import { createTabs } from "./tabs.ts";
 import { createToolbar } from "./toolbar.ts";
 import { createWelcome } from "./welcome.ts";
 import "./style.css";
+
+/** Icons load from this page, jsDelivr, and the Icon picker's CDN; every diagram on the page uses this. */
+setIconUrlLoading([location.origin, "https://cdn.jsdelivr.net", "https://cdn.simpleicons.org"]);
 
 /** Quiet time after the last keystroke before re-parsing. */
 const DELAY_MS = 150;

@@ -31,7 +31,7 @@ export interface McpServing {
 /** Starts serving. Rejects, with a message for the person, if the port can't be had. */
 export const startMcpServer = async ({ root, env, tabs }: McpOptions): Promise<McpServing> => {
   const token = env.MARINER_MCP_TOKEN || (await savedToken(env));
-  const host = env.MARINER_MCP_HOST || undefined;
+  const host = env.MARINER_MCP_HOST || "127.0.0.1";
   const port = Number(env.MARINER_MCP_PORT || DEFAULT_PORT);
 
   const folder = diagramFolder(resolvePath(root, env.MARINER_MCP_DIR || "diagrams"));
@@ -58,7 +58,6 @@ export const startMcpServer = async ({ root, env, tabs }: McpOptions): Promise<M
           : error,
       );
     server.once("error", failed);
-    // With no host, Node listens on every address.
     server.listen({ port, host }, () => {
       server.off("error", failed);
       resolve();
@@ -66,8 +65,7 @@ export const startMcpServer = async ({ root, env, tabs }: McpOptions): Promise<M
   });
 
   const bound = (server.address() as AddressInfo).port;
-  const reached =
-    host === undefined || host === "0.0.0.0" || host === "::" ? "localhost" : host.includes(":") ? `[${host}]` : host;
+  const reached = host === "0.0.0.0" || host === "::" ? "localhost" : host.includes(":") ? `[${host}]` : host;
   return {
     url: `http://${reached}:${bound}${PATH}`,
     token,

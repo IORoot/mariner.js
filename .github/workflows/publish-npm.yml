@@ -1,16 +1,21 @@
-name: Publish mariner-js to npm
+name: Release mariner-js
 
-# Publishes the library when started by hand. Give the version to publish; it must already be the
-# version in packages/mariner/package.json, so the commit that bumps it is the one that is released.
+# Releases the library, started by hand with a version and a one-sentence summary. It checks the
+# code, bumps the version and the changelog, publishes to npm, then commits, tags and creates the
+# GitHub Release. Design: docs/superpowers/specs/2026-12-25-release-workflow-design.md.
+# The filename is fixed: npm's trusted publisher for mariner-js is bound to publish-npm.yml.
 # The job uses the GitHub environment `release`: only `main`, and the maintainer must approve it.
-# npm trusted publishing: this job does not pass NPM_TOKEN. The secret stays until a real release
-# has gone out this way.
+# npm trusted publishing: no NPM_TOKEN is passed.
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "The version to publish, e.g. 0.2.0"
+        description: "The version to release, e.g. 0.5.1"
+        required: true
+        type: string
+      summary:
+        description: "One sentence for the changelog and the GitHub Release"
         required: true
         type: string
 
@@ -19,11 +24,13 @@ permissions:
   id-token: write
 
 jobs:
-  publish:
+  release:
     runs-on: ubuntu-latest
     environment: release
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
 
@@ -40,33 +47,47 @@ jobs:
           npm --version
           node --version
 
-      - run: pnpm install --frozen-lockfile
-
-      - name: Check the version
+      - name: Check the release can start
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          IN_PACKAGE=$(node -p "require('./packages/mariner/package.json').version")
-          if [ "$IN_PACKAGE" != "$VERSION" ]; then
-            echo "packages/mariner/package.json says $IN_PACKAGE, not $VERSION. Bump it and merge first."
-            exit 1
-          fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then echo "Release from main, not $GITHUB_REF."; exit 1; fi
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "$VERSION is not a version such as 0.5.1."; exit 1; fi
           if npm view "mariner-js@$VERSION" version >/dev/null 2>&1; then
             echo "mariner-js@$VERSION is already on npm. Versions cannot be published twice."
             exit 1
           fi
-          node scripts/changelog.mjs check "$VERSION"
+          if git ls-remote --exit-code --tags origin "refs/tags/mariner-js-v$VERSION" >/dev/null 2>&1; then
+            echo "The tag mariner-js-v$VERSION already exists."
+            exit 1
+          fi
 
+      - run: pnpm install --frozen-lockfile
+
+      # The only code check for a release. pull requests and pushes are checked by check.yml.
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build
+
+      # Bumps the version and turns the Unreleased changelog into this release. Refuses if
+      # nothing is unreleased, so a release always has notes.
+      - name: Bump the version and changelog
+        env:
+          VERSION: ${{ inputs.version }}
+          SUMMARY: ${{ inputs.summary }}
+        run: |
+          (cd packages/mariner && npm version "$VERSION" --no-git-tag-version)
+          node scripts/changelog.mjs release "$VERSION" "$SUMMARY"
+          node scripts/changelog.mjs check "$VERSION"
 
       # pnpm pack applies publishConfig (the dist/ exports); npm pack does not.
       # pnpm 10.31.0 publish is not used: that release can fail to authenticate, and trusted
       # publishing talks to the npm CLI. pack does not run prepublishOnly, so dist/ is built first.
       # Publish from the pack directory so npm uploads the packed package.json.
-      - name: Publish
+      # npm is published before anything is pushed: if it fails, main is left as it was.
+      - name: Publish to npm
         working-directory: packages/mariner
         run: |
           pnpm run build
@@ -75,11 +96,22 @@ jobs:
           cd "$PACK_DIR"
           npm publish mariner-js-*.tgz --access public --provenance --registry https://registry.npmjs.org
 
-      - name: Tag the release
+      - name: Commit, tag and push
         env:
           VERSION: ${{ inputs.version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md packages/mariner/package.json
+          git commit -m "release $VERSION" -m "Changelog: none"
           git tag "mariner-js-v$VERSION"
+          git push origin HEAD:main
           git push origin "mariner-js-v$VERSION"
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          awk -v v="$VERSION" 'index($0, "## " v " (") == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "mariner-js-v$VERSION" --verify-tag --title "mariner-js $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest

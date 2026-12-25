@@ -22,17 +22,16 @@ Four repos use mariner-js and are pinned to old versions, or follow `main` with 
    2. Sets `mariner-js` to that exact version with the repo's package manager, which updates the lockfile.
    3. If nothing changed, stops.
    4. Runs the repo's own checks: the scripts that already exist for each repo.
-   5. Commits to a branch `mariner-js-<version>`, pushes it, and opens a pull request.
-   6. Merges the pull request with a squash, **only if every check passed**. If a check fails, the pull request stays open with the failing run, for you to see.
-4. Each merge to `main` triggers the repo's normal deploy, if it has one.
+   5. Commits to `main` and pushes, **only if every check passed**. If one fails, `main` is left as it was and the run fails.
+4. A push made with the run's own token starts no workflows, so the job (or a `workflow_run` follower) starts the repo's deploy.
 
 ## Decisions
 
-- **Auto-merge happens inside the job, not through GitHub's auto-merge.** None of the four repos has branch protection, so GitHub's auto-merge would merge at once without waiting for checks. The job's checks are the gate.
+- **No pull request.** GitHub holds the workflow runs of a pull request opened with `GITHUB_TOKEN` until a person approves them, so a release would wait on approvals in every repo. The job's own checks are the gate. Only `mariner.js` asks for approval, on the release itself.
 - **Exact versions.** Each dependency is `"mariner-js": "x.y.z"`, not `^x.y.z`, so every bump is a visible lockfile change.
 - **The docs playground builds from the release tag.** The playground is private, and the npm package doesn't include it. `mariner-docs` checks out `IORoot/mariner.js` at `mariner-js-v<version>`, where `<version>` is the `mariner-js` version in its `package.json`. The site then shows the same code as the published package.
-- **Two credentials, not three.** Only `mariner.js` holds a token, `MARINER_FANOUT_TOKEN`, a fine-grained personal access token with Contents write on the four repos, and nothing else, since a repository dispatch needs only that. The four repos open and merge their own pull requests with their built-in `GITHUB_TOKEN`, so no token is stored in them.
-- **The changelog.** A merged bump commit lands on `main`, so `changelog.yml` adds a line for it, as usual.
+- **Two credentials, not three.** Only `mariner.js` holds a token, `MARINER_FANOUT_TOKEN`, a fine-grained personal access token with Contents write on the four repos, and nothing else, since a repository dispatch needs only that. The four repos push their own updates with their built-in `GITHUB_TOKEN`, so no token is stored in them.
+- **Waiting for npm.** The release waits until npm serves the new version before it tells the repos.
 
 ## Failure handling
 

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.4 (2026-12-25)
+
+Quick drags, resizes and drops now stay where you let go.
 
 ### Bug fixes
 

@@ -1,6 +1,34 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-25)
+
+Locks down MCP, icon loading and oversized diagrams.
+
+### Bug fixes
+
+- Limits a size to 500 units a side, and positions, via points, loose ends, gaps and heights to 2,000 units in either direction, so a shared diagram cannot freeze the tab.
+
+### Changes
+
+- Requires `MARINER_MCP_HOST` to connect to MCP from another machine.
+- Loads playground Icons only from registered names, image data in the Source, its own files, jsDelivr and the Icon picker's CDN, and says so when it leaves one out.
+
+## 0.4.3 (2026-12-24)
+
+Adds recoloured built-in looks, the types for extending Mariner, and the labels' font.
+
+### New features
+
+- Adds `recolourRenderer(from, changes)`, which draws a built-in look in your own colours, under its own name or a new one.
+- Exports the types for extending Mariner: `Renderer`, `RendererEvents` and `ViewState` for a renderer, and `Gadget`, `Brush` and `Paint` for drawing an Entity type.
+
+### Bug fixes
+
+- Publishes the labels' pixel font with the package. Without it, sites built with webpack or Rspack, such as Docusaurus, failed to build, and others drew labels in another font.
+
+## 0.4.2 (2026-12-24)
+
+Adds sharing and export, a layout for phones, and flat text on the diagram.
 
 ### New features
 
@@ -20,7 +48,7 @@
 
 ### Bug fixes
 
-- Limits a size to 500 units a side, and positions, via points, loose ends, gaps and heights to 2,000 units in either direction, so a shared diagram cannot freeze the tab.
+- Shows the Mariner version in the playground's header pill, instead of the placeholder text.
 - Keeps editing panels usable on short screens, fits colour-theme swatches to the sidebar, and bounds icon pickers without CSS anchor support.
 - Shows whole lines in the playground's performance panel, with the graph beside them, and all five sidebar tabs at the sidebar's narrowest.
 - Keeps the welcome window's title clear on phones, with the code typed over the diagram below it, and opens it at the top.
@@ -28,10 +56,6 @@
 - Lets touch gestures on Library tiles scroll naturally, while preserving tap-to-add and mouse dragging onto the diagram.
 - Shows strikethrough and rules in the labels of exported pictures, keeps their words in place where the page scales the diagram, and measures labels again when one of the page's fonts loads.
 
-### Changes
-
-- Requires `MARINER_MCP_HOST` to connect to MCP from another machine.
-- Loads playground Icons only from registered names, image data in the Source, its own files, jsDelivr and the Icon picker's CDN, and says so when it leaves one out.
 
 ## 0.4.1 (2026-12-24)
 

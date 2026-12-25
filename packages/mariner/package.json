@@ -1,6 +1,6 @@
 {
   "name": "mariner-js",
-  "version": "0.4.1",
+  "version": "0.4.3",
   "description": "Draw infrastructure, software stack and code diagrams from plain text: a Mermaid-style language rendered with Three.js, with live values.",
   "keywords": [
     "diagram",
@@ -24,6 +24,7 @@
   "type": "module",
   "files": [
     "dist",
+    "fonts",
     "README.md",
     "LICENSE"
   ],

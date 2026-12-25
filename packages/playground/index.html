@@ -56,7 +56,6 @@
           <button id="tab-library" type="button" role="tab" class="tab flex-1" aria-controls="library" aria-selected="false" title="Things to drag onto the diagram">Library</button>
           <button id="tab-infra" type="button" role="tab" class="tab flex-1" aria-controls="infra" aria-selected="false" title="Everything in the diagram, as a list">Infra</button>
           <button id="tab-history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false" title="Earlier versions of this diagram">History</button>
-          <button id="tab-settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false" title="Diagrams and settings">Settings</button>
         </div>
         <div id="editor" role="tabpanel" class="panel"></div>
         <div id="library" role="tabpanel" class="panel px-3 pb-3" hidden>
@@ -275,10 +274,13 @@
         <output id="unsaved" class="unsaved alert alert-warning alert-soft mx-3 mb-3 text-xs" hidden>This browser can't save your diagrams. Export, at the bottom of the sidebar, keeps a copy of them. For the open one, so does the link that Share copies.</output>
         <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
         <footer class="flex items-center gap-1 border-t border-base-300 bg-base-100 px-3 py-2">
+          <button id="settings-toggle" type="button" class="btn btn-sm btn-ghost btn-square" aria-controls="settings" aria-pressed="false" aria-label="Settings" title="Settings"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <output id="shared" class="ml-2 text-xs"></output>
+          <div class="ml-auto flex items-center gap-1">
           <button id="import-diagrams" type="button" class="btn btn-sm btn-ghost btn-square" aria-label="Import" title="Import diagrams from .mariner or Markdown files"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></button>
           <button id="open-export" type="button" class="btn btn-sm btn-ghost btn-square" aria-haspopup="dialog" aria-label="Export" title="Export a picture or the code"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg></button>
           <button id="share" type="button" class="btn btn-sm btn-ghost btn-square" aria-label="Share" title="Copy a link to this diagram"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>
-          <output id="shared" class="ml-2 text-xs"></output>
+          </div>
         </footer>
       </section>
       <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" class="bg-base-300 hover:bg-primary focus-visible:bg-primary"></div>

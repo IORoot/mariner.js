@@ -620,9 +620,12 @@ test("takes a size of 500 units a side, and a position, via point, loose end, ga
   expect(links[2]).toMatchObject({ toPoint: { x: -2000, y: 2000 } });
 });
 
+test("a size can be as large as the diagram needs", async () => {
+  const { nodes } = await parse("server a [size: 5000x8000]");
+  expect(nodes[0]).toMatchObject({ size: { width: 5000, depth: 8000 } });
+});
+
 test.each([
-  ["server a [size: 501x10]", 1, 17, '"size" is at most 500 units a side'],
-  ["server a [size: 10x501]", 1, 20, '"size" is at most 500 units a side'],
   ["server a [at: 2001,0]", 1, 15, '"at" is at most 2000 units in either direction'],
   ["server a [at: 0,-2001]", 1, 17, '"at" is at most 2000 units in either direction'],
   [

@@ -23,7 +23,6 @@ import {
   linkAttributeChanges,
   type LinkValues,
   MAX_REACH,
-  MAX_SIDE,
   paintChanges,
   replace,
   setFlag,
@@ -969,9 +968,7 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
 };
 
 /** Whether `error` is a parse error for a number past a size or reach limit. */
-const pastLimit = (error: unknown) =>
-  error instanceof ParseError &&
-  (error.problem.includes(`at most ${MAX_SIDE}`) || error.problem.includes(`at most ${MAX_REACH}`));
+const pastLimit = (error: unknown) => error instanceof ParseError && error.problem.includes(`at most ${MAX_REACH}`);
 
 /**
  * The Source with `edit` made to it. `map` is the Map on screen, laid out from

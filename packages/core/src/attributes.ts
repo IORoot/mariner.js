@@ -54,9 +54,6 @@ export const OBJECT_COLOUR = /^([\w-]+|#([\da-f]{3}){1,2})$/i;
 /** Units between two nodes placed beside each other: room for a cable. */
 export const DEFAULT_GAP = 4;
 
-/** A size is at most this many units a side. */
-export const MAX_SIDE = 500;
-
 /** Positions, via points, loose ends, gaps and heights are at most this many units in either direction. */
 export const MAX_REACH = 2000;
 
@@ -389,7 +386,6 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
       const [, width, depth] = /^(\d+)\s*x\s*(\d+)$/.exec(value?.text ?? "") ?? [];
       if (!(Number(width) > 0 && Number(depth) > 0))
         fail('Expected "size: <width>x<depth>" in whole units', value?.start ?? key.end);
-      checkReach(numbersIn(value!.text, value!.start), MAX_SIDE, `"size" is at most ${MAX_SIDE} units a side`, fail);
       placement.size = { width: Number(width), depth: Number(depth) };
     },
     example: {

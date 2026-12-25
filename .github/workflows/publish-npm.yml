@@ -131,7 +131,8 @@ jobs:
             sleep 10
           done
           sleep 60
-          for repo in mariner-docs mariner-grafana mariner-importer mariner-viewer; do
+          # mariner-poller last, so that a token not yet given access to it doesn't stop the others.
+          for repo in mariner-docs mariner-grafana mariner-importer mariner-viewer mariner-poller; do
             gh api "repos/IORoot/$repo/dispatches" -f event_type=mariner-release -f "client_payload[version]=$VERSION"
             echo "Told IORoot/$repo about $VERSION"
           done

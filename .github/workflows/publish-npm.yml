@@ -124,6 +124,13 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "MARINER_FANOUT_TOKEN is not set: the consuming repos were not told."; exit 1; fi
+          # npm takes a while to serve a new version, and each repo installs it as soon as it is told.
+          for i in $(seq 60); do
+            npm view "mariner-js@$VERSION" version --prefer-online 2>/dev/null | grep -qx "$VERSION" && break
+            if [ "$i" = 60 ]; then echo "npm does not serve $VERSION after 10 minutes."; exit 1; fi
+            sleep 10
+          done
+          sleep 60
           for repo in mariner-docs mariner-grafana mariner-importer mariner-viewer; do
             gh api "repos/IORoot/$repo/dispatches" -f event_type=mariner-release -f "client_payload[version]=$VERSION"
             echo "Told IORoot/$repo about $VERSION"

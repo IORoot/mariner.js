@@ -26,7 +26,7 @@ Write the spec in `docs/superpowers/specs/` before the first code change. Don't 
 
 ## Changelog
 
-A change that a user would notice adds one line to the `Unreleased` section of `CHANGELOG.md` in the same pull request, under `New features`, `Bug fixes` or `Changes`. For internal work, put `Changelog: none` on a line of its own in a commit message; otherwise CI lists the commit messages. To release: `pnpm changelog release 0.5.0 "<one short sentence>"` in the commit that bumps the version.
+A change that a user would notice adds one line to the `Unreleased` section of `CHANGELOG.md` in the same pull request, under `New features`, `Bug fixes` or `Changes`. For internal work, put `Changelog: none` on a line of its own in a commit message; otherwise CI lists the commit messages. To release, start the `Release mariner-js` workflow by hand with the version and one short sentence. It runs the checks, bumps the version and changelog, publishes to npm, then tags and creates the GitHub Release (`docs/superpowers/specs/2026-12-25-release-workflow-design.md`).
 
 ## Formatting
 

@@ -48,7 +48,7 @@ What CI does with a commit:
 
 ## Releases
 
-`pnpm changelog release 0.5.0 "Large diagrams lay out much faster."` gives the open section its version, today's date and its sentence. It refuses if there is nothing in it. In the other repos: `node scripts/changelog.mjs release ...`.
+`node scripts/changelog.mjs release 0.5.0 "Large diagrams lay out much faster."` gives the open section its version, today's date and its sentence. It refuses if there is nothing in it. The release workflow runs this step (see `2026-12-25-release-workflow-design.md`), so you don't run it by hand.
 
 The npm publish workflow stops if the version has no dated entry.
 

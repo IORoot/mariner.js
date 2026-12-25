@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.3 (2026-12-25)
+
+Labels use installed fonts, so the package no longer ships the Departure Mono font file.
 
 ### Changes
 

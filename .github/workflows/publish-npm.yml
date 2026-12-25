@@ -115,3 +115,16 @@ jobs:
         run: |
           awk -v v="$VERSION" 'index($0, "## " v " (") == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           gh release create "mariner-js-v$VERSION" --verify-tag --title "mariner-js $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest
+
+      # Each consuming repo opens and merges its own update to this version (update-mariner.yml there).
+      # Design: docs/superpowers/specs/2026-12-25-release-fanout-design.md.
+      - name: Tell the consuming repos
+        env:
+          GH_TOKEN: ${{ secrets.MARINER_FANOUT_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "MARINER_FANOUT_TOKEN is not set: the consuming repos were not told."; exit 1; fi
+          for repo in mariner-docs mariner-grafana mariner-importer mariner-viewer; do
+            gh api "repos/IORoot/$repo/dispatches" -f event_type=mariner-release -f "client_payload[version]=$VERSION"
+            echo "Told IORoot/$repo about $VERSION"
+          done

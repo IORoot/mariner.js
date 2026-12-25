@@ -10,7 +10,7 @@
  * Trackpad: two-finger scroll pans, pinch zooms, twist spins (Safari only).
  * Touch: one finger pans; two fingers pan, pinch-zoom and twist to spin.
  */
-import { type Camera, DEFAULT_CAMERA, DEFAULT_YAW, TILT, UNIT_PX } from "@mariner/core";
+import { type Camera, DEFAULT_YAW, TILT, UNIT_PX } from "@mariner/core";
 
 const DEFAULT_PITCH = (TILT * 180) / Math.PI;
 /** Lower than this and the ground, with its flat cables, is seen edge on. */
@@ -156,6 +156,8 @@ export interface ControlsOptions {
   getCamera(): Camera;
   /** The user moved the camera. */
   onChange(camera: Camera): void;
+  /** Where "Reset view" goes. */
+  getHome(): Camera;
   /** What is under a plain press at these client px, if it can be dragged. */
   grab?(x: number, y: number): Grab | undefined;
   /** What is under these client px, from the diagram's centre; the ground if absent. */
@@ -166,7 +168,16 @@ export interface ControlsOptions {
   lasso(from: Point, to: Point): void;
 }
 
-export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus, lasso }: ControlsOptions) => {
+export const createControls = ({
+  canvas,
+  getCamera,
+  getHome,
+  onChange,
+  grab,
+  pivot,
+  focus,
+  lasso,
+}: ControlsOptions) => {
   const pointers = new Map<number, Point>();
   /** What a drag does, decided when it starts. */
   let mode: "pan" | "orbit" | "roll" | "lasso" = "pan";
@@ -365,7 +376,7 @@ export const createControls = ({ canvas, getCamera, onChange, grab, pivot, focus
   resetButton.textContent = "Reset view";
   resetButton.dataset.mariner = "reset";
   resetButton.style.cssText = "position:absolute;top:8px;right:8px;font:12px monospace;cursor:pointer";
-  resetButton.addEventListener("click", () => onChange(DEFAULT_CAMERA));
+  resetButton.addEventListener("click", () => onChange(getHome()));
 
   return {
     resetButton,

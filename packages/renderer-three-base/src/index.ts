@@ -228,6 +228,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let gridKey = "";
 
   let view: Camera = DEFAULT_CAMERA;
+  let home: Camera = DEFAULT_CAMERA;
   let gl: WebGLRenderer | undefined;
   let resizeObserver: ResizeObserver | undefined;
   let resetButton: HTMLButtonElement | undefined;
@@ -757,6 +758,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
           return at && { x: at.x - centre.x, y: at.y - centre.y, z: at.z - centre.z };
         },
         getCamera: () => view,
+        getHome: () => home,
         lasso(from, to) {
           if (!shown) return;
           const [a, b] = [toDevice(from.x, from.y), toDevice(to.x, to.y)];
@@ -883,6 +885,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       // A camera other than the one on screen has just been chosen: leave it as it is.
       const chosen = viewState.camera !== view;
       view = viewState.camera;
+      home = viewState.home ?? DEFAULT_CAMERA;
 
       const from = shown && positionsOf(shown);
       // A container turning into a block, or back, changes where it stands: it mustn't slide.
@@ -972,8 +975,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
 
     pictureLimit,
 
-    setCamera(next) {
+    setCamera(next, nextHome) {
       view = next;
+      home = nextHome ?? home;
       draw();
       point();
     },

@@ -163,6 +163,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   let currentTheme = themeFor(map);
   let viewState: ViewState = {
     camera: map.header?.camera ?? DEFAULT_CAMERA,
+    ...(map.header?.camera && { home: map.header.camera }),
     collapsed: collapsedIn(map),
     selection: null,
     ...(options.backdrop && { backdrop: options.backdrop }),
@@ -278,11 +279,11 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   /** Straight down, with nothing rolled: the view a flip is for. */
   const looksDown = ({ pitch, roll }: Camera) => pitch === 90 && !roll;
 
-  const setCamera = (camera: Camera) => {
+  const moveCamera = (camera: Camera, home = viewState.home) => {
     const { flipped: _, ...rest } = viewState;
     const leftTop = viewState.flipped && !looksDown(camera);
-    viewState = { ...(leftTop ? rest : viewState), camera };
-    renderer.setCamera(camera);
+    viewState = { ...(leftTop ? rest : viewState), camera, ...(home && { home }) };
+    renderer.setCamera(camera, home);
     if (leftTop) redraw();
   };
 
@@ -320,8 +321,12 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
   return {
     setMap(next) {
       currentTheme = themeFor(next);
-      const camera = savedSince(next, map) ?? viewState.camera;
-      viewState = { ...viewState, camera, collapsed: collapsedIn(next, map, viewState.collapsed) };
+      const saved = savedSince(next, map);
+      viewState = {
+        ...viewState,
+        ...(saved && { camera: saved, home: saved }),
+        collapsed: collapsedIn(next, map, viewState.collapsed),
+      };
       map = next;
       redraw();
     },
@@ -342,7 +347,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     },
     getViewState: () => viewState,
     selected,
-    setCamera,
+    setCamera: (camera) => moveCamera(camera, camera),
     setSelection: (selection) => select(selection),
     setGroup: (ids) => select(null, ids),
     pick(refs) {
@@ -364,7 +369,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       select({ kind, id });
     },
     focus(id) {
-      setCamera(focusedOn(visible, onShow(id), viewState.camera, element));
+      moveCamera(focusedOn(visible, onShow(id), viewState.camera, element));
     },
     async exportPng(options) {
       const picture = await renderer.exportPng(options);

@@ -26,6 +26,8 @@ export interface Camera {
 
 export interface ViewState {
   readonly camera: Camera;
+  /** Where "Reset view" goes; `DEFAULT_CAMERA` without one. */
+  readonly home?: Camera;
   /**
    * Ids of collapsed containers. The Map given to `Renderer.update` already
    * shows them collapsed, so a renderer need not act on this.
@@ -284,7 +286,8 @@ export interface Renderer {
   getCamera(): Camera;
   /** Lets the user edit the diagram in the view. Off until asked for. */
   setEditable(editable: boolean): void;
-  setCamera(camera: Camera): void;
+  /** `home`, if given, is where "Reset view" now goes. */
+  setCamera(camera: Camera, home?: Camera): void;
   /** What is at these client px, e.g. where something is being dropped. `undefined` if nothing is on screen. */
   locate(clientX: number, clientY: number): Location | undefined;
   /** Where a ground point (map x, y) is at client px, or `undefined` if nothing is on screen. */

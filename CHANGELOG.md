@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug fixes
+
+- Makes "Reset view" go back to the Header's saved camera, or the one the page set with `view.setCamera()`, instead of the default one.
+
 ## 0.5.1 (2026-12-25)
 
 Moves Settings to a cog button in the sidebar footer; the library itself is unchanged.

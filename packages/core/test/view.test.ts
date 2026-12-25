@@ -261,6 +261,9 @@ test("focusing on a node puts its middle in the middle of the view, keeping the 
   expect(iso.panX).toBeCloseTo(offset("x", "width") - behind);
   expect(iso.panY).toBeCloseTo(offset("y", "depth") - behind);
 
+  // "Reset view" goes back to what the page set, not to what was focused.
+  expect(view.getViewState().home).toEqual({ panX: 0, panY: 0, zoom: 1, yaw: 0 });
+
   // Zoomed out as far as it takes for a big node to fit.
   view.focus("r");
   expect(view.getViewState().camera.zoom).toBeLessThan(3);

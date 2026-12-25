@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (2026-12-25)
+
+Moves Settings to a cog button in the sidebar footer; the library itself is unchanged.
 
 ### Changes
 

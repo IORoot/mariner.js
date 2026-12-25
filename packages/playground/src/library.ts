@@ -274,10 +274,13 @@ export const createLibrary = ({
         carrying = false;
         ghost.remove();
       };
-      item.addEventListener("pointermove", follow, { signal });
-      item.addEventListener(
+      // On the window: Chrome can drop the tile's capture before the release.
+      window.addEventListener("pointermove", follow, { signal });
+      window.addEventListener(
         "pointerup",
         (up) => {
+          if (up.pointerId !== down.pointerId) return;
+          follow(up);
           finish();
           release(up.clientX, up.clientY);
           // The click, if there is one, follows this release at once.
@@ -285,7 +288,14 @@ export const createLibrary = ({
         },
         { signal },
       );
-      item.addEventListener("pointercancel", finish, { signal });
+      window.addEventListener(
+        "pointercancel",
+        (event) => {
+          if (event.pointerId !== down.pointerId) return;
+          finish();
+        },
+        { signal },
+      );
     });
     return item;
   };

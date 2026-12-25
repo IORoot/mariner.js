@@ -190,20 +190,29 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
         redraw();
         if (commit && next?.by) resize({ id: dragged.id, ...next });
       };
-      arrow.addEventListener(
-        "pointermove",
-        (move) => {
-          // Looking straight down an axis, it can't be dragged along.
-          if (squared < 1) return;
-          const units = ((move.clientX - down.clientX) * unit.x + (move.clientY - down.clientY) * unit.y) / squared;
-          // Stops where the side meets what is on the platform, or what is beside the text.
-          preview = { side, by: Math.min(most, Math.max(least, Math.round(units))) };
-          redraw();
+      const follow = (move: PointerEvent) => {
+        // Looking straight down an axis, it can't be dragged along.
+        if (move.pointerId !== down.pointerId || squared < 1) return;
+        const units = ((move.clientX - down.clientX) * unit.x + (move.clientY - down.clientY) * unit.y) / squared;
+        // Stops where the side meets what is on the platform, or what is beside the text.
+        preview = { side, by: Math.min(most, Math.max(least, Math.round(units))) };
+        redraw();
+      };
+      // On the window: Chrome can drop the arrow's capture before the release.
+      const host = arrow.ownerDocument.defaultView!;
+      host.addEventListener("pointermove", follow, { signal });
+      host.addEventListener(
+        "pointerup",
+        (up) => {
+          if (up.pointerId !== down.pointerId) return;
+          follow(up);
+          finish(true);
         },
         { signal },
       );
-      arrow.addEventListener("pointerup", () => finish(true), { signal });
-      arrow.addEventListener("pointercancel", () => finish(false), { signal });
+      host.addEventListener("pointercancel", (event) => event.pointerId === down.pointerId && finish(false), {
+        signal,
+      });
     });
   }
   turner.addEventListener("click", () => node && turn({ id: node.id, by: 90 }));

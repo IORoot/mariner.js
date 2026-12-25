@@ -240,6 +240,13 @@ export const createControls = ({
 
   canvas.addEventListener("pointerdown", (event) => {
     const point = { x: event.clientX, y: event.clientY };
+    // A first finger or a mouse press means nothing else is down: a release was never heard.
+    if (event.isPrimary && pointers.size) {
+      letGo();
+      pointers.clear();
+    }
+    host.addEventListener("pointerup", up);
+    host.addEventListener("pointercancel", cancel);
     if (pointers.size === 0) {
       origin = point;
       dragged = false;
@@ -308,24 +315,33 @@ export const createControls = ({
     onChange(spinAt(camera, twist, centre.x, centre.y));
   });
 
-  const release = (event: PointerEvent) => {
-    hideBox();
-    // Lost capture follows `pointerup`, by when there is nothing left to let go.
-    if (pointers.delete(event.pointerId)) letGo();
+  // Chrome can drop the capture just before `pointerup`, so the release is heard on the window, and
+  // losing the capture is not the end of a gesture.
+  const host = canvas.ownerDocument.defaultView!;
+  const unlisten = () => {
+    if (pointers.size) return;
+    host.removeEventListener("pointerup", up);
+    host.removeEventListener("pointercancel", cancel);
   };
-  canvas.addEventListener("pointerup", (event) => {
-    if (dragged) grabbed?.drop();
-    else grabbed?.cancel();
+  const cancel = (event: PointerEvent) => {
+    if (!pointers.delete(event.pointerId)) return;
+    hideBox();
+    letGo();
+    unlisten();
+  };
+  const up = (event: PointerEvent) => {
+    if (!pointers.has(event.pointerId)) return;
+    // Where it was released, which the last `pointermove` may be short of.
+    if (dragged) {
+      grabbed?.move(event.clientX - origin.x, event.clientY - origin.y);
+      grabbed?.drop();
+    } else grabbed?.cancel();
     grabbed = undefined;
-    if (mode === "lasso" && dragged && pointers.size === 1) {
-      const to = pointers.get(event.pointerId);
-      if (to) lasso(origin, to);
-    }
+    if (mode === "lasso" && dragged && pointers.size === 1) lasso(origin, { x: event.clientX, y: event.clientY });
     if (mode === "lasso") hideBox();
     pointers.delete(event.pointerId);
-  });
-  canvas.addEventListener("pointercancel", release);
-  canvas.addEventListener("lostpointercapture", release);
+    unlisten();
+  };
 
   // A mouse wheel and a trackpad both send `wheel`; only the step size tells
   // them apart. Decided once per gesture so a fast scroll can't flip mid-way.

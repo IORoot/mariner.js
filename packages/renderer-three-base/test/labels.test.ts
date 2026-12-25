@@ -13,14 +13,8 @@ test("an Object's up value is a green or red dot", () => {
 });
 
 test("an Object's metrics go under its label in their own colours, as written rather than as Markdown", () => {
-  vi.stubGlobal(
-    "FontFace",
-    class {
-      load = () => Promise.resolve();
-    },
-  );
   Object.defineProperty(document, "fonts", {
-    value: { add() {}, delete() {}, addEventListener() {}, removeEventListener() {} },
+    value: { addEventListener() {}, removeEventListener() {} },
     configurable: true,
   });
   // Text is its own label, so it has no other here.

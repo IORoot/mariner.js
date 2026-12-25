@@ -24,7 +24,6 @@
   "type": "module",
   "files": [
     "dist",
-    "fonts",
     "README.md",
     "LICENSE"
   ],

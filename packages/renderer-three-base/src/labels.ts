@@ -30,9 +30,8 @@ import { FADED } from "./fade.ts";
 import { isWords } from "./overlaps.ts";
 import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
-/** Departure Mono (SIL OFL 1.1, see `fonts/`), a pixel font drawn for 11px. */
-export const FONT_URL = new URL("../fonts/departure-mono-latin-400-normal.woff2", import.meta.url).href;
-export const FAMILY = "mariner-pixel";
+/** Installed fonts only, so no file ships; each glyph comes from the first one the machine has. */
+export const PIXEL_FAMILY = `"Courier New",Verdana`;
 const FADE = "opacity 150ms";
 
 /** CSS px. */
@@ -54,7 +53,7 @@ export interface LabelStyle {
 
 const familyOf = (name: string) =>
   ({
-    pixel: `${FAMILY},monospace`,
+    pixel: PIXEL_FAMILY,
     sans: "system-ui,sans-serif",
     serif: "Georgia,serif",
     mono: "ui-monospace,monospace",
@@ -270,16 +269,10 @@ export const createLabelOverlay = (
   /** How the Source says every label looks. */
   let shared: LabelLook | undefined;
 
-  const face = new FontFace(FAMILY, `url("${FONT_URL}")`);
-  document.fonts.add(face);
   const remeasure = () => {
     for (const label of labels) delete label.size;
     redraw();
   };
-  const ready = face.load().then(
-    remeasure,
-    () => {}, // The monospace fallback will do.
-  );
   // The page may have fonts of its own, which a look can name.
   document.fonts.addEventListener("loadingdone", remeasure);
 
@@ -418,9 +411,6 @@ export const createLabelOverlay = (
     element,
     place,
 
-    /** Settles once the pixel font has loaded, or failed to. */
-    ready,
-
     /**
      * Call when the Map or its drawing changes, then `draw`. Returns each node
      * label's anchors, to move it with its node.
@@ -548,7 +538,6 @@ export const createLabelOverlay = (
 
     dispose() {
       document.fonts.removeEventListener("loadingdone", remeasure);
-      document.fonts.delete(face);
       element.remove();
       labels = [];
     },

@@ -1,5 +1,6 @@
 /** The pixel-style box beside the pointer that describes the hovered node. */
 import { linkLook, type MarinerMap, type MapLink } from "@mariner/core";
+import { PIXEL_FAMILY } from "./labels.ts";
 import { TAGS } from "./rich-text.ts";
 
 /** Gap between the pointer and the box, in CSS px. */
@@ -36,7 +37,7 @@ export const createTooltip = (document: Document) => {
   // PICO-8 colours, square corners and a hard shadow keep it pixelly.
   element.style.cssText =
     "position:absolute;z-index:1;display:none;pointer-events:none;white-space:pre;padding:6px 8px;" +
-    "font:11px/16px mariner-pixel,monospace;color:#fff1e8;background:#000;" +
+    `font:11px/16px ${PIXEL_FAMILY};color:#fff1e8;background:#000;` +
     "border:2px solid #fff1e8;box-shadow:4px 4px 0 #0008";
 
   return {

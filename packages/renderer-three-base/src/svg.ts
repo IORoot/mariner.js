@@ -4,7 +4,6 @@
  */
 import { type Mesh, type Object3D, type OrthographicCamera, type ShaderMaterial, Vector3 } from "three";
 import { shaderOpacity } from "./fade.ts";
-import { FAMILY, FONT_URL } from "./labels.ts";
 import {
   arrange,
   type Bitmap,
@@ -420,19 +419,6 @@ const writingsIn = (content: Object3D, camera: OrthographicCamera, width: number
   return found.sort((a, b) => b.corners[0]![2] - a.corners[0]![2]);
 };
 
-/** The Labels' pixel font, carried in the file as nobody else has it. Without it they fall back to another. */
-const withFont = async (svg: string) => {
-  if (!svg.includes(FAMILY)) return svg;
-  try {
-    const bytes = new Uint8Array(await (await fetch(FONT_URL)).arrayBuffer());
-    const data = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
-    const face = `<style>@font-face{font-family:${FAMILY};src:url(data:font/woff2;base64,${data})}</style>`;
-    return svg.replace("\n", () => `\n${face}\n`);
-  } catch {
-    return svg;
-  }
-};
-
 /** A pixel look's canvas, just drawn, which may overhang the picture. */
 interface PixelView {
   readonly canvas: HTMLCanvasElement;
@@ -527,5 +513,5 @@ export const exportSvg = (
           labels,
           rest,
         );
-  return drawn.then(withFont).then((svg) => new Blob([svg], { type: "image/svg+xml" }));
+  return drawn.then((svg) => new Blob([svg], { type: "image/svg+xml" }));
 };

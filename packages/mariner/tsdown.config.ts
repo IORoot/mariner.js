@@ -13,7 +13,5 @@ export default defineConfig({
   dts: true,
   clean: true,
   outDir: "dist",
-  // The labels' font, whose address in the bundle is `../fonts/`: bundlers such as webpack refuse to build without it.
-  copy: { from: "../renderer-three-base/fonts", to: "." },
   deps: { alwaysBundle: [/^@mariner\//] },
 });

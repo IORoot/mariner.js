@@ -4,6 +4,10 @@
 
 Quick drags, resizes and drops now stay where you let go.
 
+### Changes
+
+- A platform's `size` is no longer capped at 500 units a side, so platforms can grow very large.
+
 ### Bug fixes
 
 - Keeps a quick drag, resize or drop from the Library where you let go, instead of undoing it.

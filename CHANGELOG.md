@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.2 (2026-12-25)
+
+Reset view now goes back to where the view started.
 
 ### Bug fixes
 

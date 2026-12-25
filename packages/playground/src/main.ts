@@ -81,7 +81,7 @@ const initial = generated > 0 ? generateSource(generated) : allEntities;
 const element = (id: string) => document.getElementById(id)!;
 createCollapse(element("sidebar-toggle") as HTMLButtonElement);
 createSplitter(element("splitter"));
-createTabs(element("tabs"));
+createTabs(element("tabs"), element("settings-toggle") as HTMLButtonElement);
 const studio = createStudio();
 /** What the diagram is drawn with, which the pictures in the tabs follow. */
 const pictureLook = () => {

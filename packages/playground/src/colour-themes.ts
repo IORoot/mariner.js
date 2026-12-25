@@ -1,5 +1,5 @@
 /**
- * The colour themes of the Settings tab: named colours for an object's body,
+ * The colour themes of the Settings panel: named colours for an object's body,
  * accent and light, kept in the browser and painted onto the text on request.
  */
 import { createColourPicker } from "mariner-js";

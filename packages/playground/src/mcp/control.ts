@@ -1,5 +1,5 @@
 /**
- * The MCP server as the Settings tab drives it: started, stopped and given a new
+ * The MCP server as the Settings panel drives it: started, stopped and given a new
  * token while the dev server runs. Each operation waits for the one before it.
  */
 import { replaceSavedToken, savedPort, savedToken, savePort } from "./access.ts";

@@ -1,5 +1,5 @@
 /**
- * The Settings tab's controls for every label at once. They write the diagram's
+ * The Settings panel's controls for every label at once. They write the diagram's
  * header, so the look travels with the text; a label's own settings still win.
  */
 import { createColourPicker, fontMenu, moveOffset, POSITIONS, type LabelLook, type SharedLookKey } from "mariner-js";

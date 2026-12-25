@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Moves Settings out of the tabs into a cog button at the bottom left of the sidebar, beside Import, Export and Share, which now sit on the right.
+
 ## 0.5.0 (2026-12-25)
 
 Locks down MCP, icon loading and oversized diagrams.

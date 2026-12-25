@@ -1,5 +1,5 @@
 /**
- * The dev server's end of the Settings tab's MCP section: one POST path that
+ * The dev server's end of the Settings panel's MCP section: one POST path that
  * takes an action, and answers with the status. Only the playground's own page,
  * on this machine, may use it, so only that page can read the token.
  */

@@ -38,7 +38,7 @@ export const replaceSavedToken = async (env: Readonly<Record<string, string | un
 
 const portFile = (env: Readonly<Record<string, string | undefined>>) => join(dirname(tokenFile(env)), "mcp-port");
 
-/** The port chosen on the Settings tab, if one has been. */
+/** The port chosen on the Settings panel, if one has been. */
 export const savedPort = async (env: Readonly<Record<string, string | undefined>>): Promise<string | undefined> => {
   try {
     return (await readFile(portFile(env), "utf8")).trim() || undefined;

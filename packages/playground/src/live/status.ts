@@ -1,4 +1,4 @@
-/** What the settings tab and the dev server say to each other about the update server. */
+/** What the settings panel and the dev server say to each other about the update server. */
 
 /** Where the dev server takes and answers the settings. */
 export const LIVE_PATH = "/__live";

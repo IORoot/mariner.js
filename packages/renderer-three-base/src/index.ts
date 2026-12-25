@@ -951,7 +951,6 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     async exportPng(picture) {
       const [svg] = await Promise.all([
         picture?.format === "svg" ? import("./svg.ts") : undefined,
-        labels?.ready,
         drawing.settled?.(),
       ]);
       picture?.signal?.throwIfAborted();

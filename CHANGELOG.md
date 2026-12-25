@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Draws labels in installed fonts (Courier New, then Verdana) instead of the bundled Departure Mono, so the package no longer ships a font file.
+
 ## 0.5.2 (2026-12-25)
 
 Reset view now goes back to where the view started.

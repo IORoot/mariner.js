@@ -1,12 +1,14 @@
 # Changelog
 
-## 0.5.3 (2026-12-25)
-
-Labels use installed fonts, so the package no longer ships the Departure Mono font file.
+## Unreleased
 
 ### Bug fixes
 
 - Keeps a quick drag, resize or drop from the Library where you let go, instead of undoing it.
+
+## 0.5.3 (2026-12-25)
+
+Labels use installed fonts, so the package no longer ships the Departure Mono font file.
 
 ### Changes
 

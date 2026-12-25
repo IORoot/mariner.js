@@ -1,5 +1,5 @@
 /**
- * The Settings tab's MCP section: shows whether the dev server's MCP is on, starts
+ * The Settings panel's MCP section: shows whether the dev server's MCP is on, starts
  * and stops it, and shows or replaces its token. The section stays hidden where
  * the dev server does not answer, as in a build.
  */

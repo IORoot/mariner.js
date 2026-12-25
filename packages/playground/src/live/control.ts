@@ -1,5 +1,5 @@
 /**
- * The update server as the dev server runs it: switched on and off from the settings tab,
+ * The update server as the dev server runs it: switched on and off from the settings panel,
  * and remembered for the next `pnpm dev`.
  */
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";

@@ -1,4 +1,4 @@
-/** Makes the dev server run the update server too, when the settings tab asks. Nothing of it is in a build. */
+/** Makes the dev server run the update server too, when the settings panel asks. Nothing of it is in a build. */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Plugin } from "vite";

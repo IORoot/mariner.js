@@ -4,6 +4,10 @@
 
 Labels use installed fonts, so the package no longer ships the Departure Mono font file.
 
+### Bug fixes
+
+- Keeps a quick drag, resize or drop from the Library where you let go, instead of undoing it.
+
 ### Changes
 
 - Draws labels in installed fonts (Courier New, then Verdana) instead of the bundled Departure Mono, so the package no longer ships a font file.

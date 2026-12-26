@@ -111,6 +111,26 @@ test("clicking selects, empty space clears, and a selection dies with its elemen
   expect(highlighted(map, null)).toEqual({ nodes: new Set(), links: new Set() });
 });
 
+test("the highlight reaches direct neighbours by default, or the whole chain, and a platform's objects with them", async () => {
+  const map = await parse("server a\nserver b\nserver c\nserver d\na --> b\nb --> c\nc --> d");
+  const a: ElementRef = { kind: "node", id: "a" };
+  const d: ElementRef = { kind: "node", id: "d" };
+  const [ab, bc, cd] = map.links.map((link) => link.id);
+  const lit = (selection: ElementRef | null, chain = false) => highlighted(map, selection, undefined, { chain });
+
+  expect(lit(a)).toEqual({ nodes: new Set(["a", "b"]), links: new Set([ab]) });
+  expect(lit(a, true)).toEqual({ nodes: new Set(["a", "b", "c", "d"]), links: new Set([ab, bc, cd]) });
+  expect(lit({ kind: "link", id: bc! }, true)).toEqual({
+    nodes: new Set(["b", "c", "a", "d"]),
+    links: new Set([ab, bc, cd]),
+  });
+  expect(lit(d, true).nodes).toEqual(new Set(["a", "b", "c", "d"]));
+  // A platform lights the objects standing on it (also-in), and what they reach.
+  const shared = await parse("region r {\n  server x\n}\nserver a [also-in: r]\nserver b\na --> b");
+  const platform: ElementRef = { kind: "node", id: "r" };
+  expect(highlighted(shared, platform, undefined, { chain: true }).nodes).toEqual(new Set(["r", "a", "b"]));
+});
+
 test("a saved camera is restored on load, and again only when the header changes it", async () => {
   const source = (zoom: number) => parse(`%%{ camera: 3,-2,${zoom},90 }%%\nserver a`);
   const renderer = fakeRenderer();

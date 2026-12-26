@@ -1,7 +1,7 @@
 /**
  * Opacity, for every renderer at once: each draws solid colours, and what is
  * drawn for a faded node or line is made see-through afterwards. So is whatever
- * a pick leaves out, until something else is selected.
+ * a pick or a plain selection leaves out, until something else is selected.
  */
 import { type Highlight, type MarinerMap, splitAlpha, type Theme } from "@mariner/core";
 import { Color, type Material, type Mesh, type Object3D, ShaderMaterial } from "three";

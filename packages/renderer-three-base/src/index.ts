@@ -540,11 +540,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     });
     // A pick fades everything it doesn't name, and so does a plain selection unless dimming is off.
     const dim = picked?.alone || (picked?.dimming !== false && (selection !== null || !!group?.length));
-    // A pick always fades to FADED; a plain selection to what its strength leaves (0.8 strength is FADED).
-    const opacity =
+    // A pick fades to FADED, whatever its strength.
+    // A plain selection fades to what its strength leaves, or FADED when none is set.
+    const fadeTo =
       picked?.alone || picked?.dimStrength === undefined ? FADED : 1 - Math.min(1, Math.max(0, picked.dimStrength));
-    const unfade = dim ? fadeUnlit(content.children[0]!, lit, opacity) : undefined;
-    labels?.fade(unfade && lit, opacity);
+    const unfade = dim ? fadeUnlit(content.children[0]!, lit, fadeTo) : undefined;
+    labels?.fade(unfade && lit, fadeTo);
     const colour = theme?.palette[theme.roles.highlight ?? ""];
     const unmark = showHighlight(content, lit, colour, drawing.highlightWidth);
     clearHighlight = () => {
@@ -802,7 +803,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         link?.click();
       });
       // Escape clears the selection as a click on empty ground does.
-      onEscape = (event: KeyboardEvent) => event.key === "Escape" && emit("click", null);
+      // Not while typing in a field, where Escape keeps its own meaning.
+      onEscape = (event: KeyboardEvent) => {
+        const target = event.target as HTMLElement | null;
+        const typing = target?.matches?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+        if (event.key === "Escape" && !typing) emit("click", null);
+      };
       window.addEventListener("keydown", onEscape);
       canvas.addEventListener("dblclick", (event) => {
         if (!controls.wasDrag()) emit("doubleClick", pick(event.clientX, event.clientY));

@@ -21,6 +21,7 @@ import {
   type View as CoreView,
   type CoreViewEvents,
   type DimReach,
+  DEFAULT_DIM_STRENGTH,
 } from "@mariner/core";
 import { createIsoLowpolyRenderer, hexFor, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
@@ -386,8 +387,8 @@ export const render = async (
       if ((nextSettings.dimming ?? true) !== (settings.dimming ?? true)) view.setDimming(nextSettings.dimming ?? true);
       if ((nextSettings.dimReach ?? "neighbours") !== (settings.dimReach ?? "neighbours"))
         view.setDimReach(nextSettings.dimReach ?? "neighbours");
-      if ((nextSettings.dimStrength ?? 0.8) !== (settings.dimStrength ?? 0.8))
-        view.setDimStrength(nextSettings.dimStrength ?? 0.8);
+      if ((nextSettings.dimStrength ?? DEFAULT_DIM_STRENGTH) !== (settings.dimStrength ?? DEFAULT_DIM_STRENGTH))
+        view.setDimStrength(nextSettings.dimStrength ?? DEFAULT_DIM_STRENGTH);
       settings = nextSettings;
       // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
       if (wanted.name !== name || animationChanged || meterChanged) {

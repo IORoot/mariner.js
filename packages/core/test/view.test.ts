@@ -84,7 +84,7 @@ test("switching renderer keeps the view state and the listeners", async () => {
   await expect(view.exportPng({ area: "whole", scale: 1, format: "svg" })).rejects.toThrow("another format");
 });
 
-test("clicking selects, empty space clears, and a selection dies with its element", async () => {
+test("clicking selects, empty space clears, a selection dies with its element, and dimming starts from the view's options", async () => {
   const map = await parse("server a\nserver b\nserver c\na --> b\nc --> a\nb --- c");
   const renderer = fakeRenderer();
   const shown = renderer.shown;
@@ -109,6 +109,28 @@ test("clicking selects, empty space clears, and a selection dies with its elemen
   expect(highlighted(map, a)).toEqual({ nodes: new Set(["a", "b", "c"]), links: new Set([ab, ca]) });
   expect(highlighted(map, { kind: "link", id: ab! })).toEqual({ nodes: new Set(["a", "b"]), links: new Set([ab]) });
   expect(highlighted(map, null)).toEqual({ nodes: new Set(), links: new Set() });
+
+  // Dimming, its reach and its strength start from the view's options and carry to the renderer on a plain click.
+  const dimmed = fakeRenderer();
+  const dimView = createView({
+    element: {} as HTMLElement,
+    renderer: dimmed as Renderer,
+    theme: {} as Theme,
+    map,
+    dimReach: "chain",
+    dimStrength: 0.5,
+  });
+  dimmed.emit("click", a);
+  expect(dimmed.drawn?.dimming).not.toBe(false);
+  expect(dimmed.drawn).toMatchObject({ dimReach: "chain", dimStrength: 0.5 });
+  dimView.setDimming(false);
+  expect(dimmed.drawn?.dimming).toBe(false);
+  dimView.setDimming(true);
+  expect(dimmed.drawn?.dimming).toBe(true);
+  dimView.setDimReach("neighbours");
+  expect(dimmed.drawn?.dimReach).toBe("neighbours");
+  dimView.setDimStrength(1);
+  expect(dimmed.drawn?.dimStrength).toBe(1);
 });
 
 test("the highlight reaches direct neighbours by default, or the whole chain, and a platform's objects with them", async () => {
@@ -388,28 +410,4 @@ test("tells of each change to what is selected, however it was made", async () =
   off();
   view.select("c");
   expect(news()).toEqual([]);
-});
-
-test("dimming, its reach and its strength start from the view's options and carry to the renderer on a plain click", async () => {
-  const map = await parse("server a\nserver b\na --> b");
-  const renderer = fakeRenderer();
-  const view = createView({
-    element: {} as HTMLElement,
-    renderer: renderer as Renderer,
-    theme: {} as Theme,
-    map,
-    dimReach: "chain",
-    dimStrength: 0.5,
-  });
-  renderer.emit("click", { kind: "node", id: "a" });
-  expect(renderer.drawn?.dimming).not.toBe(false);
-  expect(renderer.drawn).toMatchObject({ dimReach: "chain", dimStrength: 0.5 });
-  view.setDimming(false);
-  expect(renderer.drawn?.dimming).toBe(false);
-  view.setDimming(true);
-  expect(renderer.drawn?.dimming).toBe(true);
-  view.setDimReach("neighbours");
-  expect(renderer.drawn?.dimReach).toBe("neighbours");
-  view.setDimStrength(1);
-  expect(renderer.drawn?.dimStrength).toBe(1);
 });

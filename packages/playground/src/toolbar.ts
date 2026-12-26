@@ -1,4 +1,4 @@
-/** The renderer picker, the animation, performance panel and connection drawing switches, and the background. */
+/** The renderer picker, the animation, performance panel and connection drawing switches, the dimming toggle, dim reach and dim strength, and the background. */
 import { type Backdrop, type BackdropGrid, rendererNames, type RenderOptions } from "mariner-js";
 
 const element = (id: string) => document.getElementById(id)!;

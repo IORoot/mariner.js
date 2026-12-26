@@ -162,6 +162,8 @@ export type ArrowSize = number;
 /** Legacy words for arrow size, as units. */
 export const ARROW_SIZE_WORDS = { small: 1.05, medium: 1.5, large: 2.1 } as const;
 export const DEFAULT_ARROW_SIZE = 0.5;
+/** How far a plain selection dims the rest, from 0 to 1. */
+export const DEFAULT_DIM_STRENGTH = 0.8;
 export const LINE_STYLES = ["solid", "dashed"] as const;
 export type LineStyle = (typeof LINE_STYLES)[number];
 /** Per-connection outline overrides; absent uses the renderer's default. */

@@ -74,6 +74,7 @@ export {
   type PictureOptions,
   type Backdrop,
   type BackdropGrid,
+  debossOn,
   previousFor,
   sourceSpans,
   registerEntities,

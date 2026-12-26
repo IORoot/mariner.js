@@ -23,6 +23,12 @@ export interface Header {
   readonly renderer?: Token;
   /** `stale-after: seconds`, checked. */
   readonly "stale-after"?: Token;
+  /** `deboss: on` or `off`, checked. */
+  readonly deboss?: Token;
+  /** A platform label's settings, checked. */
+  readonly "deboss-size"?: Token;
+  readonly "deboss-align"?: Token;
+  readonly "deboss-color"?: Token;
   /** `camera: panX,panY,zoom,yaw`, checked. */
   readonly camera?: Token & { readonly value: Camera };
   /** Label attributes for every label, by attribute name. */

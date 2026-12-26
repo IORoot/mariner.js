@@ -159,8 +159,11 @@ export const createOutlinePass = () => {
     magnified: number,
   ) => {
     // Nearer by as much as a floor may slope within one of them, or it would show through the words.
-    for (const { material } of words)
-      Object.assign(material as Material, { polygonOffset: true, polygonOffsetFactor: -magnified });
+    for (const { material, userData } of words)
+      Object.assign(material as Material, {
+        polygonOffset: true,
+        polygonOffsetFactor: -magnified * ((userData.slope as number | undefined) ?? 1),
+      });
     const { background } = scene;
     // Or it would be painted over the copy.
     scene.background = null;

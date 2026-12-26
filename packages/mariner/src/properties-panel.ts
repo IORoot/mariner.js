@@ -1,10 +1,12 @@
 /**
- * The side panel for the selected node's id, label, colours, icons and collapsed
- * state, or the selected connection's collapsible sections: label, line, arrow heads and
+ * The side panel for the selected node's id, label, colours, icons, collapsed
+ * state and a Platform's Platform label checkbox, or the selected connection's collapsible sections: label, line, arrow heads and
  * traffic. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
 import {
+  type DebossKey,
+  debossOn,
   type Edit,
   type ElementRef,
   HEAD_SHAPES,
@@ -67,14 +69,24 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
   let filled: string | undefined;
   let picking: HTMLDialogElement | undefined;
 
-  const fill = (node: MapNode | undefined, link: MapLink | undefined, container: boolean, theme: Theme) => {
+  const fill = (
+    node: MapNode | undefined,
+    link: MapLink | undefined,
+    container: boolean,
+    /** Whether the diagram has platform labels, before a Platform's own say. */
+    debossed: boolean,
+    theme: Theme,
+  ) => {
     const { text, textBackground } = theme;
     Object.assign(panel.style, { color: text, background: textBackground, border: `2px solid ${text}` });
-    const open = [...panel.querySelectorAll<HTMLDetailsElement>("details[open]")].map(
-      (picker) => picker.querySelector<HTMLInputElement>("[name]")!.name,
+    // A section by its title, as its first field may be in a picker of its own; a picker by its field.
+    const open = [...panel.querySelectorAll<HTMLDetailsElement>("details[open]")].map((details) =>
+      details.dataset.title
+        ? `[data-title="${details.dataset.title}"]`
+        : `[name="${details.querySelector<HTMLInputElement>("[name]")!.name}"]`,
     );
     const reopen = () => {
-      for (const name of open) panel.querySelector(`[name="${name}"]`)?.closest("details")?.setAttribute("open", "");
+      for (const found of open) panel.querySelector(found)?.closest("details")?.setAttribute("open", "");
     };
     const focused = panel.contains(document.activeElement) ? document.activeElement?.getAttribute("name") : null;
     const problem = create("div", "margin-top:8px;font-weight:bold");
@@ -123,10 +135,10 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       made.append(title, ...controls);
       return made;
     };
-    const checkbox = (title: string, flag: "collapsed" | "crisp", checked: boolean) => {
-      const box = create("input", "margin:0 6px 0 0;vertical-align:middle", { type: "checkbox", name: flag, checked });
+    const checkbox = (title: string, name: string, checked: boolean, edit: (checked: boolean) => Edit) => {
+      const box = create("input", "margin:0 6px 0 0;vertical-align:middle", { type: "checkbox", name, checked });
       box.addEventListener("change", () => {
-        if (!attempt({ type: "flag", id: node!.id, flag, set: box.checked })) box.checked = checked;
+        if (!attempt(edit(box.checked))) box.checked = checked;
       });
       const made = create("label", "display:block;margin-top:8px");
       made.append(box, title);
@@ -152,6 +164,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     const section = (title: string, ...rows: HTMLElement[]) => {
       const group = create("details", "display:block;margin-top:8px");
       group.dataset.mariner = "group";
+      group.dataset.title = title;
       const heading = create("summary", "cursor:pointer", { textContent: title });
       group.append(heading, ...rows);
       return group;
@@ -421,8 +434,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       section("Label style", ...lookRows("node", id, node!.look, words)),
     ];
 
+    const body: HTMLElement[] = [];
     for (const role of type?.colourRoles ?? []) {
-      rows.push(
+      body.push(
         createColourPicker(document, {
           label: `Colour: ${role}`,
           name: `color.${role}`,
@@ -439,8 +453,8 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       "change",
       () => void attempt({ type: "opacity", id, opacity: Number(opacity.value) / 100 }),
     );
-    rows.push(field("Opacity", opacity));
-    rows.push(
+    body.push(
+      field("Opacity", opacity),
       resetStyle(Object.keys(node!.colors ?? {}).length > 0 || node!.opacity !== undefined, {
         type: "reset-style",
         id,
@@ -448,8 +462,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     );
 
     const places = [...new Set([...(type?.iconSlots ?? []).map((slot) => slot.name), ...FACES])];
-    const icons = create("div", "margin-top:8px");
-    icons.append("Icons");
+    const icons: HTMLElement[] = [];
     const iconRow = (name: string, source: string, on: string, index?: number) => {
       const select = create("select", `${control};flex:1;min-width:0`, { name: `${name}.on` });
       select.append(...places.map((place) => create("option", "", { value: place, textContent: place })));
@@ -511,23 +524,74 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           }),
         );
       }
-      icons.append(row);
+      icons.push(row);
     };
     node!.icons?.forEach(({ source, on }, index) => {
       iconRow(`icon.${index}`, source, on, index);
     });
     iconRow("icon.new", "", places[0]!);
     // Words have no faces to put one on.
-    if (!words) rows.push(icons);
+    rows.push(section("Body style", ...body));
+    if (!words) rows.push(section("Icons", ...icons));
+    const settings: HTMLElement[] = [];
     if (node!.icons?.length)
-      rows.push(
+      settings.push(
         checkbox(
           "Crisp icons",
           "crisp",
           node!.icons.some((icon) => icon.crisp),
+          (set) => ({ type: "flag", id, flag: "crisp", set }),
         ),
       );
-    if (container) rows.push(checkbox("Collapsed", "collapsed", Boolean(node!.collapsed)));
+    if (container || type?.platform) {
+      // Nothing is written for what the diagram says already.
+      settings.push(
+        checkbox("Platform label", "deboss", node!.deboss ?? debossed, (on) => ({
+          type: "deboss",
+          id,
+          ...(on !== debossed && { on }),
+        })),
+      );
+    }
+    if (container)
+      settings.push(
+        checkbox("Collapsed", "collapsed", Boolean(node!.collapsed), (set) => ({
+          type: "flag",
+          id,
+          flag: "collapsed",
+          set,
+        })),
+      );
+    if (container || type?.platform) {
+      const style = (key: DebossKey, value: string) => void attempt({ type: "deboss-style", id, key, value });
+      const align = create("select", `${control};width:100%`, { name: "deboss-align" });
+      align.append(
+        create("option", "", { value: "", textContent: "as the diagram" }),
+        ...["left", "center", "right"].map((value) => create("option", "", { value, textContent: value })),
+      );
+      align.value = node!.debossAlign ?? "";
+      align.addEventListener("change", () => style("deboss-align", align.value));
+      rows.push(
+        section(
+          "Platform label",
+          field("Align", align),
+          field(
+            "Size (units)",
+            input("deboss-size", String(node!.debossSize ?? ""), (value) => style("deboss-size", value.trim())),
+          ),
+          createColourPicker(document, {
+            label: "Colour",
+            name: "deboss-color",
+            value: node!.debossColor ?? "",
+            swatches: Object.entries(theme.palette),
+            clearable: true,
+            alpha: true,
+            onPick: (value) => style("deboss-color", value),
+          }),
+        ),
+      );
+    }
+    if (settings.length) rows.push(section("Settings", ...settings));
 
     panel.replaceChildren(...rows, problem);
     reopen();
@@ -554,8 +618,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         const { path, ...rest } = link!;
         shown = rest;
       }
-      const next = JSON.stringify([shown, container, theme]);
-      if (next !== filled) fill(node, link, container, theme);
+      const debossed = debossOn(map.header);
+      const next = JSON.stringify([shown, container, debossed, theme]);
+      if (next !== filled) fill(node, link, container, debossed, theme);
       filled = next;
     },
     dispose: () => {

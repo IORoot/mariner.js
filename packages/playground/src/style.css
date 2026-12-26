@@ -268,6 +268,8 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 #view button[data-action="bigger"] { translate: 16px -12px; }
 #view button[data-action="turn"] { translate: 0 -12px; }
 #view [data-mariner="properties"] label:has(input[type="checkbox"]) { display: flex !important; align-items: center; min-height: 44px; }
+/* The box stays small: its row is the 44px target. */
+#view [data-mariner="properties"] input[type="checkbox"] { @apply checkbox checkbox-sm; min-width: 0; min-height: 0; }
 #view [data-mariner="picker-value"] { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #view [data-mariner="metric-bands"] { flex-wrap: wrap !important; max-width: 100%; }
 #view [data-mariner="metric-head"] { flex-wrap: wrap; }

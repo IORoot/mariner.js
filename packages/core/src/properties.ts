@@ -1,5 +1,16 @@
 /** The text changes behind renaming a node and editing its properties. */
-import { spaceStart, replace, resetStyle, setColour, setFlag, setIcon, setLook, setOpacity } from "./attributes.ts";
+import {
+  spaceStart,
+  replace,
+  resetStyle,
+  setColour,
+  setDeboss,
+  setDebossStyle,
+  setFlag,
+  setIcon,
+  setLook,
+  setOpacity,
+} from "./attributes.ts";
 import type { Change, PropertyEdit } from "./edit-types.ts";
 import { EditError } from "./errors.ts";
 import { getEntityType } from "./entities.ts";
@@ -72,5 +83,9 @@ export const propertyChanges = (
       return setLook(source, node, edit.key, edit.value);
     case "flag":
       return setFlag(source, node, edit.flag, edit.set);
+    case "deboss":
+      return setDeboss(source, node, edit.on);
+    case "deboss-style":
+      return setDebossStyle(source, node, edit.key, edit.value);
   }
 };

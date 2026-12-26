@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New features
+
+- A plain click on an object or connection dims everything outside what it lights, so you can see what it connects to. Turn it off with the `dimming` option (or the playground toggle), choose direct neighbours or the whole chain with `dimReach`, and set how far the rest dims with `dimStrength` (default 0.8). Escape or a click on empty ground clears it.
+
 ## 0.6.0 (2026-12-26)
 
 Azure gains nine new objects, and the Network Security Group is now a platform.

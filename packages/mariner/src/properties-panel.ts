@@ -78,11 +78,14 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
   ) => {
     const { text, textBackground } = theme;
     Object.assign(panel.style, { color: text, background: textBackground, border: `2px solid ${text}` });
-    const open = [...panel.querySelectorAll<HTMLDetailsElement>("details[open]")].map(
-      (picker) => picker.querySelector<HTMLInputElement>("[name]")!.name,
+    // A section by its title, as its first field may be in a picker of its own; a picker by its field.
+    const open = [...panel.querySelectorAll<HTMLDetailsElement>("details[open]")].map((details) =>
+      details.dataset.title
+        ? `[data-title="${details.dataset.title}"]`
+        : `[name="${details.querySelector<HTMLInputElement>("[name]")!.name}"]`,
     );
     const reopen = () => {
-      for (const name of open) panel.querySelector(`[name="${name}"]`)?.closest("details")?.setAttribute("open", "");
+      for (const found of open) panel.querySelector(found)?.closest("details")?.setAttribute("open", "");
     };
     const focused = panel.contains(document.activeElement) ? document.activeElement?.getAttribute("name") : null;
     const problem = create("div", "margin-top:8px;font-weight:bold");
@@ -160,6 +163,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     const section = (title: string, ...rows: HTMLElement[]) => {
       const group = create("details", "display:block;margin-top:8px");
       group.dataset.mariner = "group";
+      group.dataset.title = title;
       const heading = create("summary", "cursor:pointer", { textContent: title });
       group.append(heading, ...rows);
       return group;
@@ -429,8 +433,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       section("Label style", ...lookRows("node", id, node!.look, words)),
     ];
 
+    const body: HTMLElement[] = [];
     for (const role of type?.colourRoles ?? []) {
-      rows.push(
+      body.push(
         createColourPicker(document, {
           label: `Colour: ${role}`,
           name: `color.${role}`,
@@ -447,8 +452,8 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       "change",
       () => void attempt({ type: "opacity", id, opacity: Number(opacity.value) / 100 }),
     );
-    rows.push(field("Opacity", opacity));
-    rows.push(
+    body.push(
+      field("Opacity", opacity),
       resetStyle(Object.keys(node!.colors ?? {}).length > 0 || node!.opacity !== undefined, {
         type: "reset-style",
         id,
@@ -456,8 +461,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     );
 
     const places = [...new Set([...(type?.iconSlots ?? []).map((slot) => slot.name), ...FACES])];
-    const icons = create("div", "margin-top:8px");
-    icons.append("Icons");
+    const icons: HTMLElement[] = [];
     const iconRow = (name: string, source: string, on: string, index?: number) => {
       const select = create("select", `${control};flex:1;min-width:0`, { name: `${name}.on` });
       select.append(...places.map((place) => create("option", "", { value: place, textContent: place })));
@@ -519,16 +523,18 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           }),
         );
       }
-      icons.append(row);
+      icons.push(row);
     };
     node!.icons?.forEach(({ source, on }, index) => {
       iconRow(`icon.${index}`, source, on, index);
     });
     iconRow("icon.new", "", places[0]!);
     // Words have no faces to put one on.
-    if (!words) rows.push(icons);
+    rows.push(section("Body style", ...body));
+    if (!words) rows.push(section("Icons", ...icons));
+    const settings: HTMLElement[] = [];
     if (node!.icons?.length)
-      rows.push(
+      settings.push(
         checkbox(
           "Crisp icons",
           "crisp",
@@ -538,7 +544,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       );
     if (container || type?.platform) {
       // Nothing is written for what the diagram says already.
-      rows.push(
+      settings.push(
         checkbox("Platform label", "deboss", node!.deboss ?? debossed, (on) => ({
           type: "deboss",
           id,
@@ -547,7 +553,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       );
     }
     if (container)
-      rows.push(
+      settings.push(
         checkbox("Collapsed", "collapsed", Boolean(node!.collapsed), (set) => ({
           type: "flag",
           id,
@@ -555,6 +561,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           set,
         })),
       );
+    if (settings.length) rows.push(section("Settings", ...settings));
 
     panel.replaceChildren(...rows, problem);
     reopen();

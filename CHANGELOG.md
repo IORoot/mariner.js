@@ -8,6 +8,7 @@
 
 ### Changes
 
+- Sorts a node's properties panel into collapsible sections: Label style, Body style, Icons and Settings.
 - The Azure Network Security Group is a calmer periwinkle blue.
 
 ## 0.6.0 (2026-12-26)

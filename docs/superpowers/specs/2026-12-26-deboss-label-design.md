@@ -64,3 +64,4 @@ Every Platform also gets a **deboss label**: its name cut into its top face in s
 - A Platform's floating Label goes on the wider edge facing the viewer, which on some shapes and rotations is the debossed edge. Check this on the screenshots.
 - A Platform's emblem stands near a corner and may cover part of the lettering.
 - **Names.** On screen it is "Platform labels" (Settings toggle), "Platform label size" and "Platform label" (Properties checkbox); the Source keywords stay `deboss` and `deboss-size`. Where this spec says "deboss label", it means these. The Properties checkboxes are daisyUI `checkbox-sm` in a 44px row.
+- **Properties panel.** A Node's fields below Type, ID and Label are in collapsible sections: "Label style", "Body style" (colours, opacity, reset), "Icons" and "Settings" (every tickbox). A section with nothing in it is left out.

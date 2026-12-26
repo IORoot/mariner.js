@@ -19,6 +19,12 @@ const DRAG_DRAW_KEY = "mariner.pressDragRelease";
 /** Where the choice of drawing connections on the background is kept between visits. Off unless saved on. */
 const BACKGROUND_DRAW_KEY = "mariner.drawOnBackground";
 
+/** Where the choice of dimming what a click doesn't light is kept between visits. On unless saved off. */
+const DIMMING_KEY = "mariner.dimming";
+
+/** Where the dim strength, as a percentage, is kept between visits. */
+const DIM_STRENGTH_KEY = "mariner.dimStrength";
+
 /** `P` types a letter here, so the diagram leaves the performance panel alone. */
 const isTyping = (target: EventTarget | null) => {
   const at = target as HTMLElement | null;
@@ -146,6 +152,18 @@ export const createToolbar = ({ onPick }: ToolbarOptions) => {
     onPick();
   });
   dragDraw.addEventListener("change", () => localStorage.setItem(DRAG_DRAW_KEY, dragDraw.checked ? "on" : "off"));
+  const dimming = element("dimming") as HTMLInputElement;
+  dimming.checked = localStorage.getItem(DIMMING_KEY) !== "off";
+  dimming.addEventListener("change", () => {
+    localStorage.setItem(DIMMING_KEY, dimming.checked ? "on" : "off");
+    onPick();
+  });
+  const dimStrength = element("dim-strength") as HTMLInputElement;
+  dimStrength.value = localStorage.getItem(DIM_STRENGTH_KEY) ?? "80";
+  dimStrength.addEventListener("change", () => {
+    localStorage.setItem(DIM_STRENGTH_KEY, dimStrength.value);
+    onPick();
+  });
 
   return {
     pick,
@@ -167,6 +185,8 @@ export const createToolbar = ({ onPick }: ToolbarOptions) => {
         ...(renderer.value && { renderer: renderer.value }),
         animate: animate.checked,
         meter: meter.checked,
+        dimming: dimming.checked,
+        dimStrength: Number(dimStrength.value) / 100,
         ...(chosen && { background: chosen }),
       };
     },

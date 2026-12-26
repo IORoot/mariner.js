@@ -4,11 +4,11 @@
 
 ### New features
 
-- Azure has eight new objects: Recovery Services vault, MySQL flexible server, Public IP address, Network Interface, NSG rule, Route Table, Availability Set, App Service plan and Log Analytics query pack.
+- Azure has nine new objects: Recovery Services vault, MySQL flexible server, Public IP address, Network Interface, NSG rule, Route Table, Availability Set, App Service plan and Log Analytics query pack.
 
 ### Changes
 
-- The Azure Network Security Group (`azure-nsg`) is now a platform, so NSG rules can sit inside it.
+- The Azure Network Security Group (`azure-nsg`) is now a platform, so NSG rules can sit inside it. A diagram that gives it `color.accent`, `color.light` or an icon `on deck` no longer parses.
 
 ## 0.5.4 (2026-12-25)
 

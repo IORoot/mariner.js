@@ -1,14 +1,14 @@
-# Azure models: eight new objects, and the NSG as a platform
+# Azure models: nine new objects, and the NSG as a platform
 
 ## Problem Statement
 
 The Azure Pack is missing several common resources that an infrastructure import produces: a Recovery Services vault, a MySQL flexible server, a public IP, a network interface, an NSG rule, a route table, an availability set, an App Service plan, and a Log Analytics query pack. Users who draw these get no picture, and the Library has no tile to drag.
 
-The network security group is also drawn as a single object. In Azure an NSG is a container for rules, and it sits inside a subnet, so the diagram cannot show what it holds.
+The network security group is also drawn as a single object. In Azure an NSG holds rules, and it sits inside a subnet, so the diagram cannot show what it holds.
 
 ## Solution
 
-Add eight Azure objects, each a cloud product drawn in the Azure stand. Make the NSG a platform, so that NSG rules can sit inside it as objects.
+Add nine Azure objects, each a cloud product drawn in the Azure stand. Make the NSG a platform, so that NSG rules can sit inside it as objects.
 
 ## User Stories
 

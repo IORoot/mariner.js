@@ -1,11 +1,11 @@
 import { azureProduct } from "../../cloud.ts";
 import { picture } from "../../picture.ts";
-import { arc } from "../../shapes.ts";
+import { band } from "../../shapes.ts";
 
 const [X, Y] = [5, 5.3];
 
 /** An arrow chasing its own tail: most of a ring, and a head where it ends. */
-const AGAIN: [number, number][] = [...arc(X, Y, 2.8, 30, 300), ...arc(X, Y, 1.7, 30, 300).reverse()];
+const AGAIN: [number, number][] = band(X, Y, 2.8, 1.7, 30, 300);
 const HEAD: [number, number][] = (
   [
     [3.5, 300],

@@ -1,5 +1,5 @@
 import { azureProduct } from "../../cloud.ts";
-import { arc, hoop } from "../../shapes.ts";
+import { band, hoop } from "../../shapes.ts";
 
 /** A globe with a mast on top, broadcasting: the address the internet can reach. */
 export const azurePublicIp = azureProduct({
@@ -22,13 +22,7 @@ export const azurePublicIp = azureProduct({
         [5, 8.7, 3.5],
         (waves) => {
           for (const from of [-22, 158])
-            waves.slab(
-              p.light,
-              [...arc(5, 8.7, radius, from, from + 44), ...arc(5, 8.7, radius - 0.5, from, from + 44).reverse()],
-              3.2,
-              3.8,
-              "z",
-            );
+            waves.slab(p.light, band(5, 8.7, radius, radius - 0.5, from, from + 44), 3.2, 3.8, "z");
         },
         { period },
       );

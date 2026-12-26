@@ -1,8 +1,8 @@
-import { azureRecoveryServicesVault } from "./azure-recovery-services-vault.ts";
-import { azureNsgRule } from "./azure-nsg-rule.ts";
 import { azureEntraId } from "./azure-entra-id.ts";
 import { azureFirewall } from "./azure-firewall.ts";
 import { azureKeyVault } from "./azure-key-vault.ts";
+import { azureNsgRule } from "./azure-nsg-rule.ts";
+import { azureRecoveryServicesVault } from "./azure-recovery-services-vault.ts";
 
 export const security = {
   "azure-firewall": azureFirewall,

@@ -16,11 +16,11 @@ export const azureLogAnalyticsQueryPack = azureProduct({
       b.box(p.accent, [1.4, 4.15, z], [i % 2 ? 5.4 : 7.4, 4.3, z + 0.5], { bevel: 0 });
     b.move(
       "bob",
-      [4.6, 7.2, 4],
+      [4.6, 7, 4],
       (glass) => {
-        glass.slab(p.light, arc(4.3, 7.4, 1.8), 3.8, 4.1, "z");
-        glass.slab(p.body, frame(arc(4.3, 7.4, 2.5), arc(4.3, 7.4, 1.7)), 3.5, 4.5, "z");
-        glass.beam(p.accent, [6, 5.9, 4], [8.6, 4.8, 4], 1.1);
+        glass.slab(p.light, arc(4.3, 7.2, 1.8), 3.8, 4.1, "z");
+        glass.slab(p.body, frame(arc(4.3, 7.2, 2.5), arc(4.3, 7.2, 1.7)), 3.5, 4.5, "z");
+        glass.beam(p.accent, [6, 5.7, 4], [8.6, 4.8, 4], 1.1);
       },
       { period: 4 },
     );

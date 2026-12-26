@@ -58,6 +58,7 @@ zone platforms "Platforms" {
         azure-subnet azure-subnet {
           azure-nsg azure-nsg {
             azure-nsg-rule azure-nsg-rule
+            azure-nsg-rule azure-nsg-rule-2
           }
         }
       }

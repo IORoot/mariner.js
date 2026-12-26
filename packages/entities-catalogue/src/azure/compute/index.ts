@@ -1,7 +1,7 @@
-import { azureAppServicePlan } from "./azure-app-service-plan.ts";
-import { azureAvailabilitySet } from "./azure-availability-set.ts";
 import { azureAks } from "./azure-aks.ts";
 import { azureAppService } from "./azure-app-service.ts";
+import { azureAppServicePlan } from "./azure-app-service-plan.ts";
+import { azureAvailabilitySet } from "./azure-availability-set.ts";
 import { azureContainerApps } from "./azure-container-apps.ts";
 import { azureContainerRegistry } from "./azure-container-registry.ts";
 import { azureFunctions } from "./azure-functions.ts";

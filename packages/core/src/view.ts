@@ -10,6 +10,7 @@ import type { MarinerMap, MapNode } from "./map.ts";
 import type {
   Backdrop,
   Camera,
+  DimReach,
   ElementRef,
   Location,
   PictureOptions,
@@ -36,6 +37,10 @@ export interface ViewOptions {
   readonly backdrop?: Backdrop;
   /** Whether a plain selection dims the rest (default true). See `View.setDimming`. */
   readonly dimming?: boolean;
+  /** How far a plain selection lights (default direct neighbours). See `View.setDimReach`. */
+  readonly dimReach?: DimReach;
+  /** How much a plain selection dims the rest (default 0.8). See `View.setDimStrength`. */
+  readonly dimStrength?: number;
 }
 
 export interface CoreViewEvents extends RendererEvents {
@@ -52,6 +57,10 @@ export interface View {
   setBackdrop(backdrop: Backdrop | undefined): void;
   /** Turns the dimming of a plain selection on or off. Takes effect at once. */
   setDimming(dimming: boolean): void;
+  /** Sets how far a plain selection lights: direct neighbours, or the whole chain. Takes effect at once. */
+  setDimReach(dimReach: DimReach): void;
+  /** Sets how much a plain selection dims the rest, from 0 to 1. Takes effect at once. */
+  setDimStrength(dimStrength: number): void;
   /** Disposes the current renderer and draws with this one; view state and listeners carry over. */
   setRenderer(renderer: Renderer): void;
   getViewState(): ViewState;
@@ -172,6 +181,8 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     selection: null,
     ...(options.backdrop && { backdrop: options.backdrop }),
     ...(options.dimming === false && { dimming: false }),
+    ...(options.dimReach && { dimReach: options.dimReach }),
+    ...(options.dimStrength !== undefined && { dimStrength: options.dimStrength }),
   };
   /** The Map as drawn: `map` with the collapsed containers closed. */
   let visible = collapse(map, viewState.collapsed);
@@ -352,6 +363,14 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     },
     setDimming(dimming) {
       viewState = { ...viewState, dimming };
+      redraw();
+    },
+    setDimReach(dimReach) {
+      viewState = { ...viewState, dimReach };
+      redraw();
+    },
+    setDimStrength(dimStrength) {
+      viewState = { ...viewState, dimStrength };
       redraw();
     },
     getViewState: () => viewState,

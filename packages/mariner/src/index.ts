@@ -20,6 +20,7 @@ import {
   type ThemeChanges,
   type View as CoreView,
   type CoreViewEvents,
+  type DimReach,
 } from "@mariner/core";
 import { createIsoLowpolyRenderer, hexFor, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
@@ -177,6 +178,10 @@ export interface RenderOptions {
   readonly labels?: boolean;
   /** Whether a plain click dims what it doesn't light, leaving only it and its links and ends lit (default true). Changes take effect at once. */
   readonly dimming?: boolean;
+  /** How far a plain click lights what it dims around: its direct neighbours (default), or the whole chain of links from it. Changes take effect at once. */
+  readonly dimReach?: DimReach;
+  /** How much a plain click dims the rest, from 0 (not at all) to 1 (fully) (default 0.8). Changes take effect at once. */
+  readonly dimStrength?: number;
   /**
    * Whether decorative animation runs (default true). It never does when the
    * system asks for reduced motion, or while the diagram is out of sight.
@@ -305,6 +310,8 @@ export const render = async (
       editable,
       ...(options.background && { backdrop: options.background }),
       ...(options.dimming === false && { dimming: false }),
+      ...(options.dimReach && { dimReach: options.dimReach }),
+      ...(options.dimStrength !== undefined && { dimStrength: options.dimStrength }),
     });
     let shown = map;
     const liveListeners = new Set<() => void>();
@@ -377,6 +384,10 @@ export const render = async (
       const animationChanged = (nextSettings.animate ?? true) !== (settings.animate ?? true);
       const meterChanged = (nextSettings.meter ?? false) !== (settings.meter ?? false);
       if ((nextSettings.dimming ?? true) !== (settings.dimming ?? true)) view.setDimming(nextSettings.dimming ?? true);
+      if ((nextSettings.dimReach ?? "neighbours") !== (settings.dimReach ?? "neighbours"))
+        view.setDimReach(nextSettings.dimReach ?? "neighbours");
+      if ((nextSettings.dimStrength ?? 0.8) !== (settings.dimStrength ?? 0.8))
+        view.setDimStrength(nextSettings.dimStrength ?? 0.8);
       settings = nextSettings;
       // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
       if (wanted.name !== name || animationChanged || meterChanged) {

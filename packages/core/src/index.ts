@@ -81,6 +81,7 @@ export type {
   Backdrop,
   BackdropGrid,
   Camera,
+  DimReach,
   ElementRef,
   LinkShape,
   NewLink,

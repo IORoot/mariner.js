@@ -25,6 +25,9 @@ const DIMMING_KEY = "mariner.dimming";
 /** Where the dim strength, as a percentage, is kept between visits. */
 const DIM_STRENGTH_KEY = "mariner.dimStrength";
 
+/** Where the dim reach, direct neighbours or the whole chain, is kept between visits. */
+const DIM_REACH_KEY = "mariner.dimReach";
+
 /** `P` types a letter here, so the diagram leaves the performance panel alone. */
 const isTyping = (target: EventTarget | null) => {
   const at = target as HTMLElement | null;
@@ -164,6 +167,12 @@ export const createToolbar = ({ onPick }: ToolbarOptions) => {
     localStorage.setItem(DIM_STRENGTH_KEY, dimStrength.value);
     onPick();
   });
+  const dimReach = element("dim-reach") as HTMLSelectElement;
+  dimReach.value = localStorage.getItem(DIM_REACH_KEY) === "chain" ? "chain" : "neighbours";
+  dimReach.addEventListener("change", () => {
+    localStorage.setItem(DIM_REACH_KEY, dimReach.value);
+    onPick();
+  });
 
   return {
     pick,
@@ -186,6 +195,7 @@ export const createToolbar = ({ onPick }: ToolbarOptions) => {
         animate: animate.checked,
         meter: meter.checked,
         dimming: dimming.checked,
+        dimReach: dimReach.value as NonNullable<RenderOptions["dimReach"]>,
         dimStrength: Number(dimStrength.value) / 100,
         ...(chosen && { background: chosen }),
       };

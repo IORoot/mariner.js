@@ -135,6 +135,13 @@
                 <input id="dimming" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
               </label>
               <label class="mt-2 grid gap-1 text-sm text-base-content">
+                Dim reach
+                <select id="dim-reach" class="select select-sm w-full" aria-label="Dim reach">
+                  <option value="neighbours">Direct neighbours</option>
+                  <option value="chain">Whole chain</option>
+                </select>
+              </label>
+              <label class="mt-2 grid gap-1 text-sm text-base-content">
                 <span class="flex justify-between"><span>Dim strength</span><span>0% to 100%</span></span>
                 <input id="dim-strength" type="range" min="0" max="100" step="5" value="80" class="range range-sm" />
               </label>

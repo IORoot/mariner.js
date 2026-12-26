@@ -35,15 +35,15 @@ export interface MapHeader {
   readonly look?: LabelLook;
   /** `stale-after`: seconds after which a live value is stale. Absent is the default. */
   readonly staleAfter?: number;
-  /** `deboss: off` takes every Platform's deboss label away, unless it says otherwise itself. */
+  /** `deboss: off` takes every Platform's platform label away, unless it says otherwise itself. */
   readonly deboss?: boolean;
-  /** `deboss-size`: the letter height of every deboss label, in Units. Absent is the default. */
+  /** `deboss-size`: the letter height of every platform label, in Units. Absent is the default. */
   readonly debossSize?: number;
   /** The saved view. */
   readonly camera?: Camera;
 }
 
-/** Whether a Platform has a deboss label: its own say, else the Header's, else it has one. */
+/** Whether a Platform has a platform label: its own say, else the Header's, else it has one. */
 export const debossOn = (header: MapHeader | undefined, node?: MapNode): boolean =>
   node?.deboss ?? header?.deboss ?? true;
 
@@ -78,7 +78,7 @@ export interface MapNode {
   readonly icons?: readonly MapIcon[];
   /** `[collapsed]` in the Source: a container that starts collapsed. */
   readonly collapsed?: boolean;
-  /** A Platform's own say on its deboss label: its name cut into its top face. Absent follows the Header's. */
+  /** A Platform's own say on its platform label: its name written on its top face. Absent follows the Header's. */
   readonly deboss?: boolean;
   /** `also-in`: the platforms an object stands on besides its `parent`'s. */
   readonly alsoIn?: readonly string[];

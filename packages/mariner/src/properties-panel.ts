@@ -1,6 +1,6 @@
 /**
  * The side panel for the selected node's id, label, colours, icons, collapsed
- * state and a Platform's Deboss label checkbox, or the selected connection's collapsible sections: label, line, arrow heads and
+ * state and a Platform's Platform label checkbox, or the selected connection's collapsible sections: label, line, arrow heads and
  * traffic. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
@@ -72,7 +72,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     node: MapNode | undefined,
     link: MapLink | undefined,
     container: boolean,
-    /** Whether the diagram has deboss labels, before a Platform's own say. */
+    /** Whether the diagram has platform labels, before a Platform's own say. */
     debossed: boolean,
     theme: Theme,
   ) => {
@@ -539,7 +539,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     if (container || type?.platform) {
       // Nothing is written for what the diagram says already.
       rows.push(
-        checkbox("Deboss label", "deboss", node!.deboss ?? debossed, (on) => ({
+        checkbox("Platform label", "deboss", node!.deboss ?? debossed, (on) => ({
           type: "deboss",
           id,
           ...(on !== debossed && { on }),

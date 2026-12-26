@@ -3,7 +3,7 @@
  * browser lays the words out, unseen, in a box of the Object's size, and they are painted from there onto a
  * surface in the scene. Every Renderer has them from here, so none draws these Objects itself.
  *
- * A Platform's deboss label, its name cut into its top face, is flat text too: along the edge from the bottom
+ * A Platform's platform label (`deboss` in the Source), its name on its top face, is flat text too: along the edge from the bottom
  * corner of the screen to the right corner, chosen again as the view turns. It is part of the face: Links lie over
  * it, `text` Objects cover it, and a click on it is a click on the Platform.
  *
@@ -40,7 +40,7 @@ export const WORDS_LAYER = 3;
 
 /** Units above what it stands on: over the tiles and borders of a Platform. */
 const LIFT = 0.1;
-/** A deboss label's: still over the patch where two Platforms overlap, but under the Links, which are raised to go over it. */
+/** A platform label's: still over the patch where two Platforms overlap, but under the Links, which are raised to go over it. */
 const DEBOSS_LIFT = 0.045;
 const LINK_LIFT = 0.06;
 /**
@@ -54,14 +54,12 @@ const LARGEST = 8192;
 /** The least contrast that small print needs, by WCAG. */
 const READABLE = 4.5;
 
-/** A deboss label's letters, in Units, unless the Header says otherwise: the same on every Platform. */
+/** A platform label's letters, in Units, unless the Header says otherwise: the same on every Platform. */
 const LETTERS = 2;
 /** Its line height, in letter heights. */
 const LINE = 1.125;
 /** Units it keeps from the Platform's edge and corner. */
 const MARGIN = 1;
-/** CSS px at zoom 1 that its shadow and highlight stand off the letters. */
-const STEP = 1;
 
 /** The words as CSS has them: the canvas's own colours, which the browser gives multiplied by their opacity. */
 const inkOf = (map: CanvasTexture) =>
@@ -188,7 +186,7 @@ export const wrapLines = (text: string, max: number, most: number, measure: (tex
 };
 
 /**
- * The lines of a deboss label on a face with this long an edge and this far across, in Units. The margins give way
+ * The lines of a platform label on a face with this long an edge and this far across, in Units. The margins give way
  * before the name does: what still can't be shown is an ellipsis, and a face too small for that shows nothing.
  * `measure` gives a line's width in CSS px at zoom 1.
  */
@@ -200,9 +198,9 @@ export const debossLines = (
   letters = LETTERS,
 ) => {
   const margins = 2 * MARGIN * UNIT_PX;
-  const [long, deep] = [along * UNIT_PX - 2 * STEP, across * UNIT_PX];
+  const [long, deep] = [along * UNIT_PX, across * UNIT_PX];
   const line = LINE * letters * UNIT_PX;
-  if (deep - 2 * STEP < line) return [];
+  if (deep < line) return [];
   const wide = Math.max(long - margins, Math.min(measure("…"), long));
   const most = Math.max(1, Math.floor((deep - margins) / line));
   const lines = wrapLines(name, wide, most, measure);
@@ -226,14 +224,14 @@ interface FlatText {
   readonly id: string;
   /** All that its box was made from: while this is the same, so is what is painted. */
   readonly made: string;
-  /** The words as the browser lays them out; a deboss label has none, as the Platform's Label says its name. */
+  /** The words as the browser lays them out; a platform label has none, as the Platform's Label says its name. */
   readonly box?: HTMLElement;
   /** Of the box, in CSS px at zoom 1. */
   width: number;
   height: number;
   /** Paints them at zoom 1, and returns whether they had to be cut short. */
   write(context: CanvasRenderingContext2D): boolean;
-  /** Lays a deboss label along the edge this view has it on. */
+  /** Lays a platform label along the edge this view has it on. */
   orient?(camera: Camera): void;
   readonly surface: Mesh;
   readonly ink: ShaderMaterial;
@@ -339,7 +337,7 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
   /** Counted up as fonts load, by which names may break elsewhere. */
   let fonts = 0;
 
-  /** The deboss label of a Platform, not yet laid on any edge. */
+  /** The platform label of a Platform, not yet laid on any edge. */
   const debossOf = (
     node: MapNode,
     look: LabelLook,
@@ -353,11 +351,9 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     const seen = colours.reduce((sum, colour) => sum.add(colour.clone().convertLinearToSRGB()), new Color(0, 0, 0));
     seen.multiplyScalar(1 / colours.length);
     const css = (colour: Color) => `rgb(${[colour.r, colour.g, colour.b].map((c) => Math.round(c * 255)).join(",")})`;
-    const face = css(seen.clone().multiplyScalar(0.55));
-    const shadow = css(seen.clone().multiplyScalar(0.25));
-    // On a near-black Platform a darker shade can't be seen, so the lit lip has to carry the letters.
+    // Darker than its Platform, or lighter on one too dark for that to be seen.
     const dark = 0.2126 * seen.r + 0.7152 * seen.g + 0.0722 * seen.b < 0.25;
-    const light = css(seen.clone().lerp(new Color(1, 1, 1), dark ? 0.75 : 0.45));
+    const face = css(dark ? seen.clone().lerp(new Color(1, 1, 1), 0.6) : seen.clone().multiplyScalar(0.55));
     const px = letters * UNIT_PX;
     const lineHeight = LINE * px;
     const bold = { font: own?.font ?? PIXEL_FAMILY, size: px, weight: 700 };
@@ -389,18 +385,10 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     const write = (context: CanvasRenderingContext2D) => {
       context.font = font;
       context.textBaseline = "alphabetic";
-      // The highlight below and the shadow above make the letters look cut in.
-      for (const [colour, down] of [
-        [light, STEP],
-        [shadow, -STEP],
-        [face, 0],
-      ] as const) {
-        context.fillStyle = colour;
-        lines.forEach((line, i) => {
-          const baseline = STEP + i * lineHeight + px * 0.85;
-          context.fillText(line, text.width - STEP - context.measureText(line).width, baseline + down);
-        });
-      }
+      context.fillStyle = face;
+      lines.forEach((line, i) => {
+        context.fillText(line, text.width - context.measureText(line).width, i * lineHeight + px * 0.85);
+      });
       return false;
     };
 
@@ -425,8 +413,8 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
       // The other side of the face: a rectangle's sides add up to half its way round.
       const deep = size.width + size.depth - length;
       lines = debossLines(name, length, deep, measure, letters);
-      text.width = lines.length ? Math.ceil(Math.max(...lines.map(measure))) + 2 * STEP : 0;
-      text.height = lines.length ? lines.length * lineHeight + 2 * STEP : 0;
+      text.width = lines.length ? Math.ceil(Math.max(...lines.map(measure))) : 0;
+      text.height = lines.length ? lines.length * lineHeight : 0;
       text.density = 0;
       const [width, height] = [text.width / UNIT_PX, text.height / UNIT_PX];
       const middle = end

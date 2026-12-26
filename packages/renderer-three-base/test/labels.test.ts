@@ -121,7 +121,7 @@ test("a platform's deboss label runs from the bottom corner up to the right corn
   }
 });
 
-test("a deboss label's long name wraps between words, inside one only when it must, and is cut off past its lines", () => {
+test("a platform label’s long name wraps between words, inside one only when it must, and is cut off past its lines", () => {
   // A letter is one wide.
   const wrap = (text: string, most = 9) => wrapLines(text, 6, most, (line) => line.length);
   expect(wrap("web and db\nedge")).toEqual(["web", "and db", "edge"]);
@@ -132,9 +132,9 @@ test("a deboss label's long name wraps between words, inside one only when it mu
   // On a face, letters 8 px wide: shallow and narrow ones still end in an ellipsis, and nothing overhangs.
   const on = (along: number, across: number) => debossLines("database", along, across, (line) => line.length * 8);
   expect(on(20, 8)).toEqual(["database"]);
-  expect(on(7, 3)).toEqual(["dat…"]);
+  expect(on(7, 3)).toEqual(["data…"]);
   expect(on(2, 3)).toEqual(["…"]);
-  expect([on(1, 8), on(20, 2)]).toEqual([[], []]);
+  expect([on(0.5, 8), on(20, 2)]).toEqual([[], []]);
   // Taller letters need a deeper face: 5 Units of them don't go on one 3 deep.
   expect(debossLines("db", 20, 3, (line) => line.length * 8, 5)).toEqual([]);
 });

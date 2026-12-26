@@ -4,7 +4,7 @@
 
 ### New features
 
-- Every platform has its name cut into its top face, along its bottom-right edge. It is on by default, in diagrams already written too: turn it off in Settings, Config (`deboss: off`), or for one platform in its properties. Set the letter size with Deboss size there (`deboss-size: 3`, in units; 2 unless said).
+- Every platform has its name written flat on its top face, along its bottom-right edge. It is on by default, in diagrams already written too: turn Platform labels off in Settings, Config (`deboss: off`), or for one platform in its properties. Set the letter size with Platform label size there (`deboss-size: 3`, in units; 2 unless said).
 
 ### Changes
 

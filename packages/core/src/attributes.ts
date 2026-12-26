@@ -1080,10 +1080,10 @@ export const STALE_AFTER = "stale-after";
 /** The Header's camera setting. */
 export const CAMERA = "camera";
 
-/** The Header's setting for deboss labels, on unless it says off. */
+/** The Header's setting for platform labels, on unless it says off. */
 export const DEBOSS = "deboss";
 
-/** The Header's letter height of every deboss label, in Units. */
+/** The Header's letter height of every platform label, in Units. */
 export const DEBOSS_SIZE = "deboss-size";
 
 const NUMBER = /^-?\d+(\.\d+)?$/;

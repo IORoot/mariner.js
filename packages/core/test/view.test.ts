@@ -152,10 +152,14 @@ test("the highlight reaches direct neighbours by default, or the whole chain, an
     nodes: new Set(["a", "b", "c", "d"]),
     links: new Set([ab, cd]),
   });
-  // A platform lights the objects standing on it (also-in), and what they reach.
-  const shared = await parse("region r {\n  server x\n}\nserver a [also-in: r]\nserver b\na --> b");
+  // A platform lights what is on it (its children and the also-in objects), and nothing that is off it.
+  const shared = await parse("region r {\n  server x\n}\nserver a [also-in: r]\nserver b\nx --> a\na --> b");
   const platform: ElementRef = { kind: "node", id: "r" };
-  expect(highlighted(shared, platform, undefined, { chain: true }).nodes).toEqual(new Set(["r", "a", "b"]));
+  const xa = shared.links.find((link) => link.from === "x")!.id;
+  expect(highlighted(shared, platform, undefined, { chain: true })).toEqual({
+    nodes: new Set(["r", "x", "a"]),
+    links: new Set([xa]),
+  });
 });
 
 test("a saved camera is restored on load, and again only when the header changes it", async () => {

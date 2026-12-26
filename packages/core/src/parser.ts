@@ -1,3 +1,4 @@
+import type { DebossKey } from "./map.ts";
 import {
   checkReach,
   DEFAULT_GAP,
@@ -247,7 +248,7 @@ const parseHeader = (inside: string, start: number, fail: Fail): Omit<Header, "s
     at = next + 1;
   }
   return {
-    ...(header as Pick<Header, "renderer" | "camera" | "stale-after" | "deboss" | "deboss-size">),
+    ...(header as Pick<Header, "renderer" | "camera" | "stale-after" | "deboss" | DebossKey>),
     ...(Object.keys(look).length && { look }),
     entries,
     end,

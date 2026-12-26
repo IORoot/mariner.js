@@ -5,6 +5,7 @@ import { type Annotation, EditorState } from "@codemirror/state";
 import {
   type Camera,
   connectUpdates,
+  createColourPicker,
   debossOn,
   DEFAULT_CAMERA,
   type Edit,
@@ -52,7 +53,7 @@ import {
 import { createStudio, frameMap } from "./studio.ts";
 import { mark, marked } from "./marked.ts";
 import allEntities from "../../entities-basic/examples/all-entities.mariner?raw";
-import { createColourThemes } from "./colour-themes.ts";
+import { createColourThemes, SWATCHES } from "./colour-themes.ts";
 import { createLabelSettings } from "./label-settings.ts";
 import { createAutoRelayout } from "./relayout.ts";
 import { shareHash, sharedDiagram } from "./share.ts";
@@ -266,6 +267,9 @@ const afterDrawing = (map: MarinerMap, text: string) => {
   labelSettings.show(map.header?.look);
   (element("deboss") as HTMLInputElement).checked = debossOn(map.header);
   (element("deboss-size") as HTMLInputElement).value = String(map.header?.debossSize ?? "");
+  (element("deboss-align") as HTMLSelectElement).value =
+    map.header?.debossAlign === "right" ? "" : (map.header?.debossAlign ?? "");
+  showDebossColour(map.header?.debossColor ?? "");
   if (view) showView();
   // A line drawn on the ground is selected once the text has drawn it.
   if (linksBeforeDrawn) {
@@ -730,9 +734,30 @@ deboss.addEventListener("change", () => {
   // Back as it was, if it could not be written.
   if (!applyToLabels({ type: "deboss-default", on: deboss.checked })) deboss.checked = !deboss.checked;
 });
+/** Made again only when the colour changes, staying open if it was. */
+const showDebossColour = (value: string) => {
+  const holder = element("deboss-color");
+  if (holder.dataset.value === value) return;
+  holder.dataset.value = value;
+  const picker = createColourPicker(document, {
+    label: "Platform label colour",
+    name: "deboss-color",
+    value,
+    swatches: SWATCHES,
+    clearable: true,
+    alpha: true,
+    onPick: (colour) => void applyToLabels({ type: "deboss-default-style", key: "deboss-color", value: colour }),
+  }) as HTMLDetailsElement;
+  picker.open = holder.querySelector("details")?.open ?? false;
+  holder.replaceChildren(picker);
+};
+const debossAlign = element("deboss-align") as HTMLSelectElement;
+debossAlign.addEventListener("change", () => {
+  applyToLabels({ type: "deboss-default-style", key: "deboss-align", value: debossAlign.value });
+});
 const debossSize = element("deboss-size") as HTMLInputElement;
 debossSize.addEventListener("change", () => {
-  if (!applyToLabels({ type: "deboss-size", value: debossSize.value.trim() }))
+  if (!applyToLabels({ type: "deboss-default-style", key: "deboss-size", value: debossSize.value.trim() }))
     debossSize.value = String(shown?.map.header?.debossSize ?? "");
 });
 const labelSettings = createLabelSettings(element("label-settings"), {

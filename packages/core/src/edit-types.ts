@@ -1,3 +1,4 @@
+import type { DebossKey } from "./map.ts";
 /** The shapes of an Edit and of a Change to the Source: types only, so that definitions and the engine can both name them. */
 import type { LookKey, SharedLookKey } from "./look.ts";
 import type {
@@ -56,7 +57,9 @@ export type PropertyEdit =
   | { readonly type: "reset-style"; readonly id: string }
   | { readonly type: "flag"; readonly id: string; readonly flag: "collapsed" | "crisp"; readonly set: boolean }
   /** A Platform's own say on its platform label; without `on` it follows the diagram's. */
-  | { readonly type: "deboss"; readonly id: string; readonly on?: boolean };
+  | { readonly type: "deboss"; readonly id: string; readonly on?: boolean }
+  /** A Platform's own setting of its platform label; an empty value follows the diagram's. */
+  | { readonly type: "deboss-style"; readonly id: string; readonly key: DebossKey; readonly value: string };
 
 export type Edit =
   | ({ readonly type: "move" } & NodeMove)
@@ -109,8 +112,8 @@ export type Edit =
   | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
   /** The diagram's platform labels, all on or all off, written in its header. */
   | { readonly type: "deboss-default"; readonly on: boolean }
-  /** The letter height of every platform label, in Units, written in the header. An empty value removes it. */
-  | { readonly type: "deboss-size"; readonly value: string }
+  /** A setting of every platform label, written in the header. An empty value removes it. */
+  | { readonly type: "deboss-default-style"; readonly key: DebossKey; readonly value: string }
   /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */
   | { readonly type: "label-defaults"; readonly key?: SharedLookKey; readonly value: string }
   /** Takes each label's own look away, so that all look alike. Links stay. */

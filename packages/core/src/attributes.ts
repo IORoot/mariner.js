@@ -18,7 +18,7 @@ import {
   type SharedLookKey,
   writtenLook,
 } from "./look.ts";
-import type { MapLink, MapNode } from "./map.ts";
+import type { MapLink, DebossKey, DebossStyle, MapNode } from "./map.ts";
 import {
   ARROW_SIZE_WORDS,
   type ArrowHeads,
@@ -81,6 +81,47 @@ export const opacityValue = ({ key, value }: Attribute, fail: Fail): Token => {
     fail(`"${key.text}" takes a number from 0 to 1`, value?.start ?? key.end);
   return value!;
 };
+
+const NUMBER = /^-?\d+(\.\d+)?$/;
+
+/** A platform label's settings: each a Header setting and a Platform's attribute. */
+const DEBOSS_STYLE: Readonly<
+  Record<DebossKey, { field: keyof DebossStyle; valid: (text: string) => boolean; takes: string; example: string }>
+> = {
+  "deboss-size": {
+    field: "debossSize",
+    valid: (text) => NUMBER.test(text) && Number(text) > 0,
+    takes: "a number of Units above 0",
+    example: "3",
+  },
+  "deboss-align": {
+    field: "debossAlign",
+    valid: (text) => ["left", "center", "right"].includes(text),
+    takes: "left, center or right",
+    example: "left",
+  },
+  "deboss-color": {
+    field: "debossColor",
+    valid: (text) => COLOUR.test(text),
+    takes: "a colour name or hex value",
+    example: "#ff8800",
+  },
+};
+
+export const DEBOSS_KEYS = Object.keys(DEBOSS_STYLE) as DebossKey[];
+
+/** What is wrong with a written platform label setting. */
+export const debossProblem = (key: DebossKey, text: string): string | undefined =>
+  DEBOSS_STYLE[key].valid(text) ? undefined : `"${key}" takes ${DEBOSS_STYLE[key].takes}`;
+
+/** What the Map says of the settings written, found by their attribute's name. */
+export const debossStyle = (written: (key: DebossKey) => string | undefined): DebossStyle =>
+  Object.fromEntries(
+    DEBOSS_KEYS.flatMap((key) => {
+      const text = written(key);
+      return text === undefined ? [] : [[DEBOSS_STYLE[key].field, key === "deboss-size" ? Number(text) : text]];
+    }),
+  );
 
 const debossValue = ({ text, start }: Token, fail: Fail) => {
   if (text !== "on" && text !== "off") fail('Expected "deboss: on or off"', start);
@@ -429,6 +470,21 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
     },
     example: { text: "deboss: off", expect: { deboss: false }, remove: { type: "deboss" } },
   }),
+  ...DEBOSS_KEYS.map((name) =>
+    define(name, {
+      check: ({ key, value }, { fail }) => {
+        const problem = debossProblem(name, value?.text ?? "");
+        if (problem) fail(problem, value?.start ?? key.end);
+      },
+      toMap: ({ attributes }) =>
+        debossStyle((key) => attributes.find((a) => a.key.text === name && key === name)?.value?.text),
+      example: {
+        text: `${name}: ${DEBOSS_STYLE[name].example}`,
+        expect: debossStyle((key) => (key === name ? DEBOSS_STYLE[name].example : undefined)) as Partial<MapNode>,
+        remove: { type: "deboss-style", key: name, value: "" },
+      },
+    }),
+  ),
   define("color", {
     claims: isColourKey,
     checkAfter: (attribute, { type, entityType, colors, fail }) => {
@@ -611,6 +667,15 @@ export const setDeboss = (source: string, node: NodeStatement, on: boolean | und
   const text = on === undefined ? null : on ? "on" : "off";
   if (attribute) return changeValue(source, node, attribute, text);
   return text === null ? [] : addAttribute(node, `deboss: ${text}`);
+};
+
+/** An empty value takes the node's own setting away, leaving it to the Header's. */
+export const setDebossStyle = (source: string, node: NodeStatement, key: DebossKey, value: string): Change[] => {
+  const problem = value && debossProblem(key, value);
+  if (problem) throw new EditError(problem);
+  const [attribute] = attributesOf(node, named(key));
+  if (attribute) return changeValue(source, node, attribute, value || null);
+  return value ? addAttribute(node, `${key}: ${value}`) : [];
 };
 
 export const setLook = (source: string, node: NodeStatement, key: LookKey | undefined, value: string): Change[] => {
@@ -1083,15 +1148,6 @@ export const CAMERA = "camera";
 /** The Header's setting for platform labels, on unless it says off. */
 export const DEBOSS = "deboss";
 
-/** The Header's letter height of every platform label, in Units. */
-export const DEBOSS_SIZE = "deboss-size";
-
-const NUMBER = /^-?\d+(\.\d+)?$/;
-
-/** What is wrong with a written deboss letter size. */
-export const debossSizeProblem = (text: string): string | undefined =>
-  NUMBER.test(text) && Number(text) > 0 ? undefined : `"${DEBOSS_SIZE}" takes a number of Units above 0`;
-
 const cameraValue = ({ text, start }: Token, fail: Fail): Camera => {
   const parts = text.split(",").map((part) => part.trim());
   const [panX, panY, zoom, yaw] = parts.map(Number);
@@ -1188,24 +1244,27 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
       remove: { type: "deboss-default", on: true },
     },
   },
-  {
-    name: DEBOSS_SIZE,
-    places: ["header"],
-    shape: "Units",
-    // A number is not a single word to the tokenizer.
-    runs: true,
-    look: false,
-    check: ({ text, start }, fail) => {
-      const problem = debossSizeProblem(text);
-      if (problem) fail(problem, start);
-      return undefined;
-    },
-    example: {
-      text: `${DEBOSS_SIZE}: 3`,
-      expect: { debossSize: 3 },
-      remove: { type: "deboss-size", value: "" },
-    },
-  },
+  ...DEBOSS_KEYS.map((key): HeaderSetting => {
+    const { example } = DEBOSS_STYLE[key];
+    return {
+      name: key,
+      places: ["header"],
+      shape: "value",
+      // Neither a number nor a hex value is a single word to the tokenizer.
+      runs: true,
+      look: false,
+      check: ({ text, start }, fail) => {
+        const problem = debossProblem(key, text);
+        if (problem) fail(problem, start);
+        return undefined;
+      },
+      example: {
+        text: `${key}: ${example}`,
+        expect: debossStyle((each) => (each === key ? example : undefined)) as Record<string, unknown>,
+        remove: { type: "deboss-default-style", key, value: "" },
+      },
+    };
+  }),
   ...LOOKS.filter(({ places }) => places.includes("header")).map(
     ({ key, name, text, expect }): HeaderSetting => ({
       name,

@@ -5,6 +5,7 @@ import {
   resetStyle,
   setColour,
   setDeboss,
+  setDebossStyle,
   setFlag,
   setIcon,
   setLook,
@@ -84,5 +85,7 @@ export const propertyChanges = (
       return setFlag(source, node, edit.flag, edit.set);
     case "deboss":
       return setDeboss(source, node, edit.on);
+    case "deboss-style":
+      return setDebossStyle(source, node, edit.key, edit.value);
   }
 };

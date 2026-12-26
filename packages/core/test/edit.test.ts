@@ -205,14 +205,24 @@ describe("editing properties", () => {
 
   it("sets the deboss letter size in the header, and takes it away when emptied", async () => {
     const source = "%%{ renderer: minimal }%%\nvpc v\n";
-    const sized = await edited(source, { type: "deboss-size", value: "3.5" });
+    const sized = await edited(source, { type: "deboss-default-style", key: "deboss-size", value: "3.5" });
     expect(sized).toBe("%%{ renderer: minimal, deboss-size: 3.5 }%%\nvpc v\n");
     expect((await parse(sized)).header?.debossSize).toBe(3.5);
-    expect(await edited(sized, { type: "deboss-size", value: "" })).toBe(source);
+    expect(await edited(sized, { type: "deboss-default-style", key: "deboss-size", value: "" })).toBe(source);
     for (const value of ["0", "-1", "big"]) {
-      await expect(edited(source, { type: "deboss-size", value })).rejects.toThrow('"deboss-size" takes a number');
+      await expect(edited(source, { type: "deboss-default-style", key: "deboss-size", value })).rejects.toThrow(
+        '"deboss-size" takes a number',
+      );
       await expect(parse(`%%{ deboss-size: ${value} }%%`)).rejects.toThrow('"deboss-size" takes a number');
     }
+
+    // Alignment and colour go the same way, and a Platform's own are read beside the diagram's.
+    const own = "%%{ deboss-align: center, deboss-color: #ff8800 }%%\nvpc v [deboss-align: left]\n";
+    const { header, nodes } = await parse(own);
+    expect([header?.debossAlign, header?.debossColor, nodes[0]!.debossAlign]).toEqual(["center", "#ff8800", "left"]);
+    const coloured = await edited(own, { type: "deboss-style", id: "v", key: "deboss-color", value: "red" });
+    expect(coloured).toContain("vpc v [deboss-align: left, deboss-color: red]");
+    await expect(parse("vpc v [deboss-align: top]")).rejects.toThrow('"deboss-align" takes left, center or right');
   });
 
   it("writes a colour for each role", async () => {

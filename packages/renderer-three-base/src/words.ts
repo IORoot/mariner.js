@@ -343,6 +343,8 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     look: LabelLook,
     colours: readonly Color[],
     letters: number,
+    align: NonNullable<MapNode["debossAlign"]>,
+    colour: string | undefined,
     before: FlatText | undefined,
   ): FlatText => {
     const { size } = node;
@@ -353,14 +355,15 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     const css = (colour: Color) => `rgb(${[colour.r, colour.g, colour.b].map((c) => Math.round(c * 255)).join(",")})`;
     // Darker than its Platform, or lighter on one too dark for that to be seen.
     const dark = 0.2126 * seen.r + 0.7152 * seen.g + 0.0722 * seen.b < 0.25;
-    const face = css(dark ? seen.clone().lerp(new Color(1, 1, 1), 0.6) : seen.clone().multiplyScalar(0.55));
+    const shade = css(dark ? seen.clone().lerp(new Color(1, 1, 1), 0.6) : seen.clone().multiplyScalar(0.55));
+    const face = colour ?? shade;
     const px = letters * UNIT_PX;
     const lineHeight = LINE * px;
     const bold = { font: own?.font ?? PIXEL_FAMILY, size: px, weight: 700 };
     const styled = fontOf({ size: px, ...(look.font && { font: look.font }) }, bold);
     // As an SVG's writer reads a font: with its style, and without a line height.
     const font = `normal ${styled.replace(/\/\d+px/, "")}`;
-    const made = JSON.stringify([name, size.width, size.depth, letters, font, face]);
+    const made = JSON.stringify([name, size.width, size.depth, letters, align, font, face]);
     // All of it, as laid and painted: the same Mesh goes into the new drawing.
     if (before?.made === made) return before;
     const texture = textureOf(document.createElement("canvas"));
@@ -387,7 +390,12 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
       context.textBaseline = "alphabetic";
       context.fillStyle = face;
       lines.forEach((line, i) => {
-        context.fillText(line, text.width - context.measureText(line).width, i * lineHeight + px * 0.85);
+        const spare = text.width - context.measureText(line).width;
+        context.fillText(
+          line,
+          align === "left" ? 0 : align === "center" ? spare / 2 : spare,
+          i * lineHeight + px * 0.85,
+        );
       });
       return false;
     };
@@ -417,9 +425,12 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
       text.height = lines.length ? lines.length * lineHeight : 0;
       text.density = 0;
       const [width, height] = [text.width / UNIT_PX, text.height / UNIT_PX];
+      // How far the block's middle is from the right corner.
+      const inset = Math.min(MARGIN, (length - width) / 2) + width / 2;
+      const back = align === "left" ? length - inset : align === "center" ? length / 2 : inset;
       const middle = end
         .clone()
-        .addScaledVector(along, -Math.min(MARGIN, (length - width) / 2) - width / 2)
+        .addScaledVector(along, -back)
         .addScaledVector(out, -Math.min(MARGIN, (deep - height) / 2) - height / 2);
       surface.geometry.dispose();
       surface.geometry = new PlaneGeometry(width, height)
@@ -543,7 +554,16 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
         const raised = { ...node, position: { ...position, z: top } };
         const was = before.get(node.id);
         const colours = coloursUnder(map, raised, built, ground);
-        const text = debossOf(node, look, colours, map.header?.debossSize ?? LETTERS, was);
+        const colour = node.debossColor ?? map.header?.debossColor;
+        const text = debossOf(
+          node,
+          look,
+          colours,
+          node.debossSize ?? map.header?.debossSize ?? LETTERS,
+          node.debossAlign ?? map.header?.debossAlign ?? "right",
+          colour && colourIn(theme, colour),
+          was,
+        );
         if (was === text) before.delete(node.id);
         texts.push(text);
         const object = new Group();

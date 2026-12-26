@@ -34,6 +34,7 @@ export type {
   TrafficStyle,
 } from "./map.ts";
 export { debossOn } from "./map.ts";
+export type { DebossKey, DebossStyle } from "./map.ts";
 export {
   type Band,
   createLiveStore,

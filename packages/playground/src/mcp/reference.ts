@@ -47,7 +47,7 @@ db --- 24,8 : "spare uplink"
 
 ## Header
 
-Optional, first: \`%%{ setting: value, ... }%%\`. Settings: \`renderer\`, \`camera: panX,panY,zoom,yaw\`, \`stale-after: seconds\`, \`deboss: off\` (no platform has its name written on its top face), \`deboss-size: n\` (the height of those letters in units, 2 if not said), and any \`text-*\` attribute below, for every label.
+Optional, first: \`%%{ setting: value, ... }%%\`. Settings: \`renderer\`, \`camera: panX,panY,zoom,yaw\`, \`stale-after: seconds\`, \`deboss: off\` (no platform has its name written on its top face), \`deboss-size: n\` (the height of those letters in units, 2 if not said), \`deboss-align: left|center|right\` (right if not said), \`deboss-color: colour\`; a platform line may say any of these three for itself, and any \`text-*\` attribute below, for every label.
 
 ## Nodes
 

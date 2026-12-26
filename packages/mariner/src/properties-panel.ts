@@ -5,6 +5,7 @@
  * changes for good once the edited text has been parsed.
  */
 import {
+  type DebossKey,
   debossOn,
   type Edit,
   type ElementRef,
@@ -561,6 +562,35 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           set,
         })),
       );
+    if (container || type?.platform) {
+      const style = (key: DebossKey, value: string) => void attempt({ type: "deboss-style", id, key, value });
+      const align = create("select", `${control};width:100%`, { name: "deboss-align" });
+      align.append(
+        create("option", "", { value: "", textContent: "as the diagram" }),
+        ...["left", "center", "right"].map((value) => create("option", "", { value, textContent: value })),
+      );
+      align.value = node!.debossAlign ?? "";
+      align.addEventListener("change", () => style("deboss-align", align.value));
+      rows.push(
+        section(
+          "Platform label",
+          field("Align", align),
+          field(
+            "Size (units)",
+            input("deboss-size", String(node!.debossSize ?? ""), (value) => style("deboss-size", value.trim())),
+          ),
+          createColourPicker(document, {
+            label: "Colour",
+            name: "deboss-color",
+            value: node!.debossColor ?? "",
+            swatches: Object.entries(theme.palette),
+            clearable: true,
+            alpha: true,
+            onPick: (value) => style("deboss-color", value),
+          }),
+        ),
+      );
+    }
     if (settings.length) rows.push(section("Settings", ...settings));
 
     panel.replaceChildren(...rows, problem);

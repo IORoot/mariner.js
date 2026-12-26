@@ -1,3 +1,4 @@
+import type { DebossKey } from "./map.ts";
 /**
  * The text-edit engine: an edit made in the view becomes a small change to the
  * Source that leaves the user's formatting and comments alone.
@@ -21,8 +22,7 @@ import {
   isPlacing,
   LABEL_SETTINGS,
   DEBOSS,
-  DEBOSS_SIZE,
-  debossSizeProblem,
+  debossProblem,
   linkAttributeChanges,
   type LinkValues,
   MAX_REACH,
@@ -862,10 +862,10 @@ const headerChanges = (source: string, { header }: Document, names: readonly str
   return [{ start: span.start, end: span.end + (newline?.[0].length ?? 0), text: "" }];
 };
 
-const debossSize = (source: string, document: Document, value: string): Change[] => {
-  const problem = value && debossSizeProblem(value);
+const debossDefault = (source: string, document: Document, key: DebossKey, value: string): Change[] => {
+  const problem = value && debossProblem(key, value);
   if (problem) throw new EditError(problem);
-  return headerChanges(source, document, [DEBOSS_SIZE], value);
+  return headerChanges(source, document, [key], value);
 };
 
 const labelDefaults = (
@@ -971,8 +971,8 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
     }
     case "deboss-default":
       return apply(source, headerChanges(source, document, [DEBOSS], edit.on ? "" : "off"));
-    case "deboss-size":
-      return apply(source, debossSize(source, document, edit.value));
+    case "deboss-default-style":
+      return apply(source, debossDefault(source, document, edit.key, edit.value));
     case "label-defaults":
       return apply(source, labelDefaults(source, document, edit));
     case "clear-label-styles":

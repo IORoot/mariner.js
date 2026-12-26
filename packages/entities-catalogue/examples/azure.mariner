@@ -7,6 +7,8 @@ zone compute "Compute" {
   azure-aks azure-aks
   azure-container-apps azure-container-apps
   azure-container-registry azure-container-registry
+  azure-availability-set azure-availability-set
+  azure-app-service-plan azure-app-service-plan
 }
 zone data "Data" {
   azure-storage-account azure-storage-account
@@ -15,6 +17,7 @@ zone data "Data" {
   azure-postgresql azure-postgresql
   azure-cosmos-db azure-cosmos-db
   azure-redis azure-redis
+  azure-mysql-flexible-server azure-mysql-flexible-server
 }
 zone network "Network" {
   azure-app-gateway azure-app-gateway
@@ -26,12 +29,15 @@ zone network "Network" {
   azure-bastion azure-bastion
   azure-nat-gateway azure-nat-gateway
   azure-private-endpoint azure-private-endpoint
+  azure-public-ip azure-public-ip
+  azure-network-interface azure-network-interface
+  azure-route-table azure-route-table
 }
 zone security "Security and identity" {
   azure-firewall azure-firewall
-  azure-nsg azure-nsg
   azure-key-vault azure-key-vault
   azure-entra-id azure-entra-id
+  azure-recovery-services-vault azure-recovery-services-vault
 }
 zone integration "Messaging and integration" {
   azure-api-management azure-api-management
@@ -43,12 +49,18 @@ zone integration "Messaging and integration" {
 zone monitoring "Monitoring and AI" {
   azure-monitor azure-monitor
   azure-ai-foundry azure-ai-foundry
+  azure-log-analytics-query-pack azure-log-analytics-query-pack
 }
 zone platforms "Platforms" {
   azure-subscription azure-subscription {
     azure-resource-group azure-resource-group {
       azure-vnet azure-vnet {
-        azure-subnet azure-subnet
+        azure-subnet azure-subnet {
+          azure-nsg azure-nsg {
+            azure-nsg-rule azure-nsg-rule
+            azure-nsg-rule azure-nsg-rule-2
+          }
+        }
       }
     }
   }

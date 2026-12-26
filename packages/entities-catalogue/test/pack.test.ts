@@ -41,6 +41,7 @@ test.each(Object.entries(catalogue))(
 /** Each provider's levels, outermost first, and something to stand on the last. */
 test.each([
   ["azure-subscription", "azure-resource-group", "azure-vnet", "azure-subnet", "azure-firewall"],
+  ["azure-subscription", "azure-resource-group", "azure-vnet", "azure-subnet", "azure-nsg", "azure-nsg-rule"],
   ["aws-account", "aws-region", "aws-vpc", "aws-subnet", "aws-lambda"],
   ["gcp-project", "gcp-vpc", "gcp-subnet", "gcp-cloud-run"],
 ])("%s holds each level dropped on the one before, and an object on the last", async (...types) => {

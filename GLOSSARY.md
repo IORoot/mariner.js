@@ -45,7 +45,7 @@ A **Node** that stands on its own, such as a server or a method. No other Node s
 _Avoid_: entity, device, component
 
 **Platform**:
-A **Node** that others stand on, because its **Entity type** is one or because it holds other Nodes. A region, subnet or rack is a Platform.
+A **Node** that others stand on, because its **Entity type** is one or because it holds other Nodes. A region, subnet, rack or network security group is a Platform.
 _Avoid_: container, zone, group, box
 
 **Home**:

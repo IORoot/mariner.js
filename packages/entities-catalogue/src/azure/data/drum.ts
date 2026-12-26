@@ -2,7 +2,7 @@ import type { voxels } from "@mariner/entities-basic";
 import type { Brush, Paint } from "@mariner/renderer-three-base/brush";
 import { round } from "../../product.ts";
 
-/** What makes the databases a family: an open drum with a pale rim, full of ice-blue data. */
+/** What makes the databases a family: an open drum with a pale rim, with its data glowing inside. */
 export const drum = (b: Brush, p: Paint, [x, z]: readonly [number, number], radius: number, top: number) => {
   b.cylinder(p.body, [x, (top + 0.5) / 2, z], radius, top - 1.3);
   b.cylinder(p.white, [x, top - 0.45, z], radius + 0.15, 0.7);

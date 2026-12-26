@@ -140,6 +140,12 @@ export const arc = (x: number, y: number, radius: number, from = 0, to = 360): O
   });
 };
 
+/** Part of a ring about `[x, y]`, between two radii; `from` and `to` as for `arc`. */
+export const band = (x: number, y: number, outer: number, inner: number, from: number, to: number): Outline => [
+  ...arc(x, y, outer, from, to),
+  ...arc(x, y, inner, from, to).reverse(),
+];
+
 /** A round arch about `x`, its curve starting at `spring`; `outer` and `inner` are its radii. */
 export const archway = (x: number, foot: number, spring: number, outer: number, inner: number): Outline => [
   ...arc(x, spring, outer, 0, 180),

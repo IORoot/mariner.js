@@ -364,3 +364,15 @@ test("tells of each change to what is selected, however it was made", async () =
   view.select("c");
   expect(news()).toEqual([]);
 });
+
+test("dimming is on unless the view says otherwise, and a plain click carries it to the renderer", async () => {
+  const map = await parse("server a\nserver b\na --> b");
+  const renderer = fakeRenderer();
+  const view = createView({ element: {} as HTMLElement, renderer: renderer as Renderer, theme: {} as Theme, map });
+  renderer.emit("click", { kind: "node", id: "a" });
+  expect(renderer.drawn?.dimming).not.toBe(false);
+  view.setDimming(false);
+  expect(renderer.drawn?.dimming).toBe(false);
+  view.setDimming(true);
+  expect(renderer.drawn?.dimming).toBe(true);
+});

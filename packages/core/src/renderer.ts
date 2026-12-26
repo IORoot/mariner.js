@@ -41,6 +41,8 @@ export interface ViewState {
   readonly groupLinks?: readonly string[];
   /** The selection lights only what it names, as `View.pick` leaves it. */
   readonly alone?: boolean;
+  /** Whether a plain selection fades what it doesn't light. On unless `false`. */
+  readonly dimming?: boolean;
   /** The global background, when the user has set one; otherwise the theme's. */
   readonly backdrop?: Backdrop;
   /**

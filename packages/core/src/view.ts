@@ -34,6 +34,8 @@ export interface ViewOptions {
   readonly editable?: boolean;
   /** The global background to start with (see `View.setBackdrop`). */
   readonly backdrop?: Backdrop;
+  /** Whether a plain selection dims the rest (default true). See `View.setDimming`. */
+  readonly dimming?: boolean;
 }
 
 export interface CoreViewEvents extends RendererEvents {
@@ -48,6 +50,8 @@ export interface View {
   setMap(map: MarinerMap): void;
   /** Sets the global background, or the theme's with none. Takes effect at once. */
   setBackdrop(backdrop: Backdrop | undefined): void;
+  /** Turns the dimming of a plain selection on or off. Takes effect at once. */
+  setDimming(dimming: boolean): void;
   /** Disposes the current renderer and draws with this one; view state and listeners carry over. */
   setRenderer(renderer: Renderer): void;
   getViewState(): ViewState;
@@ -167,6 +171,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     collapsed: collapsedIn(map),
     selection: null,
     ...(options.backdrop && { backdrop: options.backdrop }),
+    ...(options.dimming === false && { dimming: false }),
   };
   /** The Map as drawn: `map` with the collapsed containers closed. */
   let visible = collapse(map, viewState.collapsed);
@@ -343,6 +348,10 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     setBackdrop(backdrop) {
       const { backdrop: _, ...rest } = viewState;
       viewState = { ...rest, ...(backdrop && { backdrop }) };
+      redraw();
+    },
+    setDimming(dimming) {
+      viewState = { ...viewState, dimming };
       redraw();
     },
     getViewState: () => viewState,

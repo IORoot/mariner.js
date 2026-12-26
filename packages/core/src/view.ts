@@ -10,6 +10,7 @@ import type { MarinerMap, MapNode } from "./map.ts";
 import type {
   Backdrop,
   Camera,
+  DimReach,
   ElementRef,
   Location,
   PictureOptions,
@@ -34,6 +35,12 @@ export interface ViewOptions {
   readonly editable?: boolean;
   /** The global background to start with (see `View.setBackdrop`). */
   readonly backdrop?: Backdrop;
+  /** Whether a plain selection dims the rest (default true). See `View.setDimming`. */
+  readonly dimming?: boolean;
+  /** How far a plain selection lights (default direct neighbours). See `View.setDimReach`. */
+  readonly dimReach?: DimReach;
+  /** The opacity of what a plain selection leaves out (default 0.2). See `View.setDimOpacity`. */
+  readonly dimOpacity?: number;
 }
 
 export interface CoreViewEvents extends RendererEvents {
@@ -48,6 +55,12 @@ export interface View {
   setMap(map: MarinerMap): void;
   /** Sets the global background, or the theme's with none. Takes effect at once. */
   setBackdrop(backdrop: Backdrop | undefined): void;
+  /** Turns the dimming of a plain selection on or off. Takes effect at once. */
+  setDimming(dimming: boolean): void;
+  /** Sets how far a plain selection lights: direct neighbours, or the whole chain. Takes effect at once. */
+  setDimReach(dimReach: DimReach): void;
+  /** Sets how much a plain selection dims the rest, from 0 to 1. Takes effect at once. */
+  setDimOpacity(dimOpacity: number): void;
   /** Disposes the current renderer and draws with this one; view state and listeners carry over. */
   setRenderer(renderer: Renderer): void;
   getViewState(): ViewState;
@@ -167,6 +180,9 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     collapsed: collapsedIn(map),
     selection: null,
     ...(options.backdrop && { backdrop: options.backdrop }),
+    ...(options.dimming === false && { dimming: false }),
+    ...(options.dimReach && { dimReach: options.dimReach }),
+    ...(options.dimOpacity !== undefined && { dimOpacity: options.dimOpacity }),
   };
   /** The Map as drawn: `map` with the collapsed containers closed. */
   let visible = collapse(map, viewState.collapsed);
@@ -343,6 +359,18 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     setBackdrop(backdrop) {
       const { backdrop: _, ...rest } = viewState;
       viewState = { ...rest, ...(backdrop && { backdrop }) };
+      redraw();
+    },
+    setDimming(dimming) {
+      viewState = { ...viewState, dimming };
+      redraw();
+    },
+    setDimReach(dimReach) {
+      viewState = { ...viewState, dimReach };
+      redraw();
+    },
+    setDimOpacity(dimOpacity) {
+      viewState = { ...viewState, dimOpacity };
       redraw();
     },
     getViewState: () => viewState,

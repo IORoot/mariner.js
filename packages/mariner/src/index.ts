@@ -20,6 +20,8 @@ import {
   type ThemeChanges,
   type View as CoreView,
   type CoreViewEvents,
+  type DimReach,
+  DEFAULT_DIM_OPACITY,
 } from "@mariner/core";
 import { createIsoLowpolyRenderer, hexFor, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
@@ -176,6 +178,12 @@ export interface RenderOptions {
   readonly meter?: boolean;
   /** Whether names are drawn over the diagram (default true), fixed when the view is made. */
   readonly labels?: boolean;
+  /** Whether a plain click dims what it doesn't light, leaving only it and its links and ends lit (default true). Changes take effect at once. */
+  readonly dimming?: boolean;
+  /** How far a plain click lights what it dims around: its direct neighbours (default), or the whole chain of links from it. Changes take effect at once. */
+  readonly dimReach?: DimReach;
+  /** The opacity of what a plain click leaves out, from 0 (invisible) to 1 (unchanged), default 0.2. Changes take effect at once. */
+  readonly dimOpacity?: number;
   /**
    * Whether decorative animation runs (default true). It never does when the
    * system asks for reduced motion, or while the diagram is out of sight.
@@ -303,6 +311,9 @@ export const render = async (
       map,
       editable,
       ...(options.background && { backdrop: options.background }),
+      ...(options.dimming === false && { dimming: false }),
+      ...(options.dimReach && { dimReach: options.dimReach }),
+      ...(options.dimOpacity !== undefined && { dimOpacity: options.dimOpacity }),
     });
     let shown = map;
     const liveListeners = new Set<() => void>();
@@ -374,6 +385,11 @@ export const render = async (
       const wanted = rendererFor(next, nextSettings);
       const animationChanged = (nextSettings.animate ?? true) !== (settings.animate ?? true);
       const meterChanged = (nextSettings.meter ?? false) !== (settings.meter ?? false);
+      if ((nextSettings.dimming ?? true) !== (settings.dimming ?? true)) view.setDimming(nextSettings.dimming ?? true);
+      if ((nextSettings.dimReach ?? "neighbours") !== (settings.dimReach ?? "neighbours"))
+        view.setDimReach(nextSettings.dimReach ?? "neighbours");
+      if ((nextSettings.dimOpacity ?? DEFAULT_DIM_OPACITY) !== (settings.dimOpacity ?? DEFAULT_DIM_OPACITY))
+        view.setDimOpacity(nextSettings.dimOpacity ?? DEFAULT_DIM_OPACITY);
       settings = nextSettings;
       // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
       if (wanted.name !== name || animationChanged || meterChanged) {

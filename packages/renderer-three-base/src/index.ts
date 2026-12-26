@@ -50,7 +50,7 @@ import { createClock } from "./clock.ts";
 import { basis, createControls, type Grab, groundDrag, onScreen, panBy } from "./controls.ts";
 import { around, exportPicture, inkedPart, pictureFrame, pictureSize, type Size, TOO_LARGE } from "./export.ts";
 import { gridDots, gridLines, type GridFrame, reachOf } from "./grid.ts";
-import { fadeUnlit, finish, separateFinishes } from "./fade.ts";
+import { FADED, fadeUnlit, finish, separateFinishes } from "./fade.ts";
 import { createHandles } from "./handles.ts";
 import { showHighlight } from "./highlight.ts";
 import { type Box, createLabelOverlay, type LabelStyle, type Placed } from "./labels.ts";
@@ -421,6 +421,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let group: readonly string[] | undefined;
   let picked: Picked | undefined;
   let clearHighlight = () => {};
+  /** Clears the selection on Escape; set on mount, removed on dispose. */
+  let onEscape: ((event: KeyboardEvent) => void) | undefined;
   /** Where the pointer rests over the canvas, in client px. */
   let pointer: { x: number; y: number } | undefined;
 
@@ -531,10 +533,18 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     clearHighlight();
     clearHighlight = () => {};
     if (!shown) return;
-    const lit = highlighted(shown, selection, group, picked);
-    // A pick fades everything it doesn't name.
-    const unfade = picked?.alone ? fadeUnlit(content.children[0]!, lit) : undefined;
-    labels?.fade(unfade && lit);
+    // A plain selection reaches the whole chain when asked; a pick keeps to its own highlight.
+    const lit = highlighted(shown, selection, group, {
+      ...picked,
+      chain: !picked?.alone && picked?.dimReach === "chain",
+    });
+    // A pick fades everything it doesn't name, and so does a plain selection unless dimming is off.
+    const dim = picked?.alone || (picked?.dimming !== false && (selection !== null || !!group?.length));
+    // A pick fades to FADED, whatever its opacity. A plain selection fades to its opacity, or FADED when none is set.
+    const fadeTo =
+      picked?.alone || picked?.dimOpacity === undefined ? FADED : Math.min(1, Math.max(0, picked.dimOpacity));
+    const unfade = dim ? fadeUnlit(content.children[0]!, lit, fadeTo) : undefined;
+    labels?.fade(unfade && lit, fadeTo);
     const colour = theme?.palette[theme.roles.highlight ?? ""];
     const unmark = showHighlight(content, lit, colour, drawing.highlightWidth);
     clearHighlight = () => {
@@ -791,6 +801,14 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         emit("click", ref);
         link?.click();
       });
+      // Escape clears the selection as a click on empty ground does.
+      // Not while typing in a field, where Escape keeps its own meaning.
+      onEscape = (event: KeyboardEvent) => {
+        const target = event.target as HTMLElement | null;
+        const typing = target?.matches?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+        if (event.key === "Escape" && !typing) emit("click", null);
+      };
+      window.addEventListener("keydown", onEscape);
       canvas.addEventListener("dblclick", (event) => {
         if (!controls.wasDrag()) emit("doubleClick", pick(event.clientX, event.clientY));
       });
@@ -1024,6 +1042,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       dropped = undefined;
       resizeObserver?.disconnect();
       clearHighlight();
+      if (onEscape) window.removeEventListener("keydown", onEscape);
+      onEscape = undefined;
       handles?.dispose();
       lineHandles?.dispose();
       lineHandles = undefined;

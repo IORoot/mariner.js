@@ -24,6 +24,9 @@ export interface Camera {
   readonly roll?: number;
 }
 
+/** How far a plain selection lights: its direct neighbours, or the whole chain of links from it. */
+export type DimReach = "neighbours" | "chain";
+
 export interface ViewState {
   readonly camera: Camera;
   /** Where "Reset view" goes; `DEFAULT_CAMERA` without one. */
@@ -41,6 +44,12 @@ export interface ViewState {
   readonly groupLinks?: readonly string[];
   /** The selection lights only what it names, as `View.pick` leaves it. */
   readonly alone?: boolean;
+  /** Whether a plain selection fades what it doesn't light. On unless `false`. */
+  readonly dimming?: boolean;
+  /** How far a plain selection lights: its direct neighbours, or the whole chain of links from it. */
+  readonly dimReach?: DimReach;
+  /** The opacity of what a plain selection leaves out, from 0 (invisible) to 1 (unchanged). Left alone, 0.2. */
+  readonly dimOpacity?: number;
   /** The global background, when the user has set one; otherwise the theme's. */
   readonly backdrop?: Backdrop;
   /**
@@ -153,6 +162,8 @@ export type ArrowSize = number;
 /** Legacy words for arrow size, as units. */
 export const ARROW_SIZE_WORDS = { small: 1.05, medium: 1.5, large: 2.1 } as const;
 export const DEFAULT_ARROW_SIZE = 0.5;
+/** The opacity of what a plain selection leaves out, from 0 to 1. */
+export const DEFAULT_DIM_OPACITY = 0.2;
 export const LINE_STYLES = ["solid", "dashed"] as const;
 export type LineStyle = (typeof LINE_STYLES)[number];
 /** Per-connection outline overrides; absent uses the renderer's default. */

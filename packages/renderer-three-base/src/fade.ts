@@ -1,7 +1,7 @@
 /**
  * Opacity, for every renderer at once: each draws solid colours, and what is
  * drawn for a faded node or line is made see-through afterwards. So is whatever
- * a pick leaves out, until something else is selected.
+ * a pick or a plain selection leaves out, until something else is selected.
  */
 import { type Highlight, type MarinerMap, splitAlpha, type Theme } from "@mariner/core";
 import { Color, type Material, type Mesh, type Object3D, ShaderMaterial } from "three";
@@ -113,13 +113,13 @@ const isLit = ({ userData }: Object3D, { nodes, links }: Highlight): boolean => 
   return !between || between.every((id) => nodes.has(id));
 };
 
-/** Fades whatever of `drawn` isn't lit. Returns a function that puts it all back as it was. */
-export const fadeUnlit = (drawn: Object3D, lit: Highlight): (() => void) => {
+/** Fades whatever of `drawn` isn't lit to `opacity`. Returns a function that puts it all back as it was. */
+export const fadeUnlit = (drawn: Object3D, lit: Highlight, opacity: number): (() => void) => {
   const copies = new Map<Material, Material>();
   const faint = (material: Material) => {
     let copy = copies.get(material);
     if (!copy) {
-      copy = see(material.clone(), FADED);
+      copy = see(material.clone(), opacity);
       copies.set(material, copy);
     }
     return copy;
@@ -127,12 +127,12 @@ export const fadeUnlit = (drawn: Object3D, lit: Highlight): (() => void) => {
   const restore: (() => void)[] = [];
   /** For a material that is still to be changed through itself, so can't be copied. */
   const inPlace = (material: Material) => {
-    const { opacity, alphaTest, transparent } = material;
+    const { opacity: saved, alphaTest, transparent } = material;
     const shader = material instanceof ShaderMaterial ? material.fragmentShader : undefined;
     const { scaled } = material.userData;
-    see(material, FADED);
+    see(material, opacity);
     restore.push(() => {
-      Object.assign(material, { opacity, alphaTest, transparent, needsUpdate: true });
+      Object.assign(material, { opacity: saved, alphaTest, transparent, needsUpdate: true });
       material.userData.scaled = scaled;
       if (shader !== undefined) (material as ShaderMaterial).fragmentShader = shader;
     });

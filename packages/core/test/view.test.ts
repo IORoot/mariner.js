@@ -84,7 +84,7 @@ test("switching renderer keeps the view state and the listeners", async () => {
   await expect(view.exportPng({ area: "whole", scale: 1, format: "svg" })).rejects.toThrow("another format");
 });
 
-test("clicking selects, empty space clears, and a selection dies with its element", async () => {
+test("clicking selects, empty space clears, a selection dies with its element, and dimming starts from the view's options", async () => {
   const map = await parse("server a\nserver b\nserver c\na --> b\nc --> a\nb --- c");
   const renderer = fakeRenderer();
   const shown = renderer.shown;
@@ -109,6 +109,57 @@ test("clicking selects, empty space clears, and a selection dies with its elemen
   expect(highlighted(map, a)).toEqual({ nodes: new Set(["a", "b", "c"]), links: new Set([ab, ca]) });
   expect(highlighted(map, { kind: "link", id: ab! })).toEqual({ nodes: new Set(["a", "b"]), links: new Set([ab]) });
   expect(highlighted(map, null)).toEqual({ nodes: new Set(), links: new Set() });
+
+  // Dimming, its reach and its opacity start from the view's options and carry to the renderer on a plain click.
+  const dimmed = fakeRenderer();
+  const dimView = createView({
+    element: {} as HTMLElement,
+    renderer: dimmed as Renderer,
+    theme: {} as Theme,
+    map,
+    dimReach: "chain",
+    dimOpacity: 0.5,
+  });
+  dimmed.emit("click", a);
+  expect(dimmed.drawn?.dimming).not.toBe(false);
+  expect(dimmed.drawn).toMatchObject({ dimReach: "chain", dimOpacity: 0.5 });
+  dimView.setDimming(false);
+  expect(dimmed.drawn?.dimming).toBe(false);
+  dimView.setDimming(true);
+  expect(dimmed.drawn?.dimming).toBe(true);
+  dimView.setDimReach("neighbours");
+  expect(dimmed.drawn?.dimReach).toBe("neighbours");
+  dimView.setDimOpacity(1);
+  expect(dimmed.drawn?.dimOpacity).toBe(1);
+});
+
+test("the highlight reaches direct neighbours by default, or the whole chain, and a platform's objects with them", async () => {
+  const map = await parse("server a\nserver b\nserver c\nserver d\na --> b\nb --> c\nc --> d");
+  const a: ElementRef = { kind: "node", id: "a" };
+  const d: ElementRef = { kind: "node", id: "d" };
+  const [ab, bc, cd] = map.links.map((link) => link.id);
+  const lit = (selection: ElementRef | null, chain = false) => highlighted(map, selection, undefined, { chain });
+
+  expect(lit(a)).toEqual({ nodes: new Set(["a", "b"]), links: new Set([ab]) });
+  expect(lit(a, true)).toEqual({ nodes: new Set(["a", "b", "c", "d"]), links: new Set([ab, bc, cd]) });
+  expect(lit({ kind: "link", id: bc! }, true)).toEqual({
+    nodes: new Set(["b", "c", "a", "d"]),
+    links: new Set([ab, bc, cd]),
+  });
+  expect(lit(d, true).nodes).toEqual(new Set(["a", "b", "c", "d"]));
+  // Several picked together light the union of each one's highlight: a's and d's, not b's link to c.
+  expect(highlighted(map, null, ["a", "d"])).toEqual({
+    nodes: new Set(["a", "b", "c", "d"]),
+    links: new Set([ab, cd]),
+  });
+  // A platform lights what is on it (its children and the also-in objects), and nothing that is off it.
+  const shared = await parse("region r {\n  server x\n}\nserver a [also-in: r]\nserver b\nx --> a\na --> b");
+  const platform: ElementRef = { kind: "node", id: "r" };
+  const xa = shared.links.find((link) => link.from === "x")!.id;
+  expect(highlighted(shared, platform, undefined, { chain: true })).toEqual({
+    nodes: new Set(["r", "x", "a"]),
+    links: new Set([xa]),
+  });
 });
 
 test("a saved camera is restored on load, and again only when the header changes it", async () => {

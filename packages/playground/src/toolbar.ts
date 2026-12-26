@@ -1,4 +1,4 @@
-/** The renderer picker, the animation, performance panel and connection drawing switches, and the background. */
+/** The renderer picker, the animation, performance panel and connection drawing switches, the dimming toggle, dim reach and opacity, and the background. */
 import { type Backdrop, type BackdropGrid, rendererNames, type RenderOptions } from "mariner-js";
 
 const element = (id: string) => document.getElementById(id)!;
@@ -18,6 +18,15 @@ const DRAG_DRAW_KEY = "mariner.pressDragRelease";
 
 /** Where the choice of drawing connections on the background is kept between visits. Off unless saved on. */
 const BACKGROUND_DRAW_KEY = "mariner.drawOnBackground";
+
+/** Where the choice of dimming what a click doesn't light is kept between visits. On unless saved off. */
+const DIMMING_KEY = "mariner.dimming";
+
+/** Where the opacity of the dimmed items, as a percentage, is kept between visits. */
+const DIM_OPACITY_KEY = "mariner.dimOpacity";
+
+/** Where the dim reach, direct neighbours or the whole chain, is kept between visits. */
+const DIM_REACH_KEY = "mariner.dimReach";
 
 /** `P` types a letter here, so the diagram leaves the performance panel alone. */
 const isTyping = (target: EventTarget | null) => {
@@ -146,6 +155,28 @@ export const createToolbar = ({ onPick }: ToolbarOptions) => {
     onPick();
   });
   dragDraw.addEventListener("change", () => localStorage.setItem(DRAG_DRAW_KEY, dragDraw.checked ? "on" : "off"));
+  const dimming = element("dimming") as HTMLInputElement;
+  dimming.checked = localStorage.getItem(DIMMING_KEY) !== "off";
+  dimming.addEventListener("change", () => {
+    localStorage.setItem(DIMMING_KEY, dimming.checked ? "on" : "off");
+    onPick();
+  });
+  const dimOpacity = element("dim-opacity") as HTMLInputElement;
+  dimOpacity.value = localStorage.getItem(DIM_OPACITY_KEY) ?? "20";
+  const dimOpacityValue = element("dim-opacity-value");
+  const showDimOpacity = () => (dimOpacityValue.textContent = `${dimOpacity.value}%`);
+  showDimOpacity();
+  dimOpacity.addEventListener("input", showDimOpacity);
+  dimOpacity.addEventListener("change", () => {
+    localStorage.setItem(DIM_OPACITY_KEY, dimOpacity.value);
+    onPick();
+  });
+  const dimReach = element("dim-reach") as HTMLSelectElement;
+  dimReach.value = localStorage.getItem(DIM_REACH_KEY) === "chain" ? "chain" : "neighbours";
+  dimReach.addEventListener("change", () => {
+    localStorage.setItem(DIM_REACH_KEY, dimReach.value);
+    onPick();
+  });
 
   return {
     pick,
@@ -167,6 +198,9 @@ export const createToolbar = ({ onPick }: ToolbarOptions) => {
         ...(renderer.value && { renderer: renderer.value }),
         animate: animate.checked,
         meter: meter.checked,
+        dimming: dimming.checked,
+        dimReach: dimReach.value as NonNullable<RenderOptions["dimReach"]>,
+        dimOpacity: Number(dimOpacity.value) / 100,
         ...(chosen && { background: chosen }),
       };
     },

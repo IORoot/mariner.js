@@ -24,7 +24,8 @@ Every Platform also gets a **deboss label**: its name cut into its top face in s
 12. As a diagram author, I want the lettering to follow the Label's font, so that the diagram looks consistent.
 13. As a diagram author, I want Objects standing on the edge to cover the lettering, so that my layout does not move.
 14. As a library user, I want the same Setting and Attribute to work without the playground, so that embedded diagrams can control it.
-15. As an Azure user, I want the NSG in a calmer blue, so that it sits well with the other Azure Platforms.
+15. As a diagram author, I want to set the deboss letter size for the whole diagram, so that it suits the size of my Platforms.
+16. As an Azure user, I want the NSG in a calmer blue, so that it sits well with the other Azure Platforms.
 
 ## Implementation Decisions
 
@@ -32,9 +33,10 @@ Every Platform also gets a **deboss label**: its name cut into its top face in s
 - **Text.** The Label's name only (the id when there is no Label), with no live metrics or status dot.
 - **Placement.** On the top face, along the edge from the bottom corner to the right corner as seen on screen, reading left to right up that edge, right-aligned to the right corner. It is chosen again when the view rotates, in Iso and in Top view. One pure function chooses the edge and alignment from the face's corners, beside the existing function that places a Platform's floating Label.
 - **Look of the lettering.** A darker shade of the Platform's colour with a hard one-step shadow and highlight, so it reads as cut in. No blur, glow or raised geometry. It uses the Platform's Label font, else the diagram's.
-- **Size and wrapping.** A fixed letter height in Units on every Platform. The last line sits on the edge and earlier lines move inward above it, all right-aligned. Lines break between words, and inside a word only when the word alone is too long. Text that still does not fit the top face ends with an ellipsis.
+- **Size and wrapping.** One letter height in Units on every Platform, 2 unless the diagram says otherwise. The last line sits on the edge and earlier lines move inward above it, all right-aligned. Lines break between words, and inside a word only when the word alone is too long. Text that still does not fit the top face ends with an ellipsis.
 - **One drawing for all Renderers.** It is painted by the shared flat-text module of the Three.js base, on the words layer, so no Renderer draws it itself and large-pixel Renderers keep it sharp.
 - **Setting and Attribute.** `deboss: off` as a Setting in the Header turns every deboss label off. `deboss: off` or `deboss: on` as an Attribute on a Platform's line overrides the Setting for that Platform. The default is on. The Map carries both.
+- **Size Setting.** `deboss-size: <number above 0>` in the Header sets the letter height in Units for every deboss label. There is no per-Platform size. It is separate from `text-size`, which is in px and sets the floating Labels. A "Deboss size" field in Settings, Config writes it; emptying the field removes it.
 - **Playground.** A "Deboss label" toggle in Settings, Config writes the Setting. It is not a browser preference, unlike the meter and drawing switches beside it. A "Deboss label" checkbox in a Platform's Properties panel writes the Attribute, and writes nothing when the choice equals the diagram's.
 - **NSG colour.** The `azure-nsg` Platform changes from `#50e6ff` to `#5b8def`.
 - **Changelog.** `New features` gains a line for deboss labels, saying they are on by default. `Changes` gains a line for the NSG colour.
@@ -51,7 +53,7 @@ Every Platform also gets a **deboss label**: its name cut into its top face in s
 ## Out of Scope
 
 - Deboss labels on Collapsed Platforms or Objects.
-- Settings for letter size, colour, edge or depth.
+- Settings for letter colour, edge or depth, and a letter size for one Platform.
 - Moving or resizing anything to make room.
 - Changing where the floating Label goes.
 

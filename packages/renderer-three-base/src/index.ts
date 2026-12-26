@@ -421,6 +421,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let group: readonly string[] | undefined;
   let picked: Picked | undefined;
   let clearHighlight = () => {};
+  /** Clears the selection on Escape; set on mount, removed on dispose. */
+  let onEscape: ((event: KeyboardEvent) => void) | undefined;
   /** Where the pointer rests over the canvas, in client px. */
   let pointer: { x: number; y: number } | undefined;
 
@@ -792,6 +794,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         emit("click", ref);
         link?.click();
       });
+      // Escape clears the selection as a click on empty ground does.
+      onEscape = (event: KeyboardEvent) => event.key === "Escape" && emit("click", null);
+      window.addEventListener("keydown", onEscape);
       canvas.addEventListener("dblclick", (event) => {
         if (!controls.wasDrag()) emit("doubleClick", pick(event.clientX, event.clientY));
       });
@@ -1025,6 +1030,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       dropped = undefined;
       resizeObserver?.disconnect();
       clearHighlight();
+      if (onEscape) window.removeEventListener("keydown", onEscape);
+      onEscape = undefined;
       handles?.dispose();
       lineHandles?.dispose();
       lineHandles = undefined;

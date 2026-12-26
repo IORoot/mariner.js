@@ -535,7 +535,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     if (!shown) return;
     const lit = highlighted(shown, selection, group, picked);
     // A pick fades everything it doesn't name, and so does a plain selection unless dimming is off.
-    const dim = picked?.alone || (picked?.dimming !== false && selection !== null);
+    const dim = picked?.alone || (picked?.dimming !== false && (selection !== null || !!group?.length));
     const unfade = dim ? fadeUnlit(content.children[0]!, lit, FADED) : undefined;
     labels?.fade(unfade && lit);
     const colour = theme?.palette[theme.roles.highlight ?? ""];

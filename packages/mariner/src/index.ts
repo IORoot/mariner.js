@@ -177,6 +177,8 @@ export interface RenderOptions {
   readonly labels?: boolean;
   /** Whether a plain click dims what it doesn't light, leaving only it and its links and ends lit (default true). Changes take effect at once. */
   readonly dimming?: boolean;
+  /** How far a dim takes the rest back, from 0 (not at all) to 1 (fully), default 0.8. The playground sets it; the view reads it once #181 lands. */
+  readonly dimStrength?: number;
   /**
    * Whether decorative animation runs (default true). It never does when the
    * system asks for reduced motion, or while the diagram is out of sight.

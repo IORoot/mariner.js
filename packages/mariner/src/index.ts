@@ -180,7 +180,7 @@ export interface RenderOptions {
   readonly dimming?: boolean;
   /** How far a plain click lights what it dims around: its direct neighbours (default), or the whole chain of links from it. Changes take effect at once. */
   readonly dimReach?: DimReach;
-  /** How much a plain click dims the rest, from 0 (not at all) to 1 (fully) (default 0.8). Changes take effect at once. */
+  /** How far a dim takes the rest back, from 0 (not at all) to 1 (fully), default 0.8. Changes take effect at once. */
   readonly dimStrength?: number;
   /**
    * Whether decorative animation runs (default true). It never does when the

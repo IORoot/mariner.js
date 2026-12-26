@@ -14,8 +14,8 @@ export type Picked = Pick<ViewState, "alone" | "groupLinks" | "dimming" | "dimRe
 
 /**
  * A selected node takes its links and the nodes they connect to with it; a
- * selected link takes the nodes at its ends. A group lights itself and the
- * links between its members. With `alone`, nothing comes with what was picked.
+ * selected link takes the nodes at its ends. A group lights the union of each
+ * member's own highlight. With `alone`, nothing comes with what was picked.
  * With `chain`, it follows links on from there until none new is reached.
  */
 export const highlighted = (
@@ -24,6 +24,15 @@ export const highlighted = (
   group?: readonly string[],
   { alone, groupLinks, chain }: Picked & { chain?: boolean } = {},
 ): Highlight => {
+  if (group && !alone) {
+    const union = { nodes: new Set<string>(group), links: new Set<string>() };
+    for (const id of group) {
+      const one = highlighted(map, { kind: "node", id }, undefined, { chain: !!chain });
+      for (const node of one.nodes) union.nodes.add(node);
+      for (const link of one.links) union.links.add(link);
+    }
+    return union;
+  }
   const nodes = new Set<string>(group);
   const links = new Set<string>(alone ? groupLinks : undefined);
   if (alone) {

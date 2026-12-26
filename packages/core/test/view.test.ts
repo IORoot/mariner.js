@@ -125,6 +125,11 @@ test("the highlight reaches direct neighbours by default, or the whole chain, an
     links: new Set([ab, bc, cd]),
   });
   expect(lit(d, true).nodes).toEqual(new Set(["a", "b", "c", "d"]));
+  // Several picked together light the union of each one's highlight: a's and d's, not b's link to c.
+  expect(highlighted(map, null, ["a", "d"])).toEqual({
+    nodes: new Set(["a", "b", "c", "d"]),
+    links: new Set([ab, cd]),
+  });
   // A platform lights the objects standing on it (also-in), and what they reach.
   const shared = await parse("region r {\n  server x\n}\nserver a [also-in: r]\nserver b\na --> b");
   const platform: ElementRef = { kind: "node", id: "r" };

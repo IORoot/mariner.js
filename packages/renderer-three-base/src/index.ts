@@ -537,7 +537,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       chain: !picked?.alone && picked?.dimReach === "chain",
     });
     // A pick fades everything it doesn't name, and so does a plain selection unless dimming is off.
-    const dim = picked?.alone || (picked?.dimming !== false && selection !== null);
+    const dim = picked?.alone || (picked?.dimming !== false && (selection !== null || !!group?.length));
     // A pick always fades to FADED; a plain selection to what its strength leaves (0.8 strength is FADED).
     const opacity =
       picked?.alone || picked?.dimStrength === undefined ? FADED : 1 - Math.min(1, Math.max(0, picked.dimStrength));

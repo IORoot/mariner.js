@@ -127,12 +127,12 @@ export const fadeUnlit = (drawn: Object3D, lit: Highlight, opacity: number): (()
   const restore: (() => void)[] = [];
   /** For a material that is still to be changed through itself, so can't be copied. */
   const inPlace = (material: Material) => {
-    const { opacity, alphaTest, transparent } = material;
+    const { opacity: saved, alphaTest, transparent } = material;
     const shader = material instanceof ShaderMaterial ? material.fragmentShader : undefined;
     const { scaled } = material.userData;
     see(material, opacity);
     restore.push(() => {
-      Object.assign(material, { opacity, alphaTest, transparent, needsUpdate: true });
+      Object.assign(material, { opacity: saved, alphaTest, transparent, needsUpdate: true });
       material.userData.scaled = scaled;
       if (shader !== undefined) (material as ShaderMaterial).fragmentShader = shader;
     });

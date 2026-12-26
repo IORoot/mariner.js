@@ -41,6 +41,10 @@ export interface MapHeader {
   readonly camera?: Camera;
 }
 
+/** Whether a Platform has a deboss label: its own say, else the Header's, else it has one. */
+export const debossOn = (header: MapHeader | undefined, node?: MapNode): boolean =>
+  node?.deboss ?? header?.deboss ?? true;
+
 /** A metric's latest value, with the unit it is shown in. Never a history. */
 export interface LiveValue {
   readonly value: number | string | boolean;

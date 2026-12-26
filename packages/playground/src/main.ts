@@ -5,6 +5,7 @@ import { type Annotation, EditorState } from "@codemirror/state";
 import {
   type Camera,
   connectUpdates,
+  debossOn,
   DEFAULT_CAMERA,
   type Edit,
   type ElementRef,
@@ -263,7 +264,7 @@ const afterDrawing = (map: MarinerMap, text: string) => {
   shown = { map, text };
   infra.show(map);
   labelSettings.show(map.header?.look);
-  (element("deboss") as HTMLInputElement).checked = map.header?.deboss ?? true;
+  (element("deboss") as HTMLInputElement).checked = debossOn(map.header);
   if (view) showView();
   // A line drawn on the ground is selected once the text has drawn it.
   if (linksBeforeDrawn) {

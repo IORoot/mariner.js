@@ -1,10 +1,11 @@
 /**
- * The side panel for the selected node's id, label, colours, icons and collapsed
- * state, or the selected connection's collapsible sections: label, line, arrow heads and
+ * The side panel for the selected node's id, label, colours, icons, collapsed
+ * state and a Platform's Deboss label checkbox, or the selected connection's collapsible sections: label, line, arrow heads and
  * traffic. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
 import {
+  debossOn,
   type Edit,
   type ElementRef,
   HEAD_SHAPES,
@@ -580,7 +581,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         const { path, ...rest } = link!;
         shown = rest;
       }
-      const debossed = map.header?.deboss ?? true;
+      const debossed = debossOn(map.header);
       const next = JSON.stringify([shown, container, debossed, theme]);
       if (next !== filled) fill(node, link, container, debossed, theme);
       filled = next;

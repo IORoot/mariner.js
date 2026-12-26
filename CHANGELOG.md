@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-26)
+
+Azure gains nine new objects, and the Network Security Group is now a platform.
 
 ### New features
 

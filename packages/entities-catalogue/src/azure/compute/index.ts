@@ -1,3 +1,5 @@
+import { azureAppServicePlan } from "./azure-app-service-plan.ts";
+import { azureAvailabilitySet } from "./azure-availability-set.ts";
 import { azureAks } from "./azure-aks.ts";
 import { azureAppService } from "./azure-app-service.ts";
 import { azureContainerApps } from "./azure-container-apps.ts";
@@ -14,4 +16,6 @@ export const compute = {
   "azure-aks": azureAks,
   "azure-container-apps": azureContainerApps,
   "azure-container-registry": azureContainerRegistry,
+  "azure-availability-set": azureAvailabilitySet,
+  "azure-app-service-plan": azureAppServicePlan,
 };

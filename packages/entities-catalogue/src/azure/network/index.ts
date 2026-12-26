@@ -1,3 +1,6 @@
+import { azureRouteTable } from "./azure-route-table.ts";
+import { azureNetworkInterface } from "./azure-network-interface.ts";
+import { azurePublicIp } from "./azure-public-ip.ts";
 import { azureAppGateway } from "./azure-app-gateway.ts";
 import { azureBastion } from "./azure-bastion.ts";
 import { azureDns } from "./azure-dns.ts";
@@ -18,4 +21,7 @@ export const network = {
   "azure-bastion": azureBastion,
   "azure-nat-gateway": azureNatGateway,
   "azure-private-endpoint": azurePrivateEndpoint,
+  "azure-public-ip": azurePublicIp,
+  "azure-network-interface": azureNetworkInterface,
+  "azure-route-table": azureRouteTable,
 };

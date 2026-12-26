@@ -52,3 +52,9 @@ The project's five-place rule for render options (`docs/agents/render-options.md
 - Changing `view.pick` behaviour.
 - Saving the setting in the library.
 - Any change to the highlight colours.
+
+## Addendum: selecting a platform
+
+Selecting a platform dims everything that is not on it. Lit: the platform, everything on it (its children, anything nested in them, and objects that stand on it through `also-in`), and the connections whose two ends are both lit. Connections to objects off the platform dim, as do those objects.
+
+This replaces the neighbour rule for a platform. Reach (direct or whole chain) does not apply to a platform. A platform inside another platform counts as on it. Multi-selection still takes the union of each item's highlight, so a platform in a selection lights its contents, and the other items light their own highlight.

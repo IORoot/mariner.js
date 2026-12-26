@@ -39,8 +39,8 @@ export interface ViewOptions {
   readonly dimming?: boolean;
   /** How far a plain selection lights (default direct neighbours). See `View.setDimReach`. */
   readonly dimReach?: DimReach;
-  /** How much a plain selection dims the rest (default 0.8). See `View.setDimStrength`. */
-  readonly dimStrength?: number;
+  /** The opacity of what a plain selection leaves out (default 0.2). See `View.setDimOpacity`. */
+  readonly dimOpacity?: number;
 }
 
 export interface CoreViewEvents extends RendererEvents {
@@ -60,7 +60,7 @@ export interface View {
   /** Sets how far a plain selection lights: direct neighbours, or the whole chain. Takes effect at once. */
   setDimReach(dimReach: DimReach): void;
   /** Sets how much a plain selection dims the rest, from 0 to 1. Takes effect at once. */
-  setDimStrength(dimStrength: number): void;
+  setDimOpacity(dimOpacity: number): void;
   /** Disposes the current renderer and draws with this one; view state and listeners carry over. */
   setRenderer(renderer: Renderer): void;
   getViewState(): ViewState;
@@ -182,7 +182,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     ...(options.backdrop && { backdrop: options.backdrop }),
     ...(options.dimming === false && { dimming: false }),
     ...(options.dimReach && { dimReach: options.dimReach }),
-    ...(options.dimStrength !== undefined && { dimStrength: options.dimStrength }),
+    ...(options.dimOpacity !== undefined && { dimOpacity: options.dimOpacity }),
   };
   /** The Map as drawn: `map` with the collapsed containers closed. */
   let visible = collapse(map, viewState.collapsed);
@@ -369,8 +369,8 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       viewState = { ...viewState, dimReach };
       redraw();
     },
-    setDimStrength(dimStrength) {
-      viewState = { ...viewState, dimStrength };
+    setDimOpacity(dimOpacity) {
+      viewState = { ...viewState, dimOpacity };
       redraw();
     },
     getViewState: () => viewState,

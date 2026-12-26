@@ -21,11 +21,11 @@ On by default.
 |---|---|---|---|
 | `dimming` | `RenderOptions` (library), playground toolbar | on | on / off |
 | Reach | same two places | direct neighbours | direct neighbours (one link away) / whole chain |
-| Dim strength | same two places | 80% | slider 0% to 100% |
+| Opacity | same two places | 20% | slider 0% to 100% |
 
 - **Direct neighbours:** the existing one-hop highlight.
 - **Whole chain:** follow each link to its far end, then that object's links, until no new links are reached. Objects reached through `alsoIn` (platforms) count, as they do today.
-- **Dim strength** maps to the faded opacity: 80% dimmed is opacity 0.2.
+- **Opacity** is the opacity of what a plain selection leaves out. 20% is the default, the same as a pick.
 - **Playground:** the three settings sit in the toolbar and are saved in `localStorage` like the existing meter and background settings. The library takes them as `RenderOptions` and does not persist them.
 
 ## Where the change goes

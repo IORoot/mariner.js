@@ -396,3 +396,10 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
   .intro-editor { inset: 6rem 1rem 0; width: auto; mask: linear-gradient(transparent 0, #000 12%, #000 88%, transparent); }
   .intro-code { top: 0.75rem; }
 }
+
+/* The dim opacity slider: a thin track and small thumb, inside the 44px touch target every input gets. */
+#dim-opacity { appearance: none; background: transparent; cursor: pointer; }
+#dim-opacity::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--color-base-300); }
+#dim-opacity::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: var(--color-primary); }
+#dim-opacity::-moz-range-track { height: 4px; border-radius: 2px; background: var(--color-base-300); }
+#dim-opacity::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--color-primary); }

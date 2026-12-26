@@ -1,4 +1,4 @@
-/** The renderer picker, the animation, performance panel and connection drawing switches, the dimming toggle, dim reach and dim strength, and the background. */
+/** The renderer picker, the animation, performance panel and connection drawing switches, the dimming toggle, dim reach and opacity, and the background. */
 import { type Backdrop, type BackdropGrid, rendererNames, type RenderOptions } from "mariner-js";
 
 const element = (id: string) => document.getElementById(id)!;
@@ -22,8 +22,8 @@ const BACKGROUND_DRAW_KEY = "mariner.drawOnBackground";
 /** Where the choice of dimming what a click doesn't light is kept between visits. On unless saved off. */
 const DIMMING_KEY = "mariner.dimming";
 
-/** Where the dim strength, as a percentage, is kept between visits. */
-const DIM_STRENGTH_KEY = "mariner.dimStrength";
+/** Where the opacity of the dimmed items, as a percentage, is kept between visits. */
+const DIM_OPACITY_KEY = "mariner.dimOpacity";
 
 /** Where the dim reach, direct neighbours or the whole chain, is kept between visits. */
 const DIM_REACH_KEY = "mariner.dimReach";
@@ -161,10 +161,14 @@ export const createToolbar = ({ onPick }: ToolbarOptions) => {
     localStorage.setItem(DIMMING_KEY, dimming.checked ? "on" : "off");
     onPick();
   });
-  const dimStrength = element("dim-strength") as HTMLInputElement;
-  dimStrength.value = localStorage.getItem(DIM_STRENGTH_KEY) ?? "80";
-  dimStrength.addEventListener("change", () => {
-    localStorage.setItem(DIM_STRENGTH_KEY, dimStrength.value);
+  const dimOpacity = element("dim-opacity") as HTMLInputElement;
+  dimOpacity.value = localStorage.getItem(DIM_OPACITY_KEY) ?? "20";
+  const dimOpacityValue = element("dim-opacity-value");
+  const showDimOpacity = () => (dimOpacityValue.textContent = `${dimOpacity.value}%`);
+  showDimOpacity();
+  dimOpacity.addEventListener("input", showDimOpacity);
+  dimOpacity.addEventListener("change", () => {
+    localStorage.setItem(DIM_OPACITY_KEY, dimOpacity.value);
     onPick();
   });
   const dimReach = element("dim-reach") as HTMLSelectElement;
@@ -196,7 +200,7 @@ export const createToolbar = ({ onPick }: ToolbarOptions) => {
         meter: meter.checked,
         dimming: dimming.checked,
         dimReach: dimReach.value as NonNullable<RenderOptions["dimReach"]>,
-        dimStrength: Number(dimStrength.value) / 100,
+        dimOpacity: Number(dimOpacity.value) / 100,
         ...(chosen && { background: chosen }),
       };
     },

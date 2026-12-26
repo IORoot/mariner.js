@@ -21,7 +21,7 @@ import {
   type View as CoreView,
   type CoreViewEvents,
   type DimReach,
-  DEFAULT_DIM_STRENGTH,
+  DEFAULT_DIM_OPACITY,
 } from "@mariner/core";
 import { createIsoLowpolyRenderer, hexFor, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
@@ -181,8 +181,8 @@ export interface RenderOptions {
   readonly dimming?: boolean;
   /** How far a plain click lights what it dims around: its direct neighbours (default), or the whole chain of links from it. Changes take effect at once. */
   readonly dimReach?: DimReach;
-  /** How far a dim takes the rest back, from 0 (not at all) to 1 (fully), default 0.8. Changes take effect at once. */
-  readonly dimStrength?: number;
+  /** The opacity of what a plain click leaves out, from 0 (invisible) to 1 (unchanged), default 0.2. Changes take effect at once. */
+  readonly dimOpacity?: number;
   /**
    * Whether decorative animation runs (default true). It never does when the
    * system asks for reduced motion, or while the diagram is out of sight.
@@ -312,7 +312,7 @@ export const render = async (
       ...(options.background && { backdrop: options.background }),
       ...(options.dimming === false && { dimming: false }),
       ...(options.dimReach && { dimReach: options.dimReach }),
-      ...(options.dimStrength !== undefined && { dimStrength: options.dimStrength }),
+      ...(options.dimOpacity !== undefined && { dimOpacity: options.dimOpacity }),
     });
     let shown = map;
     const liveListeners = new Set<() => void>();
@@ -387,8 +387,8 @@ export const render = async (
       if ((nextSettings.dimming ?? true) !== (settings.dimming ?? true)) view.setDimming(nextSettings.dimming ?? true);
       if ((nextSettings.dimReach ?? "neighbours") !== (settings.dimReach ?? "neighbours"))
         view.setDimReach(nextSettings.dimReach ?? "neighbours");
-      if ((nextSettings.dimStrength ?? DEFAULT_DIM_STRENGTH) !== (settings.dimStrength ?? DEFAULT_DIM_STRENGTH))
-        view.setDimStrength(nextSettings.dimStrength ?? DEFAULT_DIM_STRENGTH);
+      if ((nextSettings.dimOpacity ?? DEFAULT_DIM_OPACITY) !== (settings.dimOpacity ?? DEFAULT_DIM_OPACITY))
+        view.setDimOpacity(nextSettings.dimOpacity ?? DEFAULT_DIM_OPACITY);
       settings = nextSettings;
       // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
       if (wanted.name !== name || animationChanged || meterChanged) {

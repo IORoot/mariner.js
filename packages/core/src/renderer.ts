@@ -48,8 +48,8 @@ export interface ViewState {
   readonly dimming?: boolean;
   /** How far a plain selection lights: its direct neighbours, or the whole chain of links from it. */
   readonly dimReach?: DimReach;
-  /** How much a plain selection dims the rest, from 0 (not at all) to 1 (fully). Left alone, 0.8. */
-  readonly dimStrength?: number;
+  /** The opacity of what a plain selection leaves out, from 0 (invisible) to 1 (unchanged). Left alone, 0.2. */
+  readonly dimOpacity?: number;
   /** The global background, when the user has set one; otherwise the theme's. */
   readonly backdrop?: Backdrop;
   /**
@@ -162,8 +162,8 @@ export type ArrowSize = number;
 /** Legacy words for arrow size, as units. */
 export const ARROW_SIZE_WORDS = { small: 1.05, medium: 1.5, large: 2.1 } as const;
 export const DEFAULT_ARROW_SIZE = 0.5;
-/** How far a plain selection dims the rest, from 0 to 1. */
-export const DEFAULT_DIM_STRENGTH = 0.8;
+/** The opacity of what a plain selection leaves out, from 0 to 1. */
+export const DEFAULT_DIM_OPACITY = 0.2;
 export const LINE_STYLES = ["solid", "dashed"] as const;
 export type LineStyle = (typeof LINE_STYLES)[number];
 /** Per-connection outline overrides; absent uses the renderer's default. */

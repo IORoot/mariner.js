@@ -540,10 +540,9 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     });
     // A pick fades everything it doesn't name, and so does a plain selection unless dimming is off.
     const dim = picked?.alone || (picked?.dimming !== false && (selection !== null || !!group?.length));
-    // A pick fades to FADED, whatever its strength.
-    // A plain selection fades to what its strength leaves, or FADED when none is set.
+    // A pick fades to FADED, whatever its opacity. A plain selection fades to its opacity, or FADED when none is set.
     const fadeTo =
-      picked?.alone || picked?.dimStrength === undefined ? FADED : 1 - Math.min(1, Math.max(0, picked.dimStrength));
+      picked?.alone || picked?.dimOpacity === undefined ? FADED : Math.min(1, Math.max(0, picked.dimOpacity));
     const unfade = dim ? fadeUnlit(content.children[0]!, lit, fadeTo) : undefined;
     labels?.fade(unfade && lit, fadeTo);
     const colour = theme?.palette[theme.roles.highlight ?? ""];

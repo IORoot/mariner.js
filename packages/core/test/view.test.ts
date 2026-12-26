@@ -110,7 +110,7 @@ test("clicking selects, empty space clears, a selection dies with its element, a
   expect(highlighted(map, { kind: "link", id: ab! })).toEqual({ nodes: new Set(["a", "b"]), links: new Set([ab]) });
   expect(highlighted(map, null)).toEqual({ nodes: new Set(), links: new Set() });
 
-  // Dimming, its reach and its strength start from the view's options and carry to the renderer on a plain click.
+  // Dimming, its reach and its opacity start from the view's options and carry to the renderer on a plain click.
   const dimmed = fakeRenderer();
   const dimView = createView({
     element: {} as HTMLElement,
@@ -118,19 +118,19 @@ test("clicking selects, empty space clears, a selection dies with its element, a
     theme: {} as Theme,
     map,
     dimReach: "chain",
-    dimStrength: 0.5,
+    dimOpacity: 0.5,
   });
   dimmed.emit("click", a);
   expect(dimmed.drawn?.dimming).not.toBe(false);
-  expect(dimmed.drawn).toMatchObject({ dimReach: "chain", dimStrength: 0.5 });
+  expect(dimmed.drawn).toMatchObject({ dimReach: "chain", dimOpacity: 0.5 });
   dimView.setDimming(false);
   expect(dimmed.drawn?.dimming).toBe(false);
   dimView.setDimming(true);
   expect(dimmed.drawn?.dimming).toBe(true);
   dimView.setDimReach("neighbours");
   expect(dimmed.drawn?.dimReach).toBe("neighbours");
-  dimView.setDimStrength(1);
-  expect(dimmed.drawn?.dimStrength).toBe(1);
+  dimView.setDimOpacity(1);
+  expect(dimmed.drawn?.dimOpacity).toBe(1);
 });
 
 test("the highlight reaches direct neighbours by default, or the whole chain, and a platform's objects with them", async () => {

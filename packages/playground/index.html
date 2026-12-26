@@ -129,6 +129,15 @@
                 </label>
                 <p class="text-xs opacity-60">Off: click empty ground to start, and click again to end. On: press on empty ground, drag and release.</p>
               </div>
+              <h3 class="mt-4 border-t border-base-300 pt-3 text-sm font-semibold">Dimming</h3>
+              <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+                Dim what a click doesn't light
+                <input id="dimming" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
+              </label>
+              <label class="mt-2 grid gap-1 text-sm text-base-content">
+                <span class="flex justify-between"><span>Dim strength</span><span>0% to 100%</span></span>
+                <input id="dim-strength" type="range" min="0" max="100" step="5" value="80" class="range range-sm" />
+              </label>
             </div>
           </details>
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="background">

@@ -135,4 +135,6 @@ test("a deboss label's long name wraps between words, inside one only when it mu
   expect(on(7, 3)).toEqual(["dat…"]);
   expect(on(2, 3)).toEqual(["…"]);
   expect([on(1, 8), on(20, 2)]).toEqual([[], []]);
+  // Taller letters need a deeper face: 5 Units of them don't go on one 3 deep.
+  expect(debossLines("db", 20, 3, (line) => line.length * 8, 5)).toEqual([]);
 });

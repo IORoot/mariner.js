@@ -117,6 +117,7 @@ export const MapSchema: Schema.Codec<MarinerMap> = Schema.Struct({
       look: Schema.optionalKey(Look),
       staleAfter: Schema.optionalKey(Schema.Number),
       deboss: Schema.optionalKey(Schema.Boolean),
+      debossSize: Schema.optionalKey(Schema.Number),
       camera: Schema.optionalKey(
         Schema.Struct({
           panX: Schema.Finite,

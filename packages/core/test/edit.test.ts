@@ -203,6 +203,18 @@ describe("editing properties", () => {
     await expect(parse("vpc v [deboss: maybe]")).rejects.toThrow('Expected "deboss: on or off"');
   });
 
+  it("sets the deboss letter size in the header, and takes it away when emptied", async () => {
+    const source = "%%{ renderer: minimal }%%\nvpc v\n";
+    const sized = await edited(source, { type: "deboss-size", value: "3.5" });
+    expect(sized).toBe("%%{ renderer: minimal, deboss-size: 3.5 }%%\nvpc v\n");
+    expect((await parse(sized)).header?.debossSize).toBe(3.5);
+    expect(await edited(sized, { type: "deboss-size", value: "" })).toBe(source);
+    for (const value of ["0", "-1", "big"]) {
+      await expect(edited(source, { type: "deboss-size", value })).rejects.toThrow('"deboss-size" takes a number');
+      await expect(parse(`%%{ deboss-size: ${value} }%%`)).rejects.toThrow('"deboss-size" takes a number');
+    }
+  });
+
   it("writes a colour for each role", async () => {
     const source = 'server a "A" [at: 1,2]  %% main\n';
     const color = (role: string, color: string) => ({ type: "color", role, color });

@@ -21,6 +21,8 @@ import {
   isPlacing,
   LABEL_SETTINGS,
   DEBOSS,
+  DEBOSS_SIZE,
+  debossSizeProblem,
   linkAttributeChanges,
   type LinkValues,
   MAX_REACH,
@@ -860,6 +862,12 @@ const headerChanges = (source: string, { header }: Document, names: readonly str
   return [{ start: span.start, end: span.end + (newline?.[0].length ?? 0), text: "" }];
 };
 
+const debossSize = (source: string, document: Document, value: string): Change[] => {
+  const problem = value && debossSizeProblem(value);
+  if (problem) throw new EditError(problem);
+  return headerChanges(source, document, [DEBOSS_SIZE], value);
+};
+
 const labelDefaults = (
   source: string,
   document: Document,
@@ -963,6 +971,8 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
     }
     case "deboss-default":
       return apply(source, headerChanges(source, document, [DEBOSS], edit.on ? "" : "off"));
+    case "deboss-size":
+      return apply(source, debossSize(source, document, edit.value));
     case "label-defaults":
       return apply(source, labelDefaults(source, document, edit));
     case "clear-label-styles":

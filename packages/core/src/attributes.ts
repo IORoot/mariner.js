@@ -1083,7 +1083,14 @@ export const CAMERA = "camera";
 /** The Header's setting for deboss labels, on unless it says off. */
 export const DEBOSS = "deboss";
 
+/** The Header's letter height of every deboss label, in Units. */
+export const DEBOSS_SIZE = "deboss-size";
+
 const NUMBER = /^-?\d+(\.\d+)?$/;
+
+/** What is wrong with a written deboss letter size. */
+export const debossSizeProblem = (text: string): string | undefined =>
+  NUMBER.test(text) && Number(text) > 0 ? undefined : `"${DEBOSS_SIZE}" takes a number of Units above 0`;
 
 const cameraValue = ({ text, start }: Token, fail: Fail): Camera => {
   const parts = text.split(",").map((part) => part.trim());
@@ -1179,6 +1186,24 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
       text: `${DEBOSS}: off`,
       expect: { deboss: false },
       remove: { type: "deboss-default", on: true },
+    },
+  },
+  {
+    name: DEBOSS_SIZE,
+    places: ["header"],
+    shape: "Units",
+    // A number is not a single word to the tokenizer.
+    runs: true,
+    look: false,
+    check: ({ text, start }, fail) => {
+      const problem = debossSizeProblem(text);
+      if (problem) fail(problem, start);
+      return undefined;
+    },
+    example: {
+      text: `${DEBOSS_SIZE}: 3`,
+      expect: { debossSize: 3 },
+      remove: { type: "deboss-size", value: "" },
     },
   },
   ...LOOKS.filter(({ places }) => places.includes("header")).map(

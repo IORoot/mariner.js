@@ -265,6 +265,7 @@ const afterDrawing = (map: MarinerMap, text: string) => {
   infra.show(map);
   labelSettings.show(map.header?.look);
   (element("deboss") as HTMLInputElement).checked = debossOn(map.header);
+  (element("deboss-size") as HTMLInputElement).value = String(map.header?.debossSize ?? "");
   if (view) showView();
   // A line drawn on the ground is selected once the text has drawn it.
   if (linksBeforeDrawn) {
@@ -728,6 +729,11 @@ const deboss = element("deboss") as HTMLInputElement;
 deboss.addEventListener("change", () => {
   // Back as it was, if it could not be written.
   if (!applyToLabels({ type: "deboss-default", on: deboss.checked })) deboss.checked = !deboss.checked;
+});
+const debossSize = element("deboss-size") as HTMLInputElement;
+debossSize.addEventListener("change", () => {
+  if (!applyToLabels({ type: "deboss-size", value: debossSize.value.trim() }))
+    debossSize.value = String(shown?.map.header?.debossSize ?? "");
 });
 const labelSettings = createLabelSettings(element("label-settings"), {
   set: (key, value) => applyToLabels({ type: "label-defaults", ...(key && { key }), value }),

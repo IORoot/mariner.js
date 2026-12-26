@@ -54,9 +54,10 @@ const LARGEST = 8192;
 /** The least contrast that small print needs, by WCAG. */
 const READABLE = 4.5;
 
-/** A deboss label's letters and lines, in Units: the same on every Platform. */
+/** A deboss label's letters, in Units, unless the Header says otherwise: the same on every Platform. */
 const LETTERS = 2;
-const LINE = 2.25;
+/** Its line height, in letter heights. */
+const LINE = 1.125;
 /** Units it keeps from the Platform's edge and corner. */
 const MARGIN = 1;
 /** CSS px at zoom 1 that its shadow and highlight stand off the letters. */
@@ -191,14 +192,21 @@ export const wrapLines = (text: string, max: number, most: number, measure: (tex
  * before the name does: what still can't be shown is an ellipsis, and a face too small for that shows nothing.
  * `measure` gives a line's width in CSS px at zoom 1.
  */
-export const debossLines = (name: string, along: number, across: number, measure: (text: string) => number) => {
+export const debossLines = (
+  name: string,
+  along: number,
+  across: number,
+  measure: (text: string) => number,
+  letters = LETTERS,
+) => {
   const margins = 2 * MARGIN * UNIT_PX;
   const [long, deep] = [along * UNIT_PX - 2 * STEP, across * UNIT_PX];
-  if (deep - 2 * STEP < LINE * UNIT_PX) return [];
+  const line = LINE * letters * UNIT_PX;
+  if (deep - 2 * STEP < line) return [];
   const wide = Math.max(long - margins, Math.min(measure("…"), long));
-  const most = Math.max(1, Math.floor((deep - margins) / (LINE * UNIT_PX)));
+  const most = Math.max(1, Math.floor((deep - margins) / line));
   const lines = wrapLines(name, wide, most, measure);
-  return lines.every((line) => measure(line) <= wide) ? lines : [];
+  return lines.every((each) => measure(each) <= wide) ? lines : [];
 };
 
 /** What the words lie on where there is no Platform: a colour, and a picture over it if there is one. */
@@ -336,6 +344,7 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     node: MapNode,
     look: LabelLook,
     colours: readonly Color[],
+    letters: number,
     before: FlatText | undefined,
   ): FlatText => {
     const { size } = node;
@@ -349,12 +358,13 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     // On a near-black Platform a darker shade can't be seen, so the lit lip has to carry the letters.
     const dark = 0.2126 * seen.r + 0.7152 * seen.g + 0.0722 * seen.b < 0.25;
     const light = css(seen.clone().lerp(new Color(1, 1, 1), dark ? 0.75 : 0.45));
-    const px = LETTERS * UNIT_PX;
+    const px = letters * UNIT_PX;
+    const lineHeight = LINE * px;
     const bold = { font: own?.font ?? PIXEL_FAMILY, size: px, weight: 700 };
     const styled = fontOf({ size: px, ...(look.font && { font: look.font }) }, bold);
     // As an SVG's writer reads a font: with its style, and without a line height.
     const font = `normal ${styled.replace(/\/\d+px/, "")}`;
-    const made = JSON.stringify([name, size.width, size.depth, font, face]);
+    const made = JSON.stringify([name, size.width, size.depth, letters, font, face]);
     // All of it, as laid and painted: the same Mesh goes into the new drawing.
     if (before?.made === made) return before;
     const texture = textureOf(document.createElement("canvas"));
@@ -387,7 +397,7 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
       ] as const) {
         context.fillStyle = colour;
         lines.forEach((line, i) => {
-          const baseline = STEP + i * LINE * UNIT_PX + px * 0.85;
+          const baseline = STEP + i * lineHeight + px * 0.85;
           context.fillText(line, text.width - STEP - context.measureText(line).width, baseline + down);
         });
       }
@@ -414,9 +424,9 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
       const out = new Vector3(-along.z, 0, along.x);
       // The other side of the face: a rectangle's sides add up to half its way round.
       const deep = size.width + size.depth - length;
-      lines = debossLines(name, length, deep, measure);
+      lines = debossLines(name, length, deep, measure, letters);
       text.width = lines.length ? Math.ceil(Math.max(...lines.map(measure))) + 2 * STEP : 0;
-      text.height = lines.length ? lines.length * LINE * UNIT_PX + 2 * STEP : 0;
+      text.height = lines.length ? lines.length * lineHeight + 2 * STEP : 0;
       text.density = 0;
       const [width, height] = [text.width / UNIT_PX, text.height / UNIT_PX];
       const middle = end
@@ -544,7 +554,8 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
         const top = position.z + size.height;
         const raised = { ...node, position: { ...position, z: top } };
         const was = before.get(node.id);
-        const text = debossOf(node, look, coloursUnder(map, raised, built, ground), was);
+        const colours = coloursUnder(map, raised, built, ground);
+        const text = debossOf(node, look, colours, map.header?.debossSize ?? LETTERS, was);
         if (was === text) before.delete(node.id);
         texts.push(text);
         const object = new Group();

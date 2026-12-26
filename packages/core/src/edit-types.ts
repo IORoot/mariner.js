@@ -109,6 +109,8 @@ export type Edit =
   | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
   /** The diagram's deboss labels, all on or all off, written in its header. */
   | { readonly type: "deboss-default"; readonly on: boolean }
+  /** The letter height of every deboss label, in Units, written in the header. An empty value removes it. */
+  | { readonly type: "deboss-size"; readonly value: string }
   /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */
   | { readonly type: "label-defaults"; readonly key?: SharedLookKey; readonly value: string }
   /** Takes each label's own look away, so that all look alike. Links stay. */

@@ -37,6 +37,8 @@ export interface MapHeader {
   readonly staleAfter?: number;
   /** `deboss: off` takes every Platform's deboss label away, unless it says otherwise itself. */
   readonly deboss?: boolean;
+  /** `deboss-size`: the letter height of every deboss label, in Units. Absent is the default. */
+  readonly debossSize?: number;
   /** The saved view. */
   readonly camera?: Camera;
 }

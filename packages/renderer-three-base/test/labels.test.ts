@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import { DOWN_COLOUR, type MarinerMap, registerEntities, STALE_COLOUR, type Theme } from "@mariner/core";
 import { Object3D } from "three";
 import { richText } from "../src/rich-text.ts";
-import { wrapLines } from "../src/words.ts";
+import { debossLines, wrapLines } from "../src/words.ts";
 import { createLabelOverlay, debossEdge, platformSpots, statusDot, uncrowded, UP_COLOUR } from "../src/labels.ts";
 
 test("an Object's up value is a green or red dot", () => {
@@ -128,4 +128,11 @@ test("a deboss label's long name wraps between words, inside one only when it mu
   expect(wrap("an internationally")).toEqual(["an", "intern", "ationa", "lly"]);
   expect(wrap("web and db edge", 2)).toEqual(["web", "and d…"]);
   expect(wrap("web", 0)).toEqual([]);
+
+  // On a face, letters 8 px wide: shallow and narrow ones still end in an ellipsis, and nothing overhangs.
+  const on = (along: number, across: number) => debossLines("database", along, across, (line) => line.length * 8);
+  expect(on(20, 8)).toEqual(["database"]);
+  expect(on(7, 3)).toEqual(["dat…"]);
+  expect(on(2, 3)).toEqual(["…"]);
+  expect([on(1, 8), on(20, 2)]).toEqual([[], []]);
 });

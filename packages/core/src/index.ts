@@ -33,6 +33,7 @@ export type {
   OutlineStyle,
   TrafficStyle,
 } from "./map.ts";
+export { debossOn } from "./map.ts";
 export {
   type Band,
   createLiveStore,

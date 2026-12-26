@@ -4,12 +4,13 @@
  * surface in the scene. Every Renderer has them from here, so none draws these Objects itself.
  *
  * A Platform's deboss label, its name cut into its top face, is flat text too: along the edge from the bottom
- * corner of the screen to the right corner, chosen again as the view turns.
+ * corner of the screen to the right corner, chosen again as the view turns. It is part of the face: Links lie over
+ * it, `text` Objects cover it, and a click on it is a click on the Platform.
  *
  * They are painted as finely as the view shows them, again only when that, the words or how they look changes, and
  * with an ellipsis where they don't all fit. A new Map keeps what is painted of the texts it leaves as they were.
  */
-import { type LabelLook, type MapNode, type MarinerMap, type Theme, UNIT_PX } from "@mariner/core";
+import { debossOn, type LabelLook, type MapNode, type MarinerMap, type Theme, UNIT_PX } from "@mariner/core";
 import {
   type BufferAttribute,
   type Camera,
@@ -39,6 +40,9 @@ export const WORDS_LAYER = 3;
 
 /** Units above what it stands on: over the tiles and borders of a Platform. */
 const LIFT = 0.1;
+/** A deboss label's: still over the patch where two Platforms overlap, but under the Links, which are raised to go over it. */
+const DEBOSS_LIFT = 0.045;
+const LINK_LIFT = 0.06;
 /**
  * The most px to paint, all texts together: 64 MB of canvases, and 85 MB of textures made from them. Enough for
  * 170 texts of 16 x 6 Units in view at zoom 2 on a screen of 2 px to a CSS px, 42 at zoom 4 or 10 at zoom 8. Past that
@@ -87,6 +91,18 @@ const textureOf = (canvas: HTMLCanvasElement) => {
   // It is always seen at a slant.
   texture.anisotropy = 16;
   return texture;
+};
+
+/** The surface a flat text is painted on. */
+const surfaceOf = (geometry: PlaneGeometry, texture: CanvasTexture, order: number) => {
+  const ink = inkOf(texture);
+  const surface = new Mesh(geometry, ink);
+  surface.layers.set(WORDS_LAYER);
+  // After whatever else is see-through, or a faded Platform would be drawn over its words.
+  surface.renderOrder = order;
+  // Its material is changed, not copied, as it is painted again.
+  surface.userData.decal = true;
+  return { surface, ink };
 };
 
 const contrast = (a: Color, b: Color) => {
@@ -168,6 +184,21 @@ export const wrapLines = (text: string, max: number, most: number, measure: (tex
   if (most < 1) return [];
   while (last.length && measure(`${last.join("").trimEnd()}…`) > max) last.pop();
   return [...kept, `${last.join("").trimEnd()}…`];
+};
+
+/**
+ * The lines of a deboss label on a face with this long an edge and this far across, in Units. The margins give way
+ * before the name does: what still can't be shown is an ellipsis, and a face too small for that shows nothing.
+ * `measure` gives a line's width in CSS px at zoom 1.
+ */
+export const debossLines = (name: string, along: number, across: number, measure: (text: string) => number) => {
+  const margins = 2 * MARGIN * UNIT_PX;
+  const [long, deep] = [along * UNIT_PX - 2 * STEP, across * UNIT_PX];
+  if (deep - 2 * STEP < LINE * UNIT_PX) return [];
+  const wide = Math.max(long - margins, Math.min(measure("…"), long));
+  const most = Math.max(1, Math.floor((deep - margins) / (LINE * UNIT_PX)));
+  const lines = wrapLines(name, wide, most, measure);
+  return lines.every((line) => measure(line) <= wide) ? lines : [];
 };
 
 /** What the words lie on where there is no Platform: a colour, and a picture over it if there is one. */
@@ -307,8 +338,7 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     colours: readonly Color[],
     before: FlatText | undefined,
   ): FlatText => {
-    const { position, size } = node;
-    const top = position.z + size.height;
+    const { size } = node;
     const name = nameOf(node);
     // As the Platform is drawn, and as a canvas darkens and lightens: in sRGB.
     const seen = colours.reduce((sum, colour) => sum.add(colour.clone().convertLinearToSRGB()), new Color(0, 0, 0));
@@ -325,15 +355,19 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     // As an SVG's writer reads a font: with its style, and without a line height.
     const font = `normal ${styled.replace(/\/\d+px/, "")}`;
     const made = JSON.stringify([name, size.width, size.depth, font, face]);
-    const texture = before?.made === made ? before.texture : textureOf(document.createElement("canvas"));
-    const ink = inkOf(texture);
-    const surface = new Mesh(new PlaneGeometry(0, 0), ink);
+    // All of it, as laid and painted: the same Mesh goes into the new drawing.
+    if (before?.made === made) return before;
+    const texture = textureOf(document.createElement("canvas"));
+    const { surface, ink } = surfaceOf(new PlaneGeometry(0, 0), texture, 0.5);
+    surface.raycast = () => {};
+    // Of its floor's slope, in large pixels: what it needs to show, and less than the Links have.
+    surface.userData.slope = 0.6;
     const corners = [
       [0, 0],
       [size.width, 0],
       [size.width, size.depth],
       [0, size.depth],
-    ].map(([x, z]) => new Vector3(x, LIFT, z));
+    ].map(([x, z]) => new Vector3(x, DEBOSS_LIFT, z));
 
     let lines: string[] = [];
     let laid = "";
@@ -362,8 +396,9 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
 
     const orient = (camera: Camera) => {
       const { right, top: up } = camera as OrthographicCamera;
+      // Wherever the Platform is, its edges go the same way on screen.
       const onScreen = corners.map((corner) => {
-        const { x, y } = new Vector3(position.x, top, position.y).add(corner).project(camera);
+        const { x, y } = corner.clone().project(camera);
         return { x: x * right * UNIT_PX, y: -y * up * UNIT_PX };
       });
       const { from, to } = debossEdge(onScreen);
@@ -379,16 +414,15 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
       const out = new Vector3(-along.z, 0, along.x);
       // The other side of the face: a rectangle's sides add up to half its way round.
       const deep = size.width + size.depth - length;
-      const wide = (length - 2 * MARGIN) * UNIT_PX - 2 * STEP;
-      lines = wide > 0 ? wrapLines(name, wide, Math.floor((deep - 2 * MARGIN) / LINE), measure) : [];
+      lines = debossLines(name, length, deep, measure);
       text.width = lines.length ? Math.ceil(Math.max(...lines.map(measure))) + 2 * STEP : 0;
       text.height = lines.length ? lines.length * LINE * UNIT_PX + 2 * STEP : 0;
       text.density = 0;
       const [width, height] = [text.width / UNIT_PX, text.height / UNIT_PX];
       const middle = end
         .clone()
-        .addScaledVector(along, -MARGIN - width / 2)
-        .addScaledVector(out, -MARGIN - height / 2);
+        .addScaledVector(along, -Math.min(MARGIN, (length - width) / 2) - width / 2)
+        .addScaledVector(out, -Math.min(MARGIN, (deep - height) / 2) - height / 2);
       surface.geometry.dispose();
       surface.geometry = new PlaneGeometry(width, height)
         .rotateX(-Math.PI / 2)
@@ -462,7 +496,7 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     add(map: MarinerMap, built: Object3D, theme: Theme, { colour, picture }: Ground) {
       const nodes = map.nodes.filter((node) => isWords(map, node));
       const debossed = map.nodes.filter(
-        (node) => node.childCount === undefined && isPlatform(map, node) && (node.deboss ?? map.header?.deboss ?? true),
+        (node) => node.childCount === undefined && isPlatform(map, node) && debossOn(map.header, node),
       );
       const before = new Map(texts.map((text) => [text.id, text]));
       texts = [];
@@ -487,13 +521,9 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
         const texture = kept?.texture ?? textureOf(document.createElement("canvas"));
 
         const flat = new PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(width / 2, LIFT, depth / 2);
-        const ink = inkOf(texture);
-        const surface = new Mesh(flat, ink);
-        surface.layers.set(WORDS_LAYER);
-        // After whatever else is see-through, or a faded Platform would be drawn over its words.
-        surface.renderOrder = 1;
-        // Its material is changed, not copied, as it is painted again.
-        surface.userData.decal = true;
+        const { surface, ink } = surfaceOf(flat, texture, 1);
+        // Over a Link that crosses it, at any zoom, as a Link is pulled towards the camera by as much.
+        Object.assign(ink, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
         const size = { width: width * UNIT_PX, height: depth * UNIT_PX };
         surface.userData.words = { ...size, paint: (context) => void write(context, box) } satisfies Written;
         const { density, cut } = kept ?? { density: 0, cut: false };
@@ -508,26 +538,25 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
         object.userData.ref = { kind: "node", id: placed.id };
         return object;
       });
-      const cuts = debossed.map((node) => {
+      const debosses = debossed.map((node) => {
         const look = { ...map.header?.look, ...node.look };
         const { position, size } = node;
-        const on = { ...node, position: { ...position, z: position.z + size.height } };
+        const top = position.z + size.height;
+        const raised = { ...node, position: { ...position, z: top } };
         const was = before.get(node.id);
-        const text = debossOf(node, look, coloursUnder(map, on, built, ground), was);
-        if (was?.made === text.made) before.delete(node.id);
-        const { surface } = text;
-        surface.layers.set(WORDS_LAYER);
-        surface.renderOrder = 1;
-        surface.userData.decal = true;
+        const text = debossOf(node, look, coloursUnder(map, raised, built, ground), was);
+        if (was === text) before.delete(node.id);
         texts.push(text);
         const object = new Group();
-        object.add(surface);
-        object.position.set(position.x, position.z + size.height, position.y);
+        object.add(text.surface);
+        object.position.set(position.x, top, position.y);
         object.userData.ref = { kind: "node", id: node.id };
         return object;
       });
       // Not before the colours are all read, which look through what is built.
-      for (const object of [...objects, ...cuts]) built.add(object);
+      if (debosses.length)
+        for (const { position, userData } of built.children) if (userData.ref?.kind === "link") position.y += LINK_LIFT;
+      for (const object of [...objects, ...debosses]) built.add(object);
       before.forEach(free);
       // In the Map's order, after the style. One already in its place isn't touched, or a link in it would lose the focus.
       texts

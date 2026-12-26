@@ -107,9 +107,9 @@ export type Edit =
     }
   /** A node goes with its contents and every link to any of them. `also` holds the ids of more Nodes and Links. */
   | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
-  /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */
   /** The diagram's deboss labels, all on or all off, written in its header. */
   | { readonly type: "deboss-default"; readonly on: boolean }
+  /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */
   | { readonly type: "label-defaults"; readonly key?: SharedLookKey; readonly value: string }
   /** Takes each label's own look away, so that all look alike. Links stay. */
   | { readonly type: "clear-label-styles" }

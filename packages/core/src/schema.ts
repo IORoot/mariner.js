@@ -2,6 +2,12 @@ import { ARROWHEADS, HEAD_SHAPES, LINE_STYLES, TRAFFIC } from "./renderer.ts";
 import { Schema } from "effect";
 import type { MarinerMap } from "./map.ts";
 
+const DebossStyle = {
+  debossSize: Schema.optionalKey(Schema.Number),
+  debossAlign: Schema.optionalKey(Schema.Literals(["left", "center", "right"])),
+  debossColor: Schema.optionalKey(Schema.String),
+};
+
 const Position = Schema.Struct({ x: Schema.Int, y: Schema.Int, z: Schema.Int });
 
 const Size = Schema.Struct({ width: Schema.Int, depth: Schema.Int, height: Schema.Int });
@@ -59,6 +65,8 @@ const MapNode = Schema.Struct({
     ),
   ),
   collapsed: Schema.optionalKey(Schema.Boolean),
+  deboss: Schema.optionalKey(Schema.Boolean),
+  ...DebossStyle,
   alsoIn: Schema.optionalKey(Schema.Array(Schema.String)),
   live: Schema.optionalKey(Schema.Record(Schema.String, LiveValue)),
   stale: Schema.optionalKey(Schema.Boolean),
@@ -115,6 +123,8 @@ export const MapSchema: Schema.Codec<MarinerMap> = Schema.Struct({
       renderer: Schema.optionalKey(Schema.String),
       look: Schema.optionalKey(Look),
       staleAfter: Schema.optionalKey(Schema.Number),
+      deboss: Schema.optionalKey(Schema.Boolean),
+      ...DebossStyle,
       camera: Schema.optionalKey(
         Schema.Struct({
           panX: Schema.Finite,

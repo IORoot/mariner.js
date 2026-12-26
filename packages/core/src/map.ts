@@ -29,15 +29,34 @@ export interface MarinerMap {
   readonly links: readonly MapLink[];
 }
 
-export interface MapHeader {
+export interface MapHeader extends DebossStyle {
   readonly renderer?: string;
   /** How every label looks, unless it says otherwise itself. */
   readonly look?: LabelLook;
   /** `stale-after`: seconds after which a live value is stale. Absent is the default. */
   readonly staleAfter?: number;
+  /** `deboss: off` takes every Platform's platform label away, unless it says otherwise itself. */
+  readonly deboss?: boolean;
   /** The saved view. */
   readonly camera?: Camera;
 }
+
+/** How a platform label is set, by the Header for all of them or by a Platform for its own. Absent is the default. */
+export interface DebossStyle {
+  /** `deboss-size`: the letter height, in Units. */
+  readonly debossSize?: number;
+  /** `deboss-align`: where it sits along its edge. */
+  readonly debossAlign?: "left" | "center" | "right";
+  /** `deboss-color`: a palette name, CSS colour name or hex value. */
+  readonly debossColor?: string;
+}
+
+/** The attribute that writes each. */
+export type DebossKey = "deboss-size" | "deboss-align" | "deboss-color";
+
+/** Whether a Platform has a platform label: its own say, else the Header's, else it has one. */
+export const debossOn = (header: MapHeader | undefined, node?: MapNode): boolean =>
+  node?.deboss ?? header?.deboss ?? true;
 
 /** A metric's latest value, with the unit it is shown in. Never a history. */
 export interface LiveValue {
@@ -49,7 +68,7 @@ export interface LiveValue {
   readonly stale?: boolean;
 }
 
-export interface MapNode {
+export interface MapNode extends DebossStyle {
   /** Unique across the whole diagram. */
   readonly id: string;
   /** Entity type name, e.g. `server`. */
@@ -70,6 +89,8 @@ export interface MapNode {
   readonly icons?: readonly MapIcon[];
   /** `[collapsed]` in the Source: a container that starts collapsed. */
   readonly collapsed?: boolean;
+  /** A Platform's own say on its platform label: its name written on its top face. Absent follows the Header's. */
+  readonly deboss?: boolean;
   /** `also-in`: the platforms an object stands on besides its `parent`'s. */
   readonly alsoIn?: readonly string[];
   /** Each live metric's latest value, by metric name. Absent when none has arrived. Not in a parsed Map. */

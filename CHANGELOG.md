@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### New features
+
+- Every platform has its name written flat on its top face, along its bottom-right edge. It is on by default, in diagrams already written too: turn Platform labels off in Settings, Config (`deboss: off`), or for one platform in its properties. Set the letter size with Platform label size there (`deboss-size: 3`, in units; 2 unless said). Align it left, center or right and colour it (`deboss-align`, `deboss-color`), there for all or in one platform's properties.
+
+### Changes
+
+- Sorts a node's properties panel into collapsible sections: Label style, Body style, Icons and Settings.
+- The Azure Network Security Group is a calmer periwinkle blue.
+
 ## 0.6.0 (2026-12-26)
 
 Azure gains nine new objects, and the Network Security Group is now a platform.

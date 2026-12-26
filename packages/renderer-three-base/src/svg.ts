@@ -401,7 +401,7 @@ const record = (paintLabels: (context: CanvasRenderingContext2D) => void): Drawi
 
 /** The flat text in a scene, farthest first, for a picture of `width` by `height` px. */
 const writingsIn = (content: Object3D, camera: OrthographicCamera, width: number, height: number): Writing[] => {
-  const found: Writing[] = [];
+  const found: (Writing & { readonly order: number })[] = [];
   content.updateMatrixWorld();
   content.traverse((object) => {
     const written = object.userData.words as Written | undefined;
@@ -414,9 +414,11 @@ const writingsIn = (content: Object3D, camera: OrthographicCamera, width: number
       return [((x + 1) / 2) * width, ((1 - y) / 2) * height, ((z + 1) / 2) * (camera.far - camera.near)];
     });
     const opacity = shaderOpacity(material as ShaderMaterial);
-    found.push({ corners, width: written.width, height: written.height, opacity, words: record(written.paint) });
+    const { renderOrder: order } = object;
+    found.push({ order, corners, width: written.width, height: written.height, opacity, words: record(written.paint) });
   });
-  return found.sort((a, b) => b.corners[0]![2] - a.corners[0]![2]);
+  // Those drawn first go under: a deboss label under a text on it.
+  return found.sort((a, b) => a.order - b.order || b.corners[0]![2] - a.corners[0]![2]);
 };
 
 /** A pixel look's canvas, just drawn, which may overhang the picture. */

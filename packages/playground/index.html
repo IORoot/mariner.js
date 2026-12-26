@@ -99,6 +99,24 @@
               </label>
               <p class="text-xs opacity-60">Press P on the diagram to show or hide it.</p>
               <label class="label mt-4 w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+                Platform labels
+                <input id="deboss" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
+              </label>
+              <p class="text-xs opacity-60">Each platform's name written on its surface. Written in the diagram's text.</p>
+              <label class="mt-2 flex items-center justify-between gap-2 text-sm">
+                Platform label size
+                <input id="deboss-size" type="text" inputmode="decimal" class="input input-sm w-28" placeholder="2 Units" />
+              </label>
+              <label class="flex items-center justify-between gap-2 text-sm text-base-content">
+                Platform label align
+                <select id="deboss-align" class="select select-sm w-28">
+                  <option value="">right</option>
+                  <option value="center">center</option>
+                  <option value="left">left</option>
+                </select>
+              </label>
+              <div id="deboss-color" class="text-sm text-base-content"></div>
+              <label class="label mt-4 w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
                 Animation
                 <input id="animate" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
               </label>

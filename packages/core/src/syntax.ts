@@ -23,6 +23,8 @@ export interface Header {
   readonly renderer?: Token;
   /** `stale-after: seconds`, checked. */
   readonly "stale-after"?: Token;
+  /** `deboss: on` or `off`, checked. */
+  readonly deboss?: Token;
   /** `camera: panX,panY,zoom,yaw`, checked. */
   readonly camera?: Token & { readonly value: Camera };
   /** Label attributes for every label, by attribute name. */

@@ -82,6 +82,10 @@ export const opacityValue = ({ key, value }: Attribute, fail: Fail): Token => {
   return value!;
 };
 
+const debossValue = ({ text, start }: Token, fail: Fail) => {
+  if (text !== "on" && text !== "off") fail('Expected "deboss: on or off"', start);
+};
+
 export const lookValue = ({ key, value }: Attribute, fail: Fail): Token => {
   const problem = lookProblem(lookKey(key.text)!, value?.text ?? "");
   if (problem) fail(problem, value?.start ?? key.end);
@@ -417,6 +421,14 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
     },
   }),
   CRISP,
+  define("deboss", {
+    check: ({ key, value }, { fail }) => debossValue(value ?? { text: "", start: key.end, end: key.end }, fail),
+    toMap: ({ attributes }) => {
+      const written = attributes.find((a) => a.key.text === "deboss")?.value;
+      return written ? { deboss: written.text === "on" } : {};
+    },
+    example: { text: "deboss: off", expect: { deboss: false }, remove: { type: "deboss" } },
+  }),
   define("color", {
     claims: isColourKey,
     checkAfter: (attribute, { type, entityType, colors, fail }) => {
@@ -592,6 +604,14 @@ export const setFlag = (source: string, node: NodeStatement, name: "collapsed" |
 
 /** Whether the node says it is collapsed. */
 export const isCollapsed = (node: NodeStatement): boolean => attributesOf(node, named("collapsed")).length > 0;
+
+/** `undefined` takes the node's own choice away, leaving it to the Header's. */
+export const setDeboss = (source: string, node: NodeStatement, on: boolean | undefined): Change[] => {
+  const [attribute] = attributesOf(node, named("deboss"));
+  const text = on === undefined ? null : on ? "on" : "off";
+  if (attribute) return changeValue(source, node, attribute, text);
+  return text === null ? [] : addAttribute(node, `deboss: ${text}`);
+};
 
 export const setLook = (source: string, node: NodeStatement, key: LookKey | undefined, value: string): Change[] => {
   if (key === undefined) {
@@ -1060,6 +1080,9 @@ export const STALE_AFTER = "stale-after";
 /** The Header's camera setting. */
 export const CAMERA = "camera";
 
+/** The Header's setting for deboss labels, on unless it says off. */
+export const DEBOSS = "deboss";
+
 const NUMBER = /^-?\d+(\.\d+)?$/;
 
 const cameraValue = ({ text, start }: Token, fail: Fail): Camera => {
@@ -1143,6 +1166,19 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
       text: `${STALE_AFTER}: 90`,
       expect: { staleAfter: 90 },
       noRemoval: "the stale timeout is written by hand, so no Edit changes it",
+    },
+  },
+  {
+    name: DEBOSS,
+    places: ["header"],
+    shape: "on or off",
+    runs: false,
+    look: false,
+    check: (value, fail) => void debossValue(value, fail),
+    example: {
+      text: `${DEBOSS}: off`,
+      expect: { deboss: false },
+      remove: { type: "deboss-default", on: true },
     },
   },
   ...LOOKS.filter(({ places }) => places.includes("header")).map(

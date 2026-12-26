@@ -247,7 +247,7 @@ const parseHeader = (inside: string, start: number, fail: Fail): Omit<Header, "s
     at = next + 1;
   }
   return {
-    ...(header as Pick<Header, "renderer" | "camera" | "stale-after">),
+    ...(header as Pick<Header, "renderer" | "camera" | "stale-after" | "deboss">),
     ...(Object.keys(look).length && { look }),
     entries,
     end,

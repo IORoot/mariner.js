@@ -20,6 +20,7 @@ import {
   isCollapsed,
   isPlacing,
   LABEL_SETTINGS,
+  DEBOSS,
   linkAttributeChanges,
   type LinkValues,
   MAX_REACH,
@@ -836,16 +837,12 @@ const saveCamera = (source: string, { header }: Document, camera: Camera): Chang
   return { start: 0, end: 0, text: `%%{ ${settingText(CAMERA, value)} }%%${newline}` };
 };
 
-/** Changes only what is asked, so that the rest of the header stays as typed. */
-const labelDefaults = (
-  source: string,
-  { header }: Document,
-  { key, value }: Edit & { type: "label-defaults" },
-): Change[] => {
-  const problem = key && value && lookProblem(key, value);
-  if (problem) throw new EditError(problem);
-  const names: readonly string[] = key ? [LOOK_ATTRIBUTES[key]] : LABEL_SETTINGS;
-  const added = key && value ? settingText(names[0]!, value) : "";
+/**
+ * Writes `value` for the first of `names` in the header, or takes all of them out if it is empty. Changes only
+ * what is asked, so that the rest of the header stays as typed.
+ */
+const headerChanges = (source: string, { header }: Document, names: readonly string[], value: string): Change[] => {
+  const added = value ? settingText(names[0]!, value) : "";
   if (!header)
     return added ? [{ start: 0, end: 0, text: `%%{ ${added} }%%${source.includes("\r\n") ? "\r\n" : "\n"}` }] : [];
   const { entries, end, span } = header;
@@ -861,6 +858,16 @@ const labelDefaults = (
   // An emptied header takes its line with it.
   const newline = /^\r?\n/.exec(source.slice(span.end));
   return [{ start: span.start, end: span.end + (newline?.[0].length ?? 0), text: "" }];
+};
+
+const labelDefaults = (
+  source: string,
+  document: Document,
+  { key, value }: Edit & { type: "label-defaults" },
+): Change[] => {
+  const problem = key && value && lookProblem(key, value);
+  if (problem) throw new EditError(problem);
+  return headerChanges(source, document, key ? [LOOK_ATTRIBUTES[key]] : LABEL_SETTINGS, key ? value : "");
 };
 
 const clearLabelStyles = (source: string, map: MarinerMap, { nodes }: Document): string => {
@@ -954,6 +961,8 @@ const edited = (source: string, map: MarinerMap, edit: Edit): string => {
         throw new EditError(`There is already a connection "${edit.to}"`);
       return rewriteLink(source, map, edit.id, (was) => ({ ...was, id: edit.to }));
     }
+    case "deboss-default":
+      return apply(source, headerChanges(source, document, [DEBOSS], edit.on ? "" : "off"));
     case "label-defaults":
       return apply(source, labelDefaults(source, document, edit));
     case "clear-label-styles":

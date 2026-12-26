@@ -54,7 +54,9 @@ export type PropertyEdit =
   | { readonly type: "opacity"; readonly id: string; readonly opacity: number }
   /** Takes away all of a node's colours, and its opacity. */
   | { readonly type: "reset-style"; readonly id: string }
-  | { readonly type: "flag"; readonly id: string; readonly flag: "collapsed" | "crisp"; readonly set: boolean };
+  | { readonly type: "flag"; readonly id: string; readonly flag: "collapsed" | "crisp"; readonly set: boolean }
+  /** A Platform's own say on its deboss label; without `on` it follows the diagram's. */
+  | { readonly type: "deboss"; readonly id: string; readonly on?: boolean };
 
 export type Edit =
   | ({ readonly type: "move" } & NodeMove)
@@ -106,6 +108,8 @@ export type Edit =
   /** A node goes with its contents and every link to any of them. `also` holds the ids of more Nodes and Links. */
   | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
   /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */
+  /** The diagram's deboss labels, all on or all off, written in its header. */
+  | { readonly type: "deboss-default"; readonly on: boolean }
   | { readonly type: "label-defaults"; readonly key?: SharedLookKey; readonly value: string }
   /** Takes each label's own look away, so that all look alike. Links stay. */
   | { readonly type: "clear-label-styles" }

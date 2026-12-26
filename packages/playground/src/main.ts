@@ -263,6 +263,7 @@ const afterDrawing = (map: MarinerMap, text: string) => {
   shown = { map, text };
   infra.show(map);
   labelSettings.show(map.header?.look);
+  (element("deboss") as HTMLInputElement).checked = map.header?.deboss ?? true;
   if (view) showView();
   // A line drawn on the ground is selected once the text has drawn it.
   if (linksBeforeDrawn) {
@@ -314,6 +315,7 @@ const PROPERTY_EDITS: readonly Edit["type"][] = [
   "color",
   "icon",
   "flag",
+  "deboss",
   "restyle",
   "look",
   "opacity",
@@ -711,14 +713,21 @@ createColourThemes(element("colour-themes"), element("add-theme"), ({ colors, op
   else apply({ type: "paint", ids, colors, ...(opacity !== undefined && { opacity }) });
 });
 /** For the settings that change the whole diagram's labels. */
-const applyToLabels = (edit: Edit) => {
-  if (!shown) return;
+const applyToLabels = (edit: Edit): boolean => {
+  if (!shown) return false;
   try {
     apply(edit);
+    return true;
   } catch (error) {
     report(error);
+    return false;
   }
 };
+const deboss = element("deboss") as HTMLInputElement;
+deboss.addEventListener("change", () => {
+  // Back as it was, if it could not be written.
+  if (!applyToLabels({ type: "deboss-default", on: deboss.checked })) deboss.checked = !deboss.checked;
+});
 const labelSettings = createLabelSettings(element("label-settings"), {
   set: (key, value) => applyToLabels({ type: "label-defaults", ...(key && { key }), value }),
   clearOwn: () => applyToLabels({ type: "clear-label-styles" }),

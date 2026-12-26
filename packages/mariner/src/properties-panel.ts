@@ -67,7 +67,14 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
   let filled: string | undefined;
   let picking: HTMLDialogElement | undefined;
 
-  const fill = (node: MapNode | undefined, link: MapLink | undefined, container: boolean, theme: Theme) => {
+  const fill = (
+    node: MapNode | undefined,
+    link: MapLink | undefined,
+    container: boolean,
+    /** Whether the diagram has deboss labels, before a Platform's own say. */
+    debossed: boolean,
+    theme: Theme,
+  ) => {
     const { text, textBackground } = theme;
     Object.assign(panel.style, { color: text, background: textBackground, border: `2px solid ${text}` });
     const open = [...panel.querySelectorAll<HTMLDetailsElement>("details[open]")].map(
@@ -123,10 +130,10 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       made.append(title, ...controls);
       return made;
     };
-    const checkbox = (title: string, flag: "collapsed" | "crisp", checked: boolean) => {
-      const box = create("input", "margin:0 6px 0 0;vertical-align:middle", { type: "checkbox", name: flag, checked });
+    const checkbox = (title: string, name: string, checked: boolean, edit: (checked: boolean) => Edit) => {
+      const box = create("input", "margin:0 6px 0 0;vertical-align:middle", { type: "checkbox", name, checked });
       box.addEventListener("change", () => {
-        if (!attempt({ type: "flag", id: node!.id, flag, set: box.checked })) box.checked = checked;
+        if (!attempt(edit(box.checked))) box.checked = checked;
       });
       const made = create("label", "display:block;margin-top:8px");
       made.append(box, title);
@@ -525,9 +532,28 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           "Crisp icons",
           "crisp",
           node!.icons.some((icon) => icon.crisp),
+          (set) => ({ type: "flag", id, flag: "crisp", set }),
         ),
       );
-    if (container) rows.push(checkbox("Collapsed", "collapsed", Boolean(node!.collapsed)));
+    if (container || type?.platform) {
+      // Nothing is written for what the diagram says already.
+      rows.push(
+        checkbox("Deboss label", "deboss", node!.deboss ?? debossed, (on) => ({
+          type: "deboss",
+          id,
+          ...(on !== debossed && { on }),
+        })),
+      );
+    }
+    if (container)
+      rows.push(
+        checkbox("Collapsed", "collapsed", Boolean(node!.collapsed), (set) => ({
+          type: "flag",
+          id,
+          flag: "collapsed",
+          set,
+        })),
+      );
 
     panel.replaceChildren(...rows, problem);
     reopen();
@@ -554,8 +580,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         const { path, ...rest } = link!;
         shown = rest;
       }
-      const next = JSON.stringify([shown, container, theme]);
-      if (next !== filled) fill(node, link, container, theme);
+      const debossed = map.header?.deboss ?? true;
+      const next = JSON.stringify([shown, container, debossed, theme]);
+      if (next !== filled) fill(node, link, container, debossed, theme);
       filled = next;
     },
     dispose: () => {

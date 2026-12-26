@@ -177,6 +177,18 @@ export const platformSpots = (
   return [...edges.map((middle) => centred(middle)), centred(tip, 0)];
 };
 
+/**
+ * The edge a platform's deboss label runs along, as indices of its top face's corners on screen (CSS px,
+ * y down) in order round the face: from the bottom corner to the neighbour further right, where it ends.
+ */
+export const debossEdge = (corners: readonly Point[]): { from: number; to: number } => {
+  // Level to within a px, as seen from above: the left one, so that the bottom edge is taken.
+  const lower = (a: Point, b: Point) => (Math.abs(a.y - b.y) > 1 ? a.y > b.y : a.x < b.x);
+  const from = corners.reduce((best, corner, index) => (lower(corner, corners[best]!) ? index : best), 0);
+  const [before, after] = [(from + 3) % 4, (from + 1) % 4];
+  return { from, to: corners[after]!.x > corners[before]!.x ? after : before };
+};
+
 /** A label's place against the screen bounds of what it names. */
 export const positioned = (
   position: LabelPosition,

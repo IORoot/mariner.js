@@ -59,6 +59,7 @@ const MapNode = Schema.Struct({
     ),
   ),
   collapsed: Schema.optionalKey(Schema.Boolean),
+  deboss: Schema.optionalKey(Schema.Boolean),
   alsoIn: Schema.optionalKey(Schema.Array(Schema.String)),
   live: Schema.optionalKey(Schema.Record(Schema.String, LiveValue)),
   stale: Schema.optionalKey(Schema.Boolean),
@@ -115,6 +116,7 @@ export const MapSchema: Schema.Codec<MarinerMap> = Schema.Struct({
       renderer: Schema.optionalKey(Schema.String),
       look: Schema.optionalKey(Look),
       staleAfter: Schema.optionalKey(Schema.Number),
+      deboss: Schema.optionalKey(Schema.Boolean),
       camera: Schema.optionalKey(
         Schema.Struct({
           panX: Schema.Finite,

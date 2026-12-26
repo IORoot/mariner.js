@@ -3,7 +3,8 @@ import { expect, test, vi } from "vitest";
 import { DOWN_COLOUR, type MarinerMap, registerEntities, STALE_COLOUR, type Theme } from "@mariner/core";
 import { Object3D } from "three";
 import { richText } from "../src/rich-text.ts";
-import { createLabelOverlay, platformSpots, statusDot, uncrowded, UP_COLOUR } from "../src/labels.ts";
+import { wrapLines } from "../src/words.ts";
+import { createLabelOverlay, debossEdge, platformSpots, statusDot, uncrowded, UP_COLOUR } from "../src/labels.ts";
 
 test("an Object's up value is a green or red dot", () => {
   expect(statusDot({ up: { value: true } })).toBe(UP_COLOUR);
@@ -90,4 +91,41 @@ test("a platform's label goes on the edge facing the viewer, whichever way it is
     [60, 108],
   ]);
   expect(centres([...diamond.slice(2), ...diamond.slice(0, 2)])).toEqual(centres(diamond));
+});
+
+test("a platform's deboss label runs from the bottom corner up to the right corner, whichever way it is spun", () => {
+  // A face's corners on screen, in order round it, at the Iso view's four rotations.
+  const diamond = [
+    { x: 100, y: 0 },
+    { x: 180, y: 40 },
+    { x: 60, y: 100 },
+    { x: -20, y: 60 },
+  ];
+  for (let turns = 0; turns < 4; turns++) {
+    const corners = [...diamond.slice(turns), ...diamond.slice(0, turns)];
+    const { from, to } = debossEdge(corners);
+    // It ends, so is right-aligned, at the right corner.
+    expect([corners[from], corners[to]]).toEqual([diamond[2], diamond[1]]);
+  }
+  // Seen from above the two bottom corners are level: along the bottom, to the right.
+  const square = [
+    { x: 0, y: 0 },
+    { x: 90, y: 0 },
+    { x: 90, y: 50 },
+    { x: 0, y: 50.4 },
+  ];
+  for (let turns = 0; turns < 4; turns++) {
+    const corners = [...square.slice(turns), ...square.slice(0, turns)];
+    const { from, to } = debossEdge(corners);
+    expect([corners[from], corners[to]]).toEqual([square[3], square[2]]);
+  }
+});
+
+test("a deboss label's long name wraps between words, inside one only when it must, and is cut off past its lines", () => {
+  // A letter is one wide.
+  const wrap = (text: string, most = 9) => wrapLines(text, 6, most, (line) => line.length);
+  expect(wrap("web and db\nedge")).toEqual(["web", "and db", "edge"]);
+  expect(wrap("an internationally")).toEqual(["an", "intern", "ationa", "lly"]);
+  expect(wrap("web and db edge", 2)).toEqual(["web", "and d…"]);
+  expect(wrap("web", 0)).toEqual([]);
 });

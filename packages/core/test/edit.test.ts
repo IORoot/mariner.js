@@ -189,6 +189,20 @@ describe("editing properties", () => {
     );
   });
 
+  it("switches deboss labels for the diagram in the header, and for one platform on its line", async () => {
+    const source = "%%{ renderer: minimal }%%\nvpc v\n";
+    const off = await edited(source, { type: "deboss-default", on: false });
+    expect(off).toBe("%%{ renderer: minimal, deboss: off }%%\nvpc v\n");
+    const one = await edited(off, { type: "deboss", id: "v", on: true });
+    expect(one).toContain("vpc v [deboss: on]");
+    const { header, nodes } = await parse(one);
+    expect([header?.deboss, nodes[0]!.deboss]).toEqual([false, true]);
+    expect(await edited(one, { type: "deboss", id: "v", on: false })).toContain("vpc v [deboss: off]");
+    expect(await edited(one, { type: "deboss", id: "v" })).toBe(off);
+    expect(await edited(off, { type: "deboss-default", on: true })).toBe(source);
+    await expect(parse("vpc v [deboss: maybe]")).rejects.toThrow('Expected "deboss: on or off"');
+  });
+
   it("writes a colour for each role", async () => {
     const source = 'server a "A" [at: 1,2]  %% main\n';
     const color = (role: string, color: string) => ({ type: "color", role, color });

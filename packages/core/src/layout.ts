@@ -1,4 +1,4 @@
-import { nodeFields, STALE_AFTER } from "./attributes.ts";
+import { DEBOSS, nodeFields, STALE_AFTER } from "./attributes.ts";
 import { lookOf, readLabel } from "./look.ts";
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import { isWordsType, type Registry } from "./entities.ts";
@@ -154,11 +154,13 @@ const settingsOf = ({
   camera,
   look,
   [STALE_AFTER]: staleAfter,
+  [DEBOSS]: deboss,
 }: NonNullable<Document["header"]>): MapHeader => ({
   ...(look && looked(Object.entries(look).map(([key, token]) => [key, token.text] as const))),
   ...(renderer && { renderer: renderer.text }),
   ...(camera && { camera: camera.value }),
   ...(staleAfter && { staleAfter: Number(staleAfter.text) }),
+  ...(deboss && { deboss: deboss.text === "on" }),
 });
 
 /**
@@ -238,7 +240,7 @@ const mapNodes = (nodes: Document["nodes"], boxes: Boxes): MapNode[] => {
       ...(node.parent !== undefined && { parent: node.parent }),
       ...only(fields, ["colors", "opacity"]),
       ...boxes.get(node.id.text)!,
-      ...only(fields, ["icons", "collapsed", "alsoIn"]),
+      ...only(fields, ["icons", "collapsed", "deboss", "alsoIn"]),
     };
   });
 };

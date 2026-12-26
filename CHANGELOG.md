@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### New features
+
+- Every platform has its name cut into its top face, along its bottom-right edge. It is on by default, in diagrams already written too: turn it off in Settings, Config (`deboss: off`), or for one platform in its properties.
+
+### Changes
+
+- The Azure Network Security Group is a calmer periwinkle blue.
+
 ## 0.6.0 (2026-12-26)
 
 Azure gains nine new objects, and the Network Security Group is now a platform.

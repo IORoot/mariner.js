@@ -50,7 +50,7 @@ import { createClock } from "./clock.ts";
 import { basis, createControls, type Grab, groundDrag, onScreen, panBy } from "./controls.ts";
 import { around, exportPicture, inkedPart, pictureFrame, pictureSize, type Size, TOO_LARGE } from "./export.ts";
 import { gridDots, gridLines, type GridFrame, reachOf } from "./grid.ts";
-import { fadeUnlit, finish, separateFinishes } from "./fade.ts";
+import { FADED, fadeUnlit, finish, separateFinishes } from "./fade.ts";
 import { createHandles } from "./handles.ts";
 import { showHighlight } from "./highlight.ts";
 import { type Box, createLabelOverlay, type LabelStyle, type Placed } from "./labels.ts";
@@ -533,7 +533,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     if (!shown) return;
     const lit = highlighted(shown, selection, group, picked);
     // A pick fades everything it doesn't name.
-    const unfade = picked?.alone ? fadeUnlit(content.children[0]!, lit) : undefined;
+    const unfade = picked?.alone ? fadeUnlit(content.children[0]!, lit, FADED) : undefined;
     labels?.fade(unfade && lit);
     const colour = theme?.palette[theme.roles.highlight ?? ""];
     const unmark = showHighlight(content, lit, colour, drawing.highlightWidth);

@@ -10,7 +10,7 @@ export interface Highlight {
 }
 
 /** How a `ViewState` says what was picked: `alone` for `View.pick`'s, which lights only what it names. */
-export type Picked = Pick<ViewState, "alone" | "groupLinks" | "dimming">;
+export type Picked = Pick<ViewState, "alone" | "groupLinks" | "dimming" | "dimReach" | "dimStrength">;
 
 /**
  * A selected node takes its links and the nodes they connect to with it; a

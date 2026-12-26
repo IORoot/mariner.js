@@ -230,8 +230,8 @@ interface Label {
   readonly element: HTMLElement;
   /** The Node or Link it names, if either. */
   ref?: ElementRef | undefined;
-  /** Left out by a pick. */
-  faded?: boolean;
+  /** The opacity it is faded to, when a pick or a plain selection leaves it out. */
+  faded?: number | undefined;
   /** World position the label belongs to; a platform's top corners, in order round it. */
   readonly anchors: readonly Vector3[];
   readonly priority: number;
@@ -487,12 +487,13 @@ export const createLabelOverlay = (
     },
 
     /** Fades the labels of whatever isn't `lit`, or with nothing given, none. Call after `update`. */
-    fade(lit: Highlight | undefined) {
+    fade(lit: Highlight | undefined, opacity = FADED) {
       for (const label of labels) {
         const { ref } = label;
-        label.faded = Boolean(lit && ref && !(ref.kind === "node" ? lit.nodes : lit.links).has(ref.id));
+        label.faded = lit && ref && !(ref.kind === "node" ? lit.nodes : lit.links).has(ref.id) ? opacity : undefined;
         // Inside the box, whose own opacity says whether there is room for it.
-        (label.element.firstElementChild as HTMLElement).style.opacity = label.faded ? String(FADED) : "";
+        (label.element.firstElementChild as HTMLElement).style.opacity =
+          label.faded !== undefined ? String(label.faded) : "";
       }
     },
 
@@ -530,7 +531,7 @@ export const createLabelOverlay = (
     paint(context: CanvasRenderingContext2D, placed: readonly Partial<Placed>[] = labels) {
       labels.forEach(({ element, faded }, index) => {
         const { box, spot } = placed[index]!;
-        context.globalAlpha = faded ? FADED : 1;
+        context.globalAlpha = faded ?? 1;
         if (box && spot !== undefined) paintText(context, element, box);
       });
       context.globalAlpha = 1;

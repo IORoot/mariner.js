@@ -533,11 +533,18 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     clearHighlight();
     clearHighlight = () => {};
     if (!shown) return;
-    const lit = highlighted(shown, selection, group, picked);
+    // A plain selection reaches the whole chain when asked; a pick keeps to its own highlight.
+    const lit = highlighted(shown, selection, group, {
+      ...picked,
+      chain: !picked?.alone && picked?.dimReach === "chain",
+    });
     // A pick fades everything it doesn't name, and so does a plain selection unless dimming is off.
     const dim = picked?.alone || (picked?.dimming !== false && (selection !== null || !!group?.length));
-    const unfade = dim ? fadeUnlit(content.children[0]!, lit, FADED) : undefined;
-    labels?.fade(unfade && lit);
+    // A pick always fades to FADED; a plain selection to what its strength leaves (0.8 strength is FADED).
+    const opacity =
+      picked?.alone || picked?.dimStrength === undefined ? FADED : 1 - Math.min(1, Math.max(0, picked.dimStrength));
+    const unfade = dim ? fadeUnlit(content.children[0]!, lit, opacity) : undefined;
+    labels?.fade(unfade && lit, opacity);
     const colour = theme?.palette[theme.roles.highlight ?? ""];
     const unmark = showHighlight(content, lit, colour, drawing.highlightWidth);
     clearHighlight = () => {

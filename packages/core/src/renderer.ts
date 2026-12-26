@@ -24,6 +24,9 @@ export interface Camera {
   readonly roll?: number;
 }
 
+/** How far a plain selection lights: its direct neighbours, or the whole chain of links from it. */
+export type DimReach = "neighbours" | "chain";
+
 export interface ViewState {
   readonly camera: Camera;
   /** Where "Reset view" goes; `DEFAULT_CAMERA` without one. */
@@ -43,6 +46,10 @@ export interface ViewState {
   readonly alone?: boolean;
   /** Whether a plain selection fades what it doesn't light. On unless `false`. */
   readonly dimming?: boolean;
+  /** How far a plain selection lights: its direct neighbours, or the whole chain of links from it. */
+  readonly dimReach?: DimReach;
+  /** How much a plain selection dims the rest, from 0 (not at all) to 1 (fully). Left alone, 0.8. */
+  readonly dimStrength?: number;
   /** The global background, when the user has set one; otherwise the theme's. */
   readonly backdrop?: Backdrop;
   /**

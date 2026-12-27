@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-27)
+
+Adds levels and layers in one diagram, dimming around a selection, and platform names written on their top faces.
 
 ### New features
 

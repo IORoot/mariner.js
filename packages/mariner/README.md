@@ -42,6 +42,17 @@ const view = await render(map, document.querySelector("#diagram"));
 
 If the diagram can't be drawn, the element shows the error and `view` is `undefined`.
 
+## Levels and layers
+
+A diagram with `level` and `layer` blocks shows one layer of one level at a time, starting with the first. Drive it from your page:
+
+```js
+view.levels(); // [{ name, layers: [{ name, nodes, links }] }]
+view.on("show", ({ level, layer }) => {}); // another one is on screen
+await view.show(1, 0); // fades over, keeping the camera and closed platforms
+view.current(); // the one last asked for; view.onScreen() is the one drawn
+```
+
 ## Markdown
 
 `mariner-js/markdown-it` and `mariner-js/remark` turn ` ```mariner ` fences into blocks that `run()` draws, for markdown-it and remark pipelines such as VitePress and Astro.

@@ -117,4 +117,12 @@ export {
   type LookKey,
   type SharedLookKey,
 } from "./look.ts";
-export { type CoreViewEvents, createView, DEFAULT_CAMERA, FOCUS_ZOOM, type View, type ViewOptions } from "./view.ts";
+export {
+  type CoreViewEvents,
+  createView,
+  DEFAULT_CAMERA,
+  FOCUS_ZOOM,
+  type LayerRef,
+  type View,
+  type ViewOptions,
+} from "./view.ts";

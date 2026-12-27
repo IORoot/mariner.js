@@ -197,6 +197,36 @@ try {
     } else throw new Error(`Unknown step ${JSON.stringify(step)}`);
   };
 
+  /** Draws a diagram with Levels in a view of its own, and switches it: only a browser can take the fade's picture. */
+  const switchLevels = async () => {
+    const repo = fileURLToPath(new URL("..", import.meta.url));
+    const source = readFileSync(join(repo, "packages/core/test/examples/levels.mariner"), "utf8");
+    const failures = await evaluate(`(async () => {
+      const { render } = await import("/@fs${repo}packages/mariner/src/index.ts");
+      const element = document.body.appendChild(document.createElement("div"));
+      Object.assign(element.style, { position: "fixed", inset: "0 auto auto 0", width: "600px", height: "400px" });
+      const view = await render(${JSON.stringify(source)}, element);
+      if (!view) return [element.textContent];
+      const failures = [];
+      const fades = () => [...element.querySelectorAll('[data-mariner="fade"]')];
+      const spot = (node) => JSON.stringify(node?.getBoundingClientRect());
+      for (const [level, layer] of [[0, 1], [1, 0], [0, 0]]) {
+        await view.show(level, layer);
+        const [picture] = fades();
+        const duration = picture?.getAnimations()[0]?.effect.getTiming().duration;
+        if (duration !== 200) failures.push("No 200 ms fade to " + level + "," + layer);
+        if (spot(picture) !== spot(element.querySelector("canvas"))) failures.push("The fade is not over the diagram");
+        for (let i = 0; i < 100 && fades().length; i++) await new Promise((done) => setTimeout(done, 50));
+        if (fades().length) failures.push("The picture stays after fading");
+      }
+      view.dispose();
+      element.remove();
+      return failures;
+    })()`);
+    problems.push(...failures);
+    console.log(`${failures.length ? "FAIL" : "ok  "} levels and layers`);
+  };
+
   if (task === "smoke") {
     const names = await evaluate("[...document.querySelector('#renderer').options].map(o=>o.value).filter(Boolean)");
     for (const name of names) {
@@ -209,6 +239,7 @@ try {
       if (!(await evaluate("document.querySelector('#laying-out').hidden"))) problems.push(`${name}: never laid out`);
       console.log(`${problems.length === before ? "ok  " : "FAIL"} ${name}`);
     }
+    await switchLevels();
   } else if (task === "library") {
     const RUNS = 5;
     /** Opens the Library `wait` ms after the diagram appears. Resolves to the ms from then until its pictures are in. */

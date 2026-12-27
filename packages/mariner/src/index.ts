@@ -41,6 +41,7 @@ export {
   isWordsType,
   type Edit,
   type ElementRef,
+  type LayerRef,
   EditError,
   editSource,
   type EntityPack,
@@ -351,7 +352,8 @@ export const render = async (
       view.on("connect", (link) => emit({ type: "link", operator: "-->", ...link }));
       view.on("reshape", (shape) => emit({ type: "reshape", ...shape }));
       const selectAll = () => {
-        view.setGroup(shown.nodes.map((node) => node.id));
+        const { level, layer } = view.onScreen();
+        view.setGroup((view.levels()[level]?.layers[layer] ?? shown).nodes.map((node) => node.id));
         showPanel();
       };
       ui = createEditUi(element, {
@@ -376,6 +378,8 @@ export const render = async (
     view.on("click", showPanel);
     view.on("toggle", showPanel);
     view.on("lasso", showPanel);
+    // Another Level or Layer may have dropped the selection.
+    view.on("show", showPanel);
 
     let previousBackdrop = options.background;
     const setMap = (next: MarinerMap, nextSettings: RenderOptions = settings): void => {

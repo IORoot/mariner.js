@@ -87,9 +87,31 @@ Mermaid's relationship operators work too, as in \`customer ||--o{ order : place
 - \`from: <${NODE_SIDES.join("|")}> [units along]\`, \`to: ...\`: the sides the route leaves and arrives by
 - \`via: x,y x,y\`: the route's corners
 
+## Levels and layers
+
+A diagram of several floors, buildings or concerns can be split into levels, each with its own nodes and links, and each level into layers, each one set of links over its nodes. One layer of one level is shown at a time, starting with the first.
+
+\`\`\`mariner
+level "Building 1" {
+  switch sw
+  server web
+  layer "Network" {
+    sw --> web
+  }
+  layer "Power" {
+    web --> sw
+  }
+}
+level "Building 2" {
+  server backup
+}
+\`\`\`
+
+\`level "name" {\` and \`layer "name" {\` end their line, and \`}\` goes on its own. A layer sits directly inside a level and lists only links: declare every node under its level, where braces still make platforms. Links outside any layer show on all of that level's layers. Layers are optional. Only the header and comments may come before the first level, and only comments between levels. Ids are unique across levels, and no link joins two levels. Level names are unique, as are layer names within one.
+
 ## Labels, of nodes and links
 
-\`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-offset: x,y\`, \`href: <address>\` and \`opens: "<name of another diagram>"\` (neither in the Header). To show layers, draw infrastructure, software stack and code as separate diagrams, and let a label in one open the next`;
+\`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-offset: x,y\`, \`href: <address>\` and \`opens: "<name of another diagram>"\` (neither in the Header). To show infrastructure, software stack and code, draw them as separate diagrams, and let a label in one open the next`;
 
 const entityLine = (name: string): string => {
   const type = getEntityType(name)!;

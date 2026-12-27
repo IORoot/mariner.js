@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { Edit, MarinerMap } from "mariner-js";
 import { parse, ParseError } from "mariner-js/parsing";
+import { clearedLevel } from "../src/clear-level.ts";
 import { createFollowText } from "../src/follow-text.ts";
 import { joined } from "../src/join-moves.ts";
 
@@ -297,6 +298,19 @@ test("moves that come back to where they began are not joined into none", () => 
   expect(joined([right("a"), back, back], map)).toEqual({ edit: back, count: 3 });
 });
 
+test("moves on a second Level are joined only if nothing there is in the way", async () => {
+  const map = await parse(`level "A" {
+  server a [at: 0,0]
+}
+level "B" {
+  server b [at: 0,0]
+  server c [at: 12,0]
+}`);
+  const onB = { ...right("b"), where: { level: 1, layer: 0 } };
+  expect(joined([onB, onB], map).count).toBe(2);
+  expect(joined(Array(16).fill(onB), map).count).toBeLessThan(16);
+});
+
 test("what is put on a Platform that is itself being changed is left out", async () => {
   const source = `region p [size: 30x30, at: 0,0] {
   server in [at: 2,2]
@@ -373,4 +387,30 @@ test("an edit made while the same text is laid out again is made at once, unless
   // Corners are of the Route on screen, which is about to be found again.
   following.edit(right("c"));
   expect(following.edit({ type: "reshape", id: "a>c", via: [{ x: 1, y: 1 }] })).toBe("behind");
+});
+
+test("clearing a Level leaves no line behind on any of its Layers, and the other Levels as they were", async () => {
+  const other = `level "B" {
+  server c
+}`;
+  const source = `level "A" {
+  server a
+  server b
+  a --- b
+  layer "One" {
+    a --> b
+  }
+  layer "Two" {
+    b --> a
+  }
+}
+${other}`;
+  const cleared = await clearedLevel(source, await parse(source), { level: 0, layer: 1 });
+  expect(cleared).toBe(`level "A" {
+  layer "One" {
+  }
+  layer "Two" {
+  }
+}
+${other}`);
 });

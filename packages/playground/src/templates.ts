@@ -18,6 +18,7 @@ import awsWebApp from "./templates/aws-web-app.mariner?raw";
 import azureWebApp from "./templates/azure-web-app.mariner?raw";
 import lampStack from "./templates/lamp-stack.mariner?raw";
 import shopCode from "./templates/shop-code.mariner?raw";
+import officeBuilding from "./templates/office-building.mariner?raw";
 import gcpWebApp from "./templates/gcp-web-app.mariner?raw";
 
 export const templates: readonly {
@@ -45,4 +46,5 @@ export const templates: readonly {
   { id: "gcp-web-app", name: "Google Cloud application", source: gcpWebApp },
   { id: "lamp-stack", name: "LAMP stack", source: lampStack },
   { id: "shop-code", name: "Shop code", source: shopCode },
+  { id: "office-building", name: "Office building", source: officeBuilding },
 ];

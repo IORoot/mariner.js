@@ -1,0 +1,58 @@
+%% Office building: a level for each floor, with its network, power and security as layers. Pick them bottom right.
+level "Ground floor" {
+  router ob-router "Router"
+  firewall ob-firewall "Firewall"
+  switch ob-lobby-switch "Lobby switch"
+  power-strip ob-lobby-power "PDU"
+  camera ob-door-camera "Door camera"
+  tablet ob-kiosk "Visitor kiosk"
+  layer "Network" {
+    ob-router --- ob-firewall : WAN
+    ob-firewall --- ob-lobby-switch : LAN
+    ob-lobby-switch --- ob-kiosk
+    ob-lobby-switch --- ob-door-camera
+  }
+  layer "Power" {
+    ob-lobby-power --> ob-router
+    ob-lobby-power --> ob-firewall
+    ob-lobby-power --> ob-lobby-switch
+    ob-lobby-power --> ob-kiosk
+  }
+  layer "Security" {
+    ob-door-camera --> ob-firewall : Video
+  }
+}
+
+level "First floor" {
+  switch ob-office-switch "Office switch"
+  power-strip ob-office-power "PDU"
+  access-point ob-wifi "Wi-Fi"
+  laptop ob-laptop "Laptops"
+  printer ob-printer "Printer"
+  layer "Network" {
+    ob-office-switch --- ob-wifi
+    ob-office-switch --- ob-printer
+    ob-wifi --- ob-laptop : Wi-Fi
+  }
+  layer "Power" {
+    ob-office-power --> ob-office-switch
+    ob-office-power --> ob-wifi : PoE
+    ob-office-power --> ob-printer
+  }
+}
+
+level "Server room" {
+  switch ob-core-switch "Core switch"
+  server ob-server "Server"
+  nas ob-backup "Backups"
+  ups ob-ups "UPS"
+  layer "Network" {
+    ob-core-switch --- ob-server
+    ob-server --> ob-backup : Nightly
+  }
+  layer "Power" {
+    ob-ups --> ob-core-switch
+    ob-ups --> ob-server
+    ob-ups --> ob-backup
+  }
+}

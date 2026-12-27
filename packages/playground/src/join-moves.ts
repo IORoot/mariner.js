@@ -70,6 +70,9 @@ const clear = (moves: readonly Move[], { nodes, links }: MarinerMap): boolean =>
 /** The first of `edits`, joined with as many moves after it as end up where they would one at a time, and how many edits that is. */
 export const joined = (edits: readonly Edit[], map: MarinerMap): { readonly edit: Edit; readonly count: number } => {
   const first = edits[0]!;
+  // With Levels, only what is on the Layer moved on can be in the way.
+  const { level, layer } = first.where ?? { level: 0, layer: 0 };
+  const on = { ...map, ...map.levels?.[level]?.layers[layer] };
   if (first.type !== "move") return { edit: first, count: 1 };
   const sum = (moves: readonly Move[], by: "dx" | "dy") => moves.reduce((total, move) => total + move[by], 0);
   const moves: Move[] = [first];
@@ -77,7 +80,7 @@ export const joined = (edits: readonly Edit[], map: MarinerMap): { readonly edit
   for (const next of edits.slice(1)) {
     if (next.type !== "move" || nodesOf(next) !== nodesOf(first)) break;
     moves.push(next);
-    if (!clear(moves, map)) break;
+    if (!clear(moves, on)) break;
     // There and back is no move at all, where the first by itself would write down every Node's place.
     if (sum(moves, "dx") !== 0 || sum(moves, "dy") !== 0) count = moves.length;
   }

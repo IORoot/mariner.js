@@ -56,6 +56,7 @@ import allEntities from "../../entities-basic/examples/all-entities.mariner?raw"
 import { createColourThemes, SWATCHES } from "./colour-themes.ts";
 import { createLabelSettings } from "./label-settings.ts";
 import { createAutoRelayout } from "./relayout.ts";
+import { clearedLevel } from "./clear-level.ts";
 import { shareHash, sharedDiagram } from "./share.ts";
 import { createSharing } from "./sharing.ts";
 import { createCollapse } from "./collapse.ts";
@@ -111,7 +112,8 @@ const infra = createInfra({
   },
   focus(ref) {
     // A Link is gone to by the end it starts from.
-    const id = ref.kind === "node" ? ref.id : shown?.map.links.find((link) => link.id === ref.id)?.from;
+    const id =
+      ref.kind === "node" ? ref.id : shown && onLayer(shown.map).links.find((link) => link.id === ref.id)?.from;
     if (!view || id === undefined) return;
     expandPlatformsHiding([{ kind: "node", id }]);
     view.focus(id);
@@ -156,6 +158,12 @@ let lastKeystroke = -Infinity;
 let lastKeyAnywhere = -Infinity;
 /** A pointer is down on the diagram or the splitter. */
 let dragging = false;
+
+/** `map` as the Level and Layer on screen have it: itself without Levels. What is beside the diagram lists this. */
+const onLayer = (map: MarinerMap): MarinerMap => {
+  const { level, layer } = view?.onScreen() ?? { level: 0, layer: 0 };
+  return { ...map, ...map.levels?.[level]?.layers[layer] };
+};
 
 /** Underlines the word the error points at. */
 const diagnostic = ({ message, line, column }: ParseError): Diagnostic => {
@@ -224,7 +232,9 @@ const following = createFollowText({
     report(error);
   },
   write(next, edit) {
-    if (drawnLines.has(edit)) linksBeforeDrawn = new Set(shown?.map.links.map(({ id }) => id));
+    // Not selected if another Layer has come on screen since it was drawn.
+    const here = !edit.where || JSON.stringify(edit.where) === JSON.stringify(view?.onScreen());
+    if (drawnLines.has(edit) && shown && here) linksBeforeDrawn = new Set(onLayer(shown.map).links.map(({ id }) => id));
     replaceText(next, "view.edit");
   },
   lost: leaveOut,
@@ -245,12 +255,22 @@ const startView = async (map: MarinerMap) => {
   if (view) {
     rememberTicks(
       view,
-      () => [...(shown?.map.nodes ?? []), ...(shown?.map.links ?? [])].map(({ id }) => id),
+      // Of every Level and Layer: values are kept for those not on screen too.
+      () =>
+        (shown?.map.levels?.flatMap((level) => level.layers) ?? (shown ? [shown.map] : []))
+          .flatMap(({ nodes, links }) => [...nodes, ...links])
+          .map(({ id }) => id),
       localStorage,
     );
     liveData?.attach(view);
   }
   view?.on("camera", showView);
+  view?.on("show", () => {
+    linksBeforeDrawn = undefined;
+    if (shown) infra.show(onLayer(shown.map));
+    showSelected();
+    infra.reveal();
+  });
   // A double click closes a platform, which leaves nothing selected.
   view?.on("select", () => {
     showSelected();
@@ -263,7 +283,7 @@ const afterDrawing = (map: MarinerMap, text: string) => {
   if (unframed && view) view.setCamera(map.header?.camera ?? frameMap(map, element("view")));
   unframed = false;
   shown = { map, text };
-  infra.show(map);
+  infra.show(onLayer(map));
   labelSettings.show(map.header?.look);
   (element("deboss") as HTMLInputElement).checked = debossOn(map.header);
   (element("deboss-size") as HTMLInputElement).value = String(map.header?.debossSize ?? "");
@@ -275,7 +295,7 @@ const afterDrawing = (map: MarinerMap, text: string) => {
   if (linksBeforeDrawn) {
     const before = linksBeforeDrawn;
     linksBeforeDrawn = undefined;
-    const drawn = map.links.find(({ id }) => !before.has(id));
+    const drawn = onLayer(map).links.find(({ id }) => !before.has(id));
     if (drawn) view?.pick([{ kind: "link", id: drawn.id }]);
   }
   report();
@@ -299,7 +319,7 @@ const selectedRefs = () => view?.selected() ?? [];
 /** Expands the Collapsed Platforms hiding any of these. */
 const expandPlatformsHiding = (refs: readonly ElementRef[]) => {
   if (!view || !shown) return;
-  const hiding = platformsHiding(shown.map, refs, view.getViewState().collapsed);
+  const hiding = platformsHiding(onLayer(shown.map), refs, view.getViewState().collapsed);
   if (hiding.length) view.setCollapsed(hiding, false);
 };
 
@@ -309,7 +329,7 @@ const showSelected = () => {
   infra.mark(selected);
   // Text ahead of the diagram may not match it, so nothing is marked rather than the last thing.
   const current = editor.state.doc.toString() === shown?.text ? shown : undefined;
-  mark(editor, current ? selected.flatMap((ref) => sourceSpans(current.text, current.map, ref)) : []);
+  mark(editor, current ? selected.flatMap((ref) => sourceSpans(current.text, current.map, ref, view?.onScreen())) : []);
 };
 
 /** Those the properties panel asks for, which shows why one can't be made. */
@@ -332,7 +352,10 @@ const PROPERTY_EDITS: readonly Edit["type"][] = [
 const take = (edit: Edit) => {
   leftOut = "";
   const text = editor.state.doc.toString();
-  const taken = following.edit(edit);
+  // The view's own edits say where they were made; those built here are of what is on screen.
+  const made = edit.where || !view?.levels().length ? edit : { ...edit, where: view.onScreen() };
+  if (drawnLines.has(edit)) drawnLines.add(made);
+  const taken = following.edit(made);
   // Nothing was changed: a dropped node goes back. One whose edit waits stays where it was dropped.
   if (taken === "made" && shown && editor.state.doc.toString() === text) view?.setMap(shown.map);
   return taken !== "behind";
@@ -579,7 +602,7 @@ const toolbar = createToolbar({
     try {
       if (view && shown) {
         view.setMap(shown.map, toolbar.settings());
-        infra.show(shown.map);
+        infra.show(onLayer(shown.map));
         library.refresh();
       }
     } catch {
@@ -681,17 +704,28 @@ element("view-rotate").addEventListener("click", () => {
   look({ ...camera, yaw: (((camera.yaw + 90) % 360) + 360) % 360 });
 });
 element("recentre-view").addEventListener("click", () => look(DEFAULT_CAMERA));
-element("clear-view").addEventListener("click", () => {
-  if (!shown || (!shown.map.nodes.length && !shown.map.links.length)) return;
+element("clear-view").addEventListener("click", async () => {
+  if (!shown) return;
+  const map = onLayer(shown.map);
+  if (!map.nodes.length && !map.links.length) return;
   if (editor.state.doc.toString() !== shown.text) return report(new Error(BEHIND));
-  const nodes = shown.map.nodes.map(({ id }) => id);
-  const links = shown.map.links.map(({ id }) => id);
+  const nodes = map.nodes.map(({ id }) => id);
+  const links = map.links.map(({ id }) => id);
   if (
     !window.confirm(
-      "Are you sure you want to clear this diagram? Every object and connection is removed. You can undo this.",
+      map.levels
+        ? "Are you sure you want to clear this level? Every object on it is removed, with its connections. You can undo this."
+        : "Are you sure you want to clear this diagram? Every object and connection is removed. You can undo this.",
     )
   )
     return;
+  if (map.levels) {
+    const { text } = shown;
+    const next = await clearedLevel(text, shown.map, view!.onScreen());
+    // Not over whatever was typed meanwhile.
+    if (editor.state.doc.toString() === text) replaceText(next, "view.edit");
+    return;
+  }
   const [id, ...also] = [...nodes, ...links];
   apply({ type: "delete", kind: nodes.length ? "node" : "link", id: id!, also });
 });
@@ -705,10 +739,11 @@ createColourThemes(element("colour-themes"), element("add-theme"), ({ colors, op
   const { selection, group } = view.getViewState();
   // All objects, not the platforms under them; one picked out may be either.
   // A platform is one by its type, or by having something on it, shown or closed up.
-  const holding = new Set(shown.map.nodes.map((node) => node.parent));
+  const map = onLayer(shown.map);
+  const holding = new Set(map.nodes.map((node) => node.parent));
   const ids =
     scope === "all"
-      ? shown.map.nodes
+      ? map.nodes
           .filter(
             (node) => !getEntityType(node.type)?.platform && !holding.has(node.id) && node.childCount === undefined,
           )
@@ -776,7 +811,7 @@ const labelSettings = createLabelSettings(element("label-settings"), {
 element("reset-colours").addEventListener("click", () => {
   if (!shown) return;
   if (editor.state.doc.toString() !== shown.text) report(new Error(BEHIND));
-  else apply({ type: "paint", ids: shown.map.nodes.map((node) => node.id) });
+  else apply({ type: "paint", ids: onLayer(shown.map).nodes.map((node) => node.id) });
 });
 element("pin-view").addEventListener("click", () => {
   if (!view) return;
@@ -833,7 +868,8 @@ const exporting = createExporting({
   async picture(options) {
     // The last edit is in it, unless the text can't be drawn: then it is what is still on screen, if anything is.
     const why = await settle();
-    if (!view || !shown || !(shown.map.nodes.length || shown.map.links.length))
+    const drawn = shown && onLayer(shown.map);
+    if (!view || !drawn || !(drawn.nodes.length || drawn.links.length))
       throw new Error(`There is nothing to draw${why ? `: ${why}` : ""}`);
     return view.exportPng(options);
   },

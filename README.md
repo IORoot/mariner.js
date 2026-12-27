@@ -136,6 +136,29 @@ order ||--|{ item : contains
 
 Mermaid's entity boxes with attribute tables, and its word forms such as `one or more`, are not supported: use a node for the entity and these operators for the lines.
 
+## Levels and layers
+
+One diagram can hold several floors, buildings or concerns. A `level` has its own nodes and links, and a `layer` is one set of links over its level's nodes. One layer of one level is shown at a time; pick another from the stack of plates bottom right.
+
+```mariner
+level "Building 1" {
+  switch sw
+  server web
+  layer "Network" {
+    sw --> web
+  }
+  layer "Power" {
+    web --> sw
+  }
+}
+
+level "Building 2" {
+  server backup
+}
+```
+
+A layer lists only links: nodes are declared under their level, and a link outside any layer shows on all of them. Ids are unique across levels. In the playground, the Infra tab, edits and exported pictures are of what is on screen, and share links and saved diagrams carry every level. Try the "Office building" template.
+
 ### Drawing and moving connections in the playground
 
 Drag a connection from the Connections section of the Library onto the ground: it lands 8 units long, centred under the drop. Drag from an object to draw one from it. The setting "Draw on the background" under Connections in the Diagram settings is off until you turn it on; with it on, clicking empty ground starts a line and a second click ends it, or press, drag and release if you switch on "Press-drag-release". Select a connection to change its label, line, heads and traffic in the properties panel. A straight connection with both ends on the ground moves as a whole when you drag its middle; its ends, and the corners of any other connection, are dragged by their handles.

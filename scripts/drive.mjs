@@ -227,6 +227,195 @@ try {
     console.log(`${failures.length ? "FAIL" : "ok  "} levels and layers`);
   };
 
+  /**
+   * The Levels panel, run in the page: plates, keyboard, flicks, scrolling, minimising, colours and its place beside
+   * the properties panel. Returns what failed.
+   */
+  const panelChecks = async (render, parse, buildings) => {
+    const failures = [];
+    const check = (ok, what) => void (ok || failures.push(what));
+    const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+    const until = async (ready) => {
+      for (let i = 0; i < 200 && !ready(); i++) await sleep(50);
+    };
+    // The welcome modal of a first visit would keep the focus to itself.
+    document.querySelector("#welcome")?.close();
+    const views = [];
+    const draw = async (source, options) => {
+      const element = document.body.appendChild(document.createElement("div"));
+      Object.assign(element.style, { position: "fixed", inset: "0 auto auto 0", width: "600px", height: "400px" });
+      const view = await render(source, element, options);
+      views.push([view, element]);
+      return [view, element];
+    };
+    const panel = (element) => element.querySelector('[data-mariner="levels"]');
+    const plate = (element, name) => element.querySelector(`[aria-label="${name}"]`);
+    const click = (element, name) => plate(element, name)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    /** Where a plate is heading in the stack; on screen it may still be sliding there. */
+    const height = (p) => Number.parseFloat(p.style.transform.slice("translateY(".length));
+    /** The plates that can be reached, top of the stack first, the selected one starred. */
+    const named = (element) =>
+      [...element.querySelectorAll('[role="button"][tabindex="0"]')]
+        .sort((a, b) => height(a) - height(b))
+        .map((p) => p.getAttribute("aria-label") + (p.getAttribute("aria-pressed") === "true" ? "*" : ""))
+        .join(" | ");
+    const at = (view) => `${view.current().level}.${view.current().layer}`;
+    /** Each Layer gone through. */
+    const watch = async (view, ms) => {
+      const seen = [];
+      for (const end = performance.now() + ms; performance.now() < end; await sleep(5))
+        if (seen.at(-1) !== at(view)) seen.push(at(view));
+      return seen.join(" ");
+    };
+
+    const tower = `level "One" {
+  server a
+  server b
+  layer "Power" {
+    a --> b
+  }
+  layer "Network" {
+    b --> a
+  }
+}
+level "Two" {
+  server c
+}
+level "Three" {
+  server d
+  server e
+  layer "Network" {
+    d --> e
+  }
+}`;
+
+    const [, plain] = await draw('server a "A"');
+    check(!panel(plain), "a plain diagram has a panel");
+
+    const [view, element] = await draw(tower);
+    if (!panel(element)) return ["a diagram with Levels has no panel"];
+    check(
+      named(element) === "Three level | Two level | One, Power layer* | One, Network layer | One level*",
+      `plates: ${named(element)}`,
+    );
+    const outer = element.getBoundingClientRect();
+    const r = panel(element).getBoundingClientRect();
+    const inside = r.left >= outer.left && r.right <= outer.right && r.top >= outer.top && r.bottom <= outer.bottom;
+    check(inside && r.left > outer.left + outer.width / 2, "the panel is not bottom right");
+    const colour = (name) => plate(element, name).style.getPropertyValue("--c");
+    check(
+      colour("One, Network layer") === colour("Three, Network layer") &&
+        colour("One, Network layer") !== colour("One, Power layer"),
+      "layer colours don't follow the name",
+    );
+    const press = (name, key) =>
+      plate(element, name).dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    press("One, Network layer", "Enter");
+    check(at(view) === "0.1", "Enter doesn't switch");
+    press("One, Power layer", " ");
+    check(at(view) === "0.0", "Space doesn't switch");
+    await view.show(2);
+    check(
+      named(element) === "Three, Network layer* | Three level* | Two level | One level",
+      `after show: ${named(element)}`,
+    );
+
+    // A jump flicks through the plates between, and the caller's own `show` ends it.
+    await view.show(0, 1);
+    click(element, "Three level");
+    const through = await watch(view, 1000);
+    check(through === "0.0 1.0 2.0", `flicked through ${through}`);
+    click(element, "One level");
+    await view.show(0, 1);
+    const after = await watch(view, 500);
+    check(after === "0.1", `a flick carries on over show: ${after}`);
+
+    // Its colours follow the background, light or dark, and a redraw keeps what has focus.
+    const ink = () => panel(element).style.getPropertyValue("--diagram-ink");
+    view.setBackdrop({ colour: "#ffffff" });
+    const light = ink();
+    view.setBackdrop({ colour: "#101216" });
+    check(!!light && ink() !== light, `ink on a dark background: ${ink()}`);
+    plate(element, "One level").focus();
+    view.setMap(await parse(tower));
+    check(document.activeElement === plate(element, "One level"), "the same diagram again takes the focus");
+    view.setMap(await parse('server solo "Solo"'));
+    check(!panel(element), "a diagram without Levels keeps the panel");
+    view.setMap(await parse(tower));
+    click(element, "Three level");
+    view.dispose();
+    const left = at(view);
+    await sleep(300);
+    check(!panel(element) && at(view) === left, "the panel or a flick outlives dispose");
+
+    const [still, stillElement] = await draw(tower);
+    const real = window.matchMedia;
+    window.matchMedia = (query) => ({ ...real.call(window, query), matches: query.includes("reduce") });
+    click(stillElement, "Three level");
+    check(at(still) === "2.0", "reduced motion doesn't jump");
+    window.matchMedia = real;
+
+    // More Levels than fit.
+    const many = Array.from({ length: 12 }, (_, i) => `level "L${i}" {\n  server s${i}\n}`).join("\n");
+    const [tall, tallElement] = await draw(many);
+    const box = () => panel(tallElement).getBoundingClientRect();
+    const body = () => panel(tallElement).querySelector(".body");
+    check(box().height <= 181 && body().scrollHeight > body().clientHeight, `a tall stack is ${box().height}px`);
+    const seen = (name) => {
+      const [p, within] = [plate(tallElement, name).getBoundingClientRect(), body().getBoundingClientRect()];
+      return p.top < within.bottom && p.bottom > within.top;
+    };
+    for (const level of [11, 0]) {
+      await tall.show(level);
+      await until(() => seen(`L${level} level`));
+      check(seen(`L${level} level`), `L${level} is scrolled out of sight`);
+    }
+    click(tallElement, "L11 level");
+    const steps = (await watch(tall, 1000)).split(" ");
+    check(steps.length <= 6 && at(tall) === "11.0", `a flick across 12 Levels went ${steps}`);
+    const toggle = (label) => panel(tallElement).querySelector(`[aria-label^="${label}"]`).click();
+    toggle("Minimise levels and layers");
+    check(box().height < 40 && !body().getClientRects().length, `minimised, it is ${box().height}px`);
+    await tall.show(5);
+    const label = panel(tallElement).querySelector(".open").textContent;
+    check(label === "L5", `minimised, it names "${label}"`);
+    toggle("Show levels and layers");
+    await until(() => box().height > 100 && seen("L5 level"));
+    check(box().height > 100 && seen("L5 level"), "restored, the selected Level is not in sight");
+
+    // Beside the properties panel, and keys pressed in it are not the diagram's.
+    const [editable, editElement] = await draw(buildings, { editable: true });
+    const edits = [];
+    editable.on("edit", (edit) => edits.push(edit));
+    const rect = (name) => editElement.querySelector(`[data-mariner="${name}"]`).getBoundingClientRect();
+    const home = rect("levels").right;
+    editable.select("web");
+    check(rect("levels").right <= rect("properties").left, "the properties panel covers the panel");
+    editElement
+      .querySelector('[data-mariner="levels"] [tabindex="0"]')
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    check(!edits.length, "Delete in the panel deletes from the diagram");
+    editable.select();
+    check(rect("levels").right === home, "the panel doesn't go back");
+
+    for (const [made, element] of views) {
+      made.dispose();
+      element.remove();
+    }
+    return failures;
+  };
+
+  const levelsPanel = async () => {
+    const repo = fileURLToPath(new URL("..", import.meta.url));
+    const source = readFileSync(join(repo, "packages/core/test/examples/levels.mariner"), "utf8");
+    const failures = await evaluate(`(async () => {
+      const { render, parse } = await import("/@fs${repo}packages/mariner/src/index.ts");
+      return (${panelChecks})(render, parse, ${JSON.stringify(source)});
+    })()`);
+    problems.push(...failures);
+    console.log(`${failures.length ? "FAIL" : "ok  "} levels panel`);
+  };
+
   if (task === "smoke") {
     const names = await evaluate("[...document.querySelector('#renderer').options].map(o=>o.value).filter(Boolean)");
     for (const name of names) {
@@ -240,6 +429,7 @@ try {
       console.log(`${problems.length === before ? "ok  " : "FAIL"} ${name}`);
     }
     await switchLevels();
+    await levelsPanel();
   } else if (task === "library") {
     const RUNS = 5;
     /** Opens the Library `wait` ms after the diagram appears. Resolves to the ms from then until its pictures are in. */

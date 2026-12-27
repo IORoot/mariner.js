@@ -4,6 +4,9 @@
  */
 const FADE_MS = 200;
 
+export const reducedMotion = (element: HTMLElement) =>
+  !!element.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export const createFade = (element: HTMLElement, capture: () => Promise<Blob>) => {
   /** Those still fading, the newest first. */
   const fading: HTMLImageElement[] = [];
@@ -18,7 +21,7 @@ export const createFade = (element: HTMLElement, capture: () => Promise<Blob>) =
     clear,
     /** Makes the `swap`, unless it is no longer `wanted` once the picture is taken. */
     async across(swap: () => void, wanted: () => boolean): Promise<void> {
-      if (element.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (reducedMotion(element)) {
         clear();
         swap();
         return;

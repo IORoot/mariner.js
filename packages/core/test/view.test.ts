@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   createView,
   type Camera,
@@ -12,6 +12,9 @@ import {
   type Theme,
   type ViewState,
 } from "../src/index.ts";
+
+// The panel needs a real DOM: `pnpm drive smoke` checks it.
+vi.mock("../src/panel.ts", () => ({ createPanel: () => ({ draw() {}, dispose() {} }) }));
 
 const entity = { size: { width: 4, depth: 4, height: 4 }, colourRoles: ["body"] };
 registerEntities({ types: { server: entity, region: entity, vpc: entity } });

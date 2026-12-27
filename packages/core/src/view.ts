@@ -2,13 +2,14 @@
  * The shared view layer. It owns view state (camera, collapsed containers, what
  * is selected) so that every renderer behaves the same and switching renderer
  * keeps it, and says when the selection changes. Of a diagram with Levels it
- * draws one Layer of one Level at a time.
+ * draws one Layer of one Level at a time, with a panel to switch between them.
  */
 import { DEFAULT_YAW, diagramMiddle, TILT, UNIT_PX } from "./camera.ts";
 import { collapse } from "./collapse.ts";
 import { getEntityType } from "./entities.ts";
 import { createFade } from "./fade.ts";
 import type { MapLevel, MarinerMap, MapNode } from "./map.ts";
+import { createPanel } from "./panel.ts";
 import type {
   Backdrop,
   Camera,
@@ -396,6 +397,35 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     for (const attach of listeners.keys()) listeners.set(attach, attach(renderer));
   };
   use(options.renderer);
+  const panel = createPanel(
+    element,
+    { levels: () => whole.levels ?? [], current: () => current, show: (level, layer) => show(level, layer) },
+    () => viewState.backdrop?.colour ?? currentTheme.background,
+  );
+  panel.draw();
+
+  const show = (level: number, layer = 0): Promise<void> => {
+    if (!whole.levels?.[level]?.layers[layer])
+      return Promise.reject(new RangeError(`There is no layer ${layer} of level ${level}`));
+    const asked = { level, layer };
+    if (same(asked, current)) return switching;
+    current = asked;
+    panel.draw();
+    const mine = ++turn;
+    // Back to what is still on screen: nothing to draw.
+    if (same(asked, onScreen)) {
+      switching = Promise.resolve();
+      return switching;
+    }
+    const swap = () => {
+      onScreen = current;
+      map = layerOf(whole, onScreen);
+      redraw();
+      tellShown();
+    };
+    switching = fade.across(swap, () => mine === turn);
+    return switching;
+  };
 
   return {
     setMap(next) {
@@ -418,32 +448,13 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       whole = next;
       map = layerOf(whole, onScreen);
       redraw();
+      panel.draw();
       tellShown();
     },
     levels: () => whole.levels ?? [],
     current: () => current,
     onScreen: () => onScreen,
-    show(level, layer = 0) {
-      if (!whole.levels?.[level]?.layers[layer])
-        return Promise.reject(new RangeError(`There is no layer ${layer} of level ${level}`));
-      const asked = { level, layer };
-      if (same(asked, current)) return switching;
-      current = asked;
-      const mine = ++turn;
-      // Back to what is still on screen: nothing to draw.
-      if (same(asked, onScreen)) {
-        switching = Promise.resolve();
-        return switching;
-      }
-      const swap = () => {
-        onScreen = current;
-        map = layerOf(whole, onScreen);
-        redraw();
-        tellShown();
-      };
-      switching = fade.across(swap, () => mine === turn);
-      return switching;
-    },
+    show,
     setRenderer(next) {
       renderer.dispose();
       use(next);
@@ -458,6 +469,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       const { backdrop: _, ...rest } = viewState;
       viewState = { ...rest, ...(backdrop && { backdrop }) };
       redraw();
+      panel.draw();
     },
     setDimming(dimming) {
       viewState = { ...viewState, dimming };
@@ -524,6 +536,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     dispose() {
       turn++;
       fade.clear();
+      panel.dispose();
       renderer.dispose();
     },
   };

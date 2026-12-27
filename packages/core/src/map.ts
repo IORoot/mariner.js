@@ -27,6 +27,23 @@ export interface MarinerMap {
   /** Flat list; containment is expressed by `MapNode.parent`. */
   readonly nodes: readonly MapNode[];
   readonly links: readonly MapLink[];
+  /** Every Level of a Source that has them; `nodes` and `links` are then those of the first Layer of the first. */
+  readonly levels?: readonly MapLevel[];
+}
+
+/** A self-contained part of a diagram, such as a floor. */
+export interface MapLevel {
+  readonly name: string;
+  /** At least one. */
+  readonly layers: readonly MapLayer[];
+}
+
+/** One set of Links over a Level's Nodes, laid out as a diagram of its own. */
+export interface MapLayer {
+  /** Absent for the only Layer of a Level with no `layer` blocks. */
+  readonly name?: string;
+  readonly nodes: readonly MapNode[];
+  readonly links: readonly MapLink[];
 }
 
 export interface MapHeader extends DebossStyle {

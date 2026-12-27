@@ -26,6 +26,8 @@ export type {
   MarinerMap,
   MapHeader,
   MapIcon,
+  MapLayer,
+  MapLevel,
   MapLink,
   MapNode,
   Position,

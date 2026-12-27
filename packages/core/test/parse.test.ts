@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from "vitest";
 import {
   check,
+  EditError,
+  editSource,
   fromCopy,
   type MarinerMap,
   type MapNode,
@@ -12,9 +14,12 @@ import {
   registerIcons,
   resolveIcon,
   setIconUrlLoading,
+  sourceSpans,
   toCopy,
   UnknownEntityError,
 } from "../src/index.ts";
+import levels from "./examples/levels.map.json";
+import levelsSource from "./examples/levels.mariner?raw";
 import medium from "./examples/medium.map.json";
 import mediumSource from "./examples/medium.mariner?raw";
 import small from "./examples/small.map.json";
@@ -656,4 +661,140 @@ test("a relationship operator puts a marker on each end, which the head attribut
     ["solid", undefined, "only-one"],
   ]);
   expect(links[1]!.startHeadColor).toBe("red");
+});
+
+const shape = (map: MarinerMap) =>
+  map.levels!.map(({ name, layers }) => [
+    name,
+    layers.map((layer) => [layer.name, layer.nodes.map(({ id }) => id), layer.links.map(({ id }) => id)]),
+  ]);
+
+test("lists every Level and Layer, the Map's own Nodes and Links being the first Layer's", async () => {
+  const map = await parse(levelsSource);
+  expect(shape(map)).toEqual([
+    [
+      "Building 1",
+      [
+        ["Network", ["r", "sw", "web"], ["web>sw", "wan"]],
+        ["Power", ["r", "sw", "web"], ["web>sw", "web>sw#2"]],
+      ],
+    ],
+    ["Building 2", [[undefined, ["backup", "vault"], ["backup>vault"]]]],
+  ]);
+  expect(map.nodes).toBe(map.levels![0]!.layers[0]!.nodes);
+  expect(map.links).toBe(map.levels![0]!.layers[0]!.links);
+  const [network, power] = map.levels![0]!.layers;
+  expect(power!.nodes.map(({ position }) => position)).toEqual(network!.nodes.map(({ position }) => position));
+  await expect(check(levelsSource)).resolves.toBeUndefined();
+  expect(map).toEqual(levels);
+});
+
+test("keeps the layout memory of every Layer through `previous` and a worker copy", async () => {
+  const at = (source: string) =>
+    `level "A" {\n  server a\n}\nlevel "B" {\n  server b\n  server c\n  layer "N" {\n  }\n  layer "S" {\n${source}  }\n}`;
+  // A nudge is only undone by `previous` if its memory is there.
+  const nudged = at("").replace("server b", "server b [nudge: 3,0]");
+  const map = await parse(nudged);
+  const copy = fromCopy(structuredClone(toCopy(map)));
+  const again = await parse(nudged, { previous: copy });
+  expect(again).toEqual(map);
+  expect(parseTimings(again)!.statesSearched).toBe(0);
+  // Taking the block's Levels away leaves the Nodes where they were.
+  const plain = await parse("server a", { previous: copy });
+  expect(plain.nodes[0]!.position).toEqual(map.nodes[0]!.position);
+});
+
+test.each([
+  ["a Level without a brace", 'level "A"\n  server a', 1, 1, 'Expected "{" after level "A"'],
+  ["a Level left open", 'level "A" {\n  server a', 1, 1, 'Missing "}"'],
+  ["a Layer left open", 'level "A" {\n  layer "N" {\n  server a', 2, 3, 'Missing "}"'],
+  ["a brace too many", 'level "A" {\n}\n}', 3, 1, 'Unexpected "}"'],
+  ["a Level in a Level", 'level "A" {\n  level "B" {\n  }\n}', 2, 3, "A level can't be inside another block"],
+  ["a Layer outside a Level", 'level "A" {\n}\nlayer "N" {\n}', 3, 1, "A layer belongs directly inside a level"],
+  ["a Layer and no Level", 'server a\nlayer "N" {\n}', 2, 1, "A layer belongs directly inside a level"],
+  [
+    "a statement before the first Level",
+    '%% fine\nserver a\nlevel "A" {\n}',
+    2,
+    1,
+    "Only the header and comments may come before the first level",
+  ],
+  ["a statement between Levels", 'level "A" {\n}\n  server a', 3, 3, "Only comments may come between levels"],
+  [
+    "a Header after the first Level",
+    'level "A" {\n}\n%%{ deboss: off }%%',
+    3,
+    1,
+    "The header must come before any statement",
+  ],
+  ["two Levels with one name", 'level "A" {\n}\nlevel "A" {\n}', 3, 1, 'There is already a level "A"'],
+  [
+    "two Layers of a Level with one name",
+    'level "A" {\n  layer "N" {\n  }\n  layer "N" {\n  }\n}',
+    4,
+    3,
+    'There is already a layer "N" in level "A"',
+  ],
+  [
+    "a Node declared in a Layer",
+    'level "A" {\n  layer "N" {\n    server db\n  }\n}',
+    3,
+    12,
+    'Declare "db" under its level: a layer lists only links',
+  ],
+  [
+    "a Node id used in two Levels",
+    'level "A" {\n  server web\n}\nlevel "B" {\n  server web\n}',
+    5,
+    10,
+    'Id "web" is already used in level "A". Ids must be unique across levels',
+  ],
+  [
+    "a Link id that is a Node id in another Level",
+    'level "A" {\n  server web\n}\nlevel "B" {\n  0,0 --> 4,0 [id: web]\n}',
+    5,
+    20,
+    'Id "web" is already used in level "A". Ids must be unique across levels',
+  ],
+  [
+    "a Link id used for different Links on two Layers",
+    'level "A" {\n  server a\n  server b\n  layer "N" {\n    a --> b [id: wan]\n  }\n  layer "S" {\n    b --> a [id: wan]\n  }\n}',
+    8,
+    18,
+    'Link id "wan" is already used for another link in level "A"',
+  ],
+  ["a Link between Levels", 'level "A" {\n  server a\n}\nlevel "B" {\n  server b\n  b --> a\n}', 6, 9, undefined],
+])("rejects %s", async (_, source, line, column, problem) => {
+  const error = { name: "ParseError", line, column, ...(problem && { problem }) };
+  await expect(parse(source)).rejects.toMatchObject(error);
+  await expect(check(source)).rejects.toMatchObject(error);
+});
+
+test("takes a Layer's Link id again for the same Link, unnamed ground lines in every Level, and braces in Platforms and labels", async () => {
+  const source = [
+    'level "A" { %% {',
+    '  server p "{%%" {',
+    "    server a",
+    "  }",
+    "  server b",
+    "  a --> b : open {",
+    "  0,20 --> 4,20",
+    '  layer "N" {',
+    "    a --> b [id: wan]",
+    "  }",
+    '  layer "S" {',
+    "    a -.-> b [id: wan]",
+    "  }",
+    "}",
+    'level "B" {',
+    "  0,0 --> 4,0",
+    "}",
+  ].join("\r\n");
+  expect((await parse(source)).levels).toHaveLength(2);
+});
+
+test("refuses to edit a Source with Levels, rather than corrupt it", async () => {
+  const map = await parse(levelsSource);
+  expect(() => editSource(levelsSource, map, { type: "delete", kind: "node", id: "web" })).toThrow(EditError);
+  expect(sourceSpans(levelsSource, map, { kind: "node", id: "web" })).toEqual([]);
 });

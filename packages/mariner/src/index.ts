@@ -63,6 +63,8 @@ export {
   type LiveValue,
   type SharedLookKey,
   type MarinerMap,
+  type MapLayer,
+  type MapLevel,
   type MapLink,
   type MapNode,
   type LinkOperator,

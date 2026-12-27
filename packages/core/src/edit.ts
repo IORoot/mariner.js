@@ -916,6 +916,8 @@ export const sourceSpans = (
   map: MarinerMap,
   { kind, id }: ElementRef,
 ): { start: number; end: number }[] => {
+  // shortcut: nothing is marked in a Source with Levels, until edits know which Layer they are made on.
+  if (map.levels) return [];
   const { nodes, links } = documentOf(source);
   if (kind === "link") {
     const link = links[map.links.findIndex((one) => one.id === id)];
@@ -994,9 +996,11 @@ const pastLimit = (error: unknown) => error instanceof ParseError && error.probl
  * this `source`; the edit is in its terms. Returns the Source unchanged if there
  * is nothing to do, or if the edit would write a number past a limit. Throws a
  * `ParseError` if the Source doesn't parse, or if the edited one wouldn't, and
- * an `EditError` for an edit that can't be made.
+ * an `EditError` for an edit that can't be made, as any is yet in a diagram with
+ * Levels.
  */
 export const editSource = (source: string, map: MarinerMap, edit: Edit): string => {
+  if (map.levels) throw new EditError("A diagram with Levels can't be edited on screen yet: change its text");
   try {
     const next = edited(source, map, edit);
     // E.g. an icon slot or colour role the type doesn't have.

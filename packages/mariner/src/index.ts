@@ -233,7 +233,8 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
   /**
    * Sets live values on Objects and Links by their ids: a metric's new value
    * replaces its last one and the others stay. Only the latest value is kept, and
-   * it is drawn with its unit beside the Object. An id that is in no Node or Link
+   * it is drawn with its unit beside the Object. Of a diagram with Levels, an id on
+   * any Level counts and keeps its value until it is shown. An id that is in no Node or Link
    * is not applied; the reply lists it, and the known ids in the batch still apply.
    */
   update(batch: LiveBatch): LiveReply;

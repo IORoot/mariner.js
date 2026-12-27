@@ -53,6 +53,8 @@ await view.show(1, 0); // fades over, keeping the camera and closed platforms
 view.current(); // the one last asked for; view.onScreen() is the one drawn
 ```
 
+Live values can be sent for any level or layer, and show with their true age when you switch to it. An unnamed line between two ground points is numbered per layer (`connection1`), so a value for it shows on every line with that number: give a line an `[id: …]` to address it alone.
+
 ## Markdown
 
 `mariner-js/markdown-it` and `mariner-js/remark` turn ` ```mariner ` fences into blocks that `run()` draws, for markdown-it and remark pipelines such as VitePress and Astro.

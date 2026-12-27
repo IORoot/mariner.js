@@ -83,6 +83,14 @@ _Avoid_: path, cable run
 What moves along a **Link** to show which way it flows.
 _Avoid_: animation, pulses, moving parts
 
+**Level**:
+A self-contained part of a diagram with its own **Nodes** and **Links**, such as a floor or a building. One is shown at a time.
+_Avoid_: floor, page, sheet
+
+**Layer**:
+One named set of **Links** over a **Level**'s **Nodes**, such as network or power. One is shown at a time.
+_Avoid_: overlay, view
+
 **Label**:
 The words shown for a **Node** or **Link**. A Node without one shows its id.
 _Avoid_: name, caption, title

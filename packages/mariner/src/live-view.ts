@@ -55,7 +55,13 @@ export const createLiveView = ({ element, map, staleAfter, redraw, changed }: Li
     redraw();
     changed();
   };
-  const ids = () => new Set([...source.nodes, ...source.links].map(({ id }) => id));
+  /** Every id on any Level and Layer, on screen or not. */
+  const ids = () =>
+    new Set(
+      (source.levels?.flatMap((level) => level.layers) ?? [source]).flatMap(({ nodes, links }) =>
+        [...nodes, ...links].map(({ id }) => id),
+      ),
+    );
   const setShown: LiveView["setShown"] = (id, metric, shown) => {
     store.setShown(id, metric, shown);
     refresh();

@@ -344,9 +344,14 @@ export const createPanel = (
     body.scrollTo({ top, behavior: reducedMotion(element) ? "auto" : "smooth" });
   };
 
+  // Names can't be measured while the view is hidden, so this draws them again once it is seen.
+  const resized = new ResizeObserver(() => draw());
+  resized.observe(element);
+
   return {
     draw,
     dispose() {
+      resized.disconnect();
       clearInterval(timer);
       panel?.remove();
     },

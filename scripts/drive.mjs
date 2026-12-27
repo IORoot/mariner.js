@@ -399,6 +399,19 @@ level "Three" {
     editable.select();
     check(rect("levels").right === home, "the panel doesn't go back");
 
+    // Drawn while hidden, as on a phone whose editor is open: names are measured once it is seen.
+    const hidden = document.body.appendChild(document.createElement("div"));
+    Object.assign(hidden.style, { position: "fixed", inset: "0 auto auto 0", width: "600px", height: "400px" });
+    hidden.hidden = true;
+    views.push([await render(tower, hidden), hidden]);
+    hidden.hidden = false;
+    const cut = () => {
+      const stack = hidden.querySelector('[data-mariner="levels"] svg.stack').getBoundingClientRect();
+      return [...hidden.querySelectorAll("text")].some((t) => t.getBoundingClientRect().left < stack.left);
+    };
+    await until(() => !cut());
+    check(!cut(), "drawn while hidden, the names are cut off");
+
     for (const [made, element] of views) {
       made.dispose();
       element.remove();

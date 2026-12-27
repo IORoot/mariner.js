@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   createView,
   type Camera,
@@ -12,6 +12,9 @@ import {
   type Theme,
   type ViewState,
 } from "../src/index.ts";
+
+// The panel needs a real DOM: `pnpm drive smoke` checks it.
+vi.mock("../src/panel.ts", () => ({ createPanel: () => ({ draw() {}, dispose() {} }) }));
 
 const entity = { size: { width: 4, depth: 4, height: 4 }, colourRoles: ["body"] };
 registerEntities({ types: { server: entity, region: entity, vpc: entity } });
@@ -414,4 +417,131 @@ test("tells of each change to what is selected, however it was made", async () =
   off();
   view.select("c");
   expect(news()).toEqual([]);
+});
+
+/** An element that asks for reduced motion or not, and records the pictures laid over it. */
+const fadeElement = (reduced: boolean) => {
+  const pictures = new Set<object>();
+  const timings: unknown[] = [];
+  const createElement = () => {
+    const picture = {
+      src: "",
+      alt: "",
+      style: {},
+      setAttribute() {},
+      decode: async () => {},
+      animate(_: unknown, timing: unknown) {
+        timings.push(timing);
+        return {};
+      },
+      remove: () => void pictures.delete(picture),
+    };
+    return picture;
+  };
+  const element = {
+    clientWidth: 600,
+    clientHeight: 400,
+    ownerDocument: { createElement, defaultView: { matchMedia: () => ({ matches: reduced }) } },
+    querySelector: () => null,
+    insertBefore: (picture: object) => void pictures.add(picture),
+  } as unknown as HTMLElement;
+  return { element, pictures, timings };
+};
+
+const house = (first = "Ground") => `level "${first}" {
+  region hall {
+    server a
+  }
+  server b
+  layer "Network" {
+    a --> b
+  }
+  layer "Power" {
+    b --> a
+  }
+}
+level "Attic" {
+  region loft [collapsed] {
+    server c
+  }
+}`;
+
+test("shows one layer of one level at a time, keeping the camera and closed platforms, and stays on it by name", async () => {
+  const renderer = fakeRenderer();
+  const { element, pictures } = fadeElement(true);
+  const map = await parse(house());
+  const view = createView({ element, renderer: renderer as Renderer, theme: {} as Theme, map });
+  const drawn = () => [...renderer.map!.nodes, ...renderer.map!.links].map(({ id }) => id).join(" ");
+  const told: unknown[] = [];
+  view.on("show", (shown) => told.push(shown));
+
+  expect(view.levels().map(({ name, layers }) => [name, ...layers.map((l) => l.name)])).toEqual([
+    ["Ground", "Network", "Power"],
+    ["Attic", undefined],
+  ]);
+  expect(view.current()).toEqual({ level: 0, layer: 0 });
+  // The very object: what `parse` remembers of its layout is kept beside it.
+  expect(renderer.map).toBe(map);
+
+  renderer.emit("camera", { panX: 3, panY: -2, zoom: 2, yaw: 90 });
+  view.setCollapsed(["hall"], true);
+  await view.show(0, 1);
+  expect(renderer.map!.links[0]).toMatchObject({ from: "b", to: "hall" });
+  await view.show(1);
+  expect(drawn()).toBe("loft");
+  expect(view.onScreen()).toEqual({ level: 1, layer: 0 });
+  view.setCollapsed(["loft"], false);
+  await view.show(0);
+  expect(drawn()).toBe("hall b a>b");
+  await view.show(1);
+  expect(drawn()).toBe("loft c");
+  expect(view.getViewState()).toMatchObject({ camera: { panX: 3, panY: -2, zoom: 2, yaw: 90 }, collapsed: ["hall"] });
+  expect(told).toEqual([
+    { level: 0, layer: 1 },
+    { level: 1, layer: 0 },
+    { level: 0, layer: 0 },
+    { level: 1, layer: 0 },
+  ]);
+  await expect(view.show(1, 1)).rejects.toThrow(RangeError);
+  expect(pictures.size).toBe(0);
+
+  // The same names, wherever they are now.
+  await view.show(0, 1);
+  const added = `level "Cellar" {\n  server d\n}\n${house()}`;
+  view.setMap(await parse(added));
+  expect(view.current()).toEqual({ level: 1, layer: 1 });
+  expect(told.at(-1)).toEqual({ level: 1, layer: 1 });
+  expect(renderer.map!.links[0]).toMatchObject({ from: "b", to: "hall" });
+  // A name that has gone falls back to the first.
+  view.setMap(await parse(house("Basement")));
+  expect(view.current()).toEqual({ level: 0, layer: 0 });
+  view.setMap(await parse("server solo"));
+  expect([view.levels(), drawn()]).toEqual([[], "solo"]);
+});
+
+test("fades a picture of the old layer over the new for 200 ms, and only the last of several asked for is drawn", async () => {
+  const renderer = fakeRenderer();
+  const { element, pictures, timings } = fadeElement(false);
+  const map = await parse(house());
+  const view = createView({ element, renderer: renderer as Renderer, theme: {} as Theme, map });
+  const told: unknown[] = [];
+  view.on("show", (shown) => told.push(shown));
+
+  const switches = [view.show(0, 1), view.show(1), view.show(0, 1)];
+  expect(view.current()).toEqual({ level: 0, layer: 1 });
+  expect(view.onScreen()).toEqual({ level: 0, layer: 0 });
+  // The same Map again, as live values redraw it, leaves the switch to carry on.
+  view.setMap(map);
+  await Promise.all(switches);
+  expect(told).toEqual([{ level: 0, layer: 1 }]);
+  expect(view.onScreen()).toEqual({ level: 0, layer: 1 });
+  expect(timings).toEqual([{ duration: 200, fill: "forwards" }]);
+  expect(pictures.size).toBe(1);
+
+  // Another diagram wins over a switch under way, and takes the pictures with it.
+  const pending = view.show(1);
+  view.setMap(await parse("server solo"));
+  await pending;
+  expect(renderer.map!.nodes.map(({ id }) => id)).toEqual(["solo"]);
+  expect(pictures.size).toBe(0);
 });

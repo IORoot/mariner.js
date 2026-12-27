@@ -10,6 +10,9 @@ import {
   render,
 } from "../src/index.ts";
 
+// The Levels panel needs a real DOM: `pnpm drive smoke` checks it.
+vi.mock("../../core/src/panel.ts", () => ({ createPanel: () => ({ draw() {}, dispose() {} }) }));
+
 /** Just enough DOM to see what `render` puts in the element; tests run in Node. */
 interface FakeNode {
   style: object;
@@ -172,6 +175,48 @@ test("tells the host every metric of an id, and when one arrives, goes stale or 
   off();
   view.update({ a: { cpu: 1 } });
   expect(told).toBe(7);
+  view.dispose();
+  vi.useRealTimers();
+});
+
+test("keeps the values of what is on a level or layer not on screen, and draws them with their true age", async () => {
+  const element = fakeElement();
+  // Reduced motion, so a switch is immediate.
+  Object.assign(element.ownerDocument, { defaultView: { matchMedia: () => ({ matches: true }) } });
+  const source = `level "Ground" {
+  server a
+  server b
+  layer "Network" {
+    a --> b
+  }
+  layer "Power" {
+    b --> a
+  }
+}
+level "Attic" {
+  server c
+}`;
+  const host = element as unknown as HTMLElement;
+  const view = (await render(source, host, { renderer: "none", staleAfter: 1000 }))!;
+  vi.useFakeTimers();
+  const live = () => [...drawn!.nodes, ...drawn!.links].flatMap(({ id, live }) => (live ? [[id, live.up]] : []));
+
+  const reply = view.update({ c: { up: true }, "b>a": { up: true }, nobody: { up: true } });
+  expect(reply.rejected).toEqual([{ id: "nobody", reason: "unknown id" }]);
+  expect(live()).toEqual([]);
+  vi.advanceTimersByTime(1500);
+  await view.show(1);
+  expect(live()).toEqual([["c", expect.objectContaining({ value: true, stale: true })]]);
+  await view.show(0, 1);
+  expect(live()).toEqual([["b>a", expect.objectContaining({ value: true, stale: true })]]);
+
+  // Removing works from anywhere too.
+  expect(view.removeMetric("c", "up").rejected).toEqual([]);
+  expect(view.metrics("c")).toEqual([]);
+  expect(view.removeMetric("nobody", "up").rejected).toHaveLength(1);
+  await view.show(1);
+  expect(live()).toEqual([]);
+
   view.dispose();
   vi.useRealTimers();
 });

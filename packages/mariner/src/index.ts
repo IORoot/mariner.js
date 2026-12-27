@@ -22,6 +22,7 @@ import {
   type CoreViewEvents,
   type DimReach,
   DEFAULT_DIM_OPACITY,
+  mapOfLayer,
 } from "@mariner/core";
 import { createIsoLowpolyRenderer, hexFor, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
@@ -41,6 +42,7 @@ export {
   isWordsType,
   type Edit,
   type ElementRef,
+  type LayerRef,
   EditError,
   editSource,
   type EntityPack,
@@ -63,6 +65,8 @@ export {
   type LiveValue,
   type SharedLookKey,
   type MarinerMap,
+  type MapLayer,
+  type MapLevel,
   type MapLink,
   type MapNode,
   type LinkOperator,
@@ -75,6 +79,8 @@ export {
   type Backdrop,
   type BackdropGrid,
   debossOn,
+  everyElement,
+  mapOfLayer,
   previousFor,
   sourceSpans,
   registerEntities,
@@ -212,7 +218,8 @@ export interface ViewEvents extends CoreViewEvents {
   /**
    * Every change the user makes in an editable view, moves included. A listener
    * that throws, as `editSource` does for an id that is taken, has the message
-   * shown in the properties panel if the change came from there.
+   * shown in the properties panel if the change came from there. With Levels,
+   * its `where` is the Level and Layer it was made on.
    */
   edit: Edit;
   /** Values have arrived, been removed, gone stale or changed colour: `metrics` has the news. */
@@ -230,7 +237,8 @@ export interface View extends Omit<CoreView, "setMap" | "setRenderer" | "on"> {
   /**
    * Sets live values on Objects and Links by their ids: a metric's new value
    * replaces its last one and the others stay. Only the latest value is kept, and
-   * it is drawn with its unit beside the Object. An id that is in no Node or Link
+   * it is drawn with its unit beside the Object. Of a diagram with Levels, an id on
+   * any Level counts and keeps its value until it is shown. An id that is in no Node or Link
    * is not applied; the reply lists it, and the known ids in the batch still apply.
    */
   update(batch: LiveBatch): LiveReply;
@@ -327,9 +335,13 @@ export const render = async (
       },
     });
     const edits = new Set<(edit: Edit) => void>();
+    /** Every edit says which Level and Layer it was made on, so that a queued one can't land on another. */
     const emit = (edit: Edit) => {
-      for (const listener of edits) listener(edit);
+      const made = view.levels().length ? { ...edit, where: view.onScreen() } : edit;
+      for (const listener of edits) listener(made);
     };
+    /** `map` as its Layer on screen has it: itself without Levels. */
+    const onLayer = (map: MarinerMap): MarinerMap => mapOfLayer(map, view.onScreen());
     /** So that a renamed node stays selected. */
     let renaming: { readonly id: string; readonly to: string } | undefined;
     /** Links a Delete asked to remove. Their ids may pass to Links that stay, which mustn't be selected. */
@@ -338,7 +350,7 @@ export const render = async (
     let panel: PropertiesPanel | undefined;
     const showPanel = () => {
       // The Map without live values: the panel reports the Source's colours, not the red of an Object that is down.
-      panel?.show(live.source, themeFor(shown, settings), view.getViewState().selection);
+      panel?.show(onLayer(live.source), themeFor(shown, settings), view.getViewState().selection);
       live.showList(view.getViewState().selection);
     };
     if (editable) {
@@ -349,7 +361,7 @@ export const render = async (
       view.on("connect", (link) => emit({ type: "link", operator: "-->", ...link }));
       view.on("reshape", (shape) => emit({ type: "reshape", ...shape }));
       const selectAll = () => {
-        view.setGroup(shown.nodes.map((node) => node.id));
+        view.setGroup(onLayer(shown).nodes.map((node) => node.id));
         showPanel();
       };
       ui = createEditUi(element, {
@@ -374,6 +386,8 @@ export const render = async (
     view.on("click", showPanel);
     view.on("toggle", showPanel);
     view.on("lasso", showPanel);
+    // Another Level or Layer may have dropped the selection.
+    view.on("show", showPanel);
 
     let previousBackdrop = options.background;
     const setMap = (next: MarinerMap, nextSettings: RenderOptions = settings): void => {
@@ -396,8 +410,9 @@ export const render = async (
         view.setRenderer(make(wanted.create));
         name = wanted.name;
       }
+      const [was, coming] = [onLayer(shown), onLayer(next)];
       // Fewer Links: the Delete has been made. Not so for one that was refused, whose Map comes back as it was.
-      if (deleting && next.links.length < shown.links.length) {
+      if (deleting && coming.links.length < was.links.length) {
         const selected = view.selected();
         const kept = selected.filter((ref) => ref.kind !== "link" || !deleting!.has(ref.id));
         if (kept.length < selected.length) view.pick(kept);
@@ -405,7 +420,7 @@ export const render = async (
       }
       // A line's id says what it joins, so moving an end renames it: it is still the same statement.
       const { selection, alone } = view.getViewState();
-      const index = selection?.kind === "link" ? shown.links.findIndex((link) => link.id === selection.id) : -1;
+      const index = selection?.kind === "link" ? was.links.findIndex((link) => link.id === selection.id) : -1;
       /** Selects again under a new id, lit as it was. */
       const reselect = (ref: ElementRef) => (alone ? view.pick([ref]) : view.setSelection(ref));
       // Compared by value: the playground passes a new object with each refresh.
@@ -413,11 +428,11 @@ export const render = async (
         view.setBackdrop(nextSettings.background);
       previousBackdrop = nextSettings.background;
       view.setMap(next);
-      const moved = index >= 0 && next.links.length === shown.links.length ? next.links[index]!.id : undefined;
+      const moved = index >= 0 && coming.links.length === was.links.length ? coming.links[index]!.id : undefined;
       if (moved !== undefined && moved !== selection!.id) reselect({ kind: "link", id: moved });
       shown = next;
       live.drew(source);
-      const has = (id: string) => next.nodes.some((node) => node.id === id);
+      const has = (id: string) => coming.nodes.some((node) => node.id === id);
       if (renaming && has(renaming.to) && !has(renaming.id)) {
         reselect({ kind: "node", id: renaming.to });
         renaming = undefined;

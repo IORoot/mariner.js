@@ -1,12 +1,16 @@
 /**
  * The shared view layer. It owns view state (camera, collapsed containers, what
  * is selected) so that every renderer behaves the same and switching renderer
- * keeps it, and says when the selection changes.
+ * keeps it, and says when the selection changes. Of a diagram with Levels it
+ * draws one Layer of one Level at a time, with a panel to switch between them.
  */
 import { DEFAULT_YAW, diagramMiddle, TILT, UNIT_PX } from "./camera.ts";
+import { FIRST_LAYER, mapOfLayer, sameLayer } from "./map.ts";
 import { collapse } from "./collapse.ts";
 import { getEntityType } from "./entities.ts";
-import type { MarinerMap, MapNode } from "./map.ts";
+import { createFade } from "./fade.ts";
+import type { MapLevel, MarinerMap, MapNode } from "./map.ts";
+import { createPanel } from "./panel.ts";
 import type {
   Backdrop,
   Camera,
@@ -43,7 +47,15 @@ export interface ViewOptions {
   readonly dimOpacity?: number;
 }
 
+/** A Level, by its place in `View.levels`, and one of its Layers, by its place in that Level. */
+export interface LayerRef {
+  readonly level: number;
+  readonly layer: number;
+}
+
 export interface CoreViewEvents extends RendererEvents {
+  /** Another Level or Layer is on screen, whether by `show` or because a new Map has it elsewhere or not at all. */
+  show: LayerRef;
   /**
    * What is selected has changed, however it did: in the view, by a call, or by a
    * redraw that hid or removed something. Has everything now selected.
@@ -52,7 +64,19 @@ export interface CoreViewEvents extends RendererEvents {
 }
 
 export interface View {
+  /** Stays on the Level and Layer of the same names where the new Map has them. */
   setMap(map: MarinerMap): void;
+  /** Empty for a diagram without Levels. */
+  levels(): readonly MapLevel[];
+  /** The Level and Layer last asked for. Not part of the Source. */
+  current(): LayerRef;
+  /** The Level and Layer drawn now, which lags `current()` until a `show` has changed the screen. */
+  onScreen(): LayerRef;
+  /**
+   * Fades to a Layer of a Level, at once with reduced motion, keeping the camera and what is collapsed. Resolves when
+   * it is on screen, or a later call has taken over. Rejects with a `RangeError` for one that isn't there.
+   */
+  show(level: number, layer?: number): Promise<void>;
   /** Sets the global background, or the theme's with none. Takes effect at once. */
   setBackdrop(backdrop: Backdrop | undefined): void;
   /** Turns the dimming of a plain selection on or off. Takes effect at once. */
@@ -152,13 +176,16 @@ const focusedOn = (
 const exists = (map: MarinerMap, ref: ElementRef | null): boolean =>
   ref !== null && (ref.kind === "node" ? map.nodes : map.links).some((element) => element.id === ref.id);
 
+/** The Nodes of every Level, on screen or not: ids are unique across them. */
+const everyNode = ({ levels, nodes }: MarinerMap) => levels?.flatMap((level) => level.layers[0]!.nodes) ?? nodes;
+
 /**
  * The containers collapsed in `next`: as they were, except where the Source's
  * `[collapsed]` flag is new or has changed since `previous`.
  */
 const collapsedIn = (next: MarinerMap, previous?: MarinerMap, collapsed: readonly string[] = []): string[] => {
-  const flags = new Map(previous?.nodes.map((node) => [node.id, Boolean(node.collapsed)]));
-  return next.nodes
+  const flags = new Map(previous && everyNode(previous).map((node) => [node.id, Boolean(node.collapsed)]));
+  return everyNode(next)
     .filter(({ id, collapsed: flag = false }) => (flags.get(id) === flag ? collapsed.includes(id) : flag))
     .map((node) => node.id);
 };
@@ -170,8 +197,23 @@ const savedSince = ({ header }: MarinerMap, previous: MarinerMap): Camera | unde
   return saved && keys.some((key) => saved[key] !== before?.[key]) ? saved : undefined;
 };
 
+/** Where the Level and Layer at `ref` of `was` are in `next`, by name. Not `kept` if either has gone. */
+const placeIn = (next: MarinerMap, was: MarinerMap, ref: LayerRef) => {
+  const before = was.levels?.[ref.level];
+  const level = next.levels?.findIndex(({ name }) => name === before?.name) ?? -1;
+  const layer = next.levels?.[level]?.layers.findIndex(({ name }) => name === before?.layers[ref.layer]?.name) ?? -1;
+  return { ref: { level: Math.max(0, level), layer: Math.max(0, layer) }, kept: layer >= 0 };
+};
+
 export const createView = ({ element, theme, map: initialMap, ...options }: ViewOptions): View => {
+  let whole = initialMap;
+  /** The Layer on screen: all of `whole`, without Levels. */
   let map = initialMap;
+  let current: LayerRef = FIRST_LAYER;
+  let onScreen = current;
+  /** Goes up when a switch under way is no longer wanted. */
+  let turn = 0;
+  let switching = Promise.resolve();
   const themeFor = typeof theme === "function" ? theme : () => theme;
   let currentTheme = themeFor(map);
   let viewState: ViewState = {
@@ -255,6 +297,20 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     for (const listener of selectListeners) listener(refs);
   };
 
+  const showListeners = new Set<(shown: LayerRef) => void>();
+  const shownNow = () => {
+    const level = whole.levels?.[onScreen.level];
+    return JSON.stringify([onScreen, level?.name, level?.layers[onScreen.layer]?.name]);
+  };
+  let toldShown = shownNow();
+  const tellShown = () => {
+    const next = shownNow();
+    if (next === toldShown) return;
+    toldShown = next;
+    for (const listener of showListeners) listener(onScreen);
+  };
+  const fade = createFade(element, () => renderer.exportPng());
+
   /** Call when `map` or what is collapsed changes. */
   const redraw = () => {
     visible = collapse(map, viewState.collapsed);
@@ -333,19 +389,64 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     for (const attach of listeners.keys()) listeners.set(attach, attach(renderer));
   };
   use(options.renderer);
+  const panel = createPanel(
+    element,
+    { levels: () => whole.levels ?? [], current: () => current, show: (level, layer) => show(level, layer) },
+    () => viewState.backdrop?.colour ?? currentTheme.background,
+  );
+  panel.draw();
+
+  const show = (level: number, layer = 0): Promise<void> => {
+    if (!whole.levels?.[level]?.layers[layer])
+      return Promise.reject(new RangeError(`There is no layer ${layer} of level ${level}`));
+    const asked = { level, layer };
+    if (sameLayer(asked, current)) return switching;
+    current = asked;
+    panel.draw();
+    const mine = ++turn;
+    // Back to what is still on screen: nothing to draw.
+    if (sameLayer(asked, onScreen)) {
+      switching = Promise.resolve();
+      return switching;
+    }
+    const swap = () => {
+      onScreen = current;
+      map = mapOfLayer(whole, onScreen);
+      redraw();
+      tellShown();
+    };
+    switching = fade.across(swap, () => mine === turn);
+    return switching;
+  };
 
   return {
     setMap(next) {
       currentTheme = themeFor(next);
-      const saved = savedSince(next, map);
+      const saved = savedSince(next, whole);
       viewState = {
         ...viewState,
         ...(saved && { camera: saved, home: saved }),
-        collapsed: collapsedIn(next, map, viewState.collapsed),
+        collapsed: collapsedIn(next, whole, viewState.collapsed),
       };
-      map = next;
+      const [asked, shown] = [placeIn(next, whole, current), placeIn(next, whole, onScreen)];
+      current = asked.ref;
+      // A switch under way, or still fading, carries on unless a name it goes between has gone.
+      if (asked.kept && shown.kept) onScreen = shown.ref;
+      else {
+        onScreen = current;
+        turn++;
+        fade.clear();
+      }
+      whole = next;
+      map = mapOfLayer(whole, onScreen);
       redraw();
+      panel.draw();
+      tellShown();
     },
+    levels: () => whole.levels ?? [],
+    current: () => current,
+    onScreen: () => onScreen,
+    show,
     setRenderer(next) {
       renderer.dispose();
       use(next);
@@ -360,6 +461,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
       const { backdrop: _, ...rest } = viewState;
       viewState = { ...rest, ...(backdrop && { backdrop }) };
       redraw();
+      panel.draw();
     },
     setDimming(dimming) {
       viewState = { ...viewState, dimming };
@@ -411,10 +513,10 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     locate: (clientX, clientY) => renderer.locate(clientX, clientY),
     project: (x, y) => renderer.project(x, y),
     on(event, listener) {
-      if (event === "select") {
-        const added = listener as (refs: readonly ElementRef[]) => void;
-        selectListeners.add(added);
-        return () => void selectListeners.delete(added);
+      if (event === "select" || event === "show") {
+        const set = (event === "select" ? selectListeners : showListeners) as Set<typeof listener>;
+        set.add(listener);
+        return () => void set.delete(listener);
       }
       const attach = (to: Renderer) => to.on(event as keyof RendererEvents, listener as never);
       listeners.set(attach, attach(renderer));
@@ -423,6 +525,11 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
         listeners.delete(attach);
       };
     },
-    dispose: () => renderer.dispose(),
+    dispose() {
+      turn++;
+      fade.clear();
+      panel.dispose();
+      renderer.dispose();
+    },
   };
 };

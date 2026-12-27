@@ -216,7 +216,7 @@ const parseLink = (source: string, lexemes: readonly Lexeme[], fail: Fail): Link
   };
 };
 
-const HEADER = /^(\s*%%\{)(.*)\}%%\s*(%%.*)?$/;
+const HEADER = /^(\s*%%\{)(.*)\}%%\s*(%%[\s\S]*)?$/;
 /** `%%{ key: value, ... }%%`, given what is between the braces. */
 const parseHeader = (inside: string, start: number, fail: Fail): Omit<Header, "span"> => {
   const lexemes = tokenizeLine(inside, start);

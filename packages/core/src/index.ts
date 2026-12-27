@@ -26,6 +26,8 @@ export type {
   MarinerMap,
   MapHeader,
   MapIcon,
+  MapLayer,
+  MapLevel,
   MapLink,
   MapNode,
   Position,
@@ -33,7 +35,7 @@ export type {
   OutlineStyle,
   TrafficStyle,
 } from "./map.ts";
-export { debossOn } from "./map.ts";
+export { debossOn, everyElement, FIRST_LAYER, mapOfLayer, sameLayer } from "./map.ts";
 export type { DebossKey, DebossStyle } from "./map.ts";
 export {
   type Band,
@@ -115,4 +117,12 @@ export {
   type LookKey,
   type SharedLookKey,
 } from "./look.ts";
-export { type CoreViewEvents, createView, DEFAULT_CAMERA, FOCUS_ZOOM, type View, type ViewOptions } from "./view.ts";
+export {
+  type CoreViewEvents,
+  createView,
+  DEFAULT_CAMERA,
+  FOCUS_ZOOM,
+  type LayerRef,
+  type View,
+  type ViewOptions,
+} from "./view.ts";

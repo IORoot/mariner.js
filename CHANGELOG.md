@@ -4,6 +4,7 @@
 
 ### New features
 
+- One diagram can hold several levels, such as floors or buildings, each with layers, such as network and power: write `level "name" {` and `layer "name" {` blocks and switch with the stack of plates bottom right. The playground edits, lists and exports what is on screen, and has an "Office building" template.
 - A plain click on an object or connection dims everything outside what it lights, so you can see what it connects to. Selecting a platform dims everything not on it. Turn it off with the `dimming` option (or the playground toggle), choose direct neighbours or the whole chain with `dimReach`, and set the opacity of the rest with `dimOpacity` (default 0.2). Escape or a click on empty ground clears it.
 - Every platform has its name written flat on its top face, along its bottom-right edge. It is on by default, in diagrams already written too: turn Platform labels off in Settings, Config (`deboss: off`), or for one platform in its properties. Set the letter size with Platform label size there (`deboss-size: 3`, in units; 2 unless said). Align it left, center or right and colour it (`deboss-align`, `deboss-color`), there for all or in one platform's properties.
 

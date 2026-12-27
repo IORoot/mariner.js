@@ -1,0 +1,21 @@
+%%{ deboss: off }%%
+%% Two buildings, the first with two Layers over the same Nodes.
+level "Building 1" {
+  rack r {
+    server sw
+  }
+  server web
+  web --> sw : uplink
+  layer "Network" {
+    sw --> web [id: wan]
+  }
+  layer "Power" {
+    web -.-> sw
+  }
+}
+
+level "Building 2" { %% no layers
+  server backup
+  server vault
+  backup --> vault
+}

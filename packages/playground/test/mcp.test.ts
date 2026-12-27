@@ -172,6 +172,9 @@ test("the reference gives the syntax, with an example that parses, and what is r
 
   const example = /```mariner\n([\s\S]*?)```/.exec(text)![1]!;
   expect((await call("create_file", { path: "example.mariner", source: example })).refused).toBe(false);
+  const levels = /```mariner\n(level [\s\S]*?)```/.exec(text)![1]!;
+  expect(levels).toContain('layer "');
+  expect((await call("create_file", { path: "levels.mariner", source: levels })).refused).toBe(false);
   for (const name of entityTypeNames()) expect(text).toContain(`\n- ${name}: `);
   const [, standard, shapes] = /\n### Standard\n([\s\S]*?)\n### Shapes\n([\s\S]*?)\n## Icons/.exec(text)!;
   expect(standard).toContain("\n- server: ");

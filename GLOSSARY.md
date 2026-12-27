@@ -83,6 +83,14 @@ _Avoid_: path, cable run
 What moves along a **Link** to show which way it flows.
 _Avoid_: animation, pulses, moving parts
 
+**Level**:
+A self-contained part of a diagram with its own **Nodes** and **Links**, such as a floor or a building. One is shown at a time.
+_Avoid_: floor, page, sheet
+
+**Layer**:
+One named set of **Links** over a **Level**'s **Nodes**, such as network or power. One is shown at a time.
+_Avoid_: overlay, view
+
 **Label**:
 The words shown for a **Node** or **Link**. A Node without one shows its id.
 _Avoid_: name, caption, title
@@ -167,7 +175,7 @@ _Avoid_: agent, collector, scraper
 ### Looking and changing
 
 **View state**:
-How a diagram is being looked at: the **Camera**, what is **Collapsed** and what is selected. It is not part of the **Source** until the view is pinned.
+How a diagram is being looked at: the **Camera**, the **Level** and **Layer** on screen, what is **Collapsed** and what is selected. It is not part of the **Source** until the view is pinned.
 
 **Camera**:
 The pan, zoom and angle a diagram is seen from.

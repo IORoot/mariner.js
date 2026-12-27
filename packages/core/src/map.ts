@@ -1,3 +1,4 @@
+import type { LayerRef } from "./view.ts";
 import type { LabelLook } from "./look.ts";
 import type {
   ArrowHeads,
@@ -25,6 +26,23 @@ export interface MarinerMap {
   /** The Source's `%%{ ... }%%` settings, as written. */
   readonly header?: MapHeader;
   /** Flat list; containment is expressed by `MapNode.parent`. */
+  readonly nodes: readonly MapNode[];
+  readonly links: readonly MapLink[];
+  /** Every Level of a Source that has them; `nodes` and `links` are then those of the first Layer of the first. */
+  readonly levels?: readonly MapLevel[];
+}
+
+/** A self-contained part of a diagram, such as a floor. */
+export interface MapLevel {
+  readonly name: string;
+  /** At least one. */
+  readonly layers: readonly MapLayer[];
+}
+
+/** One set of Links over a Level's Nodes, laid out as a diagram of its own. */
+export interface MapLayer {
+  /** Absent for the only Layer of a Level with no `layer` blocks. */
+  readonly name?: string;
   readonly nodes: readonly MapNode[];
   readonly links: readonly MapLink[];
 }
@@ -213,3 +231,17 @@ export interface Size {
   /** Extent along z. */
   readonly height: number;
 }
+
+export const FIRST_LAYER: LayerRef = { level: 0, layer: 0 };
+
+export const sameLayer = (a: LayerRef, b: LayerRef) => a.level === b.level && a.layer === b.layer;
+
+/** `map` with the Nodes and Links of the Layer at `ref`: itself for the first, and without Levels. */
+export const mapOfLayer = (map: MarinerMap, ref: LayerRef = FIRST_LAYER): MarinerMap => {
+  const layer = !sameLayer(ref, FIRST_LAYER) && map.levels?.[ref.level]?.layers[ref.layer];
+  return layer ? { ...map, nodes: layer.nodes, links: layer.links } : map;
+};
+
+/** Every Node and Link on any Level and Layer, repeated where Layers share them. */
+export const everyElement = ({ levels, nodes, links }: MarinerMap): readonly (MapNode | MapLink)[] =>
+  (levels?.flatMap((level) => level.layers) ?? [{ nodes, links }]).flatMap((layer) => [...layer.nodes, ...layer.links]);

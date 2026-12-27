@@ -1,5 +1,6 @@
 import type { DebossKey } from "./map.ts";
 /** The shapes of an Edit and of a Change to the Source: types only, so that definitions and the engine can both name them. */
+import type { LayerRef } from "./view.ts";
 import type { LookKey, SharedLookKey } from "./look.ts";
 import type {
   ArrowHeads,
@@ -61,7 +62,12 @@ export type PropertyEdit =
   /** A Platform's own setting of its platform label; an empty value follows the diagram's. */
   | { readonly type: "deboss-style"; readonly id: string; readonly key: DebossKey; readonly value: string };
 
-export type Edit =
+export type Edit = EditKind & {
+  /** The Level and Layer it was made on, in a diagram with Levels: the first of each if absent. */
+  readonly where?: LayerRef;
+};
+
+type EditKind =
   | ({ readonly type: "move" } & NodeMove)
   | ({ readonly type: "resize" } & NodeResize)
   | ({ readonly type: "scale" } & NodeScale)

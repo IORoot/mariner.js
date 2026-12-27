@@ -1,6 +1,7 @@
 /**
  * The live values: the latest value of each metric on each Object, kept in
  * memory and never as history. The Map carries them, so a renderer just draws them.
+ * They go by id, so a Level or Layer that is not on screen keeps its own.
  */
 import type { LiveValue, MapBandwidth, MarinerMap } from "./map.ts";
 import { keepTimings } from "./parse.ts";
@@ -96,7 +97,7 @@ export interface LiveStore {
   /** Replaces each metric it names. The metrics it doesn't name keep their values. */
   apply(batch: LiveBatch): void;
   /**
-   * `map` with the shown values on each Object and Link that has any, the old ones marked stale.
+   * `map` with the shown values on each Object and Link that has any, on every Level and Layer, the old ones marked stale.
    * Its Header's `stale-after` says what old is, unless the store was given its own. `map` itself
    * if nothing has arrived.
    */
@@ -185,13 +186,13 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
       const written = map.header?.staleAfter;
       staleAfter = own ?? (written === undefined ? DEFAULT_STALE_AFTER : 1000 * written);
       if (values.size === 0) return map;
-      const result = {
-        ...map,
-        links: map.links.map((link) => {
+      const valued = <T extends Pick<MarinerMap, "nodes" | "links">>(drawing: T): T => ({
+        ...drawing,
+        links: drawing.links.map((link) => {
           const [bandwidth, live] = [bandwidthOf(link.id), liveOf(link.id)];
           return bandwidth || live ? { ...link, ...(bandwidth && { bandwidth }), ...(live && { live }) } : link;
         }),
-        nodes: map.nodes.map((node) => {
+        nodes: drawing.nodes.map((node) => {
           const live = liveOf(node.id);
           if (live === undefined) return node;
           // Stale means the state is unknown, so an Object that was down is not drawn red until it says so again.
@@ -202,6 +203,13 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
             ? { ...node.colors, body: DOWN_COLOUR, accent: DOWN_COLOUR, light: DOWN_COLOUR }
             : node.colors;
           return { ...node, live, ...(colors && { colors }), ...(stale && { stale: true }) };
+        }),
+      });
+      // Every Layer, so that one not on screen has its values when it is shown.
+      const result = {
+        ...valued(map),
+        ...(map.levels && {
+          levels: map.levels.map((level) => ({ ...level, layers: level.layers.map(valued) })),
         }),
       };
       keepTimings(map, result);

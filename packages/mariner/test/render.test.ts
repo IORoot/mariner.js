@@ -10,6 +10,9 @@ import {
   render,
 } from "../src/index.ts";
 
+// The Levels panel needs a real DOM: `pnpm drive smoke` checks it.
+vi.mock("../../core/src/panel.ts", () => ({ createPanel: () => ({ draw() {}, dispose() {} }) }));
+
 /** Just enough DOM to see what `render` puts in the element; tests run in Node. */
 interface FakeNode {
   style: object;

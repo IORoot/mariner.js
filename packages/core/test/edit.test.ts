@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type Edit,
+  carried,
   editSource,
   type MarinerMap,
   parse,
@@ -852,4 +853,172 @@ a --> b
   expect(written("node", "v")).toBe(source.slice(0, source.indexOf("\na -->")));
   expect(written("link", map.links[0]!.id)).toBe("a --> b");
   expect(written("node", "gone")).toBeUndefined();
+});
+
+const LEVELS = `%% header comment
+level "One" {
+  server a "A"
+  server b "B"
+  a --> b
+  layer "Net" {
+    b --> a
+  }
+  layer "Sec" {
+  }
+}
+
+level "Two" {
+  server c "C"
+  server d "D"
+  c --> d [id: wan]
+}
+`;
+
+describe("editSource on Levels and Layers", () => {
+  const edit = async (level: number, layer: number, made: Edit, source = LEVELS) =>
+    editSource(source, await parse(source), { ...made, where: { level, layer } });
+  const changed = (from: string, to: string) => LEVELS.replace(from, to);
+  const link: Edit = { type: "link", from: "a", operator: "-->", to: "b" };
+
+  it("draws a new link into the Layer it was made on, though shared links come first", async () => {
+    expect(await edit(0, 1, link)).toBe(changed('layer "Sec" {\n', 'layer "Sec" {\n    a --> b\n'));
+    expect(await edit(0, 0, link)).toBe(changed("    b --> a\n", "    b --> a\n    a --> b\n"));
+  });
+
+  it("takes an edit that names no Layer as made on the first", async () => {
+    expect(editSource(LEVELS, await parse(LEVELS), link)).toBe(await edit(0, 0, link));
+  });
+
+  it("changes only the line of an edited link", async () => {
+    expect(await edit(0, 0, { type: "restyle", id: "b>a", label: "back" })).toBe(
+      changed("b --> a", 'b --> a : "back"'),
+    );
+    expect(await edit(1, 0, { type: "restyle", id: "wan", label: "far" })).toBe(
+      changed("c --> d [id: wan]", 'c --> d : "far" [id: wan]'),
+    );
+  });
+
+  it("renames a Node on every Layer of its Level", async () => {
+    expect(await edit(0, 1, { type: "rename", id: "a", to: "z" })).toBe(
+      changed('server a "A"', 'server z "A"').replace("a --> b", "z --> b").replace("b --> a", "b --> z"),
+    );
+  });
+
+  it("takes a deleted Node's links on every Layer to the ground, and leaves other Levels alone", async () => {
+    const source = await edit(0, 1, { type: "delete", kind: "node", id: "a" });
+    expect(source).not.toMatch(/server a|\ba -->|--> a\b/);
+    expect(source).toMatch(/layer "Net" \{\n {4}b --> -?\d+,-?\d+\n {2}\}\n {2}layer "Sec" \{\n/);
+    expect(source.slice(source.indexOf('level "Two" {'))).toBe(LEVELS.slice(LEVELS.indexOf('level "Two" {')));
+    await expect(parse(source)).resolves.toHaveProperty("levels.length", 2);
+  });
+
+  it("deletes a link from its own Layer only", async () => {
+    const source = LEVELS.replace('layer "Sec" {\n', 'layer "Sec" {\n    b --> a\n');
+    expect(await edit(0, 1, { type: "delete", kind: "link", id: "b>a" }, source)).toBe(LEVELS);
+  });
+
+  it("adds a Node to its Level, numbered apart from the other Levels'", async () => {
+    const source = 'level "One" {\n  server server1\n  layer "Net" {\n  }\n}\nlevel "Two" {\n  layer "Net" {\n  }\n}\n';
+    const made = await edit(1, 0, { type: "add", entity: "server" }, source);
+    expect(made).toMatch(/level "Two" \{\n {2}server server2 \[at: [^\]]+\]\n {2}layer "Net" \{\n {2}\}\n\}\n$/);
+    expect(made.startsWith('level "One" {\n  server server1\n  layer "Net" {\n  }\n}\n')).toBe(true);
+  });
+
+  it("numbers a copy apart from the other Levels'", async () => {
+    const source = 'level "One" {\n  server server1\n}\nlevel "Two" {\n  server server2\n}\n';
+    expect(await edit(0, 0, { type: "duplicate", id: "server1" }, source)).toContain("server server3");
+  });
+
+  it("numbers a new ground line apart from the other Layers'", async () => {
+    const source = 'level "One" {\n  layer "Net" {\n    0,0 --> 4,0 [id: connection1]\n  }\n  layer "Sec" {\n  }\n}\n';
+    const made = await edit(0, 1, { type: "link", from: { x: 0, y: 2 }, operator: "-->", to: { x: 4, y: 2 } }, source);
+    expect(made).toBe(source.replace('layer "Sec" {\n', 'layer "Sec" {\n    0,2 --> 4,2 [id: connection2]\n'));
+  });
+
+  it("moves a Node's line under its Level, and the corners of its lines on every Layer", async () => {
+    const source =
+      'level "One" {\n  server a [at: 0,0]\n  server b [at: 8,8]\n  layer "Net" {\n    a --> a [via: 0,6 6,6]\n  }\n  layer "Sec" {\n  }\n}\n';
+    const made = await edit(0, 1, { type: "move", id: "a", dx: -20, dy: 0 }, source);
+    expect(made).toContain("server a [at: -20,0]");
+    expect(made).toContain("a --> a [via: -20,6 -14,6]");
+  });
+
+  it.each([
+    ["a Node of another Level", "c"],
+    ["a link of another Level", "wan"],
+  ])("refuses a rename to the id of %s", async (_, to) => {
+    await expect(edit(0, 0, { type: "rename", id: "a", to })).rejects.toThrow(`The id "${to}" is already used`);
+  });
+
+  it("refuses an edit on a Layer there isn't", async () => {
+    await expect(edit(0, 5, link)).rejects.toThrow("no such Level and Layer");
+  });
+
+  it("can delete every linked Node of one Level and then of another", async () => {
+    let source =
+      'level "A" {\n  server a\n  server b\n  a --> b\n}\nlevel "B" {\n  server c\n  server d\n  c --> d\n}\n';
+    for (const [level, id] of [
+      [0, "a"],
+      [0, "b"],
+      [1, "c"],
+      [1, "d"],
+    ] as const)
+      source = await edit(level, 0, { type: "delete", kind: "node", id }, source);
+    expect(source).not.toMatch(/server/);
+    await expect(parse(source)).resolves.toHaveProperty("levels.length", 2);
+  });
+
+  it("can delete the Nodes of a link that two Layers both name", async () => {
+    let source =
+      'level "A" {\n  server a\n  server b\n  server c\n  layer "N" {\n    a --> b [id: wan]\n  }\n  layer "S" {\n    a --> c\n    c --> b\n    a --> b [id: wan]\n  }\n}\n';
+    for (const id of ["a", "b"]) source = await edit(0, 0, { type: "delete", kind: "node", id }, source);
+    await expect(parse(source)).resolves.toHaveProperty("levels.length", 1);
+  });
+
+  it("saves the view's closed Platforms on every Level, and clears label styles on every Layer", async () => {
+    const source =
+      'level "A" {\n  server a {\n    server b\n  }\n}\nlevel "B" {\n  server c {\n    server d\n  }\n  layer "N" {\n    c --> c [text-size: 20]\n  }\n  layer "S" {\n    d --> d [text-size: 20]\n  }\n}\n';
+    const camera = { panX: 0, panY: 0, zoom: 1, yaw: 0 };
+    const saved = await edit(0, 0, { type: "save-view", camera, collapsed: ["a", "c"] }, source);
+    expect(saved).toContain("server a [collapsed] {");
+    expect(saved).toContain("server c [collapsed] {");
+    expect(await edit(0, 0, { type: "clear-label-styles" }, source)).toBe(source.replaceAll(" [text-size: 20]", ""));
+  });
+
+  it("keeps CRLF line endings", async () => {
+    const source = LEVELS.replaceAll("\n", "\r\n");
+    expect(await edit(0, 1, link, source)).toBe(
+      source.replace('layer "Sec" {\r\n', 'layer "Sec" {\r\n    a --> b\r\n'),
+    );
+  });
+
+  it("leaves renamed Nodes where they were", async () => {
+    const before = await parse(LEVELS);
+    const rename: Edit = { type: "rename", id: "a", to: "z" };
+    const next = await parse(editSource(LEVELS, before, rename), { previous: previousFor(before, rename) });
+    expect(next.nodes.map((n) => n.position)).toEqual(before.nodes.map((n) => n.position));
+  });
+
+  it("marks the lines of what is selected on its Layer", async () => {
+    const source =
+      'level "A" {\n  server a\n  server b\n  layer "N" {\n    a --> b [id: w]\n  }\n  layer "S" {\n    a --> b : "s" [id: w]\n  }\n}\n';
+    const map = await parse(source);
+    const marked = (ref: Parameters<typeof sourceSpans>[2], layer: number) =>
+      sourceSpans(source, map, ref, { level: 0, layer }).map(({ start, end }) => source.slice(start, end));
+    expect(marked({ kind: "link", id: "w" }, 1)).toEqual(['a --> b : "s" [id: w]']);
+    expect(marked({ kind: "link", id: "w" }, 0)).toEqual(["a --> b [id: w]"]);
+    expect(marked({ kind: "node", id: "b" }, 1)).toEqual(["server b"]);
+  });
+
+  it("carries a waiting edit over one made before it, on its own Layer", async () => {
+    const source =
+      'level "A" {\n  server a\n  server b\n  layer "N" {\n    a --> b\n  }\n  layer "S" {\n    a --> b\n  }\n}\n';
+    const before = await parse(source);
+    const by: Edit = { type: "delete", kind: "link", id: "a>b", where: { level: 0, layer: 0 } };
+    const after = await parse(editSource(source, before, by), { previous: before });
+    const later: Edit = { type: "restyle", id: "a>b", label: "x", where: { level: 0, layer: 1 } };
+    expect(carried(later, { before, after, by, fresh: false })).toEqual(later);
+    const gone: Edit = { type: "delete", kind: "link", id: "a>b", where: { level: 0, layer: 1 } };
+    expect(carried(gone, { before, after, by, fresh: false })).toEqual({ ...gone, also: [] });
+  });
 });

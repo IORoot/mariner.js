@@ -1,8 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import {
   check,
-  EditError,
-  editSource,
   fromCopy,
   type MarinerMap,
   type MapNode,
@@ -14,7 +12,6 @@ import {
   registerIcons,
   resolveIcon,
   setIconUrlLoading,
-  sourceSpans,
   toCopy,
   UnknownEntityError,
 } from "../src/index.ts";
@@ -791,10 +788,4 @@ test("takes a Layer's Link id again for the same Link, unnamed ground lines in e
     "}",
   ].join("\r\n");
   expect((await parse(source)).levels).toHaveLength(2);
-});
-
-test("refuses to edit a Source with Levels, rather than corrupt it", async () => {
-  const map = await parse(levelsSource);
-  expect(() => editSource(levelsSource, map, { type: "delete", kind: "node", id: "web" })).toThrow(EditError);
-  expect(sourceSpans(levelsSource, map, { kind: "node", id: "web" })).toEqual([]);
 });

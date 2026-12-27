@@ -516,3 +516,55 @@ a --> b : "blue"`;
   expect(drawn[0]!.map!.nodes.map(({ id }) => id)).toEqual(["b"]);
   reported.mockRestore();
 });
+
+test("edits made on any Level and Layer are written there, from the properties panel, the keyboard and a drag", async () => {
+  document.body.innerHTML = `<pre class="mariner"></pre>`;
+  document.querySelector("pre")!.textContent = [
+    'level "One" {',
+    "  server a",
+    "  server b",
+    '  layer "Net" {',
+    "  }",
+    '  layer "Sec" {',
+    "    a --> b",
+    "  }",
+    "}",
+    'level "Two" {',
+    "  server c",
+    "}",
+  ].join("\n");
+  drawn.length = 0;
+  const changes: string[] = [];
+  const [view] = await run({ renderer: "fake", editable: true, onChange: (source) => changes.push(source) });
+  const element = document.querySelector<HTMLElement>("div.mariner")!;
+  const label = () => element.querySelector<HTMLTextAreaElement>('[name="label"]')!;
+  const type = (value: string) => {
+    label().value = value;
+    label().dispatchEvent(new Event("change"));
+  };
+
+  // A Link that only the second Layer has.
+  await view!.show(0, 1);
+  view!.setSelection({ kind: "link", id: "a>b" });
+  type("up");
+  await expect.poll(() => changes).toHaveLength(1);
+  expect(changes[0]).toContain('layer "Sec" {\n    a --> b : "up"\n  }');
+  expect(label().value).toBe("up");
+
+  // A drag, and a rename made while it is laid out and after switching away: each keeps to its own Layer.
+  drawn[0]!.move!({ id: "a", dx: -4, dy: 0 });
+  view!.setSelection({ kind: "node", id: "a" });
+  const id = element.querySelector<HTMLInputElement>('input[name="id"]')!;
+  id.value = "z";
+  id.dispatchEvent(new Event("change"));
+  await view!.show(1);
+  await expect.poll(() => changes).toHaveLength(3);
+  expect(changes[2]).toContain('z --> b : "up"');
+  expect(changes[2]).not.toContain("server a");
+
+  view!.setSelection({ kind: "node", id: "c" });
+  element.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+  await expect.poll(() => changes).toHaveLength(4);
+  expect(changes[3]).toContain('level "Two" {\n}');
+  expect(changes[3]).toContain('z --> b : "up"');
+});

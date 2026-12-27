@@ -53,6 +53,8 @@ await view.show(1, 0); // fades over, keeping the camera and closed platforms
 view.current(); // the one last asked for; view.onScreen() is the one drawn
 ```
 
+In an editable view each `edit` has `where`, the level and layer it was made on, and `editSource` writes it there: a new link goes to that layer and a new node to its level, and renaming or deleting a node reaches every layer of its level. Give `sourceSpans` the same `{ level, layer }` as its fourth argument.
+
 ## Markdown
 
 `mariner-js/markdown-it` and `mariner-js/remark` turn ` ```mariner ` fences into blocks that `run()` draws, for markdown-it and remark pipelines such as VitePress and Astro.

@@ -8,13 +8,13 @@ import { parseDocument } from "./parser.ts";
 import type { Document } from "./syntax.ts";
 
 /** A block: the indices of its keyword line and of the line with its `}`. */
-interface Block {
+export interface Block {
   readonly name: string;
   readonly at: number;
   end: number;
 }
 
-interface LevelBlock extends Block {
+export interface LevelBlock extends Block {
   readonly layers: Block[];
 }
 
@@ -26,7 +26,7 @@ const PLATFORM = /^[A-Za-z_][\w-]*\s+[A-Za-z_].*\{$/;
 const code = (line: string) => line.replace(/("[^"]*")|%%.*/g, "$1").trim();
 
 /** The Level blocks of a Source, none if it has no `level` or `layer`. As in the parser, `}` has its own line. */
-const blocksOf = (lines: readonly string[]): LevelBlock[] => {
+export const blocksOf = (lines: readonly string[]): LevelBlock[] => {
   const bare = lines.map(code);
   const first = bare.findIndex((line) => OPENING.exec(line)?.[1] === "level");
   const column = (at: number) => lines[at]!.search(/\S/) + 1;
@@ -80,16 +80,20 @@ const blocksOf = (lines: readonly string[]): LevelBlock[] => {
   return levels;
 };
 
-/** The Source with only the header, the Level's own lines and the Layer's left. */
-const slice = (lines: readonly string[], header: number, level: LevelBlock, layer?: Block) =>
+/** Whether line `i` is one of those a Layer is read from: the header, the Level's own lines and the Layer's. */
+export const inLayer = (i: number, header: number, level: LevelBlock, layer?: Block) =>
+  i < header ||
+  (i > level.at &&
+    i < level.end &&
+    i !== layer?.at &&
+    i !== layer?.end &&
+    !level.layers.some((other) => other !== layer && i >= other.at && i <= other.end));
+
+/** The Source with only the Layer's lines left, everything else blanked. */
+export const slice = (lines: readonly string[], header: number, level: LevelBlock, layer?: Block) =>
   lines
-    .map((line, i) => {
-      const inLevel = i > level.at && i < level.end;
-      const elsewhere = level.layers.some((other) => other !== layer && i >= other.at && i <= other.end);
-      const kept = i < header || (inLevel && !elsewhere && i !== layer?.at && i !== layer?.end);
-      // Spaces, not nothing, so that offsets stay; a CRLF's "\r" stays too.
-      return kept ? line : line.replace(/[^\r]/g, " ");
-    })
+    // Spaces, not nothing, so that offsets stay; a CRLF's "\r" stays too.
+    .map((line, i) => (inLayer(i, header, level, layer) ? line : line.replace(/[^\r]/g, " ")))
     .join("\n");
 
 export interface SourceLevel {

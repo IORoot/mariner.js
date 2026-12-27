@@ -48,6 +48,14 @@ export const memoryOf = (map: MarinerMap | MapLayer): Memory =>
 
 export const remember = (map: MarinerMap | MapLayer, memory: Memory): void => void memories.set(map, memory);
 
+/** A Map of one Layer of `map`, with what is remembered of its layout. */
+export const layerMap = (map: MarinerMap, layer: MapLayer): MarinerMap => {
+  const { levels: _, ...rest } = map;
+  const made = { ...rest, nodes: layer.nodes, links: layer.links };
+  remember(made, memoryOf(layer));
+  return made;
+};
+
 /** A Map and all that is kept beside it, as plain data: a Map copied by itself loses the rest. */
 export interface MapCopy {
   readonly map: MarinerMap;

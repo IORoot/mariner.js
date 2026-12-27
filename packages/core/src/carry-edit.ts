@@ -1,8 +1,12 @@
-/** Edits made on one Map and wanted on the next, where ids may have passed from one thing to another. */
+/**
+ * Edits made on one Map and wanted on the next, where ids may have passed from one thing to another. With Levels,
+ * an edit is carried on the Layer it was made on.
+ */
 import { type Edit, previousFor } from "./edit.ts";
 import { getEntityType } from "./entities.ts";
 import type { Point } from "./lines.ts";
 import type { MapNode, MarinerMap } from "./map.ts";
+import { layerMap } from "./parse.ts";
 
 export interface Step {
   /** The Map the edit was made on. */
@@ -115,8 +119,24 @@ const idAfter = (id: string, { before, after, by }: Step): string | undefined =>
   return inOrder ? after.links[left.indexOf(link)]?.id : undefined;
 };
 
+/** The step as the Layer at `edit.where` saw it; `undefined` if that isn't there on both sides. */
+const onLayerOf = ({ where = { level: 0, layer: 0 } }: Edit, step: Step): Step | undefined => {
+  const { before, after, by } = step;
+  if (!before.levels) return step;
+  const [was, now] = [before, after].map((map) => map.levels?.[where.level]?.layers[where.layer]);
+  if (!was || !now) return undefined;
+  const made = { ...step, before: layerMap(before, was), after: layerMap(after, now) };
+  const { level, layer } = by?.where ?? { level: 0, layer: 0 };
+  if (by?.type !== "delete" || (level === where.level && layer === where.layer)) return made;
+  // A Link deleted on another Layer may share its id with one here: only Nodes are gone from both.
+  const [id = "", ...also] = [by.id, ...(by.also ?? [])].filter((id) => was.nodes.some((node) => node.id === id));
+  return { ...made, by: { type: "delete", kind: "node", id, also } };
+};
+
 /** The edit in terms of `after`: "gone" if it can't be made there, "done" if there is nothing left to do. */
-export const carried = (edit: Edit, step: Step): Edit | "gone" | "done" => {
+export const carried = (edit: Edit, whole: Step): Edit | "gone" | "done" => {
+  const step = onLayerOf(edit, whole);
+  if (!step) return "gone";
   const { before, by } = step;
   if (step.fresh && hasSpot(edit) && !stayed(step)) return "gone";
   // The sides seen when the edit was made have turned.
@@ -140,7 +160,9 @@ export const carried = (edit: Edit, step: Step): Edit | "gone" | "done" => {
     );
     const [id, ...also] = left.map(now);
     if (id === undefined) return "done";
-    return lost ? "gone" : { type: "delete", kind: isNode(left[0]!) ? "node" : "link", id, also };
+    if (lost) return "gone";
+    const kind = isNode(left[0]!) ? "node" : "link";
+    return { type: "delete", kind, id, also, ...(edit.where && { where: edit.where }) };
   }
   const next: Record<string, unknown> = { ...edit };
   if ("id" in edit) next["id"] = now(edit.id);

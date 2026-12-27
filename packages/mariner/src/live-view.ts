@@ -7,6 +7,7 @@
 import {
   type Band,
   createLiveStore,
+  everyElement,
   type ElementRef,
   type LiveBatch,
   type LiveMetric,
@@ -56,12 +57,7 @@ export const createLiveView = ({ element, map, staleAfter, redraw, changed }: Li
     changed();
   };
   /** Every id on any Level and Layer, on screen or not. */
-  const ids = () =>
-    new Set(
-      (source.levels?.flatMap((level) => level.layers) ?? [source]).flatMap(({ nodes, links }) =>
-        [...nodes, ...links].map(({ id }) => id),
-      ),
-    );
+  const ids = () => new Set(everyElement(source).map(({ id }) => id));
   const setShown: LiveView["setShown"] = (id, metric, shown) => {
     store.setShown(id, metric, shown);
     refresh();

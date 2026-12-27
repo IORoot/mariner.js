@@ -7,10 +7,11 @@ import type { DebossKey } from "./map.ts";
  */
 import { leads, LOOK_ATTRIBUTES, lookKey, lookProblem, writeLabel, writtenLook } from "./look.ts";
 import { Effect } from "effect";
-import type { MapLayer, MapLink, MapNode, MarinerMap } from "./map.ts";
+import { everyElement, FIRST_LAYER, type MapLink, type MapNode, type MarinerMap } from "./map.ts";
 import { EditError, ParseError } from "./errors.ts";
 import { layerMap, memoryOf, remember } from "./parse.ts";
-import { type Block, blocksOf, inLayer, type LevelBlock, parseLevels, slice } from "./levels.ts";
+import { blocksOf, parseLevels, slice } from "./levels.ts";
+import { gapsOf, HIDDEN, hiddenAt, masked, moveLine, unmasked } from "./mask.ts";
 import { parseDocument } from "./parser.ts";
 import type { Change, Edit } from "./edit-types.ts";
 import { checkId, propertyChanges } from "./properties.ts";
@@ -121,7 +122,9 @@ const insert = (
   if (!container) {
     // After the last node at the top level, so that nodes stay ahead of the links.
     const last = nodes.filter((node) => node.parent === undefined).at(-1);
-    return [last ? lineAfter(source, endOf(last), written("")) : lastLine(source, written(""))];
+    // Inside a Level they are indented, so follow suit; a diagram without Levels is written as it always was.
+    const indent = last && source.includes(HIDDEN) ? indentOf(source, last.type.start) : "";
+    return [last ? lineAfter(source, endOf(last), written(indent)) : lastLine(source, written(""))];
   }
   const outer = indentOf(source, container.type.start);
   const child = nodes.find((node) => node.parent === parent);
@@ -253,11 +256,9 @@ const rewriteLink = (source: string, map: MarinerMap, id: string, change: (was: 
 /** A line placed by hand is in the diagram's coordinates, so everything has to stay put around it. */
 const pinned = (source: string, map: MarinerMap) => write(source, itemsOf(map));
 
-const idsOf = ({ nodes, links }: MarinerMap | MapLayer) => [...nodes, ...links].map(({ id }) => id);
-
 /** The next `connectionN` that no node or line of the Map has, and that isn't `elsewhere`. */
 const nextConnection = (map: MarinerMap, elsewhere: ReadonlySet<string>) => {
-  const taken = new Set([...idsOf(map), ...elsewhere]);
+  const taken = new Set([...everyElement(map).map(({ id }) => id), ...elsewhere]);
   let n = 1;
   while (taken.has(`connection${n}`)) n++;
   return `connection${n}`;
@@ -923,8 +924,6 @@ const saveView = (
   return changes;
 };
 
-const FIRST: LayerRef = { level: 0, layer: 0 };
-
 /**
  * Where an element is written: a node's statement with its block, followed by
  * those of the objects it shares with another platform, or a link's line. `map`
@@ -935,7 +934,7 @@ export const sourceSpans = (
   source: string,
   map: MarinerMap,
   { kind, id }: ElementRef,
-  where: LayerRef = FIRST,
+  where: LayerRef = FIRST_LAYER,
 ): { start: number; end: number }[] => {
   if (map.levels) {
     const lines = source.split("\n");
@@ -1023,51 +1022,6 @@ const edited = (
   return node ? apply(source, propertyChanges(source, document, node, edit)) : source;
 };
 
-/**
- * Stands in for a line the Layer being edited doesn't read. It says which line it was, so that what `edited`
- * returns can be put back together with the whole text. A comment, so it is read as nothing.
- */
-const HIDDEN = "%%mariner-hidden ";
-const hiddenAt = (lines: readonly string[], at: number) => lines.findIndex((line) => line.trim() === `${HIDDEN}${at}`);
-
-const masked = (lines: readonly string[], blocks: readonly LevelBlock[], level: LevelBlock, layer?: Block) =>
-  lines
-    .map((line, i) =>
-      inLayer(i, blocks[0]!.at, level, layer) ? line : `${HIDDEN}${i}${line.endsWith("\r") ? "\r" : ""}`,
-    )
-    .join("\n");
-
-/** The lines that follow each stand-in, by the line it stands for; -1 is for those ahead of them all. */
-const gapsOf = (lines: readonly string[]) => {
-  let gap: string[] = [];
-  const gaps = new Map([[-1, gap]]);
-  for (const line of lines) {
-    if (!line.startsWith(HIDDEN)) {
-      gap.push(line);
-      continue;
-    }
-    gap = [];
-    gaps.set(Number(line.slice(HIDDEN.length)), gap);
-  }
-  return gaps;
-};
-
-/** The whole text again: the lines it had that are stood in for, each with what now follows it. */
-const unmasked = (lines: readonly string[], gaps: ReadonlyMap<number, readonly string[]>) => {
-  const hidden = lines.flatMap((line, i) => (gaps.has(i) ? [line, ...gaps.get(i)!] : []));
-  return [...gaps.get(-1)!, ...hidden].join("\n");
-};
-
-/** Moves line `from` to the end of the block that opens on line `to` of the whole text. */
-const moveLine = (out: string[], from: number, lines: readonly string[], to: number) => {
-  const [line] = out.splice(from, 1);
-  const start = hiddenAt(out, to);
-  let at = start;
-  for (let i = start + 1; i < out.length && !out[i]!.startsWith(HIDDEN); i++) if (out[i]!.trim()) at = i;
-  const indent = at > start ? /^[ \t]*/.exec(out[at]!)![0] : `${/^[ \t]*/.exec(lines[to]!)![0]}  `;
-  out.splice(at + 1, 0, `${indent}${line!.trim()}${lines[to]!.endsWith("\r") ? "\r" : ""}`);
-};
-
 /** The part of an edit that the Level's other Layers must have too: what happens to Nodes reaches their Links. */
 const forOtherLayers = (edit: Edit, { nodes }: MarinerMap): Edit | undefined => {
   const isNode = (id: string) => nodes.some((node) => node.id === id);
@@ -1081,7 +1035,7 @@ const forOtherLayers = (edit: Edit, { nodes }: MarinerMap): Edit | undefined => 
 
 /** `edited` for a diagram with Levels: a new Link goes to the edit's Layer, and a new Node to its Level. */
 const editedLevels = (source: string, map: MarinerMap, edit: Edit): string => {
-  const where = edit.where ?? FIRST;
+  const where = edit.where ?? FIRST_LAYER;
   const lines = source.split("\n");
   const blocks = blocksOf(lines);
   const level = blocks[where.level];
@@ -1109,9 +1063,17 @@ const editedLevels = (source: string, map: MarinerMap, edit: Edit): string => {
     return next;
   }
 
-  const taken = new Set(map.levels!.flatMap((one) => one.layers.flatMap(idsOf)));
-  if (edit.type === "rename" && edit.to !== edit.id && taken.has(edit.to))
-    throw new EditError(`The id "${edit.to}" is already used`);
+  const taken = new Set(everyElement(map).map(({ id }) => id));
+  if (edit.type === "rename" && edit.to !== edit.id) {
+    // Only written ids: the number of an unnamed ground line is nobody's to keep.
+    const written = Effect.runSync(parseLevels(source))!.flatMap((one) =>
+      one.layers.flatMap(({ document: { nodes, links } }) => [
+        ...nodes.map(({ id }) => id.text),
+        ...links.map(({ id }) => id),
+      ]),
+    );
+    if (written.includes(edit.to)) throw new EditError(`The id "${edit.to}" is already used`);
+  }
 
   const block = level.layers[where.layer];
   const before = masked(lines, blocks, level, block);

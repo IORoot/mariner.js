@@ -5,7 +5,7 @@
 import { type Edit, previousFor } from "./edit.ts";
 import { getEntityType } from "./entities.ts";
 import type { Point } from "./lines.ts";
-import type { MapNode, MarinerMap } from "./map.ts";
+import { FIRST_LAYER, type MapNode, type MarinerMap } from "./map.ts";
 import { layerMap } from "./parse.ts";
 
 export interface Step {
@@ -120,13 +120,13 @@ const idAfter = (id: string, { before, after, by }: Step): string | undefined =>
 };
 
 /** The step as the Layer at `edit.where` saw it; `undefined` if that isn't there on both sides. */
-const onLayerOf = ({ where = { level: 0, layer: 0 } }: Edit, step: Step): Step | undefined => {
+const onLayerOf = ({ where = FIRST_LAYER }: Edit, step: Step): Step | undefined => {
   const { before, after, by } = step;
   if (!before.levels) return step;
   const [was, now] = [before, after].map((map) => map.levels?.[where.level]?.layers[where.layer]);
   if (!was || !now) return undefined;
   const made = { ...step, before: layerMap(before, was), after: layerMap(after, now) };
-  const { level, layer } = by?.where ?? { level: 0, layer: 0 };
+  const { level, layer } = by?.where ?? FIRST_LAYER;
   if (by?.type !== "delete" || (level === where.level && layer === where.layer)) return made;
   // A Link deleted on another Layer may share its id with one here: only Nodes are gone from both.
   const [id = "", ...also] = [by.id, ...(by.also ?? [])].filter((id) => was.nodes.some((node) => node.id === id));

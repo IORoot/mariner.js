@@ -1,5 +1,5 @@
 /** Makes one of several moves of the same Nodes, as each would have a layout of its own. */
-import type { Edit, MarinerMap, MapNode } from "mariner-js";
+import { type Edit, type MarinerMap, type MapNode, mapOfLayer } from "mariner-js";
 
 type Move = Edit & { readonly type: "move" };
 
@@ -71,8 +71,7 @@ const clear = (moves: readonly Move[], { nodes, links }: MarinerMap): boolean =>
 export const joined = (edits: readonly Edit[], map: MarinerMap): { readonly edit: Edit; readonly count: number } => {
   const first = edits[0]!;
   // With Levels, only what is on the Layer moved on can be in the way.
-  const { level, layer } = first.where ?? { level: 0, layer: 0 };
-  const on = { ...map, ...map.levels?.[level]?.layers[layer] };
+  const on = mapOfLayer(map, first.where);
   if (first.type !== "move") return { edit: first, count: 1 };
   const sum = (moves: readonly Move[], by: "dx" | "dy") => moves.reduce((total, move) => total + move[by], 0);
   const moves: Move[] = [first];

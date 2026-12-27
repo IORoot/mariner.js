@@ -2,7 +2,8 @@
  * A developer tool, not a test: drives the playground in headless Chrome.
  *
  *   pnpm drive smoke        every renderer in turn; fails on any console error or warning,
- *                           or a layout that doesn't come
+ *                           or a layout that doesn't come. Also draws a diagram with Levels, switching
+ *                           between them, and checks the Levels panel
  *   pnpm drive library      times the Library's pictures in a production build, opened as soon as the
  *                           diagram appears and again 3 seconds later, each on a first visit, and
  *                           on later visits, with the pictures saved

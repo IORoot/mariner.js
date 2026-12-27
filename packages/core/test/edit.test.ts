@@ -924,6 +924,17 @@ describe("editSource on Levels and Layers", () => {
     expect(made.startsWith('level "One" {\n  server server1\n  layer "Net" {\n  }\n}\n')).toBe(true);
   });
 
+  it.each([
+    ["no Layers", "\n", ""],
+    ["Layers", "\n", '  layer "Net" {\n  }\n'],
+    ["no Layers", "\r\n", ""],
+    ["Layers", "\r\n", '  layer "Net" {\n  }\n'],
+  ])("indents an added Node like its siblings, with %s and %j", async (_, newline, layers) => {
+    const source = `level "One" {\n  server a\n${layers}}\n`.replaceAll("\n", newline);
+    const made = await edit(0, 0, { type: "add", entity: "server" }, source);
+    expect(made.split(newline)[2]).toMatch(/^ {2}server server1 \[at: [^\]]+\]$/);
+  });
+
   it("numbers a copy apart from the other Levels'", async () => {
     const source = 'level "One" {\n  server server1\n}\nlevel "Two" {\n  server server2\n}\n';
     expect(await edit(0, 0, { type: "duplicate", id: "server1" }, source)).toContain("server server3");
@@ -941,6 +952,11 @@ describe("editSource on Levels and Layers", () => {
     const made = await edit(0, 1, { type: "move", id: "a", dx: -20, dy: 0 }, source);
     expect(made).toContain("server a [at: -20,0]");
     expect(made).toContain("a --> a [via: -20,6 -14,6]");
+  });
+
+  it("renames to a number that only an unnamed ground line has", async () => {
+    const source = 'level "One" {\n  server a\n}\nlevel "Two" {\n  0,0 --> 4,0\n}\n';
+    expect(await edit(0, 0, { type: "rename", id: "a", to: "connection1" }, source)).toContain("server connection1");
   });
 
   it.each([

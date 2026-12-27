@@ -10,6 +10,8 @@ import {
   DEFAULT_CAMERA,
   type Edit,
   type ElementRef,
+  everyElement,
+  mapOfLayer,
   type MarinerMap,
   ParseError,
   getEntityType,
@@ -160,10 +162,7 @@ let lastKeyAnywhere = -Infinity;
 let dragging = false;
 
 /** `map` as the Level and Layer on screen have it: itself without Levels. What is beside the diagram lists this. */
-const onLayer = (map: MarinerMap): MarinerMap => {
-  const { level, layer } = view?.onScreen() ?? { level: 0, layer: 0 };
-  return { ...map, ...map.levels?.[level]?.layers[layer] };
-};
+const onLayer = (map: MarinerMap): MarinerMap => mapOfLayer(map, view?.onScreen());
 
 /** Underlines the word the error points at. */
 const diagnostic = ({ message, line, column }: ParseError): Diagnostic => {
@@ -256,10 +255,7 @@ const startView = async (map: MarinerMap) => {
     rememberTicks(
       view,
       // Of every Level and Layer: values are kept for those not on screen too.
-      () =>
-        (shown?.map.levels?.flatMap((level) => level.layers) ?? (shown ? [shown.map] : []))
-          .flatMap(({ nodes, links }) => [...nodes, ...links])
-          .map(({ id }) => id),
+      () => (shown ? everyElement(shown.map).map(({ id }) => id) : []),
       localStorage,
     );
     liveData?.attach(view);

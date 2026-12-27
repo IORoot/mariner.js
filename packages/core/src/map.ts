@@ -1,3 +1,4 @@
+import type { LayerRef } from "./view.ts";
 import type { LabelLook } from "./look.ts";
 import type {
   ArrowHeads,
@@ -230,3 +231,17 @@ export interface Size {
   /** Extent along z. */
   readonly height: number;
 }
+
+export const FIRST_LAYER: LayerRef = { level: 0, layer: 0 };
+
+export const sameLayer = (a: LayerRef, b: LayerRef) => a.level === b.level && a.layer === b.layer;
+
+/** `map` with the Nodes and Links of the Layer at `ref`: itself for the first, and without Levels. */
+export const mapOfLayer = (map: MarinerMap, ref: LayerRef = FIRST_LAYER): MarinerMap => {
+  const layer = !sameLayer(ref, FIRST_LAYER) && map.levels?.[ref.level]?.layers[ref.layer];
+  return layer ? { ...map, nodes: layer.nodes, links: layer.links } : map;
+};
+
+/** Every Node and Link on any Level and Layer, repeated where Layers share them. */
+export const everyElement = ({ levels, nodes, links }: MarinerMap): readonly (MapNode | MapLink)[] =>
+  (levels?.flatMap((level) => level.layers) ?? [{ nodes, links }]).flatMap((layer) => [...layer.nodes, ...layer.links]);

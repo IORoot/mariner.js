@@ -35,7 +35,7 @@ export type {
   OutlineStyle,
   TrafficStyle,
 } from "./map.ts";
-export { debossOn } from "./map.ts";
+export { debossOn, everyElement, FIRST_LAYER, mapOfLayer, sameLayer } from "./map.ts";
 export type { DebossKey, DebossStyle } from "./map.ts";
 export {
   type Band,

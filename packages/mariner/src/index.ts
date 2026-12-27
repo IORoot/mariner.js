@@ -22,6 +22,7 @@ import {
   type CoreViewEvents,
   type DimReach,
   DEFAULT_DIM_OPACITY,
+  mapOfLayer,
 } from "@mariner/core";
 import { createIsoLowpolyRenderer, hexFor, lowpolyModels, navy } from "@mariner/renderer-iso-lowpoly";
 import { createStyleRenderer, styles } from "@mariner/renderer-iso-styles";
@@ -78,6 +79,8 @@ export {
   type Backdrop,
   type BackdropGrid,
   debossOn,
+  everyElement,
+  mapOfLayer,
   previousFor,
   sourceSpans,
   registerEntities,
@@ -338,10 +341,7 @@ export const render = async (
       for (const listener of edits) listener(made);
     };
     /** `map` as its Layer on screen has it: itself without Levels. */
-    const onLayer = (map: MarinerMap): MarinerMap => {
-      const { level, layer } = view.onScreen();
-      return { ...map, ...map.levels?.[level]?.layers[layer] };
-    };
+    const onLayer = (map: MarinerMap): MarinerMap => mapOfLayer(map, view.onScreen());
     /** So that a renamed node stays selected. */
     let renaming: { readonly id: string; readonly to: string } | undefined;
     /** Links a Delete asked to remove. Their ids may pass to Links that stay, which mustn't be selected. */

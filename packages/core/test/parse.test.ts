@@ -740,6 +740,20 @@ test.each([
     'Declare "db" under its level: a layer lists only links',
   ],
   [
+    "a Link naming a Node that a later Layer declares",
+    'level "A" {\n  server a\n  layer "N" {\n    a --> db\n  }\n  layer "S" {\n    server db\n  }\n}',
+    7,
+    12,
+    'Declare "db" under its level: a layer lists only links',
+  ],
+  [
+    "a Link outside any Layer naming a Node that a Layer declares",
+    'level "A" {\n  server a\n  a --> db\n  layer "N" {\n  }\n  layer "S" {\n    server db\n  }\n}',
+    7,
+    12,
+    'Declare "db" under its level: a layer lists only links',
+  ],
+  [
     "a Node id used in two Levels",
     'level "A" {\n  server web\n}\nlevel "B" {\n  server web\n}',
     5,

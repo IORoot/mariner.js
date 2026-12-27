@@ -5,6 +5,7 @@
  * draws one Layer of one Level at a time, with a panel to switch between them.
  */
 import { DEFAULT_YAW, diagramMiddle, TILT, UNIT_PX } from "./camera.ts";
+import { FIRST_LAYER, mapOfLayer, sameLayer } from "./map.ts";
 import { collapse } from "./collapse.ts";
 import { getEntityType } from "./entities.ts";
 import { createFade } from "./fade.ts";
@@ -196,13 +197,6 @@ const savedSince = ({ header }: MarinerMap, previous: MarinerMap): Camera | unde
   return saved && keys.some((key) => saved[key] !== before?.[key]) ? saved : undefined;
 };
 
-/** The Map of one Layer. The first Layer's is the whole Map itself, which has what `parse` remembers beside it. */
-const layerOf = (whole: MarinerMap, { level, layer }: LayerRef): MarinerMap => {
-  if (!level && !layer) return whole;
-  const { nodes, links } = whole.levels![level]!.layers[layer]!;
-  return { ...whole, nodes, links };
-};
-
 /** Where the Level and Layer at `ref` of `was` are in `next`, by name. Not `kept` if either has gone. */
 const placeIn = (next: MarinerMap, was: MarinerMap, ref: LayerRef) => {
   const before = was.levels?.[ref.level];
@@ -211,13 +205,11 @@ const placeIn = (next: MarinerMap, was: MarinerMap, ref: LayerRef) => {
   return { ref: { level: Math.max(0, level), layer: Math.max(0, layer) }, kept: layer >= 0 };
 };
 
-const same = (a: LayerRef, b: LayerRef) => a.level === b.level && a.layer === b.layer;
-
 export const createView = ({ element, theme, map: initialMap, ...options }: ViewOptions): View => {
   let whole = initialMap;
   /** The Layer on screen: all of `whole`, without Levels. */
   let map = initialMap;
-  let current: LayerRef = { level: 0, layer: 0 };
+  let current: LayerRef = FIRST_LAYER;
   let onScreen = current;
   /** Goes up when a switch under way is no longer wanted. */
   let turn = 0;
@@ -408,18 +400,18 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
     if (!whole.levels?.[level]?.layers[layer])
       return Promise.reject(new RangeError(`There is no layer ${layer} of level ${level}`));
     const asked = { level, layer };
-    if (same(asked, current)) return switching;
+    if (sameLayer(asked, current)) return switching;
     current = asked;
     panel.draw();
     const mine = ++turn;
     // Back to what is still on screen: nothing to draw.
-    if (same(asked, onScreen)) {
+    if (sameLayer(asked, onScreen)) {
       switching = Promise.resolve();
       return switching;
     }
     const swap = () => {
       onScreen = current;
-      map = layerOf(whole, onScreen);
+      map = mapOfLayer(whole, onScreen);
       redraw();
       tellShown();
     };
@@ -446,7 +438,7 @@ export const createView = ({ element, theme, map: initialMap, ...options }: View
         fade.clear();
       }
       whole = next;
-      map = layerOf(whole, onScreen);
+      map = mapOfLayer(whole, onScreen);
       redraw();
       panel.draw();
       tellShown();

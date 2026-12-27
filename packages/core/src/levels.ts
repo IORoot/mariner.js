@@ -101,6 +101,9 @@ export interface SourceLevel {
   readonly layers: readonly { readonly name?: string; readonly document: Document }[];
 }
 
+/** A Node's statement, up to its id: a Link's operator is where the id would be. */
+const DECLARATION = /^\s*[A-Za-z_][\w-]*\s+(?=[A-Za-z_])/;
+
 /** The statements of every Layer of every Level, checked against each other; `undefined` without Levels. */
 export const parseLevels = (source: string) =>
   Effect.gen(function* () {
@@ -115,6 +118,16 @@ export const parseLevels = (source: string) =>
     /** A written id, of a Node or a Link, to the Level that has it. */
     const owners = new Map<string, string>();
     const levels: SourceLevel[] = [];
+    // Ahead of the parser, which would call a Node that a later Layer declares an unknown Link target.
+    for (const { at, end } of blocks.flatMap((level) => level.layers)) {
+      for (let i = at + 1; i < end; i++) {
+        const before = DECLARATION.exec(lines[i]!)?.[0];
+        if (before === undefined) continue;
+        const id = /^[\w-]+/.exec(lines[i]!.slice(before.length))![0];
+        const offset = lines.slice(0, i).join("\n").length + 1 + before.length;
+        yield* failAt(`Declare "${id}" under its level: a layer lists only links`, offset);
+      }
+    }
     for (const level of blocks) {
       const layers: SourceLevel["layers"][number][] = [];
       /** A Link's id to the ends it first has in this Level. */
@@ -122,13 +135,6 @@ export const parseLevels = (source: string) =>
       for (const layer of level.layers.length ? level.layers : [undefined]) {
         const document = yield* parseDocument(slice(lines, blocks[0]!.at, level, layer));
         const ids = document.nodes.map(({ id }) => ({ id: id.text, at: id.start }));
-        if (layer) {
-          const inside = ids.find(({ at }) => {
-            const line = source.slice(0, at).split("\n").length - 1;
-            return line > layer.at && line < layer.end;
-          });
-          if (inside) yield* failAt(`Declare "${inside.id}" under its level: a layer lists only links`, inside.at);
-        }
         for (const { id, from, fromPoint, to, attributes } of document.links) {
           if (id === undefined) continue;
           const at = attributes.find(({ key }) => key.text === "id")!.value!.start;

@@ -5,6 +5,7 @@
 ### New features
 
 - Platforms can be any depth down to flat, and can have rounded corners: for the whole diagram, or one Platform at a time.
+- A link to the playground shows a picture and a description where it is shared.
 
 ### Bug fixes
 

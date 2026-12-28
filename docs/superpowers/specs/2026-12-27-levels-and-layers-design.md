@@ -125,7 +125,7 @@ interface MarinerMap {
 
 - A stack of flat plates drawn from the Node positions, bottom right. A Level is a thick slab with its name in bold capitals; a Layer a thin sheet in a colour fixed by its name.
 - At most 45% of the diagram's height, then it scrolls. A jump takes at most five steps of about 70 ms.
-- It takes the look of the properties panel where the page has that theme, and the diagram's colours elsewhere. It moves aside for the properties panel.
+- It takes the look of the properties panel where the page has that theme, and the diagram's colours elsewhere. It stays in the corner; the properties panel ends above it and the metrics list sits to its left.
 
 ### Editing
 

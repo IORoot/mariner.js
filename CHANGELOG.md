@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug fixes
+
+- The levels and layers stack stays in the bottom right corner when the properties panel or metrics list opens.
+
 ## 0.7.1 (2026-12-28)
 
 Tidies the playground's sidebar and live data list, adds Hide labels, and fixes nestable objects staying large once emptied.

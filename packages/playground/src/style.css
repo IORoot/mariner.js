@@ -220,7 +220,7 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 /* The sidebar has one. */
 #view [data-mariner="reset"] { display: none; }
 #view [data-mariner="properties"] {
-  top: 12px !important; right: 12px !important; max-height: calc(100% - 24px) !important;
+  top: 12px !important; right: 12px !important; max-height: calc(100% - 24px - var(--mariner-levels-height, 0px)) !important;
   width: 240px !important; max-width: calc(100% - 24px) !important; overscroll-behavior: contain;
   border: 1px solid var(--color-base-300) !important; border-radius: var(--radius-box); padding: 14px !important;
   background: var(--color-base-100) !important; color: var(--color-base-content) !important;
@@ -241,7 +241,7 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 
 /* The metrics list, at the bottom left; the properties panel still makes room, for narrow diagrams. */
 #view [data-mariner="metrics"] {
-  left: 12px !important; right: auto !important; bottom: 12px !important; width: 260px !important; max-width: calc(100% - 24px) !important;
+  left: 12px !important; right: auto !important; bottom: 12px !important; width: 260px !important; max-width: calc(100% - 24px - var(--mariner-levels-width, 0px)) !important;
   max-height: 40% !important; padding: 0 !important; font-family: var(--font-sans) !important;
   border: 1px solid var(--color-base-300) !important; border-radius: var(--radius-box);
   background: var(--color-base-100) !important; color: var(--color-base-content) !important;
@@ -251,17 +251,17 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 #view { --properties-space: 100%; --meter-space: 0px; }
 #view:has([data-mariner="metrics"][style*="display: block"]) { --properties-space: 60%; }
 #view:has([data-mariner="meter"]:not([style*="display: none"])) { --meter-space: 54px; }
-#view [data-mariner="properties"] { top: calc(12px + var(--meter-space)) !important; max-height: calc(var(--properties-space) - var(--meter-space) - 24px) !important; }
+#view [data-mariner="properties"] { top: calc(12px + var(--meter-space)) !important; max-height: calc(min(var(--properties-space), 100% - var(--mariner-levels-height, 0px)) - var(--meter-space) - 24px) !important; }
 @container (min-height: 28.01rem) {
   #view [data-mariner="meter"] { --lines: 4; }
   #view:has([data-mariner="meter"]:not([style*="display: none"])) [data-mariner="properties"] { --meter-space: 90px; }
 }
 @container (max-width: 32rem) and (max-height: 16rem) {
   #view [data-mariner="meter"] { max-width: calc(100% - 276px) !important; padding: 4px !important; }
-  #view [data-mariner="properties"] { top: 12px !important; max-height: calc(var(--properties-space) - 24px) !important; padding: 8px !important; }
+  #view [data-mariner="properties"] { top: 12px !important; max-height: calc(min(var(--properties-space), 100% - var(--mariner-levels-height, 0px)) - 24px) !important; padding: 8px !important; }
 }
 @container (min-width: 32rem) and (max-height: 28rem) {
-  #view [data-mariner="properties"] { top: 12px !important; max-height: calc(100% - 24px) !important; }
+  #view [data-mariner="properties"] { top: 12px !important; max-height: calc(100% - 24px - var(--mariner-levels-height, 0px)) !important; }
   #view [data-mariner="metrics"] { left: 12px !important; right: auto !important; width: calc(100% - 276px) !important; max-height: calc(100% - 24px) !important; }
   #view:has([data-mariner="meter"]:not([style*="display: none"])) [data-mariner="metrics"] { max-height: calc(100% - 68px) !important; }
   #view [data-mariner="meter"] { max-width: calc(100% - 276px) !important; }

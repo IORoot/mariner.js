@@ -384,20 +384,21 @@ level "Three" {
     await until(() => box().height > 100 && seen("L5 level"));
     check(box().height > 100 && seen("L5 level"), "restored, the selected Level is not in sight");
 
-    // Beside the properties panel, and keys pressed in it are not the diagram's.
+    // Under the properties panel, and keys pressed in it are not the diagram's.
     const [editable, editElement] = await draw(buildings, { editable: true });
     const edits = [];
     editable.on("edit", (edit) => edits.push(edit));
     const rect = (name) => editElement.querySelector(`[data-mariner="${name}"]`).getBoundingClientRect();
     const home = rect("levels").right;
     editable.select("web");
-    check(rect("levels").right <= rect("properties").left, "the properties panel covers the panel");
+    await until(() => rect("properties").bottom <= rect("levels").top);
+    check(rect("properties").bottom <= rect("levels").top, "the properties panel covers the panel");
+    check(rect("levels").right === home, "the properties panel moves the panel");
     editElement
       .querySelector('[data-mariner="levels"] [tabindex="0"]')
       .dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
     check(!edits.length, "Delete in the panel deletes from the diagram");
     editable.select();
-    check(rect("levels").right === home, "the panel doesn't go back");
 
     // Drawn while hidden, as on a phone whose editor is open: names are measured once it is seen.
     const hidden = document.body.appendChild(document.createElement("div"));

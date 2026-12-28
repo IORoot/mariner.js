@@ -1,7 +1,7 @@
 /**
  * The panel of a diagram with Levels: a stack of isometric SVG plates in the bottom right that switches Level and
  * Layer. Only the current Level is opened into its Layers. It scrolls when tall, can be minimised to a button, and
- * moves left of the properties panel and the metrics list while either is showing.
+ * stays in the corner: the room it takes is left in CSS variables for the properties panel and metrics list.
  */
 import { reducedMotion } from "./fade.ts";
 import type { MapLayer, MapLevel } from "./map.ts";
@@ -26,11 +26,8 @@ const mix = (percent: number, colour = "var(--ink)", into = "var(--paper)") =>
   `color-mix(in srgb,${colour} ${percent}%,${into})`;
 // The panel's look is in this sheet, not inline, so that a page can restyle it. On a DaisyUI page it takes the
 // theme's surface, as the playground's properties panel does; elsewhere the diagram's colours.
-// shortcut: the room made for what is beside it fits the widest, the metrics list at 260px; measure it if a host
-// page widens either.
 const CSS = `
-${M}{--paper:var(--color-base-100,var(--diagram-paper));--ink:var(--color-base-content,var(--diagram-ink));--right:12px;position:absolute;right:var(--right);bottom:12px;z-index:3;box-sizing:border-box;display:flex;flex-direction:column;width:var(--width);max-width:min(45%,calc(100% - var(--right) - 12px));max-height:45%;background:${mix(90, "var(--paper)", "transparent")};color:var(--ink);border:1px solid var(--color-base-300,${mix(18)});border-radius:var(--radius-box,.5rem);box-shadow:0 8px 24px rgb(0 0 0/.14);font:12px/16px var(--font-sans,system-ui,sans-serif);text-align:left}
-:has(>:is([data-mariner="properties"],[data-mariner="metrics"])[style*="display: block"])>${M}{--right:min(280px,calc(100% - 120px))}
+${M}{--paper:var(--color-base-100,var(--diagram-paper));--ink:var(--color-base-content,var(--diagram-ink));position:absolute;right:12px;bottom:12px;z-index:3;box-sizing:border-box;display:flex;flex-direction:column;width:var(--width);max-width:min(45%,calc(100% - 24px));max-height:45%;background:${mix(90, "var(--paper)", "transparent")};color:var(--ink);border:1px solid var(--color-base-300,${mix(18)});border-radius:var(--radius-box,.5rem);box-shadow:0 8px 24px rgb(0 0 0/.14);font:12px/16px var(--font-sans,system-ui,sans-serif);text-align:left}
 ${M} header{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 0 12px;font-weight:600}
 ${M} button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:28px;height:28px;border-radius:var(--radius-field,.25rem);cursor:pointer}
 ${M} button:hover{background:${mix(10)}}
@@ -40,7 +37,7 @@ ${M} svg.stack{display:block;width:100%;height:auto}
 ${M} .open{display:none;width:auto;height:36px;grid-auto-flow:column;gap:8px;padding:0 10px;min-width:0;font-weight:600}
 ${M} .open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 ${M} .open svg{flex:none}
-${M}[data-minimised]{width:auto;max-height:none;max-width:calc(100% - var(--right) - 12px)}
+${M}[data-minimised]{width:auto;max-height:none;max-width:calc(100% - 24px)}
 ${M}[data-minimised] :is(header,.body){display:none}
 ${M}[data-minimised] .open{display:grid}
 ${M} .p{cursor:pointer;transition:transform .15s ease,opacity .12s ease;outline:none}
@@ -125,6 +122,15 @@ export const createPanel = (
     for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, String(value));
     return parent.appendChild(made);
   };
+
+  /** How much of the corner the panel takes, with a gap, for whatever else sits there to keep clear of. */
+  const room = new ResizeObserver(() => {
+    for (const [side, size] of [
+      ["width", panel?.offsetWidth],
+      ["height", panel?.offsetHeight],
+    ] as const)
+      element.style.setProperty(`--mariner-levels-${side}`, `${size ? size + 8 : 0}px`);
+  });
 
   const flick = (level: number, layer: number) => {
     clearInterval(timer);
@@ -211,6 +217,7 @@ export const createPanel = (
   const build = (levels: readonly MapLevel[]) => {
     panel = html("div", element);
     panel.setAttribute("data-mariner", "levels");
+    room.observe(panel);
     panel.setAttribute("role", "group");
     panel.setAttribute("aria-label", "Levels and layers");
     // Scrolling the panel is not zooming the diagram, and its keys are not the diagram's: Delete would delete.
@@ -352,6 +359,9 @@ export const createPanel = (
     draw,
     dispose() {
       resized.disconnect();
+      room.disconnect();
+      element.style.removeProperty("--mariner-levels-width");
+      element.style.removeProperty("--mariner-levels-height");
       clearInterval(timer);
       panel?.remove();
     },

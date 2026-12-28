@@ -28,7 +28,8 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
   box.setAttribute("aria-label", "Metrics");
   box.dataset.mariner = "metrics";
   box.style.cssText =
-    "position:absolute;z-index:2;right:8px;bottom:8px;display:none;width:260px;max-height:40%;overflow:auto;" +
+    "position:absolute;z-index:2;right:calc(8px + var(--mariner-levels-width, 0px));bottom:8px;display:none;width:260px;" +
+    "max-width:calc(100% - 16px - var(--mariner-levels-width, 0px));max-height:40%;overflow:auto;" +
     "box-sizing:border-box;padding:8px;font:12px/16px monospace;text-align:left;" +
     "color:#fff1e8;background:#1d2b53;border:2px solid #fff1e8";
   element.append(box);
@@ -164,7 +165,10 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
       box.style.display = visible ? "block" : "none";
       // The properties panel is above the list, and gives up the room it takes.
       const properties = element.querySelector<HTMLElement>('[data-mariner="properties"]');
-      if (properties) properties.style.maxHeight = visible ? "calc(60% - 52px)" : "calc(100% - 92px)";
+      if (properties)
+        properties.style.maxHeight = visible
+          ? "min(calc(60% - 52px), calc(100% - 92px - var(--mariner-levels-height, 0px)))"
+          : "calc(100% - 92px - var(--mariner-levels-height, 0px))";
       const wanted = JSON.stringify([
         id,
         metrics.map(({ name, unit, bands, ownBands }) => [name, unit, bands?.length, ownBands]),

@@ -1,7 +1,7 @@
 {
   "name": "mariner-js",
   "version": "0.7.1",
-  "description": "Draw infrastructure, software stack and code diagrams from plain text: a Mermaid-style language rendered with Three.js, with live values.",
+  "description": "Isometric infrastructure diagrams with live data, from code.",
   "keywords": [
     "diagram",
     "infrastructure",

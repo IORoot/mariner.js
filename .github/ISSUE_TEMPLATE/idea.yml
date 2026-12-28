@@ -1,0 +1,10 @@
+name: Idea or missing object
+description: Something you wanted to draw or do, and couldn't
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What were you trying to draw or do?
+    validations:
+      required: true

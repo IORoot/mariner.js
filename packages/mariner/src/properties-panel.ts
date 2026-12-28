@@ -196,6 +196,16 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       );
       position.value = written("position");
       position.addEventListener("change", () => set("position", position.value));
+      // Shows the style in force. The Header's own choice is no setting of this one's, so choosing it clears the look.
+      const shared = header?.look?.style ?? "standard";
+      const styled = look.style ?? shared;
+      const style = create("select", `${control};width:100%`, { name: "look.style" });
+      style.append(
+        create("option", "", { value: "standard", textContent: "standard" }),
+        create("option", "", { value: "callout", textContent: "callout" }),
+      );
+      style.value = styled;
+      style.addEventListener("change", () => set("style", style.value === shared ? "" : style.value));
       const shift = (axis: "x" | "y") =>
         input(
           `look.offset.${axis}`,
@@ -209,7 +219,13 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         field("Opens diagram", text("opens", "its name")),
         ...(flat
           ? []
-          : [field("Position", position), field("Offset right", shift("x")), field("Offset down", shift("y"))]),
+          : [
+              field("Position", position),
+              field("Style", style),
+              ...(styled === "callout" ? [field("Line length", text("lineLength", "px"))] : []),
+              field("Offset right", shift("x")),
+              field("Offset down", shift("y")),
+            ]),
         field("Font", family),
         field("Font size", text("size", "px")),
         field("Padding", text("padding", "4 or 4,8 or 8,3,6,1")),

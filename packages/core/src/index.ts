@@ -108,6 +108,8 @@ export { joinAlpha, splitAlpha } from "./colour.ts";
 export {
   FONTS,
   fontChoices,
+  LABEL_STYLES,
+  type LabelStyleKind,
   isFontName,
   isSafeAddress,
   moveOffset,

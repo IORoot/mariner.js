@@ -50,6 +50,8 @@ export {
   extendTheme,
   FONTS,
   fontChoices,
+  LABEL_STYLES,
+  type LabelStyleKind,
   splitAlpha,
   moveOffset,
   NODE_SIDES,

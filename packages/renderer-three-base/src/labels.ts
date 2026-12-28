@@ -39,6 +39,8 @@ const FONT_SIZE = 11;
 const PADDING = { x: 4, y: 1 };
 /** Space between a label's text and its badge, which has `PADDING.x` of its own. */
 const BADGE_GAP = 4;
+/** CSS px a callout's box sits above its anchor unless the Source says, so that its dotted line has room to show. */
+const CALLOUT_RISE = 24;
 
 /** A drawing's own way of setting names. */
 export interface LabelStyle {
@@ -103,6 +105,8 @@ export interface Box {
 export interface Candidate {
   /** Where the label may go, best first. */
   readonly spots: readonly Box[];
+  /** Where a single anchor is, for a callout's line. */
+  readonly anchor?: Point | undefined;
   /** Higher wins a crowded place. */
   readonly priority: number;
   /** The spot it is showing in. Kept if possible, so that labels don't flicker. */
@@ -189,6 +193,17 @@ export const debossEdge = (corners: readonly Point[]): { from: number; to: numbe
   return { from, to: corners[after]!.x > corners[before]!.x ? after : before };
 };
 
+/**
+ * A callout's dotted line, in its box's own CSS px: from the anchor to the box's
+ * near edge, or none where the box covers the anchor.
+ */
+export const leaderOf = (anchor: Point, box: Box): { left: number; top: number; height: number } => {
+  const left = anchor.x - box.left;
+  if (box.top + box.height <= anchor.y) return { left, top: box.height, height: anchor.y - box.top - box.height };
+  if (box.top >= anchor.y) return { left, top: anchor.y - box.top, height: box.top - anchor.y };
+  return { left, top: 0, height: 0 };
+};
+
 /** A label's place against the screen bounds of what it names. */
 export const positioned = (
   position: LabelPosition,
@@ -252,6 +267,12 @@ interface Label {
   readonly position?: LabelPosition | undefined;
   readonly offset?: LabelLook["offset"] | undefined;
   readonly pinned?: boolean;
+  readonly style?: LabelLook["style"];
+  readonly lineLength?: number | undefined;
+  /** What holds a callout's dotted line, apart from `element` so that it goes under every label. */
+  readonly leader?: HTMLElement | undefined;
+  /** Where the one anchor is on screen, once placed. */
+  anchor?: Point | undefined;
   /** Goes under the lowest of its anchors on screen. */
   readonly below?: boolean;
   /** The spot it is showing in; absent while hidden. */
@@ -265,6 +286,8 @@ interface Label {
 export interface Placed {
   readonly box: Box;
   readonly spot: number | undefined;
+  /** Where a single anchor is, for a callout's line. */
+  readonly anchor?: Point | undefined;
 }
 
 export const createLabelOverlay = (
@@ -359,8 +382,35 @@ export const createLabelOverlay = (
         `color:${theme.textBackground};background:${theme.text}`;
       end.append(mark);
     }
+    const callout = look.style === "callout";
+    const ink = look.color ? colourOf(look.color) : theme.text;
+    if (callout) {
+      body.style.borderRadius = "6px";
+      body.style.border = `1px solid color-mix(in srgb, ${ink} 40%, transparent)`;
+    }
     box.append(body);
-    return { element: box, anchors, priority, position: look.position, offset: look.offset, pinned, spot: undefined };
+    // Moved as the box is, with the line in it placed in the box's own px.
+    // shortcut: the dotted line is HTML, so a picture export leaves it out, upgrade: paint it in paintText
+    const leader = callout ? document.createElement("div") : undefined;
+    // Drawn as dots, as a `dotted` border's are too close to tell from a solid line. Spaced up from the object.
+    if (leader) {
+      leader.style.cssText = "position:absolute;top:0;left:0";
+      leader.appendChild(document.createElement("div")).style.cssText =
+        `position:absolute;width:3px;margin-left:-1.5px;display:none;` +
+        `background:radial-gradient(circle closest-side,${ink} 80%,transparent) bottom/3px 6px repeat-y`;
+    }
+    return {
+      element: box,
+      anchors,
+      priority,
+      position: look.position,
+      offset: look.offset,
+      pinned,
+      style: look.style,
+      lineLength: look.lineLength,
+      leader,
+      spot: undefined,
+    };
   };
 
   /**
@@ -400,23 +450,29 @@ export const createLabelOverlay = (
           ? under()
           : points.length > 1
             ? platformSpots(points, size)
-            : (label.priority >= NODE_PRIORITY ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
-                ...size,
-                left: x + across * size.width,
-                top: y + down * size.height,
-              }));
+            : label.style === "callout"
+              ? [{ ...size, left: x - size.width / 2, top: y - size.height - (label.lineLength ?? CALLOUT_RISE) }]
+              : (label.priority >= NODE_PRIORITY ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
+                  ...size,
+                  left: x + across * size.width,
+                  top: y + down * size.height,
+                }));
       const [dx, dy] = label.offset ?? [0, 0];
       const boxes = automatic.map((box) => ({ ...box, left: box.left + dx, top: box.top + dy }));
       const spots = boxes.map((box) => ({ ...box, left: snap(box.left), top: snap(box.top) }));
       return {
         spots,
+        ...(points.length === 1 && { anchor: points[0] }),
         priority: label.priority,
         last: steady ? label.spot : undefined,
         ...(label.pinned && { pinned: true }),
       };
     });
     // A hidden label fades out in its best spot.
-    return uncrowded(candidates).map((spot, index) => ({ spot, box: candidates[index]!.spots[spot ?? 0]! }));
+    return uncrowded(candidates).map((spot, index) => {
+      const { spots, anchor } = candidates[index]!;
+      return { spot, box: spots[spot ?? 0]!, anchor };
+    });
   };
 
   return {
@@ -442,7 +498,9 @@ export const createLabelOverlay = (
       labels = named.map(({ id, label, look, position, size, childCount, live, stale }) => {
         const [text, parts] = [label ?? id, metricParts(live)];
         const [x, y, z] = [position.x, position.z + size.height, position.y];
-        const below = own?.below === true && !platforms.has(id);
+        // A callout always sits above its object, where its line can reach it.
+        const callout = (look?.style ?? shared?.style) === "callout";
+        const below = own?.below === true && !platforms.has(id) && !callout;
         const floor = below ? position.z : y;
         // A label placed against the object needs all of its box.
         const boxed = (look?.position ?? shared?.position) !== undefined;
@@ -494,7 +552,11 @@ export const createLabelOverlay = (
       });
       const style = document.createElement("style");
       style.textContent = RICH_CSS;
-      element.replaceChildren(style, ...labels.map((label) => label.element));
+      element.replaceChildren(
+        style,
+        ...labels.flatMap(({ leader }) => leader ?? []),
+        ...labels.map((label) => label.element),
+      );
       return new Map(named.map(({ id }, index) => [id, labels[index]!.anchors]));
     },
 
@@ -504,8 +566,8 @@ export const createLabelOverlay = (
         const { ref } = label;
         label.faded = lit && ref && !(ref.kind === "node" ? lit.nodes : lit.links).has(ref.id) ? opacity : undefined;
         // Inside the box, whose own opacity says whether there is room for it.
-        (label.element.firstElementChild as HTMLElement).style.opacity =
-          label.faded !== undefined ? String(label.faded) : "";
+        for (const child of [...label.element.children, ...(label.leader?.children ?? [])])
+          (child as HTMLElement).style.opacity = label.faded !== undefined ? String(label.faded) : "";
       }
     },
 
@@ -525,6 +587,22 @@ export const createLabelOverlay = (
         style.opacity = label.spot === undefined ? "0" : "1";
         // A hidden label's links can't be clicked.
         label.element.inert = label.spot === undefined;
+        const { leader } = label;
+        if (leader) {
+          Object.assign(leader.style, {
+            transform: style.transform,
+            transition: style.transition,
+            opacity: style.opacity,
+          });
+          const { anchor, box } = placed[index]!;
+          const line = anchor && leaderOf(anchor, box);
+          Object.assign(
+            (leader.firstElementChild as HTMLElement).style,
+            line
+              ? { display: "block", left: `${line.left}px`, top: `${line.top}px`, height: `${line.height}px` }
+              : { display: "none" },
+          );
+        }
         label.placed = true;
       });
     },

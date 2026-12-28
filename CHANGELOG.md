@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New features
+
+- Labels can be callouts: a rounded box with a dotted line up to its object, set with `text-style: callout` or in the Settings panel's Labels section, with a line as long as you like.
+
 ## 0.8.0 (2026-12-28)
 
 Platforms can be any depth and have rounded corners, and playground links show a picture where they are shared.

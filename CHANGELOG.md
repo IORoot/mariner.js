@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-28)
+
+Platforms can be any depth and have rounded corners, and playground links show a picture where they are shared.
 
 ### New features
 

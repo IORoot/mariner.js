@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.1 (2026-12-28)
+
+Tidies the playground's sidebar and live data list, adds Hide labels, and fixes nestable objects staying large once emptied.
 
 ### New features
 

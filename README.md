@@ -1,6 +1,6 @@
 # mariner.js
 
-![Mariner.js 0.7.0](https://img.shields.io/badge/Mariner.js-0.7.0-e03a2f) <!-- versions -->
+![Mariner.js 0.7.1](https://img.shields.io/badge/Mariner.js-0.7.1-e03a2f) <!-- versions -->
 
 Isometric diagrams of infrastructure, software stacks and code from text, in the way Mermaid draws flowcharts.
 

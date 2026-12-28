@@ -41,3 +41,5 @@ Each metric says how long ago it was **checked** (a reading last arrived, change
 - History of past values.
 - Ages on the diagram itself.
 - Changing what the poller sends.
+
+Since 2026-12-28 the list says both once, at the top: see `2026-12-28-live-indicator-design.md`.

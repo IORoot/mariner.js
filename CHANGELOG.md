@@ -13,6 +13,9 @@
 
 ### Changes
 
+- The live data list says when it was checked and updated once, at the top, not on every metric.
+- The live data list keeps each metric's thresholds under a Thresholds heading you open.
+- The playground's live data list is at the bottom left, with smaller switches.
 - The playground's AI button has a sparkle icon, which gently pulses while the tab is connected.
 - The Diagrams button is now Open intro panel, at the top of Settings.
 - Pin view, Re-centre view and Clear sit at the right of the toolbar.

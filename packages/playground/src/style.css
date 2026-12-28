@@ -239,9 +239,9 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 #view [data-mariner="properties"] button[data-mariner="action"]:not(:disabled):hover { background: var(--color-base-300) !important; }
 #view [data-mariner="properties"] button[data-mariner="action"]:disabled { color: color-mix(in oklab, var(--color-base-content) 35%, transparent) !important; cursor: default !important; }
 
-/* The metrics list, at the bottom right; the properties panel makes room for it. */
+/* The metrics list, at the bottom left; the properties panel still makes room, for narrow diagrams. */
 #view [data-mariner="metrics"] {
-  right: 12px !important; bottom: 12px !important; width: 260px !important; max-width: calc(100% - 24px) !important;
+  left: 12px !important; right: auto !important; bottom: 12px !important; width: 260px !important; max-width: calc(100% - 24px) !important;
   max-height: 40% !important; padding: 0 !important; font-family: var(--font-sans) !important;
   border: 1px solid var(--color-base-300) !important; border-radius: var(--radius-box);
   background: var(--color-base-100) !important; color: var(--color-base-content) !important;
@@ -277,6 +277,11 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 #view [data-mariner="properties"] label:has(input[type="checkbox"]) { display: flex !important; align-items: center; min-height: 44px; }
 /* The box stays small: its row is the 44px target. */
 #view [data-mariner="properties"] input[type="checkbox"] { @apply checkbox checkbox-sm; min-width: 0; min-height: 0; }
+/* The switch stays small: its row is the 44px target. */
+#view [data-mariner="metric-label"] { min-height: 44px; }
+#view input[data-mariner="metric-toggle"] { min-width: 0; min-height: 0; }
+#view input[data-mariner="metric-limit"] { min-height: 0; }
+#view summary[data-mariner="metric-summary"] { min-height: 28px; align-content: center; }
 #view [data-mariner="picker-value"] { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #view [data-mariner="metric-bands"] { flex-wrap: wrap !important; max-width: 100%; }
 #view [data-mariner="metric-head"] { flex-wrap: wrap; }
@@ -286,11 +291,13 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 [data-mariner="metric-head"] { width: 100%; }
 [data-mariner="metric"]:last-child { border-bottom: 0; }
 [data-mariner="metric-label"] { @apply text-sm; gap: 0.5rem !important; }
-[data-mariner="metric-toggle"] { @apply toggle toggle-xs toggle-primary; }
+[data-mariner="metric-toggle"] { @apply toggle toggle-sm toggle-primary; }
 [data-mariner="metric-value"] { @apply text-sm font-semibold tabular-nums; }
 [data-mariner="metric-remove"] { @apply btn btn-xs btn-ghost btn-square; margin: 0 !important; }
 [data-mariner="metric-time"] { @apply text-[0.6875rem]; }
-[data-mariner="metric-bands"] { @apply ml-auto; flex-wrap: nowrap !important; }
+[data-mariner="metric-thresholds"] { width: 100%; }
+[data-mariner="metric-summary"] { @apply text-xs opacity-70; }
+[data-mariner="metric-bands"] { @apply justify-end pt-1; }
 [data-mariner="metric-limit"] { @apply input input-xs px-1; width: 3rem !important; }
 [data-mariner="metric-reset"] { @apply btn btn-xs btn-ghost; margin: 0 !important; }
 

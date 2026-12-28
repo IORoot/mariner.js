@@ -1,6 +1,6 @@
 /**
- * The metrics list for the selected Object or Link: each metric it has had, with
- * how long ago it was checked and updated, a checkbox that shows or hides it, a button that removes
+ * The metrics list for the selected Object or Link: each metric it has had, and at
+ * the top how long ago they were checked and updated; with each, a checkbox that shows or hides it, a button that removes
  * it and, for a percentage, where each of its colour bands starts. Shown only
  * while something with metrics is selected.
  */
@@ -54,6 +54,9 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
     return made;
   };
 
+  /** The metrics whose thresholds are open, by id and name, so that a rebuilt row stays as it was. */
+  const opened = new Set<string>();
+
   /** A metric's row, and what brings it up to date in place, so that a poll doesn't take a field away mid-typing. */
   const rowFor = (id: string, metric: LiveMetric) => {
     const { name, unit } = metric;
@@ -64,6 +67,7 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
     const title = part("span", "metric-name", "overflow:hidden;text-overflow:ellipsis");
     title.textContent = name;
     const value = part("span", "metric-value", "white-space:nowrap");
+    // Only a stale one says when: the rest share the time at the top.
     const arrived = part("small", "metric-time", "display:block;opacity:0.7");
     let check: HTMLInputElement | undefined;
     // `up` is always drawn, as the dot, so there is nothing to toggle.
@@ -109,7 +113,15 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
         reset.dataset.mariner = "metric-reset";
         limits.append(reset);
       }
-      row.append(limits);
+      const folded = part("details", "metric-thresholds");
+      const summary = part("summary", "metric-summary", "cursor:pointer");
+      summary.textContent = "Thresholds";
+      summary.setAttribute("aria-label", `${name} thresholds`);
+      const key = JSON.stringify([id, name]);
+      folded.open = opened.has(key);
+      folded.addEventListener("toggle", () => (folded.open ? opened.add(key) : opened.delete(key)));
+      folded.append(summary, limits);
+      row.append(folded);
     }
     const fill = (next: LiveMetric) => {
       current = next;
@@ -117,7 +129,8 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
       const word = typeof next.value === "boolean" ? (next.value ? "yes" : "no") : next.value;
       value.textContent = `${word}${unit === undefined ? "" : ` ${unit}`}`;
       value.style.color = next.colour ?? "";
-      arrived.textContent = `checked ${ago(next.at)} · updated ${ago(next.changedAt)}${next.stale ? " · stale" : ""}`;
+      arrived.textContent = next.stale ? `stale · checked ${ago(next.at)}` : "";
+      arrived.style.display = next.stale ? "block" : "none";
       inputs.forEach((input, index) => {
         if (input !== document.activeElement) input.value = String(next.bands![index + 1]!.from);
       });
@@ -130,11 +143,18 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
   let made = "";
   /** What the list last showed, to fill it again as the ages count on. */
   let last: [string | undefined, readonly LiveMetric[]] = [undefined, []];
+  /** When any of them was last checked, and last changed. */
+  const times = part("small", "metrics-time", "display:block;font-weight:normal;opacity:0.7");
+  const fillAll = () => {
+    const metrics = last[1];
+    const newest = (key: "at" | "changedAt") => ago(Math.max(...metrics.map((metric) => metric[key])));
+    times.textContent = metrics.length ? `checked ${newest("at")} · updated ${newest("changedAt")}` : "";
+    rows.forEach(({ fill }, index) => {
+      fill(metrics[index]!);
+    });
+  };
   const tick = setInterval(() => {
-    if (box.style.display !== "none")
-      rows.forEach(({ fill }, index) => {
-        fill(last[1][index]!);
-      });
+    if (box.style.display !== "none") fillAll();
   }, TICK_MS);
 
   return {
@@ -154,11 +174,10 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
         rows = id === undefined ? [] : metrics.map((metric) => rowFor(id, metric));
         const heading = part("div", "metrics-title", "margin-bottom:4px;font-weight:bold");
         heading.textContent = id ?? "";
+        heading.append(times);
         box.replaceChildren(heading, ...rows.map(({ row }) => row));
       }
-      rows.forEach(({ fill }, index) => {
-        fill(metrics[index]!);
-      });
+      fillAll();
     },
     dispose() {
       clearInterval(tick);

@@ -803,3 +803,23 @@ test("takes a Layer's Link id again for the same Link, unnamed ground lines in e
   ].join("\r\n");
   expect((await parse(source)).levels).toHaveLength(2);
 });
+
+test("a platform is as deep as the header says, or itself, and what stands on it starts at its top", async () => {
+  const { nodes } = await parse(`%%{ platform-depth: 0, platform-radius: 2 }%%
+region outer {
+  subnet inner [platform-depth: 2.5, platform-radius: 0] {
+    server web
+  }
+}`);
+  expect(nodes.map(({ position, size }) => [position.z, size.height])).toEqual([
+    [0, 0],
+    [0, 2.5],
+    [2.5, expect.any(Number)],
+  ]);
+  expect(nodes[1]!.platformRadius).toBe(0);
+  // Laid out again from the last Map, as an edit is.
+  const before = await parse("region a {\n  server b\n}");
+  const after = await parse("%%{ platform-depth: 3 }%%\nregion a {\n  server b\n}", { previous: before });
+  expect(after.nodes.map(({ position, size }) => [position.z, size.height])[1]![0]).toBe(3);
+  await expect(parse("region a [platform-depth: 5]")).rejects.toThrow("from 0 to 4");
+});

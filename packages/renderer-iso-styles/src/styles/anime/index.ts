@@ -108,7 +108,7 @@ export const anime: Style = {
   /** A deck plate: a pale panel in a thick frame of its own colour, screwed down at the corners. */
   platform(kit, { width, depth, height }, colour, shown, node) {
     shadow(kit, 0.5, 0.2, width, depth - 0.5, 1.4);
-    casing(kit, colour, [0, 0, 0], [width, height - 0.04, depth], 0.4);
+    casing(kit, colour, [0, 0, 0], [width, height - 0.04, depth], node.platformRadius === undefined ? 0.4 : 0.01);
     const y = height - 0.04;
     const rim = Math.min(1.1, width / 8, depth / 8);
     kit.box(mix(colour, shown.background, 0.6), [rim, y - 0.1, rim], [width - rim, height - 0.01, depth - rim], {

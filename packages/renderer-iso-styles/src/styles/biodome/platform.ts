@@ -7,8 +7,8 @@ import { bush, chance, front, HULL, moss, porthole, rounded, side, soft, vine, t
 /** Width of the pale coaming round a deck. */
 const RIM = 0.8;
 
-export const platform = (kit: Kit, { width, depth, height }: Required<StyleSize>, colour: string) => {
-  const radius = Math.min(3, width / 4, depth / 4);
+export const platform = (kit: Kit, { width, depth, height }: Required<StyleSize>, colour: string, square: boolean) => {
+  const radius = square ? 0 : Math.min(3, width / 4, depth / 4);
   const lip = height * 0.62;
   const hull = mix(colour, "#56807a", 0.6);
   kit.prism(hull, rounded(0.12, 0.12, width - 0.12, depth - 0.12, radius), 0, lip, soft(hull, 0.35));

@@ -6,11 +6,13 @@ const DebossStyle = {
   debossSize: Schema.optionalKey(Schema.Number),
   debossAlign: Schema.optionalKey(Schema.Literals(["left", "center", "right"])),
   debossColor: Schema.optionalKey(Schema.String),
+  platformDepth: Schema.optionalKey(Schema.Number),
+  platformRadius: Schema.optionalKey(Schema.Number),
 };
 
-const Position = Schema.Struct({ x: Schema.Int, y: Schema.Int, z: Schema.Int });
+const Position = Schema.Struct({ x: Schema.Int, y: Schema.Int, z: Schema.Number });
 
-const Size = Schema.Struct({ width: Schema.Int, depth: Schema.Int, height: Schema.Int });
+const Size = Schema.Struct({ width: Schema.Int, depth: Schema.Int, height: Schema.Number });
 
 const TrafficStyle = Schema.Struct({
   color: Schema.optionalKey(Schema.String),

@@ -8,8 +8,8 @@ import type { MapNode, Position, Size } from "./map.ts";
 import type { NodeStatement, Offset, Placement } from "./syntax.ts";
 import { type Rect, turnRect, turnSize } from "./turn.ts";
 
-/** A container's platform is this thick, and reaches this far beyond its children. */
-const PLATFORM = { height: 1, padding: 4 };
+/** A container's platform reaches this far beyond its children. */
+const PLATFORM = { padding: 4 };
 /** How close automatic layout lets a node come to one placed by hand. */
 const CLEARANCE = 2;
 
@@ -151,6 +151,8 @@ export const place = (
   nodes: readonly NodeStatement[],
   corners: ReadonlyMap<string, Offset>,
   sizeOf: ReadonlyMap<string, Size>,
+  /** How thick each node is, if it is a platform. */
+  depths: ReadonlyMap<string, number>,
   previous?: ReadonlyMap<string, Resting>,
 ): {
   boxes: Map<string, Pick<MapNode, "position" | "size" | "rotate">>;
@@ -220,7 +222,7 @@ export const place = (
     let [fit, slack]: [Offset, Offset] = [none, none];
     let size: Size;
     // A written size counts from the platform's own corner, wherever the contents are.
-    if (written) size = { ...written, height: PLATFORM.height };
+    if (written) size = { ...written, height: depths.get(id)! };
     else {
       // The platform shrinks to fit, except that `at` counts from its corner,
       // which therefore stays put unless something else reaches beyond it.
@@ -232,7 +234,7 @@ export const place = (
         Math.max(...boxes.map((b) => b[axis] + b[extent])) + PLATFORM.padding;
       fit = { x: low("x"), y: low("y") };
       slack = { x: Math.max(0, fit.x), y: Math.max(0, fit.y) };
-      size = { width: high("x", "width") - fit.x, depth: high("y", "depth") - fit.y, height: PLATFORM.height };
+      size = { width: high("x", "width") - fit.x, depth: high("y", "depth") - fit.y, height: depths.get(id)! };
     }
     const moved = new Map([...rects].map(([child, r]) => [child, { ...r, x: r.x - fit.x, y: r.y - fit.y }]));
     const inner = { size, shift: fit, anchor: fit, slack, rects: moved };
@@ -248,12 +250,15 @@ export const place = (
   const anchors = new Map([...contents].map(([id, { anchor, slack }]) => [id, less(anchor, slack)]));
   // Source order lists a container before its contents, so parents are placed first.
   const positions = new Map<string, Position>();
+  const thickness = new Map<string, number>();
   /** Each node's turns, its ancestors' included. */
   const turned = new Map<string, number>();
   const boxes = new Map(
     nodes.map(({ id: { text: id }, parent, placement }) => {
       const rect = contents.get(parent ?? "")!.rects.get(id)!;
-      const origin = parent === undefined ? { x: 0, y: 0, z: -PLATFORM.height } : positions.get(parent)!;
+      const origin = parent === undefined ? { x: 0, y: 0, z: 0 } : positions.get(parent)!;
+      // What stands on a platform starts at its top.
+      const top = parent === undefined ? 0 : thickness.get(parent)!;
       const above = parent === undefined ? 0 : turned.get(parent)!;
       const turns = (above + ownTurns.get(id)!) % 4;
       turned.set(id, turns);
@@ -262,9 +267,11 @@ export const place = (
       const position = {
         x: origin.x + spot.x,
         y: origin.y + spot.y,
-        z: origin.z + PLATFORM.height + (placement.z ?? 0),
+        z: origin.z + top + (placement.z ?? 0),
       };
       positions.set(id, position);
+      // Only read for what has children, which makes it a platform.
+      thickness.set(id, depths.get(id)!);
       const inner = contents.get(id)?.size;
       const size = inner ? turnSize(inner, turns) : turnSize(sizeOf.get(id)!, above);
       return [id, { position, size, ...(turns && { rotate: (turns * 90) as 90 | 180 | 270 }) }];

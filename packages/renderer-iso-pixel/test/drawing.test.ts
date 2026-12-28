@@ -71,7 +71,7 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
   registerEntities({ skins: { "iso-pixel": { region: slab } } });
   const platform = { ...node("p", "region"), size: { width: 6, depth: 6, height: 1 } };
   const nested = { ...map, nodes: [platform, { ...node("a", "server"), parent: "p" }], links: [] };
-  expect(extent(createIsoPixelDrawing().build(nested, pico8).children[0] as Mesh)).toEqual([5, 1, 1]);
+  expect(extent(createIsoPixelDrawing().build(nested, pico8).children[0]!.children[0] as Mesh)).toEqual([5, 1, 1]);
   // Collapsed, it is a solid block in the same pattern.
   const block = { ...platform, size: { width: 4, depth: 4, height: 3 }, childCount: 1 };
   expect(extent(createIsoPixelDrawing().build({ ...nested, nodes: [block] }, pico8).children[0] as Mesh)).toEqual([

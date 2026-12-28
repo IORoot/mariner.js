@@ -71,7 +71,7 @@ export interface Decided {
   readonly rest: string;
 }
 
-const decidedBy = ({ nodes }: Document, links: readonly Routed[], registry: Registry): Decided => {
+const decidedBy = ({ nodes, header }: Document, links: readonly Routed[], registry: Registry): Decided => {
   const ids = nodes.map(({ id }) => id.text);
   const indexOf = new Map(ids.map((id, index) => [id, index]));
   const types = [...new Set(nodes.map(({ type }) => type.text))];
@@ -91,6 +91,9 @@ const decidedBy = ({ nodes }: Document, links: readonly Routed[], registry: Regi
         beside && { ...beside, target: indexOf.get(beside.target.text) },
       ]),
       decidingLinks(links, indexOf),
+      // Depth moves what stands on a platform, and the lines on it.
+      header?.["platform-depth"]?.text,
+      nodes.map((node) => nodeFields(node).platformDepth),
     ]),
   };
 };
@@ -170,7 +173,13 @@ const settingsOf = ({
  * units, then moved as the Source says. Containers are sized from their contents
  * rather than taken from elk.
  */
-const placeNodes = async ({ nodes, links }: Document, registry: Registry, previous?: Previous) => {
+const placeNodes = async ({ nodes, links, header }: Document, registry: Registry, previous?: Previous) => {
+  const depths = new Map(
+    nodes.map((node) => [
+      node.id.text,
+      Number(nodeFields(node).platformDepth ?? header?.["platform-depth"]?.text ?? 1),
+    ]),
+  );
   // The parser has already rejected types that aren't registered.
   const sizeOf = new Map(
     nodes.map(({ id, type, placement }) => {
@@ -184,6 +193,7 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
           Math.round(own.height * Math.min(written.width / own.width, written.depth / own.depth)),
         );
       }
+      if (platform) written.height = depths.get(id.text)!;
       return [id.text, turnSize(written, placement.turns ?? 0)];
     }),
   );
@@ -219,7 +229,7 @@ const placeNodes = async ({ nodes, links }: Document, registry: Registry, previo
   };
   visit(graph, 0, 0);
 
-  return place(nodes, corners, sizeOf, previous && restingPlaces(previous));
+  return place(nodes, corners, sizeOf, depths, previous && restingPlaces(previous));
 };
 
 type Boxes = ReturnType<typeof place>["boxes"];
@@ -242,7 +252,17 @@ const mapNodes = (nodes: Document["nodes"], boxes: Boxes): MapNode[] => {
       ...(node.parent !== undefined && { parent: node.parent }),
       ...only(fields, ["colors", "opacity"]),
       ...boxes.get(node.id.text)!,
-      ...only(fields, ["icons", "collapsed", "deboss", "debossSize", "debossAlign", "debossColor", "alsoIn"]),
+      ...only(fields, [
+        "icons",
+        "collapsed",
+        "deboss",
+        "debossSize",
+        "debossAlign",
+        "debossColor",
+        "platformDepth",
+        "platformRadius",
+        "alsoIn",
+      ]),
     };
   });
 };

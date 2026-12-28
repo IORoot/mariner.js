@@ -8,6 +8,7 @@ import {
   paintedHeads,
   createThreeRenderer,
   isPlatform,
+  platformSlab,
   isWords,
   platformOverlaps,
   roleName,
@@ -103,36 +104,42 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
         // Platforms are drawn as they lie; only what stands on them turns.
         const flat = placed.childCount === undefined && !isPlatform(map, placed);
         const node = flat ? natural(unturned(placed)) : placed;
-        const found = getSkin("iso-pixel", node.type) as Skin | undefined;
         const collapsed = node.childCount !== undefined;
         const isContainer = collapsed || isPlatform(map, placed);
-        // A container is sized by its contents, which a fixed voxel model can't follow.
-        let skin = typeof found === "function" ? found(node.size) : isContainer ? undefined : found;
-        if (skin && collapsed) skin = stacked(skin, node.size.height);
-        const box = skin ? undefined : boxSkin(node, theme);
-        const model = skin ?? box!.model;
-        const geometry = voxelGeometry(model, (key) => {
-          const role = model.colours[key]!;
-          // A platform's grid and border are shades of its body.
-          const shaded = role === "grid" || role === "edge";
-          const own = box
-            ? pick(theme, node.colors?.[role], box.fallback)
-            : roleColour(theme, node, shaded ? "body" : role);
-          const name = role === "grid" ? faint(theme, own) : role === "edge" ? contrasting(theme, own) : own;
-          const colours = faceColours(theme, name);
-          // A quarter turn swaps which faces look which way, and so their shading.
-          return flat && (node.rotate ?? 0) % 180
-            ? { top: colours.top, front: colours.side, side: colours.front }
-            : colours;
-        });
-        const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true }));
-        for (const icon of node.icons ?? []) {
-          const painted = icons.mesh(node, model, icon, isContainer, theme, redraw);
-          if (painted) mesh.add(painted);
-        }
+        const draw = (of: MapNode) => {
+          const found = getSkin("iso-pixel", of.type) as Skin | undefined;
+          // A container is sized by its contents, which a fixed voxel model can't follow.
+          let skin = typeof found === "function" ? found(of.size) : isContainer ? undefined : found;
+          if (skin && collapsed) skin = stacked(skin, of.size.height);
+          const box = skin ? undefined : boxSkin(of, theme);
+          const model = skin ?? box!.model;
+          const geometry = voxelGeometry(model, (key) => {
+            const role = model.colours[key]!;
+            // A platform's grid and border are shades of its body.
+            const shaded = role === "grid" || role === "edge";
+            const own = box
+              ? pick(theme, node.colors?.[role], box.fallback)
+              : roleColour(theme, node, shaded ? "body" : role);
+            const name = role === "grid" ? faint(theme, own) : role === "edge" ? contrasting(theme, own) : own;
+            const colours = faceColours(theme, name);
+            // A quarter turn swaps which faces look which way, and so their shading.
+            return flat && (node.rotate ?? 0) % 180
+              ? { top: colours.top, front: colours.side, side: colours.front }
+              : colours;
+          });
+          const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true }));
+          for (const icon of of.icons ?? []) {
+            const painted = icons.mesh(of, model, icon, isContainer, theme, redraw);
+            if (painted) mesh.add(painted);
+          }
+          return mesh;
+        };
+        // A collapsed container stays the square block it is.
+        const block = isContainer && !collapsed ? platformSlab(map, node, draw) : undefined;
+        const mesh = block?.object ?? draw(node);
         const badge = flat ? undefined : emblemOf(placed);
         const voxels = badge && getSkin("iso-pixel", badge.type);
-        if (badge && voxels) mesh.add(emblem(placed, emblemMesh(badge, voxels as VoxelSkin, theme)));
+        if (badge && voxels) mesh.add(emblem(block?.top ?? placed, emblemMesh(badge, voxels as VoxelSkin, theme)));
         const object = flat ? turned(placed, scaled(unturned(placed), mesh)) : mesh;
         object.position.set(node.position.x, node.position.z, node.position.y);
         object.userData.ref = { kind: "node", id: node.id };

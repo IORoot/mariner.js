@@ -21,6 +21,8 @@ Three layers, each its own diagram: infrastructure, the software stack, and the 
 
 - An Entity type may be marked `holds`. Alone, it is an Object with a full-size model. With Nodes inside it, it is a Platform, as any Object already is, and its model stands on it as an emblem.
 - The emblem is in the top right corner as seen from above, and turns with the Platform. It is also on the block of a Collapsed one.
+- Code types have no emblem, open or Collapsed: it covered the lettering on the Platform (2026-12-28). Software keeps it.
+- When an edit takes the last thing out of one (deleted or dragged off), its written `size` goes too, so it is its type's size again (2026-12-28). That size was the Platform's. A size it was scaled to before anything was put in isn't kept: the Platform's replaced it.
 - It takes no room: the Platform isn't grown for it and other Nodes may stand where it is.
 - Clicking it selects the Platform. In the Top view, Flip tips it up with the Objects.
 - Only the new Packs are marked, so existing diagrams draw exactly as they did.

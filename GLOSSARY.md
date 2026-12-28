@@ -53,7 +53,7 @@ The **Platform** an **Object** belongs to most, when it stands on several. Its o
 _Avoid_: parent, owner
 
 **Emblem**:
-The small model on a **Platform** that says what holds the rest, such as MySQL's dolphin on a MySQL with databases in it. Only an **Entity type** that is made to hold others has one.
+The small model on a **Platform** that says what holds the rest, such as MySQL's dolphin on a MySQL with databases in it. Only an **Entity type** that is made to hold others has one, and code types have none.
 _Avoid_: badge, logo, icon
 
 **Collapsed**:

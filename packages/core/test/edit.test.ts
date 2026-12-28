@@ -403,6 +403,13 @@ describe("adding to an object that holds others", () => {
       expect(await nodeIn(next, "database2")).toMatchObject({ parent: "m" });
     }
     expect((await nodeIn(await drop("server"), "database1")).parent).toBeUndefined();
+
+    // Emptied, by deleting or dragging out, it is its own size again.
+    for (const edit of [
+      { type: "delete", kind: "node", id: "database1" },
+      { type: "move", id: "database1", dx: 60, dy: 0 },
+    ] as const)
+      expect((await nodeIn(await edited(inside, edit), "m")).size).toMatchObject({ width: 4, depth: 4 });
   });
 });
 

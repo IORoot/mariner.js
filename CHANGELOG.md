@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Bug fixes
+
+- A nestable object goes back to its own size when the last thing on it is deleted or dragged off, instead of staying as big as its platform.
+
+### Changes
+
+- A code object with others inside it no longer shows its small model in the corner, where it covered the lettering.
+
 ## 0.7.0 (2026-12-27)
 
 Adds levels and layers in one diagram, dimming around a selection, and platform names written on their top faces.

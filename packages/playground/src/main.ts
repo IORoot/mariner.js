@@ -148,8 +148,15 @@ const liveData = import.meta.env.DEV
       port: element("live-port") as HTMLInputElement,
       token: element("live-token") as HTMLInputElement,
       state: element("live-state"),
+      indicator: element("live"),
     })
   : undefined;
+element("live").addEventListener("click", () => {
+  element("tab-settings").click();
+  const section = element("live-data") as HTMLDetailsElement;
+  section.open = true;
+  section.scrollIntoView();
+});
 
 let view: View | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;

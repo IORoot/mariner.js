@@ -180,6 +180,15 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 .infra-label pre { white-space: pre-wrap; }
 .infra-label blockquote { border-left: 2px solid var(--color-base-300); padding-left: 0.5rem; }
 .infra-label a[href] { color: var(--color-primary); text-decoration: underline; }
+/* Undo and redo sit below the list, outside its border. */
+#history-tab { margin: 0; border: 0; background: transparent; overflow: hidden; }
+#history-tab:not([hidden]) { display: flex; flex-direction: column; }
+#history-tab > div { padding: 0 var(--space-s) var(--space-s); }
+/* The AI and Live buttons only show while connected or receiving: their icons breathe to say so. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(#ai, #live) svg { animation: ai-breathe 2.4s ease-in-out infinite; }
+}
+@keyframes ai-breathe { 50% { opacity: 0.45; transform: scale(0.8); } }
 #history button { font-family: var(--font-mono); }
 #status:empty { display: none; }
 /* Over the diagram, which is the last one until the layout is ready. */

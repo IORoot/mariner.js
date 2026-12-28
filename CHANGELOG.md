@@ -4,6 +4,7 @@
 
 ### New features
 
+- Under `pnpm dev`, a Live button shows in the playground's sidebar while live data is arriving.
 - A Hide labels switch in Settings, Config takes every name off the diagram. The `labels: false` render option now hides platform names too.
 
 ### Bug fixes
@@ -12,6 +13,10 @@
 
 ### Changes
 
+- The playground's AI button has a sparkle icon, which gently pulses while the tab is connected.
+- The Diagrams button is now Open intro panel, at the top of Settings.
+- Pin view, Re-centre view and Clear sit at the right of the toolbar.
+- The undo and redo buttons are at the bottom of the History tab.
 - The Keyboard section of Settings lists the shortcuts it was missing, grouped under Keys and Mouse.
 - Background, All labels and Colour themes are together in a new Design section of Settings, with the platform label settings from Config under Platforms.
 - Settings is a sidebar tab again. Import, Export and Share have moved to the top of its Files section (was Diagrams), and the footer is gone.

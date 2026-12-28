@@ -7,6 +7,8 @@ import { LIVE_PATH, type LiveSettings, type LiveStatus } from "./live/status.ts"
 
 /** How often the server is asked how it is, which also keeps two tabs in step. */
 const POLL_MS = 3_000;
+// shortcut: a poller slower than this makes the Live button come and go; take its interval if one does.
+const RECENT_MS = 60_000;
 
 export interface LiveDataElements {
   readonly section: HTMLElement;
@@ -14,9 +16,11 @@ export interface LiveDataElements {
   readonly port: HTMLInputElement;
   readonly token: HTMLInputElement;
   readonly state: HTMLElement;
+  /** Shown while updates are arriving. */
+  readonly indicator: HTMLElement;
 }
 
-export const createLiveData = ({ section, on, port, token, state }: LiveDataElements) => {
+export const createLiveData = ({ section, on, port, token, state, indicator }: LiveDataElements) => {
   let view: View | undefined;
   let status: LiveStatus | undefined;
   let disconnect: (() => void) | undefined;
@@ -45,6 +49,7 @@ export const createLiveData = ({ section, on, port, token, state }: LiveDataElem
     if (document.activeElement !== port) port.value = String(next.port);
     if (document.activeElement !== token) token.value = next.token;
     state.textContent = describe(next);
+    indicator.hidden = !next.running || Date.now() - (next.lastReceived ?? 0) > RECENT_MS;
     connect();
   };
   const ask = async (settings?: LiveSettings) => {
@@ -61,6 +66,7 @@ export const createLiveData = ({ section, on, port, token, state }: LiveDataElem
       else if (settings) state.textContent = "Those settings were refused: check the port and token.";
     } catch {
       state.textContent = "The dev server is not answering.";
+      indicator.hidden = true;
     }
   };
 

@@ -86,7 +86,7 @@ const initial = generated > 0 ? generateSource(generated) : allEntities;
 const element = (id: string) => document.getElementById(id)!;
 createCollapse(element("sidebar-toggle") as HTMLButtonElement);
 createSplitter(element("splitter"));
-createTabs(element("tabs"), element("settings-toggle") as HTMLButtonElement);
+createTabs(element("tabs"));
 const studio = createStudio();
 /** What the diagram is drawn with, which the pictures in the tabs follow. */
 const pictureLook = () => {
@@ -893,7 +893,7 @@ element("diagrams").addEventListener("click", () => {
 });
 if (welcomed) welcome.open();
 // Which sections of the settings are open is remembered between visits.
-for (const section of element("settings").querySelectorAll<HTMLDetailsElement>(":scope > details")) {
+for (const section of element("settings").querySelectorAll<HTMLDetailsElement>("details[data-section]")) {
   const key = `mariner.settings.${section.dataset.section}`;
   const kept = localStorage.getItem(key);
   if (kept !== null) section.open = kept === "open";

@@ -245,7 +245,13 @@ interface FlatText {
 /** Steps of half a doubling, so that zooming paints only now and then. Never less than 1, which costs little. */
 const stepUp = (density: number) => Math.max(1, 2 ** (Math.ceil(2 * Math.log2(density)) / 2));
 
-export const createWords = (document: Document, own?: LabelStyle, opened?: (name: string) => void) => {
+export const createWords = (
+  document: Document,
+  own?: LabelStyle,
+  opened?: (name: string) => void,
+  /** Whether platforms have their names written on them. */
+  named = true,
+) => {
   const element = document.createElement("div");
   // Unseen but there: the browser lays it out, and a screen reader reads it.
   element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
@@ -505,7 +511,7 @@ export const createWords = (document: Document, own?: LabelStyle, opened?: (name
     add(map: MarinerMap, built: Object3D, theme: Theme, { colour, picture }: Ground) {
       const nodes = map.nodes.filter((node) => isWords(map, node));
       const debossed = map.nodes.filter(
-        (node) => node.childCount === undefined && isPlatform(map, node) && debossOn(map.header, node),
+        (node) => named && node.childCount === undefined && isPlatform(map, node) && debossOn(map.header, node),
       );
       const before = new Map(texts.map((text) => [text.id, text]));
       texts = [];

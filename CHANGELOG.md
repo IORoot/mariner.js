@@ -2,12 +2,19 @@
 
 ## Unreleased
 
+### New features
+
+- A Hide labels switch in Settings, Config takes every name off the diagram. The `labels: false` render option now hides platform names too.
+
 ### Bug fixes
 
 - A nestable object goes back to its own size when the last thing on it is deleted or dragged off, instead of staying as big as its platform.
 
 ### Changes
 
+- The Keyboard section of Settings lists the shortcuts it was missing, grouped under Keys and Mouse.
+- Background, All labels and Colour themes are together in a new Design section of Settings, with the platform label settings from Config under Platforms.
+- Settings is a sidebar tab again. Import, Export and Share have moved to the top of its Files section (was Diagrams), and the footer is gone.
 - The playground starts with the performance panel off. Turn it on with its switch or `P`.
 - A code object with others inside it no longer shows its small model in the corner, where it covered the lettering.
 

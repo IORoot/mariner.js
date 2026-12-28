@@ -12,6 +12,7 @@ const picker = (id: string, names: string[], onPick: () => void) => {
 
 /** Where the choice of showing the performance panel is kept between visits. */
 const METER_KEY = "mariner.meter";
+const HIDE_LABELS_KEY = "mariner.hide-labels";
 
 /** Where the choice of press-drag-release for connections is kept between visits. */
 const DRAG_DRAW_KEY = "mariner.pressDragRelease";
@@ -140,6 +141,12 @@ export const createToolbar = ({ onPick }: ToolbarOptions) => {
     keepMeter();
     onPick();
   });
+  const hideLabels = element("hide-labels") as HTMLInputElement;
+  hideLabels.checked = localStorage.getItem(HIDE_LABELS_KEY) === "on";
+  hideLabels.addEventListener("change", () => {
+    localStorage.setItem(HIDE_LABELS_KEY, hideLabels.checked ? "on" : "off");
+    onPick();
+  });
   const drawOnBackground = element("draw-background") as HTMLInputElement;
   drawOnBackground.checked = localStorage.getItem(BACKGROUND_DRAW_KEY) === "on";
   const dragDraw = element("press-drag") as HTMLInputElement;
@@ -198,6 +205,7 @@ export const createToolbar = ({ onPick }: ToolbarOptions) => {
         ...(renderer.value && { renderer: renderer.value }),
         animate: animate.checked,
         meter: meter.checked,
+        labels: !hideLabels.checked,
         dimming: dimming.checked,
         dimReach: dimReach.value as NonNullable<RenderOptions["dimReach"]>,
         dimOpacity: Number(dimOpacity.value) / 100,

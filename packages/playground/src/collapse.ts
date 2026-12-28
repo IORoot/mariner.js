@@ -8,11 +8,8 @@ export const createCollapse = (toggle: HTMLButtonElement) => {
   const switcher = document.getElementById("workspace-switch")!;
   const controls = document.getElementById("workspace-controls")!;
   const toolbar = document.getElementById("toolbar")!;
-  const footer = source.querySelector("footer")!;
   const toolbarHome = document.createComment("toolbar");
-  const footerHome = document.createComment("footer");
   toolbar.before(toolbarHome);
-  footer.before(footerHome);
   // Top-layer dialogs need viewport coordinates when CSS anchors are unavailable.
   new ResizeObserver(() => {
     const { left, top, width, height } = view.getBoundingClientRect();
@@ -38,11 +35,8 @@ export const createCollapse = (toggle: HTMLButtonElement) => {
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
     for (const button of buttons) button.setAttribute("aria-pressed", `${button.dataset.pane === pane}`);
-    if (narrow.matches && pane === "diagram") controls.append(toolbar, footer);
-    else {
-      toolbarHome.after(toolbar);
-      footerHome.after(footer);
-    }
+    if (narrow.matches && pane === "diagram") controls.append(toolbar);
+    else toolbarHome.after(toolbar);
     controls.inert = narrow.matches && pane !== "diagram";
     if (active instanceof HTMLElement && (active.closest("[inert]") || !active.getClientRects().length)) {
       if (narrow.matches) buttons.find((button) => button.dataset.pane === pane)!.focus({ preventScroll: true });

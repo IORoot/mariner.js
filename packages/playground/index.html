@@ -56,6 +56,7 @@
           <button id="tab-library" type="button" role="tab" class="tab flex-1" aria-controls="library" aria-selected="false" title="Things to drag onto the diagram">Library</button>
           <button id="tab-infra" type="button" role="tab" class="tab flex-1" aria-controls="infra" aria-selected="false" title="Everything in the diagram, as a list">Infra</button>
           <button id="tab-history" type="button" role="tab" class="tab flex-1" aria-controls="history" aria-selected="false" title="Earlier versions of this diagram">History</button>
+          <button id="tab-settings" type="button" role="tab" class="tab flex-1" aria-controls="settings" aria-selected="false">Settings</button>
         </div>
         <div id="editor" role="tabpanel" class="panel"></div>
         <div id="library" role="tabpanel" class="panel px-3 pb-3" hidden>
@@ -80,10 +81,16 @@
         <div id="settings" role="tabpanel" class="panel p-3" hidden>
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="diagrams" open>
             <summary class="collapse-title">
-              <span class="block text-sm font-semibold">Diagrams</span>
-              <span class="block text-xs opacity-60">Open and manage. Import and Export are at the bottom of the sidebar</span>
+              <span class="block text-sm font-semibold">Files</span>
+              <span class="block text-xs opacity-60">Open and manage</span>
             </summary>
             <div class="collapse-content grid grid-cols-2 gap-2">
+              <div class="col-span-2 grid grid-cols-3 gap-2">
+                <button id="import-diagrams" type="button" class="btn btn-sm px-2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import</button>
+                <button id="open-export" type="button" class="btn btn-sm px-2" aria-haspopup="dialog"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Export</button>
+                <button id="share" type="button" class="btn btn-sm px-2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>
+              </div>
+              <output id="shared" class="col-span-2 text-xs empty:hidden"></output>
               <div id="diagram-tiles" class="col-span-2 grid grid-cols-[repeat(auto-fill,minmax(max(140px,calc((100%-1.5rem)/4)),1fr))] gap-2" role="group" aria-label="Saved diagrams"></div>
             </div>
           </details>
@@ -99,23 +106,10 @@
               </label>
               <p class="text-xs opacity-60">Press P on the diagram to show or hide it.</p>
               <label class="label mt-4 w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
-                Platform labels
-                <input id="deboss" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
+                Hide labels
+                <input id="hide-labels" type="checkbox" class="toggle toggle-sm toggle-primary" />
               </label>
-              <p class="text-xs opacity-60">Each platform's name written on its surface. Written in the diagram's text.</p>
-              <label class="mt-2 flex items-center justify-between gap-2 text-sm">
-                Platform label size
-                <input id="deboss-size" type="text" inputmode="decimal" class="input input-sm w-28" placeholder="2 Units" />
-              </label>
-              <label class="flex items-center justify-between gap-2 text-sm text-base-content">
-                Platform label align
-                <select id="deboss-align" class="select select-sm w-28">
-                  <option value="">right</option>
-                  <option value="center">center</option>
-                  <option value="left">left</option>
-                </select>
-              </label>
-              <div id="deboss-color" class="text-sm text-base-content"></div>
+              <p class="text-xs opacity-60">Takes every name off the diagram. The text is not changed.</p>
               <label class="label mt-4 w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
                 Animation
                 <input id="animate" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
@@ -165,79 +159,113 @@
               </label>
             </div>
           </details>
-          <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="background">
+          <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="design">
             <summary class="collapse-title">
-              <span class="block text-sm font-semibold">Background</span>
-              <span class="block text-xs opacity-60">Colour, texture and grid behind every diagram</span>
+              <span class="block text-sm font-semibold">Design</span>
+              <span class="block text-xs opacity-60">Background, labels, platforms and colour themes</span>
             </summary>
             <div class="collapse-content flex flex-col gap-3">
-              <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
-                Custom colour
-                <span class="flex items-center gap-2">
-                  <input id="bg-colour" type="color" value="#121a3a" class="h-7 w-10 cursor-pointer" aria-label="Background colour" />
-                  <input id="bg-custom" type="checkbox" class="toggle toggle-sm toggle-primary" aria-label="Use a custom background colour" />
-                </span>
-              </label>
-              <label class="flex items-center justify-between gap-2 text-sm text-base-content">
-                Texture
-                <select id="bg-texture" class="select select-sm w-40" aria-label="Ground texture">
-                  <option value="none">None</option>
-                  <option value="grass">Grass</option>
-                  <option value="fields">Fields</option>
-                  <option value="sea">Sea</option>
-                  <option value="sand">Sand</option>
-                  <option value="forest">Forest</option>
-                  <option value="snow">Snow</option>
-                  <option value="tarmac">Tarmac</option>
-                </select>
-              </label>
-              <label class="flex items-center justify-between gap-2 text-sm text-base-content">
-                Grid
-                <select id="bg-grid" class="select select-sm w-40" aria-label="Grid pattern">
-                  <option value="none">None</option>
-                  <option value="line">Lines</option>
-                  <option value="dot">Dots</option>
-                  <option value="cross">Crosses</option>
-                  <option value="triangle">Triangles</option>
-                </select>
-              </label>
-              <div class="flex items-center justify-between gap-2 text-sm text-base-content">
-                Size
-                <span class="join">
-                  <input id="bg-size" type="number" min="0.1" step="0.5" value="2" class="input input-sm join-item w-20" aria-label="Grid size" />
-                  <select id="bg-unit" class="select select-sm join-item w-24" aria-label="Grid size unit">
-                    <option value="units">units</option>
-                    <option value="px">px</option>
-                  </select>
-                </span>
-              </div>
-              <label class="flex items-center justify-between gap-2 text-sm text-base-content">
-                Grid colour
-                <input id="bg-grid-colour" type="color" value="#7f8bb0" class="h-7 w-10 cursor-pointer" aria-label="Grid colour" />
-              </label>
-              <p class="text-xs opacity-60">Units are map units, so the grid zooms with the diagram. Px stays the same size on screen.</p>
-            </div>
-          </details>
-          <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="labels">
-            <summary class="collapse-title">
-              <span class="block text-sm font-semibold">All labels</span>
-              <span class="block text-xs opacity-60">Font, size, colours and position</span>
-            </summary>
-            <div class="collapse-content">
-              <div id="label-settings" class="flex flex-col gap-2"></div>
-              <p class="mt-2 text-xs opacity-60">Written into the first line of the code. A label's own style wins.</p>
-            </div>
-          </details>
-          <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="themes">
-            <summary class="collapse-title">
-              <span class="block text-sm font-semibold">Colour themes</span>
-              <span class="block text-xs opacity-60">Colour objects in one go</span>
-            </summary>
-            <div class="collapse-content">
-              <ul id="colour-themes" class="flex flex-col gap-2"></ul>
-              <button id="add-theme" type="button" class="btn btn-sm btn-block mt-2" title="Make a new colour theme">New theme</button>
-              <button id="reset-colours" type="button" class="btn btn-sm btn-block mt-2" title="Take every object's own colours off">Reset all objects to default</button>
-              <p class="mt-2 text-xs opacity-60">Applying writes the colours into the code. Undo or Reset style takes them off.</p>
+              <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="background">
+                <summary class="collapse-title">
+                  <span class="block text-sm font-semibold">Background</span>
+                  <span class="block text-xs opacity-60">Colour, texture and grid behind every diagram</span>
+                </summary>
+                <div class="collapse-content flex flex-col gap-3">
+                  <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+                    Custom colour
+                    <span class="flex items-center gap-2">
+                      <input id="bg-colour" type="color" value="#121a3a" class="h-7 w-10 cursor-pointer" aria-label="Background colour" />
+                      <input id="bg-custom" type="checkbox" class="toggle toggle-sm toggle-primary" aria-label="Use a custom background colour" />
+                    </span>
+                  </label>
+                  <label class="flex items-center justify-between gap-2 text-sm text-base-content">
+                    Texture
+                    <select id="bg-texture" class="select select-sm w-40" aria-label="Ground texture">
+                      <option value="none">None</option>
+                      <option value="grass">Grass</option>
+                      <option value="fields">Fields</option>
+                      <option value="sea">Sea</option>
+                      <option value="sand">Sand</option>
+                      <option value="forest">Forest</option>
+                      <option value="snow">Snow</option>
+                      <option value="tarmac">Tarmac</option>
+                    </select>
+                  </label>
+                  <label class="flex items-center justify-between gap-2 text-sm text-base-content">
+                    Grid
+                    <select id="bg-grid" class="select select-sm w-40" aria-label="Grid pattern">
+                      <option value="none">None</option>
+                      <option value="line">Lines</option>
+                      <option value="dot">Dots</option>
+                      <option value="cross">Crosses</option>
+                      <option value="triangle">Triangles</option>
+                    </select>
+                  </label>
+                  <div class="flex items-center justify-between gap-2 text-sm text-base-content">
+                    Size
+                    <span class="join">
+                      <input id="bg-size" type="number" min="0.1" step="0.5" value="2" class="input input-sm join-item w-20" aria-label="Grid size" />
+                      <select id="bg-unit" class="select select-sm join-item w-24" aria-label="Grid size unit">
+                        <option value="units">units</option>
+                        <option value="px">px</option>
+                      </select>
+                    </span>
+                  </div>
+                  <label class="flex items-center justify-between gap-2 text-sm text-base-content">
+                    Grid colour
+                    <input id="bg-grid-colour" type="color" value="#7f8bb0" class="h-7 w-10 cursor-pointer" aria-label="Grid colour" />
+                  </label>
+                  <p class="text-xs opacity-60">Units are map units, so the grid zooms with the diagram. Px stays the same size on screen.</p>
+                </div>
+              </details>
+              <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="labels">
+                <summary class="collapse-title">
+                  <span class="block text-sm font-semibold">All labels</span>
+                  <span class="block text-xs opacity-60">Font, size, colours and position</span>
+                </summary>
+                <div class="collapse-content">
+                  <div id="label-settings" class="flex flex-col gap-2"></div>
+                  <p class="mt-2 text-xs opacity-60">Written into the first line of the code. A label's own style wins.</p>
+                </div>
+              </details>
+              <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="platforms">
+                <summary class="collapse-title">
+                  <span class="block text-sm font-semibold">Platforms</span>
+                  <span class="block text-xs opacity-60">The names written on their surfaces</span>
+                </summary>
+                <div class="collapse-content flex flex-col gap-2">
+                  <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+                    Platform labels
+                    <input id="deboss" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
+                  </label>
+                  <p class="text-xs opacity-60">Each platform's name written on its surface. Written in the diagram's text.</p>
+                  <label class="mt-2 flex items-center justify-between gap-2 text-sm">
+                    Platform label size
+                    <input id="deboss-size" type="text" inputmode="decimal" class="input input-sm w-28" placeholder="2 Units" />
+                  </label>
+                  <label class="flex items-center justify-between gap-2 text-sm text-base-content">
+                    Platform label align
+                    <select id="deboss-align" class="select select-sm w-28">
+                      <option value="">right</option>
+                      <option value="center">center</option>
+                      <option value="left">left</option>
+                    </select>
+                  </label>
+                  <div id="deboss-color" class="text-sm text-base-content"></div>
+                </div>
+              </details>
+              <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="themes">
+                <summary class="collapse-title">
+                  <span class="block text-sm font-semibold">Colour themes</span>
+                  <span class="block text-xs opacity-60">Colour objects in one go</span>
+                </summary>
+                <div class="collapse-content">
+                  <ul id="colour-themes" class="flex flex-col gap-2"></ul>
+                  <button id="add-theme" type="button" class="btn btn-sm btn-block mt-2" title="Make a new colour theme">New theme</button>
+                  <button id="reset-colours" type="button" class="btn btn-sm btn-block mt-2" title="Take every object's own colours off">Reset all objects to default</button>
+                  <p class="mt-2 text-xs opacity-60">Applying writes the colours into the code. Undo or Reset style takes them off.</p>
+                </div>
+              </details>
             </div>
           </details>
           <details id="live-data" class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="live-data" hidden>
@@ -291,31 +319,36 @@
           <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="keyboard">
             <summary class="collapse-title">
               <span class="block text-sm font-semibold">Keyboard</span>
-              <span class="block text-xs opacity-60">Shortcuts</span>
+              <span class="block text-xs opacity-60">Keys and mouse shortcuts</span>
             </summary>
             <div class="collapse-content">
+              <h3 class="mb-2 text-sm font-semibold">Keys</h3>
               <dl class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
-                <dt><kbd class="kbd kbd-xs">⌘ click</kbd></dt><dd>Add to or take from the selection</dd>
                 <dt><kbd class="kbd kbd-xs">⌘A</kbd></dt><dd>Select everything</dd>
                 <dt><kbd class="kbd kbd-xs">←↑→↓</kbd></dt><dd>Move what is selected (with Shift, four units)</dd>
-                <dt><kbd class="kbd kbd-xs">⌘C ⌘V</kbd></dt><dd>Copy the selected node, and paste a copy two units beside it</dd>
-                <dt><kbd class="kbd kbd-xs">Delete</kbd></dt><dd>Remove what is selected</dd>
+                <dt><kbd class="kbd kbd-xs">⌘C ⌘V</kbd></dt><dd>Copy the selected object or connection, and paste a copy beside it</dd>
+                <dt><kbd class="kbd kbd-xs">Delete ⌫</kbd></dt><dd>Remove what is selected</dd>
                 <dt><kbd class="kbd kbd-xs">⌘Z</kbd></dt><dd>Undo (with Shift, redo)</dd>
+                <dt><kbd class="kbd kbd-xs">⌘Y</kbd></dt><dd>Redo</dd>
+                <dt><kbd class="kbd kbd-xs">Esc</kbd></dt><dd>Clear the selection, or cancel a connection being drawn</dd>
+                <dt><kbd class="kbd kbd-xs">P</kbd></dt><dd>Show or hide the performance panel</dd>
+              </dl>
+              <h3 class="mt-4 border-t border-base-300 pt-3 mb-2 text-sm font-semibold">Mouse</h3>
+              <dl class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
+                <dt><kbd class="kbd kbd-xs">drag</kbd></dt><dd>Pan</dd>
+                <dt><kbd class="kbd kbd-xs">⇧ drag</kbd></dt><dd>Box-select</dd>
+                <dt><kbd class="kbd kbd-xs">⌘ drag, right drag</kbd></dt><dd>Rotate the view</dd>
+                <dt><kbd class="kbd kbd-xs">Ctrl drag</kbd></dt><dd>Roll the view</dd>
+                <dt><kbd class="kbd kbd-xs">wheel, pinch, ⌘ scroll</kbd></dt><dd>Zoom</dd>
+                <dt><kbd class="kbd kbd-xs">⌘ click</kbd></dt><dd>Add to or take from the selection</dd>
+                <dt><kbd class="kbd kbd-xs">double-click</kbd></dt><dd>Collapse or expand a platform with things on it</dd>
+                <dt><kbd class="kbd kbd-xs">⌘ / ⇧ click in Infra</kbd></dt><dd>Pick several rows, or a range</dd>
               </dl>
             </div>
           </details>
         </div>
-        <output id="unsaved" class="unsaved alert alert-warning alert-soft mx-3 mb-3 text-xs" hidden>This browser can't save your diagrams. Export, at the bottom of the sidebar, keeps a copy of them. For the open one, so does the link that Share copies.</output>
+        <output id="unsaved" class="unsaved alert alert-warning alert-soft mx-3 mb-3 text-xs" hidden>This browser can't save your diagrams. Export, under Settings, keeps a copy of them. For the open one, so does the link that Share copies.</output>
         <output id="status" class="alert alert-error alert-soft mx-3 mb-3 text-xs"></output>
-        <footer class="flex items-center gap-1 border-t border-base-300 bg-base-100 px-3 py-2">
-          <button id="settings-toggle" type="button" class="btn btn-sm btn-ghost btn-square" aria-controls="settings" aria-pressed="false" aria-label="Settings" title="Settings"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
-          <div class="ml-auto flex items-center gap-1">
-          <output id="shared" class="ml-2 text-xs"></output>
-          <button id="import-diagrams" type="button" class="btn btn-sm btn-ghost btn-square" aria-label="Import" title="Import diagrams from .mariner or Markdown files"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></button>
-          <button id="open-export" type="button" class="btn btn-sm btn-ghost btn-square" aria-haspopup="dialog" aria-label="Export" title="Export a picture or the code"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg></button>
-          <button id="share" type="button" class="btn btn-sm btn-ghost btn-square" aria-label="Share" title="Copy a link to this diagram"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>
-          </div>
-        </footer>
       </section>
       <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" class="bg-base-300 hover:bg-primary focus-visible:bg-primary"></div>
       <section id="view" class="relative">

@@ -828,7 +828,12 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       const frame = document.createElement("div");
       frame.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden";
       frame.append(canvas);
-      words = createWords(element.ownerDocument, drawing.labels, (name) => emit("open", name));
+      words = createWords(
+        element.ownerDocument,
+        drawing.labels,
+        (name) => emit("open", name),
+        options.labels !== false,
+      );
       const fontLoaded = () => {
         words?.outdate();
         draw();

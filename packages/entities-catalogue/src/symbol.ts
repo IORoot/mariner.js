@@ -246,6 +246,7 @@ export interface SymbolModel {
   /** How round the stand's corners are: what tells one family of models from another. */
   readonly corner: number;
   readonly holds: boolean;
+  readonly emblem?: false;
 }
 
 /** How far each part stands out from the one before, front and back. */
@@ -254,7 +255,15 @@ const STEP = 0.12;
 /** Nothing may stick out of the model's box. */
 const within = (value: number) => Math.max(0, Math.min(10, value));
 
-export const symbolModel = ({ name, colours: [body, accent, light], parts, side, corner, holds }: SymbolModel) => {
+export const symbolModel = ({
+  name,
+  colours: [body, accent, light],
+  parts,
+  side,
+  corner,
+  holds,
+  emblem,
+}: SymbolModel) => {
   const depth = side - 2;
   // The symbol is two units thick, with the stand's front two or more kept clear.
   const [back, front] = [1, depth - 3];
@@ -291,7 +300,7 @@ export const symbolModel = ({ name, colours: [body, accent, light], parts, side,
     },
   };
   const { type, ...drawn } = product(made);
-  return { ...drawn, type: { ...type, ...(holds && { holds }) } };
+  return { ...drawn, type: { ...type, ...(holds && { holds }), ...(emblem === false && { emblem }) } };
 };
 
 /** A piece of software: its symbol, on a round-cornered stand. */

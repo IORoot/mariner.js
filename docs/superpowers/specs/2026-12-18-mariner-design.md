@@ -229,7 +229,7 @@ In palette-based renderers like `iso-pixel`, a hex value snaps to the nearest pa
 
 ## 11. Performance Meter
 
-A toggleable overlay (key `P`) in `renderer-three-base`. It is on by default in the playground, and off but available when embedded. It shows:
+A toggleable overlay (key `P`) in `renderer-three-base`. It is off by default, in the playground (since 2026-12-28) and when embedded; in the playground the choice is kept. It shows:
 - FPS and frame time, with a small history graph
 - nodes, links and labels on screen against the totals in the diagram
 - Three.js draw calls and triangle count

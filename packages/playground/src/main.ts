@@ -86,7 +86,7 @@ const initial = generated > 0 ? generateSource(generated) : allEntities;
 const element = (id: string) => document.getElementById(id)!;
 createCollapse(element("sidebar-toggle") as HTMLButtonElement);
 createSplitter(element("splitter"));
-createTabs(element("tabs"), element("settings-toggle") as HTMLButtonElement);
+createTabs(element("tabs"));
 const studio = createStudio();
 /** What the diagram is drawn with, which the pictures in the tabs follow. */
 const pictureLook = () => {
@@ -148,8 +148,15 @@ const liveData = import.meta.env.DEV
       port: element("live-port") as HTMLInputElement,
       token: element("live-token") as HTMLInputElement,
       state: element("live-state"),
+      indicator: element("live"),
     })
   : undefined;
+element("live").addEventListener("click", () => {
+  element("tab-settings").click();
+  const section = element("live-data") as HTMLDetailsElement;
+  section.open = true;
+  section.scrollIntoView();
+});
 
 let view: View | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -893,7 +900,7 @@ element("diagrams").addEventListener("click", () => {
 });
 if (welcomed) welcome.open();
 // Which sections of the settings are open is remembered between visits.
-for (const section of element("settings").querySelectorAll<HTMLDetailsElement>(":scope > details")) {
+for (const section of element("settings").querySelectorAll<HTMLDetailsElement>("details[data-section]")) {
   const key = `mariner.settings.${section.dataset.section}`;
   const kept = localStorage.getItem(key);
   if (kept !== null) section.open = kept === "open";

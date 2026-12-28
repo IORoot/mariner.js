@@ -176,7 +176,7 @@ node_exporter --web.listen-address=127.0.0.1:9100
 cd ../mariner-poller && pnpm poller examples/poller-nomad.yaml
 ```
 
-Load the template, select **Client** or its cable, and tick the values to show. The playground remembers the ticks.
+Load the template, select **Laptop** or its Wi-Fi link, and tick the values to show. The playground remembers the ticks.
 
 ### On its own
 

@@ -47,6 +47,8 @@ const language = (
             side: size === "group" ? 9 : 7,
             corner: 0.4,
             holds,
+            // It would cover the lettering on the Platform.
+            emblem: false,
           }),
         ];
       }),

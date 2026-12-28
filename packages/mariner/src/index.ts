@@ -182,7 +182,7 @@ export interface RenderOptions {
   readonly renderer?: string;
   /** Whether the performance meter starts shown (default false). `P` toggles it either way. */
   readonly meter?: boolean;
-  /** Whether names are drawn over the diagram (default true), fixed when the view is made. */
+  /** Whether names are drawn over the diagram and on its platforms (default true). */
   readonly labels?: boolean;
   /** Whether a plain click dims what it doesn't light, leaving only it and its links and ends lit (default true). Changes take effect at once. */
   readonly dimming?: boolean;
@@ -307,9 +307,8 @@ export const render = async (
     let settings = options;
     const initial = rendererFor(map, settings);
     let { name } = initial;
-    const labels = options.labels ?? true;
     const make = (create: CreateRenderer) =>
-      create({ meter: settings.meter ?? false, animate: settings.animate ?? true, labels });
+      create({ meter: settings.meter ?? false, animate: settings.animate ?? true, labels: settings.labels ?? true });
     renderer = make(initial.create);
     const editable = options.editable ?? false;
     const view = createView({
@@ -399,14 +398,15 @@ export const render = async (
       const wanted = rendererFor(next, nextSettings);
       const animationChanged = (nextSettings.animate ?? true) !== (settings.animate ?? true);
       const meterChanged = (nextSettings.meter ?? false) !== (settings.meter ?? false);
+      const labelsChanged = (nextSettings.labels ?? true) !== (settings.labels ?? true);
       if ((nextSettings.dimming ?? true) !== (settings.dimming ?? true)) view.setDimming(nextSettings.dimming ?? true);
       if ((nextSettings.dimReach ?? "neighbours") !== (settings.dimReach ?? "neighbours"))
         view.setDimReach(nextSettings.dimReach ?? "neighbours");
       if ((nextSettings.dimOpacity ?? DEFAULT_DIM_OPACITY) !== (settings.dimOpacity ?? DEFAULT_DIM_OPACITY))
         view.setDimOpacity(nextSettings.dimOpacity ?? DEFAULT_DIM_OPACITY);
       settings = nextSettings;
-      // Animation and the meter are fixed when a renderer is made; the view keeps its state across the swap.
-      if (wanted.name !== name || animationChanged || meterChanged) {
+      // Animation, the meter and labels are fixed when a renderer is made; the view keeps its state across the swap.
+      if (wanted.name !== name || animationChanged || meterChanged || labelsChanged) {
         view.setRenderer(make(wanted.create));
         name = wanted.name;
       }

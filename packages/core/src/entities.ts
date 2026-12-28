@@ -50,6 +50,8 @@ export interface EntityType {
    * platform, and its own model stands small in that platform's corner: its emblem.
    */
   readonly holds?: boolean;
+  /** Set to false on a type that `holds` to leave its Platform bare. */
+  readonly emblem?: false;
   /**
    * An object that is only words, its label, lying flat on what it stands on: these are the ones that a new one
    * has. It is as wide and deep as its box, and its words stay the same size in any box.

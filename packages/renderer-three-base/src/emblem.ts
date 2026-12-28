@@ -14,10 +14,10 @@ const LARGEST = 0.6;
 /** Units from the platform's edges. */
 const MARGIN = 0.5;
 
-/** The node to draw as a platform's emblem, at its type's own size and unturned; nothing if the type has none. */
+/** The node to draw as a platform's emblem, at its type's own size and unturned; nothing if the type has no emblem. */
 export const emblemOf = (platform: MapNode): MapNode | undefined => {
   const type = getEntityType(platform.type);
-  if (!type?.holds) return undefined;
+  if (!type?.holds || type.emblem === false) return undefined;
   const { rotate: _, childCount: __, ...rest } = platform;
   return { ...rest, size: type.size };
 };

@@ -6,7 +6,11 @@ import { faceUpObjects } from "../src/flip.ts";
 
 const size = { width: 10, depth: 8, height: 11 };
 registerEntities({
-  types: { holder: { size, holds: true, colourRoles: ["body"] }, plain: { size, colourRoles: ["body"] } },
+  types: {
+    holder: { size, holds: true, colourRoles: ["body"] },
+    plain: { size, colourRoles: ["body"] },
+    bare: { size, holds: true, emblem: false, colourRoles: ["body"] },
+  },
 });
 
 const platform = (more: Partial<MapNode> = {}): MapNode => ({
@@ -21,6 +25,7 @@ const bounds = (node: MapNode) => new Box3().setFromObject(emblem(node, model())
 
 test("only a type that holds others has an emblem, and it stands in the top right corner, turning with its platform", () => {
   expect(emblemOf(platform({ type: "plain" }))).toBeUndefined();
+  expect(emblemOf(platform({ type: "bare" }))).toBeUndefined();
   expect(emblemOf(platform({ rotate: 90, childCount: 2 }))).toMatchObject({ id: "p", size });
   expect(emblemOf(platform({ rotate: 90 }))).not.toHaveProperty("rotate");
 

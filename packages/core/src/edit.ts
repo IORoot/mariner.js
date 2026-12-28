@@ -957,7 +957,28 @@ export const sourceSpans = (
   return [node, ...nodes.filter((other) => other.alsoIn?.some((token) => token.text === id))].map(spanOf);
 };
 
-const edited = (
+/** What holds others and has had the last of them taken out is its type's size again: the one written was its platform's. */
+const shrinkEmptied = (before: string, after: string): string => {
+  const occupied = ({ nodes }: Document) =>
+    new Set(nodes.flatMap(({ parent, alsoIn = [] }) => [parent, ...alsoIn.map((token) => token.text)]));
+  const had = occupied(documentOf(before));
+  const document = documentOf(after);
+  const has = occupied(document);
+  return apply(
+    after,
+    document.nodes.flatMap((node) => {
+      const id = node.id.text;
+      if (!had.has(id) || has.has(id) || !getEntityType(node.type.text)?.holds) return [];
+      // `restate` drops a place that it isn't given.
+      return restate(after, node, {
+        at: node.attributes.find(({ key }) => key.text === "at")?.value?.text,
+        size: undefined,
+      });
+    }),
+  );
+};
+
+const changed = (
   source: string,
   map: MarinerMap,
   edit: Edit,
@@ -1021,6 +1042,8 @@ const edited = (
   const node = document.nodes.find(({ id }) => id.text === edit.id);
   return node ? apply(source, propertyChanges(source, document, node, edit)) : source;
 };
+
+const edited = (...args: Parameters<typeof changed>): string => shrinkEmptied(args[0], changed(...args));
 
 /** The part of an edit that the Level's other Layers must have too: what happens to Nodes reaches their Links. */
 const forOtherLayers = (edit: Edit, { nodes }: MarinerMap): Edit | undefined => {

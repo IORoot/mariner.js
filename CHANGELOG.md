@@ -8,6 +8,7 @@
 
 ### Changes
 
+- The playground starts with the performance panel off. Turn it on with its switch or `P`.
 - A code object with others inside it no longer shows its small model in the corner, where it covered the lettering.
 
 ## 0.7.0 (2026-12-27)

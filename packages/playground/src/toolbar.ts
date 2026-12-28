@@ -126,7 +126,7 @@ export const createToolbar = ({ onPick }: ToolbarOptions) => {
     onPick();
   };
   const meter = element("meter") as HTMLInputElement;
-  meter.checked = (localStorage.getItem(METER_KEY) ?? localStorage.getItem("inframap.meter")) !== "off";
+  meter.checked = (localStorage.getItem(METER_KEY) ?? localStorage.getItem("inframap.meter")) === "on";
   const keepMeter = () => localStorage.setItem(METER_KEY, meter.checked ? "on" : "off");
   meter.addEventListener("change", () => {
     keepMeter();

@@ -98,7 +98,7 @@ export const clean: Style = {
     const made = materials();
     return { material: (surface) => made[surface], bevel: 0.2 };
   },
-  platform(kit, { width, depth, height }, colour) {
-    platform(kit, width, depth, height, colour);
+  platform(kit, { width, depth, height }, colour, _theme, node) {
+    platform(kit, width, depth, height, colour, node.platformRadius !== undefined);
   },
 };

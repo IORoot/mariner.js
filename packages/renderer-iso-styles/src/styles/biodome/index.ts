@@ -109,7 +109,7 @@ export const biodome: Style = {
       crease: 30,
     };
   },
-  platform,
+  platform: (kit, size, colour, _theme, node) => platform(kit, size, colour, node.platformRadius !== undefined),
   scenery,
   /** A water pipe: inked down both sides, with a pale collar at every bend. */
   cable(link, colour, shown) {

@@ -288,6 +288,7 @@ const afterDrawing = (map: MarinerMap, text: string) => {
   shown = { map, text };
   infra.show(onLayer(map));
   labelSettings.show(map.header?.look);
+  showPlatformShape(map.header);
   (element("deboss") as HTMLInputElement).checked = debossOn(map.header);
   (element("deboss-size") as HTMLInputElement).value = String(map.header?.debossSize ?? "");
   (element("deboss-align") as HTMLSelectElement).value =
@@ -345,6 +346,7 @@ const PROPERTY_EDITS: readonly Edit["type"][] = [
   "icon",
   "flag",
   "deboss",
+  "deboss-style",
   "restyle",
   "look",
   "opacity",
@@ -767,6 +769,25 @@ const applyToLabels = (edit: Edit): boolean => {
     return false;
   }
 };
+/** The sliders for the diagram's Platforms: their value, and what they show when nothing is written. */
+const PLATFORM_SHAPE = [
+  { key: "platform-depth", field: "platformDepth", unset: 1 },
+  { key: "platform-radius", field: "platformRadius", unset: 0 },
+] as const;
+const showPlatformShape = (header: MarinerMap["header"]) => {
+  for (const { key, field, unset } of PLATFORM_SHAPE) {
+    (element(key) as HTMLInputElement).value = String(header?.[field] ?? unset);
+    (element(`${key}-reset`) as HTMLButtonElement).disabled = header?.[field] === undefined;
+  }
+};
+for (const { key } of PLATFORM_SHAPE) {
+  const set = (value: string) => {
+    if (!applyToLabels({ type: "deboss-default-style", key, value })) showPlatformShape(shown?.map.header);
+  };
+  const slider = element(key) as HTMLInputElement;
+  slider.addEventListener("change", () => set(slider.value));
+  element(`${key}-reset`).addEventListener("click", () => set(""));
+}
 const deboss = element("deboss") as HTMLInputElement;
 deboss.addEventListener("change", () => {
   // Back as it was, if it could not be written.

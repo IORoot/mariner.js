@@ -40,8 +40,8 @@ test("every built-in model fills its entity's footprint and height, with named p
       });
       continue;
     }
-    // The floor of tiles, then a strip of border along each side.
-    expect(drawn!.children.length, name).toBe(5);
+    // In the platform's holder, the slab: its floor of tiles, then a strip of border along each side.
+    expect(drawn!.children[0]!.children.length, name).toBe(5);
     const { min, max } = new Box3().setFromObject(drawn!);
     expect(Math.min(min.x, min.z), name).toBeGreaterThanOrEqual(-0.01);
     expect(Math.max(max.x / node.size.width, max.z / node.size.depth), name).toBeLessThanOrEqual(1.01);

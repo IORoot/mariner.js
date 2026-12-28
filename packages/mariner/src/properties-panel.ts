@@ -74,7 +74,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     link: MapLink | undefined,
     container: boolean,
     /** Whether the diagram has platform labels, before a Platform's own say. */
-    debossed: boolean,
+    header: MarinerMap["header"],
     theme: Theme,
   ) => {
     const { text, textBackground } = theme;
@@ -533,6 +533,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     // Words have no faces to put one on.
     rows.push(section("Body style", ...body));
     if (!words) rows.push(section("Icons", ...icons));
+    const debossed = debossOn(header);
     const settings: HTMLElement[] = [];
     if (node!.icons?.length)
       settings.push(
@@ -571,6 +572,25 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       );
       align.value = node!.debossAlign ?? "";
       align.addEventListener("change", () => style("deboss-align", align.value));
+      /** A slider for one of its shape's settings; Reset leaves it to the diagram. */
+      const slider = (name: string, key: DebossKey, own: number | undefined, otherwise: number) => {
+        const range = create("input", "width:100%", { type: "range", name: key, min: "0", max: "4", step: "0.25" });
+        range.value = String(own ?? otherwise);
+        range.addEventListener("change", () => style(key, range.value));
+        const reset = button("Reset", "padding:0 6px", () => style(key, ""));
+        reset.setAttribute("aria-label", `Reset ${name.toLowerCase()}`);
+        reset.disabled = own === undefined;
+        const row = create("div", "display:flex;gap:6px;align-items:center");
+        row.append(range, reset);
+        return field(`${name}: ${own ?? "as the diagram"}`, row);
+      };
+      rows.push(
+        section(
+          "Platform shape",
+          slider("Depth", "platform-depth", node!.platformDepth, header?.platformDepth ?? 1),
+          slider("Corner radius", "platform-radius", node!.platformRadius, header?.platformRadius ?? 0),
+        ),
+      );
       rows.push(
         section(
           "Platform label",
@@ -618,9 +638,8 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         const { path, ...rest } = link!;
         shown = rest;
       }
-      const debossed = debossOn(map.header);
-      const next = JSON.stringify([shown, container, debossed, theme]);
-      if (next !== filled) fill(node, link, container, debossed, theme);
+      const next = JSON.stringify([shown, container, map.header, theme]);
+      if (next !== filled) fill(node, link, container, map.header, theme);
       filled = next;
     },
     dispose: () => {

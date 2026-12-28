@@ -84,7 +84,10 @@ export const opacityValue = ({ key, value }: Attribute, fail: Fail): Token => {
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
 
-/** A platform label's settings: each a Header setting and a Platform's attribute. */
+const upToFour = (text: string) => NUMBER.test(text) && Number(text) >= 0 && Number(text) <= 4;
+const FOUR = "a number of Units from 0 to 4";
+
+/** A platform label's and a Platform's shape settings: each a Header setting and a Platform's attribute. */
 const DEBOSS_STYLE: Readonly<
   Record<DebossKey, { field: keyof DebossStyle; valid: (text: string) => boolean; takes: string; example: string }>
 > = {
@@ -106,6 +109,8 @@ const DEBOSS_STYLE: Readonly<
     takes: "a colour name or hex value",
     example: "#ff8800",
   },
+  "platform-depth": { field: "platformDepth", valid: (text) => upToFour(text), takes: FOUR, example: "0.5" },
+  "platform-radius": { field: "platformRadius", valid: (text) => upToFour(text), takes: FOUR, example: "2" },
 };
 
 export const DEBOSS_KEYS = Object.keys(DEBOSS_STYLE) as DebossKey[];
@@ -119,7 +124,9 @@ export const debossStyle = (written: (key: DebossKey) => string | undefined): De
   Object.fromEntries(
     DEBOSS_KEYS.flatMap((key) => {
       const text = written(key);
-      return text === undefined ? [] : [[DEBOSS_STYLE[key].field, key === "deboss-size" ? Number(text) : text]];
+      return text === undefined
+        ? []
+        : [[DEBOSS_STYLE[key].field, key === "deboss-align" || key === "deboss-color" ? text : Number(text)]];
     }),
   );
 

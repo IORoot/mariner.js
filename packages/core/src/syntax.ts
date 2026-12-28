@@ -29,6 +29,8 @@ export interface Header {
   readonly "deboss-size"?: Token;
   readonly "deboss-align"?: Token;
   readonly "deboss-color"?: Token;
+  readonly "platform-depth"?: Token;
+  readonly "platform-radius"?: Token;
   /** `camera: panX,panY,zoom,yaw`, checked. */
   readonly camera?: Token & { readonly value: Camera };
   /** Label attributes for every label, by attribute name. */

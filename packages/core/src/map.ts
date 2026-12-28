@@ -67,14 +67,23 @@ export interface DebossStyle {
   readonly debossAlign?: "left" | "center" | "right";
   /** `deboss-color`: a palette name, CSS colour name or hex value. */
   readonly debossColor?: string;
+  // The Platform's own shape is set the same two ways, so it travels with its label.
+  /** `platform-depth`: how thick a Platform is, in Units; 0 is flat. Already in its `size.height`. */
+  readonly platformDepth?: number;
+  /** `platform-radius`: how round its corners are seen from above, in Units. Absent is the renderer's own. */
+  readonly platformRadius?: number;
 }
 
 /** The attribute that writes each. */
-export type DebossKey = "deboss-size" | "deboss-align" | "deboss-color";
+export type DebossKey = "deboss-size" | "deboss-align" | "deboss-color" | "platform-depth" | "platform-radius";
 
 /** Whether a Platform has a platform label: its own say, else the Header's, else it has one. */
 export const debossOn = (header: MapHeader | undefined, node?: MapNode): boolean =>
   node?.deboss ?? header?.deboss ?? true;
+
+/** A Platform's corner radius: its own, else the Header's, else the renderer's own look. */
+export const platformRadius = (header: MapHeader | undefined, node: MapNode): number | undefined =>
+  node.platformRadius ?? header?.platformRadius;
 
 /** A metric's latest value, with the unit it is shown in. Never a history. */
 export interface LiveValue {

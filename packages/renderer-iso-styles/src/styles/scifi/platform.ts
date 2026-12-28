@@ -20,10 +20,11 @@ import {
   top,
 } from "./parts.ts";
 
-export const platform: Style["platform"] = (kit, { width, depth, height }, colour, shown) => {
+export const platform: Style["platform"] = (kit, { width, depth, height }, colour, shown, node) => {
   const rim = Math.min(1.2, width / 8, depth / 8);
-  casing(kit, shade(colour, 0.5), [0.25, 0, 0.25], [width - 0.25, height * 0.45, depth - 0.25], rim);
-  casing(kit, colour, [0, height * 0.35, 0], [width, height - 0.08, depth], rim * 1.4);
+  const square = node.platformRadius !== undefined;
+  casing(kit, shade(colour, 0.5), [0.25, 0, 0.25], [width - 0.25, height * 0.45, depth - 0.25], square ? 0.01 : rim);
+  casing(kit, colour, [0, height * 0.35, 0], [width, height - 0.08, depth], square ? 0.01 : rim * 1.4);
   const y = height - 0.08;
   // The lip, as four strips, then the floor inside it.
   const lip = mix(colour, CREAM, 0.72);

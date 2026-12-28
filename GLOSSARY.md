@@ -99,6 +99,10 @@ _Avoid_: name, caption, title
 A **Platform**'s **Label** name written flat on its top face, along the edge from the bottom corner to the right corner. It is shown beside the floating **Label**, not instead of it, and is written `deboss` in the **Source**. A Platform's own **Attribute** wins over the diagram's **Setting**.
 _Avoid_: deboss label, embossed label, watermark
 
+**Platform depth**:
+How thick a **Platform** is, from its top face down, in **Units**; at none it is flat. Unlike other sizes it need not be a whole number. A Platform's own **Attribute** wins over the diagram's **Setting**.
+_Avoid_: platform height, platform thickness
+
 **Text**:
 An **Object** that is only words, its **Label**, lying flat on the ground or a **Platform** and seen at the diagram's angle. Its size is the box the words wrap in.
 _Avoid_: comment, annotation, sticky note

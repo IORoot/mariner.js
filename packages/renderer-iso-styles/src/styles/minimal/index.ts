@@ -84,16 +84,17 @@ const rounded = (x0: number, z0: number, x1: number, z1: number, radius: number)
 };
 
 /** A pale slab with darker sides and a white road inlaid round its edge. */
-const platform = (kit: Kit, width: number, depth: number, height: number, colour: string) => {
+const platform = (kit: Kit, width: number, depth: number, height: number, colour: string, square: boolean) => {
+  const corner = (radius: number) => (square ? 0 : radius);
   const ground = mix(colour, "#ffffff", 0.4);
   // Everything stays at or under `height`, where lines and objects sit.
-  kit.prism(mix(colour, "#6f8aa6", 0.3), rounded(0, 0, width, depth, 1.6), 0, height - 0.08);
+  kit.prism(mix(colour, "#6f8aa6", 0.3), rounded(0, 0, width, depth, corner(1.6)), 0, height - 0.08);
   // The paving, unedged so that each slab has one line round its top.
-  kit.prism(ground, rounded(0.02, 0.02, width - 0.02, depth - 0.02, 1.58), height - 0.1, height - 0.06, {
+  kit.prism(ground, rounded(0.02, 0.02, width - 0.02, depth - 0.02, corner(1.58)), height - 0.1, height - 0.06, {
     edges: false,
   });
   const inlay = (colour: string, inset: number, y: number) => {
-    const outline = rounded(inset, inset, width - inset, depth - inset, 1.8 - inset / 2);
+    const outline = rounded(inset, inset, width - inset, depth - inset, corner(1.8 - inset / 2));
     kit.prism(colour, outline, height - 0.1, y, { edges: false });
     kit.line([...outline, outline[0]!].map(([x, z]) => [x, y + 0.005, z]));
   };
@@ -132,8 +133,8 @@ export const minimal: Style = {
       ink: { colour: shown.outline, width: 1.1, fine: { colour: KERB, width: 1 } },
     };
   },
-  platform(kit, { width, depth, height }, colour) {
-    platform(kit, width, depth, height, colour);
+  platform(kit, { width, depth, height }, colour, _theme, node) {
+    platform(kit, width, depth, height, colour, node.platformRadius !== undefined);
   },
   /** The plain cable, laid along a narrow white road. */
   cable(link, colour, shown) {

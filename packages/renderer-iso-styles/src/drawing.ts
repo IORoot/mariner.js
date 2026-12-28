@@ -11,6 +11,7 @@ import {
   emblemOf,
   createThreeRenderer,
   isPlatform,
+  platformSlab,
   isWords,
   platformOverlaps,
   primitive,
@@ -103,9 +104,11 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
         const colours = coloursOf(node, theme);
         /** As the style draws it, before any resizing by the text. */
         const size = isContainer ? node.size : (sizeFor(style, node.type) ?? node.size);
+        const drawPlatform = (of: MapNode) =>
+          build(finish, (kit) => style.platform(kit, of.size, colours.body!, theme, of));
         const draw = () => {
           // A platform may be drawn by any of its node.
-          if (isContainer) return build(finish, (kit) => style.platform(kit, size, colours.body!, theme, node));
+          if (isContainer) return drawPlatform(node);
           const look = JSON.stringify([node.type, size.width, size.height, size.depth, colours]);
           let cast = moulds.get(look);
           if (!cast) {
@@ -119,10 +122,14 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
           }
           return cast();
         };
-        const mesh = draw();
-        mesh.userData.outline = outline(size.width, size.height, size.depth);
+        // A collapsed container stays the square block it is.
+        const block = isContainer && node.childCount === undefined ? platformSlab(map, node, drawPlatform) : undefined;
+        const mesh = (block?.object as Group | undefined) ?? draw();
+        if (!block) mesh.userData.outline = outline(size.width, size.height, size.depth);
+        /** What stands on a platform, or round it, goes by where its top is drawn. */
+        const stoodOn = block?.top ?? node;
         if (isContainer && style.scenery) {
-          const around = build(finish, (kit) => style.scenery!(kit, size, node, map, colours.body!));
+          const around = build(finish, (kit) => style.scenery!(kit, stoodOn.size, stoodOn, map, colours.body!));
           around.traverse((part) => (part.raycast = () => {}));
           // Inside the platform, so that selecting it traces the slab alone.
           mesh.add(around);
@@ -132,7 +139,7 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
         if (gadget)
           mesh.add(
             emblem(
-              node,
+              stoodOn,
               build(finish, (kit) => standing(style, gadget)(kit, colours, theme, badge.size)),
             ),
           );
@@ -165,7 +172,7 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
           holder = new Group();
           holder.add(iconed);
           // Icons are placed on the node's own size.
-        } else icons.add(iconed, node, isContainer, theme, redraw);
+        } else icons.add(block?.slab ?? iconed, block?.unit ?? node, isContainer, theme, redraw);
         const stood = isContainer ? holder : (turned(placed, holder) as Group);
         // Out of step with its neighbours.
         const phase = group.children.length * 0.618;

@@ -236,9 +236,23 @@
               <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="platforms">
                 <summary class="collapse-title">
                   <span class="block text-sm font-semibold">Platforms</span>
-                  <span class="block text-xs opacity-60">The names written on their surfaces</span>
+                  <span class="block text-xs opacity-60">Their shape, and the names written on their surfaces</span>
                 </summary>
                 <div class="collapse-content flex flex-col gap-2">
+                  <label class="flex items-center justify-between gap-2 text-sm text-base-content">
+                    Platform depth
+                    <span class="flex items-center gap-2">
+                      <input id="platform-depth" type="range" min="0" max="4" step="0.25" value="1" class="range range-xs w-28 [--range-fill:0]" />
+                      <button id="platform-depth-reset" type="button" class="btn btn-xs">Reset</button>
+                    </span>
+                  </label>
+                  <label class="flex items-center justify-between gap-2 text-sm text-base-content">
+                    Corner radius
+                    <span class="flex items-center gap-2">
+                      <input id="platform-radius" type="range" min="0" max="4" step="0.25" value="0" class="range range-xs w-28 [--range-fill:0]" />
+                      <button id="platform-radius-reset" type="button" class="btn btn-xs">Reset</button>
+                    </span>
+                  </label>
                   <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
                     Platform labels
                     <input id="deboss" type="checkbox" class="toggle toggle-sm toggle-primary" checked />

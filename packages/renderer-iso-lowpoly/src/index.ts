@@ -10,6 +10,7 @@ import {
   outerLook,
   createThreeRenderer,
   isPlatform,
+  platformSlab,
   isWords,
   platformOverlaps,
   primitive,
@@ -209,14 +210,19 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
         let node = placed;
         const isContainer = node.childCount !== undefined || isPlatform(map, placed);
         if (!isContainer) node = natural(unturned(placed));
+        // A collapsed container stays the square block it is.
+        const block =
+          isContainer && node.childCount === undefined
+            ? platformSlab(map, node, (unit) => shadowed(platform(unit, theme)))
+            : undefined;
         const mesh = isContainer
-          ? shadowed(platform(node, theme))
+          ? (block?.object ?? shadowed(platform(node, theme)))
           : (skinned(node, theme) ?? shaped(node, theme) ?? shadowed(box(node, theme)));
         const badge = isContainer ? emblemOf(node) : undefined;
         const badged = badge && skinned(badge, theme);
-        if (badged) mesh.add(emblem(node, badged));
+        if (badged) mesh.add(emblem(block?.top ?? node, badged));
         animateParts(mesh, index);
-        icons.add(mesh, node, isContainer, theme, redraw);
+        icons.add(block?.slab ?? mesh, block?.unit ?? node, isContainer, theme, redraw);
         const object = isContainer ? mesh : turned(placed, scaled(unturned(placed), mesh));
         object.position.set(node.position.x, node.position.z, node.position.y);
         object.userData.ref = { kind: "node", id: node.id };

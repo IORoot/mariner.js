@@ -87,6 +87,7 @@ export { WORDS_LAYER } from "./words.ts";
 export type { LabelStyle } from "./labels.ts";
 export { emblem, emblemOf } from "./emblem.ts";
 export { isPlatform, isWords, platformOverlaps } from "./overlaps.ts";
+export { platformSlab } from "./slab.ts";
 export { natural, scaled, turned, unturned } from "./turned.ts";
 export { boxName, nearest, roleName } from "./colours.ts";
 export { equipment } from "./gadgets/equipment.ts";

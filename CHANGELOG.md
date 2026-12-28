@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New features
+
+- Platforms can be any depth down to flat, and can have rounded corners: for the whole diagram, or one Platform at a time.
+
 ### Bug fixes
 
 - The levels and layers stack stays in the bottom right corner when the properties panel or metrics list opens.

@@ -2,19 +2,35 @@
 
 ![Mariner.js 0.7.1](https://img.shields.io/badge/Mariner.js-0.7.1-e03a2f) <!-- versions -->
 
-Isometric diagrams of infrastructure, software stacks and code from text, in the way Mermaid draws flowcharts.
+Isometric infrastructure diagrams with live data, from code.
+
+**[Try it in the playground](https://marinerjs.com/playground/)** (nothing to install) · [Docs](https://marinerjs.com) · [npm](https://www.npmjs.com/package/mariner-js)
+
+![A homelab drawn in 3D: a firewall, a web server, a Postgres database and backups, with live CPU, memory and disk values in green, amber and red](docs/images/homelab.png)
+
+This text draws that diagram. The CPU, memory and disk values are sent to it while it is on screen:
 
 ```mariner
 cloud internet "Internet"
-region eu "EU West" {
-  server web "Web"
-  database db "Postgres"
+zone home "Homelab" [below: internet, gap: 8] {
+  firewall fw "Firewall"
+  server web "Web server" [below: fw, gap: 14]
+  database db "Postgres" [right-of: web, gap: 14]
+  nas backup "Backups" [right-of: fw, gap: 14]
 }
-internet --> web : HTTPS
-web ==> db
+internet --> fw
+fw --> web : HTTPS
+web --> db
+db -.-> backup : nightly
 ```
 
-## Run the playground
+To put diagrams on your own page, run `npm install mariner-js` and follow the [quick start](https://marinerjs.com/quick-start/browser).
+
+## Feedback
+
+Mariner is new, and hearing where you got stuck is the most useful thing you can send. [Report a problem or an idea](https://github.com/IORoot/mariner.js/issues/new/choose), or [ask a question and show what you drew](https://github.com/IORoot/mariner.js/discussions).
+
+## Run the playground on your machine
 
 Needs Node 22.18 or later and pnpm.
 
@@ -46,7 +62,7 @@ To connect from another machine, set `MARINER_MCP_HOST` to `0.0.0.0` and use thi
 
 ## Use it on a page
 
-`render(source, element)` draws one diagram, from its text or from a map that `parse()` made, and `run()` draws every `mariner` block on the page. There are plugins for remark (`mariner/remark`) and markdown-it (`mariner/markdown-it`); see `examples/`. The packages are not published yet.
+`render(source, element)` draws one diagram, from its text or from a map that `parse()` made, and `run()` draws every `mariner` block on the page. There are plugins for remark (`mariner-js/remark`) and markdown-it (`mariner-js/markdown-it`).
 
 A label may run to several lines (`\n`) in Markdown or HTML; the HTML is limited to formatting. Attributes set how it looks, and `href` makes it a link:
 
@@ -205,3 +221,7 @@ The poller that feeds these values is a separate project, `mariner-poller` (kept
 | `pnpm build` | Builds the playground |
 
 Design notes are in `docs/superpowers/specs/`.
+
+## License
+
+[MIT](LICENSE)

@@ -1,6 +1,8 @@
 # mariner-js
 
-Draw infrastructure, software stack and code diagrams from plain text. Write a Mermaid-style description of servers, databases, links and platforms, and mariner-js draws it as an isometric 3D scene with Three.js. Diagrams can show live values, such as CPU, RAM, disk and bandwidth, sent to them over HTTP.
+Isometric infrastructure diagrams with live data, from code. Describe servers, databases, links and platforms as text, and mariner-js draws them in 3D with Three.js. Values such as CPU, memory, disk and bandwidth can be sent to a diagram over HTTP.
+
+**[Try it in the playground](https://marinerjs.com/playground/)** · [Docs](https://marinerjs.com)
 
 ```sh
 npm install mariner-js

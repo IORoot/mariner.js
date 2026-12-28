@@ -1,0 +1,22 @@
+name: Something is broken
+description: A diagram, the playground or the library does the wrong thing
+labels: [bug, needs-triage]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: A screenshot helps. You can paste one here.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: The diagram's text
+      description: Issues are public, so take out private names and addresses first.
+      render: text
+  - type: input
+    id: where
+    attributes:
+      label: Where did you see it?
+      placeholder: Playground in Firefox on Windows, or mariner-js 0.7.1 in Astro

@@ -863,6 +863,7 @@ const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved, () 
 });
 const openNew = (name?: string, source?: string) => open(newDiagram(name, source));
 const importing = createImporting({
+  dialog: element("import") as HTMLDialogElement,
   input: element("import-files") as HTMLInputElement,
   async keep(found: readonly NewDiagram[]) {
     open(await openDiagram.keep(found));
@@ -911,7 +912,7 @@ const sharing = createSharing({
   said: element("shared"),
   diagram: onScreen,
 });
-element("import-diagrams").addEventListener("click", importing.files);
+element("import-diagrams").addEventListener("click", importing.open);
 element("open-export").addEventListener("click", exporting.open);
 element("share").addEventListener("click", sharing.share);
 element("diagrams").addEventListener("click", () => {

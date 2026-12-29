@@ -357,17 +357,18 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 #view [data-mariner="group"] > summary::-webkit-details-marker { display: none; }
 
 /* Playground dialogs stay inside the dynamic viewport and scroll without losing their actions. */
-:is(#welcome, #export, #share-link) {
+:is(#welcome, #import, #export, #share-link) {
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
 }
-:is(#welcome, #export, #share-link) > .modal-box {
+:is(#welcome, #import, #export, #share-link) > .modal-box {
   min-width: 0; max-width: 100%; max-height: 100%; overflow-x: hidden; overscroll-behavior: contain;
   padding: clamp(1rem, 2.5vw, 1.5rem);
 }
 #welcome > .modal-box { width: 90vw; height: 85vh; height: min(85dvh, 100%); padding: 0; }
 #share-link > .modal-box { max-width: min(32rem, 100%); }
+#import > .modal-box { max-width: min(40rem, 100%); }
 #export > .modal-box { max-width: min(56rem, 100%); height: min(85vh, 40rem); height: min(85dvh, 40rem, 100%); }
-:is(#export, #share-link) header, #export footer { flex-shrink: 0; }
+:is(#import, #export, #share-link) header, :is(#import, #export) footer { flex-shrink: 0; }
 #export footer > p { flex-wrap: wrap; }
 #export-name { max-width: 100%; }
 #export-problem { max-height: 25%; overflow-y: auto; }
@@ -378,7 +379,7 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 .welcome-tiles .diagram-tile > :last-child { white-space: normal; overflow-wrap: anywhere; }
 #export-code .card { min-height: 44px; }
 @media (max-width: 48rem) {
-  :is(#welcome, #export, #share-link) > .modal-box { width: 100%; }
+  :is(#welcome, #import, #export, #share-link) > .modal-box { width: 100%; }
 }
 
 /* The welcome modal's intro panel: the ground is the renderer's own, so that the drawing has no edge. */

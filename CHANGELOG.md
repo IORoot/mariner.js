@@ -9,6 +9,7 @@
 - `docker compose up` runs the playground on `localhost:8800`, with MCP and live data.
 - Labels can be callouts: a rounded box with a dotted line up to its object, set with `text-style: callout` or in the Settings panel's Labels section, with a line as long as you like.
 - The label of a selected or hovered object comes to the front.
+- Auto arrange, at the top of the playground's Infra tab, lays out the whole diagram or only what is selected: horizontally, vertically, as a tree or in a grid, with as much space between things as you choose. It can also change only the spacing of the layout there is. It is also an MCP tool.
 
 ### Changes
 

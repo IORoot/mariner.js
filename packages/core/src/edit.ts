@@ -13,7 +13,7 @@ import { layerMap, memoryOf, remember } from "./parse.ts";
 import { blocksOf, parseLevels, slice } from "./levels.ts";
 import { gapsOf, HIDDEN, hiddenAt, masked, moveLine, unmasked } from "./mask.ts";
 import { parseDocument } from "./parser.ts";
-import type { Change, Edit } from "./edit-types.ts";
+import type { Change, Edit, NodePlace } from "./edit-types.ts";
 import { checkId, propertyChanges } from "./properties.ts";
 
 export type { Change, Edit };
@@ -547,6 +547,43 @@ const move = (source: string, map: MarinerMap, { id, dx, dy, also = [] }: NodeMo
   return write(source, next);
 };
 
+/** A Link touching what has moved finds its own Route again, and its loose end goes along. */
+const arrange = (
+  source: string,
+  map: MarinerMap,
+  { places, keepSides }: { readonly places: readonly NodePlace[]; readonly keepSides?: boolean },
+): string => {
+  const items = itemsOf(map);
+  const placed = new Map(places.map((place) => [place.id, place]));
+  const by = new Map(
+    items.flatMap(({ id, x, y }) => {
+      const now = placed.get(id);
+      return now && (now.x !== x || now.y !== y) ? [[id, { x: now.x - x, y: now.y - y }] as const] : [];
+    }),
+  );
+  const { links } = documentOf(source);
+  const changes = map.links.flatMap(({ from, fromPoint, to, toPoint }, i) => {
+    const [first, second] = [by.get(from ?? ""), by.get(to ?? "")];
+    if (!first && !second) return [];
+    const was = writtenIn(source, links[i]!);
+    const next: Written = {
+      ...was,
+      ...(first && toPoint && { to: { x: toPoint.x + first.x, y: toPoint.y + first.y } }),
+      ...(second && fromPoint && { from: `${fromPoint.x + second.x},${fromPoint.y + second.y}` }),
+      ...(!keepSides && { fromSide: undefined, toSide: undefined }),
+      fromAt: undefined,
+      toAt: undefined,
+      via: undefined,
+    };
+    return linkChanges(source, links[i]!, was, next);
+  });
+  if (!placed.size) return source;
+  return write(
+    apply(source, changes),
+    items.map((item) => ({ ...item, ...placed.get(item.id) })),
+  );
+};
+
 const resize = (source: string, map: MarinerMap, { id, side, by }: NodeResize): string => {
   const items = itemsOf(map);
   if (!items.some((item) => item.id === id && (item.platform || item.words))) return source;
@@ -990,6 +1027,8 @@ const changed = (
   switch (edit.type) {
     case "move":
       return move(source, map, edit);
+    case "arrange":
+      return arrange(source, map, edit);
     case "resize":
       return resize(source, map, edit);
     case "scale":
@@ -1049,7 +1088,7 @@ const edited = (...args: Parameters<typeof changed>): string => shrinkEmptied(ar
 /** The part of an edit that the Level's other Layers must have too: what happens to Nodes reaches their Links. */
 const forOtherLayers = (edit: Edit, { nodes }: MarinerMap): Edit | undefined => {
   const isNode = (id: string) => nodes.some((node) => node.id === id);
-  if (edit.type === "move" || edit.type === "rotate") return edit;
+  if (edit.type === "move" || edit.type === "rotate" || edit.type === "arrange") return edit;
   if (edit.type === "rename") return isNode(edit.id) ? edit : undefined;
   if (edit.type !== "delete") return;
   // A Link's id may be another Link's on another Layer, so only Nodes carry over.

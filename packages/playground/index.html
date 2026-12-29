@@ -76,6 +76,20 @@
         <div id="infra" role="tabpanel" class="panel" hidden>
           <div class="infra-search flex items-center gap-2">
             <input id="infra-search" type="search" class="input input-sm min-w-0 flex-1" placeholder="Search id, type or label" aria-label="Search the diagram" />
+            <!-- Hung from the whole bar, as a narrow sidebar has no room to the left of the button. -->
+            <details id="arrange" class="dropdown dropdown-end static">
+              <summary class="btn btn-sm btn-ghost shrink-0" title="Lay the diagram out afresh, a choice of ways">Auto arrange</summary>
+              <div class="dropdown-content top-full right-2 z-20 w-60 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+                <p id="arrange-what" class="mb-2 px-1 text-xs opacity-60"></p>
+                <div id="arrange-methods" class="grid grid-cols-2 gap-2"></div>
+                <label class="mt-3 grid gap-1 px-1 text-xs">
+                  <span class="flex justify-between"><span>Spacing</span><span id="arrange-spacing-value"></span></span>
+                  <input id="arrange-spacing" type="range" class="range range-xs w-full [--range-fill:0]" />
+                </label>
+                <button id="arrange-keep" type="button" class="btn btn-sm btn-block mt-3" title="Leave everything laid out as it is, and only change the gaps">Change spacing only</button>
+                <p id="arrange-said" role="status" class="mt-2 px-1 text-xs empty:hidden"></p>
+              </div>
+            </details>
             <details id="infra-columns" class="dropdown dropdown-end">
               <summary class="btn btn-sm btn-ghost shrink-0" title="Choose which columns show">Columns</summary>
               <ul class="dropdown-content menu menu-xs z-20 mt-1 max-h-72 w-48 flex-nowrap overflow-auto rounded-box border border-base-300 bg-base-100 shadow-lg"></ul>

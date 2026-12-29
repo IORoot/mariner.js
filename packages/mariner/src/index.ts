@@ -34,6 +34,11 @@ import "./packs.ts";
 import { createPropertiesPanel, type PropertiesPanel } from "./properties-panel.ts";
 
 export {
+  ARRANGE_METHODS,
+  ARRANGE_SPACING,
+  type ArrangeMethod,
+  type ArrangeOptions,
+  arrangement,
   type Camera,
   DEFAULT_CAMERA,
   entityTypeNames,

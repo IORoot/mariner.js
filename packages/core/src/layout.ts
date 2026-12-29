@@ -55,7 +55,7 @@ const OPTIONS = {
 };
 
 /** Keep Source order where it doesn't cost crossings, so typing moves less. */
-const FLAT_OPTIONS = { ...OPTIONS, "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES" };
+export const FLAT_OPTIONS = { ...OPTIONS, "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES" };
 
 /** elk doesn't hand spacing down to a container's contents, so each one gets it all again. */
 const CONTAINER_OPTIONS = { ...OPTIONS, "elk.padding": "[top=4,left=4,bottom=4,right=4]" };

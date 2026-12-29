@@ -29,6 +29,12 @@ export interface Change {
   readonly text: string;
 }
 
+export interface NodePlace extends Offset {
+  readonly id: string;
+  readonly width: number;
+  readonly depth: number;
+}
+
 export type PropertyEdit =
   /** Gives a node a new id, everywhere it is referred to, or writes a link's `[id: …]`. */
   | { readonly type: "rename"; readonly id: string; readonly to: string }
@@ -72,6 +78,13 @@ type EditKind =
   | ({ readonly type: "resize" } & NodeResize)
   | ({ readonly type: "scale" } & NodeScale)
   | ({ readonly type: "rotate" } & NodeTurn)
+  /** Nodes' new places from `arrangement`, in the Map's coordinates; those not named stay. What they stand on doesn't change. */
+  | {
+      readonly type: "arrange";
+      readonly places: readonly NodePlace[];
+      /** Links keep the sides they were told to leave and arrive by: Nodes are still the same way from each other. */
+      readonly keepSides?: boolean;
+    }
   /** A new node of an entity type, inside `parent`. `at` is in the Map's coordinates, like a node's position. */
   | { readonly type: "add"; readonly entity: string; readonly parent?: string; readonly at?: Offset }
   /** A copy of the object `id`, two units to its right, with the same text, look and colours. */

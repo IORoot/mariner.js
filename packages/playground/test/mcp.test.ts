@@ -417,7 +417,9 @@ test("the tab's camera, renderer and layout are set; an unknown renderer or an i
   const call = await files({}, tabs);
   const dev = await devServer(tabs);
   const camera = { panX: 2, panY: 0, zoom: 2, yaw: 90, pitch: 90 };
-  const { asked } = await tab(dev, 1, ({ command }) => ({ result: command === "camera" ? { camera } : {} }));
+  const { asked } = await tab(dev, 1, ({ command }) => ({
+    result: command === "camera" ? { camera } : command === "arrange" ? { revision: "abc" } : {},
+  }));
   const name = rendererNames()[0]!;
 
   expect((await call("set_camera", { angle: "top", zoom: 2, yaw: 90, panX: 2 })).text).toContain(
@@ -426,6 +428,10 @@ test("the tab's camera, renderer and layout are set; an unknown renderer or an i
   expect((await call("set_renderer", { renderer: name })).refused).toBe(false);
   expect((await call("set_renderer", { renderer: "" })).refused).toBe(false);
   expect((await call("relayout")).refused).toBe(false);
+  expect((await call("arrange", { method: "tree" })).text).toContain("Revision: abc");
+  expect((await call("arrange", { method: "grid", ids: ["a", "b"], spacing: 8 })).refused).toBe(false);
+  expect((await call("arrange", { method: "random" })).refused).toBe(true);
+  expect((await call("arrange", { method: "grid", spacing: 1 })).refused).toBe(true);
 
   expect(await call("set_renderer", { renderer: "crayon" })).toMatchObject({
     refused: true,
@@ -438,6 +444,8 @@ test("the tab's camera, renderer and layout are set; an unknown renderer or an i
     { command: "renderer", args: { renderer: name } },
     { command: "renderer", args: { renderer: "" } },
     { command: "relayout", args: {} },
+    { command: "arrange", args: { method: "tree", ids: [] } },
+    { command: "arrange", args: { method: "grid", ids: ["a", "b"], spacing: 8 } },
   ]);
 });
 

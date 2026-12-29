@@ -1,5 +1,5 @@
 /** What the dev server and a tab say to each other. Used by both, so nothing here may need Node or the DOM. */
-import type { Camera } from "mariner-js";
+import type { ArrangeMethod, Camera } from "mariner-js";
 import type { Rewrite } from "./source.ts";
 
 export const TAB_PATH = "/__mariner/tab";
@@ -27,6 +27,8 @@ export interface TabCommands {
   /** Empty for the one the Source asks for. */
   renderer(args: { renderer: string }): Record<string, never>;
   relayout(args: Record<string, never>): Record<string, never>;
+  /** These Nodes, or with none all on screen. It is written into the Source. */
+  arrange(args: { method: ArrangeMethod; ids: readonly string[]; spacing?: number }): { revision: string };
   /** A Node or Link; empty for nothing. */
   select(args: { id: string }): Record<string, never>;
   focus(args: { id: string }): { camera: Camera };

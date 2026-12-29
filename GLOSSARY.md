@@ -197,6 +197,10 @@ _Avoid_: viewport, view
 A change asked for on screen and written into the **Source**, leaving the rest of the text as it was.
 _Avoid_: change, command, action
 
+**Auto arrange**:
+An **Edit** that gives **Nodes** new places by a chosen method, either all those on the **Level** or only the selected ones. What each Node stands on, and what it is linked to, stay the same. Unlike a **Re-layout** it replaces places set by hand, and is written into the **Source**.
+_Avoid_: tidy, auto-layout, re-layout
+
 **Re-layout**:
 Placing every **Node** afresh, forgetting where each one was last.
 _Avoid_: refresh, tidy

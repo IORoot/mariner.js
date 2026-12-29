@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type Edit,
+  arrangement,
   carried,
   editSource,
   type MarinerMap,
@@ -1065,5 +1066,121 @@ describe("editSource on Levels and Layers", () => {
     expect(carried(later, { before, after, by, fresh: false })).toEqual(later);
     const gone: Edit = { type: "delete", kind: "link", id: "a>b", where: { level: 0, layer: 1 } };
     expect(carried(gone, { before, after, by, fresh: false })).toEqual({ ...gone, also: [] });
+  });
+});
+
+describe("arranging", () => {
+  const arrange = async (source: string, options: Parameters<typeof arrangement>[1]) => {
+    const map = await parse(source);
+    const edit = await arrangement(map, options);
+    return edit && editSource(source, map, edit);
+  };
+  const places = async (source: string) =>
+    Object.fromEntries(
+      (await parse(source)).nodes.map(({ id, position: { x, y }, size }) => [id, [x, y, size.width, size.depth]]),
+    );
+
+  it("replaces places set by hand, and frees the Links of what moved", async () => {
+    const source = `server a [at: 0,0]
+server b [at: 3,40]
+server c [at: 50,9]
+a --> b : hello [color: red, from: left, via: -9,2 -9,42]
+b --> c
+`;
+    const across = await arrange(source, { method: "horizontal" });
+    const { a, b, c } = await places(across!);
+    expect(a![0]! < b![0]! && b![0]! < c![0]!).toBe(true);
+    expect(across).toContain("a --> b : hello [color: red]\n");
+    const down = await places((await arrange(source, { method: "tree" }))!);
+    expect(down["a"]![1]! < down["b"]![1]! && down["b"]![1]! < down["c"]![1]!).toBe(true);
+  });
+
+  it("changes only the gaps, and back again", async () => {
+    // Two rows beside something tall, with one gap twice the others.
+    const source = `server a [at: 0,0]
+server b [at: 8,0]
+server c [at: 20,0]
+server d [at: 0,8]
+server e [at: 8,8]
+text tall [at: 28,-4, size: 6x20]
+a --> e [from: bottom, to: left]
+`;
+    const wide = (await arrange(source, { method: "keep", spacing: 12 }))!;
+    const at = await places(wide);
+    const gap = (one: string, two: string, axis: 0 | 1) => at[two]![axis]! - at[one]![axis]! - at[one]![axis + 2]!;
+    expect([gap("a", "b", 0), gap("b", "c", 0), gap("a", "d", 1), gap("c", "tall", 0)]).toEqual([12, 24, 12, 12]);
+    expect([at["b"]![1], at["c"]![1], at["e"]![0]]).toEqual([at["a"]![1], at["a"]![1], at["b"]![0]]);
+    expect(wide).toContain("[from: bottom, to: left]");
+    // Again is no change, and the first spacing is the first layout.
+    expect(await arrange(wide, { method: "keep", spacing: 12 })).toBe(wide);
+    const back = await places((await arrange(wide, { method: "keep", spacing: 4 }))!);
+    const from = (all: typeof at) => Object.values(all).map(([x, y]) => [x! - all["a"]![0]!, y! - all["a"]![1]!]);
+    expect(from(back)).toEqual(from(await places(source)));
+  });
+
+  it("moves only what is selected, and a neighbour the Platform grows into", async () => {
+    const source = `vpc net [at: 0,0, size: 14x14] {
+  server a [at: 4,4]
+  server b [at: 4,9]
+  server still [at: 9,4]
+}
+vpc next [at: 16,0, size: 12x12] {
+  server d [at: 4,4]
+}
+server far [at: 0,60]
+a --> b
+`;
+    const before = await places(source);
+    const after = await places((await arrange(source, { method: "horizontal", ids: ["a", "b"] }))!);
+    expect(after["still"]).toEqual(before["still"]);
+    expect(after["far"]).toEqual(before["far"]);
+    expect(after["net"]!.slice(0, 2)).toEqual([0, 0]);
+    expect(after["net"]![2]).toBeGreaterThanOrEqual(14);
+    // Its neighbour is clear of it, with what stands on it.
+    const [next, d] = [after["next"]!, after["d"]!];
+    const net = after["net"]!;
+    const apart = (axis: 0 | 1) =>
+      next[axis]! >= net[axis]! + net[axis + 2]! || net[axis]! >= next[axis]! + next[axis + 2]!;
+    expect(apart(0) || apart(1)).toBe(true);
+    expect([d[0]! - next[0]!, d[1]! - next[1]!]).toEqual([4, 4]);
+    expect(await arrange(source, { method: "grid", ids: ["a"] })).toBeUndefined();
+    expect(await arrange(source, { method: "grid", ids: ["a", "far"] })).toBeUndefined();
+  });
+
+  it("keeps Platforms sharing an Object as they are to each other", async () => {
+    const source = `vpc one [at: 0,0, size: 12x12] {
+  server both [at: 10,4, also-in: two]
+}
+vpc two [at: 12,0, size: 12x12]
+server a [at: 2,30]
+server b [at: 40,3]
+a --> both
+both --> b
+`;
+    const before = await parse(source);
+    for (const method of ["horizontal", "vertical", "tree", "grid"] as const) {
+      const now = await places((await arrange(source, { method }))!);
+      expect([now["two"]![0]! - now["one"]![0]!, now["both"]![0]! - now["one"]![0]!]).toEqual([12, 10]);
+    }
+    expect(await arrangement(before, { method: "grid", ids: ["one"] })).toBeUndefined();
+  });
+
+  it("frees the Links of the Level's other Layers too", async () => {
+    const source = `level "Ground" {
+  server a [at: 0,0]
+  server b [at: 3,40]
+  layer "Data" {
+    a --> b
+  }
+  layer "Power" {
+    b --> a [via: -9,42 -9,2]
+  }
+}
+`;
+    const where = { level: 0, layer: 0 };
+    const next = (await arrange(source, { method: "horizontal", where }))!;
+    expect(next).toContain("    b --> a\n");
+    const { a, b } = await places(next);
+    expect(a![0]).toBeLessThan(b![0]!);
   });
 });

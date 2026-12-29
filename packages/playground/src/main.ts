@@ -3,6 +3,8 @@ import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup, EditorView } from "codemirror";
 import { type Annotation, EditorState } from "@codemirror/state";
 import {
+  type ArrangeMethod,
+  arrangement,
   type Camera,
   connectUpdates,
   createColourPicker,
@@ -30,6 +32,7 @@ import { createFollowText, type Shown } from "./follow-text.ts";
 import { generateSource } from "./generate.ts";
 import { createHistory } from "./history.ts";
 import { createImporting } from "./importing.ts";
+import { createArrangeMenu } from "./arrange-menu.ts";
 import { createInfra } from "./infra.ts";
 import { createLiveData } from "./live-data.ts";
 import { rememberTicks } from "./live-ticks.ts";
@@ -130,6 +133,16 @@ const infra = createInfra({
       return false;
     }
   },
+});
+const arrangeMenu = createArrangeMenu({
+  menu: element("arrange") as HTMLDetailsElement,
+  what: element("arrange-what"),
+  tiles: element("arrange-methods"),
+  said: element("arrange-said"),
+  spacing: element("arrange-spacing") as HTMLInputElement,
+  spacingValue: element("arrange-spacing-value"),
+  keep: element("arrange-keep") as HTMLButtonElement,
+  arrange: (method, spacing) => autoArrange(method, selectedNodes(), spacing),
 });
 /** A row was clicked: the list is where the user wants it, so it isn't scrolled. */
 let fromRows = false;
@@ -320,6 +333,8 @@ const clearView = () => {
 /** What is selected in the diagram: only what was picked, not what it lights. */
 const selectedRefs = () => view?.selected() ?? [];
 
+const selectedNodes = () => selectedRefs().flatMap(({ kind, id }) => (kind === "node" ? [id] : []));
+
 /** Expands the Collapsed Platforms hiding any of these. */
 const expandPlatformsHiding = (refs: readonly ElementRef[]) => {
   if (!view || !shown) return;
@@ -331,6 +346,7 @@ const expandPlatformsHiding = (refs: readonly ElementRef[]) => {
 const showSelected = () => {
   const selected = selectedRefs();
   infra.mark(selected);
+  arrangeMenu.show(selectedNodes().length);
   // Text ahead of the diagram may not match it, so nothing is marked rather than the last thing.
   const current = editor.state.doc.toString() === shown?.text ? shown : undefined;
   mark(editor, current ? selected.flatMap((ref) => sourceSpans(current.text, current.map, ref, view?.onScreen())) : []);
@@ -631,6 +647,40 @@ const settle = () => {
     void publish();
   }
   return following.settle();
+};
+
+/** Auto arrange, of these Nodes or of all on screen. Throws if it can't be done. */
+const autoArrange = async (method: ArrangeMethod, ids: readonly string[], spacing?: number) => {
+  const behind = await settle();
+  if (behind !== undefined) throw new Error(`Not arranged. ${behind}`);
+  const on = shown;
+  if (!on || !view) throw new Error("There is no diagram to arrange");
+  const known = new Set(onLayer(on.map).nodes.map(({ id }) => id));
+  const missing = ids.filter((id) => !known.has(id));
+  if (missing.length) throw new Error(`Not on screen: ${missing.join(", ")}`);
+  const where = on.map.levels ? view.onScreen() : undefined;
+  const edit = await arrangement(on.map, {
+    method,
+    ids,
+    ...(spacing !== undefined && { spacing }),
+    ...(where && { where }),
+  });
+  if (!edit)
+    throw new Error("Nothing to arrange. Select Nodes standing on the same Platform, or one Platform with Nodes on it");
+  // Its places are of that Map and no other.
+  if (shown !== on) throw new Error("The diagram changed meanwhile. Try again");
+  const before = editor.state.doc.toString();
+  apply(edit);
+  // The text is left as it was if anything would go further out than a position can be.
+  if (edit.type === "arrange" && edit.places.length && editor.state.doc.toString() === before)
+    throw new Error("Too spread out to place. Use a smaller spacing");
+  if (ids.length) return;
+  // All of it has moved, so all of it is brought into view.
+  await following.allDrawn();
+  if (!view || !shown || shown === on) return;
+  const { yaw, pitch, roll } = view.getViewState().camera;
+  const angle = { yaw, ...(pitch !== undefined && { pitch }), ...(roll !== undefined && { roll }) };
+  view.setCamera(frameMap(onLayer(shown.map), element("view"), angle));
 };
 
 const auto = createAutoRelayout({
@@ -962,6 +1012,8 @@ if (import.meta.env.DEV) {
         look,
         pick: toolbar.pick,
         relayout,
+        arrange: autoArrange,
+        source: () => editor.state.doc.toString(),
       }),
     });
   });

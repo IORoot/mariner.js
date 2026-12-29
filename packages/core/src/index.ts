@@ -14,6 +14,7 @@ export {
   registerEntities,
   type Side,
 } from "./entities.ts";
+export { ARRANGE_METHODS, ARRANGE_SPACING, type ArrangeMethod, type ArrangeOptions, arrangement } from "./arrange.ts";
 export { carried } from "./carry-edit.ts";
 export { type Edit, editSource, previousFor, sourceSpans } from "./edit.ts";
 export { resizeLimits } from "./world.ts";

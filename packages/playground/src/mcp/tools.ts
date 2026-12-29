@@ -1,6 +1,6 @@
 /** What a connected AI can do. A tool that throws replies with the message, as an error. */
 import { McpServer } from "@modelcontextprotocol/server";
-import { rendererNames } from "mariner-js";
+import { ARRANGE_METHODS, ARRANGE_SPACING, rendererNames } from "mariner-js";
 import { z } from "zod";
 import type { TabBridge } from "./bridge.ts";
 import type { DiagramFolder } from "./files.ts";
@@ -189,6 +189,36 @@ export const mcpServer = (folder: DiagramFolder, tabs: TabBridge): McpServer => 
       await tabs.ask("relayout", {});
       return reply("Laid out afresh.");
     },
+  );
+  server.registerTool(
+    "arrange",
+    {
+      description:
+        "Auto arrange: gives the Nodes in the tab new places by a method, replacing those set by hand, and writes them into the Source (the person can undo that). Nesting and Links stay. Use it where relayout does nothing.",
+      inputSchema: z.object({
+        method: z
+          .enum(ARRANGE_METHODS)
+          .describe(
+            "horizontal and vertical follow the Links along Map x and y; tree puts parents above children; grid ignores Links; keep leaves the layout as it is and only changes the gaps to `spacing`",
+          ),
+        ids: z
+          .array(z.string())
+          .describe(
+            "One Platform's id to arrange what is on it, or several Nodes' to arrange only those. Leave out for the whole Level on screen",
+          )
+          .optional(),
+        spacing: z
+          .int()
+          .min(ARRANGE_SPACING.least)
+          .max(ARRANGE_SPACING.most)
+          .describe(`The least gap between them, in Units; ${ARRANGE_SPACING.usual} if left out`)
+          .optional(),
+      }),
+    },
+    async ({ method, ids = [], spacing }) =>
+      reply(
+        `Arranged. Revision: ${(await tabs.ask("arrange", { method, ids, ...(spacing !== undefined && { spacing }) })).revision}`,
+      ),
   );
   server.registerTool(
     "select",

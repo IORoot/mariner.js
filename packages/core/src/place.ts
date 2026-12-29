@@ -9,15 +9,16 @@ import type { NodeStatement, Offset, Placement } from "./syntax.ts";
 import { type Rect, turnRect, turnSize } from "./turn.ts";
 
 /** A container's platform reaches this far beyond its children. */
-const PLATFORM = { padding: 4 };
+export const PLATFORM = { padding: 4 };
 /** How close automatic layout lets a node come to one placed by hand. */
 const CLEARANCE = 2;
 
-const near = (a: Rect, b: Rect) =>
-  a.x < b.x + b.width + CLEARANCE &&
-  b.x < a.x + a.width + CLEARANCE &&
-  a.y < b.y + b.depth + CLEARANCE &&
-  b.y < a.y + a.depth + CLEARANCE;
+/** Whether two are closer than `apart`; at 0, whether they overlap. */
+export const near = (a: Rect, b: Rect, apart = CLEARANCE) =>
+  a.x < b.x + b.width + apart &&
+  b.x < a.x + a.width + apart &&
+  a.y < b.y + b.depth + apart &&
+  b.y < a.y + a.depth + apart;
 
 /** Where `side` and `gap` put a node, in line with `target`. */
 const beside = ({ side, gap }: NonNullable<Placement["beside"]>, size: Size, target: Rect): Offset => {

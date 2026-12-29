@@ -25,18 +25,24 @@ const WORDS_BOX = { width: 5, depth: 2, height: 1 };
 /** CSS px per unit at zoom 1. */
 const UNIT_PX = 8;
 
-/** Frames a box in an isometric view. */
-const framing = ({ width, depth, height }: MapNode["size"], viewport = PICTURE): Camera => {
-  // An isometric box is this wide and tall on screen, in units.
-  const across = (width + depth) * Math.SQRT1_2;
-  const down = (width + depth) * 0.41 + height * 0.82;
+type Angle = Pick<Camera, "yaw" | "pitch" | "roll">;
+
+/** Frames a box, in an isometric view unless told another angle. */
+const framing = ({ width, depth, height }: MapNode["size"], viewport = PICTURE, angle: Angle = { yaw: 0 }): Camera => {
+  const spin = ((angle.yaw + 45) * Math.PI) / 180;
+  const tilt = angle.pitch === undefined ? Math.atan(Math.SQRT1_2) : (angle.pitch * Math.PI) / 180;
+  const [cos, sin] = [Math.abs(Math.cos(spin)), Math.abs(Math.sin(spin))];
+  // The box is this wide and tall on screen, in units.
+  const across = width * cos + depth * sin;
+  const down = (width * sin + depth * cos) * Math.sin(tilt) + height * Math.cos(tilt);
   const zoom = (viewport.fit * Math.min(viewport.width / across, viewport.height / down)) / UNIT_PX;
-  // Aimed at the middle of the box rather than the ground under it.
-  return { panX: -height / 2, panY: -height / 2, zoom, yaw: 0 };
+  // Aimed at the middle of the box rather than the ground under it, which only shows from the isometric angle.
+  const pan = angle.pitch === undefined && angle.yaw === 0 ? -height / 2 : 0;
+  return { panX: pan, panY: pan, zoom, ...angle };
 };
 
-/** Frames a complete Map without inheriting an old camera. */
-export const frameMap = (map: MarinerMap, element: HTMLElement): Camera => {
+/** Frames a complete Map without inheriting an old camera, except for its angle if that is given. */
+export const frameMap = (map: MarinerMap, element: HTMLElement, angle?: Angle): Camera => {
   if (!map.nodes.length) return { panX: 0, panY: 0, zoom: 1, yaw: 0 };
   const left = Math.min(...map.nodes.map((node) => node.position.x));
   const top = Math.min(...map.nodes.map((node) => node.position.y));
@@ -50,6 +56,7 @@ export const frameMap = (map: MarinerMap, element: HTMLElement): Camera => {
       height: element.clientHeight,
       fit: 0.8,
     },
+    angle,
   );
 };
 

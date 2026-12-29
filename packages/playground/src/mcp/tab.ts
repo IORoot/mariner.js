@@ -2,9 +2,9 @@
  * The tab's end of the bridge to the dev server: does what it is asked, and
  * shows that it can be asked. Only the dev server's page has it.
  */
-import type { Camera, View } from "mariner-js";
+import type { ArrangeMethod, Camera, View } from "mariner-js";
 import { viewedAs } from "../viewpoint.ts";
-import { type SourceHolder, writeSource } from "./source.ts";
+import { revisionOf, type SourceHolder, writeSource } from "./source.ts";
 import { type FromTab, TAB_PATH, type TabCommands, type ToTab } from "./tab-protocol.ts";
 
 /** How soon to try again after losing the server. */
@@ -47,6 +47,8 @@ export interface Diagram {
   look(camera: Camera): void;
   pick(renderer: string): void;
   relayout(): void;
+  arrange(method: ArrangeMethod, ids: readonly string[], spacing?: number): Promise<void>;
+  source(): string;
 }
 
 const base64 = (blob: Blob) =>
@@ -60,7 +62,7 @@ const base64 = (blob: Blob) =>
 /** Looking at the diagram. Each draws what is pending first, so that it is not undone by it. */
 export const diagramCommands = (
   diagram: Diagram,
-): Pick<TabHandlers, "picture" | "camera" | "renderer" | "relayout" | "select" | "focus" | "collapse"> => {
+): Pick<TabHandlers, "picture" | "camera" | "renderer" | "relayout" | "arrange" | "select" | "focus" | "collapse"> => {
   const drawn = async () => {
     const problem = await diagram.settle();
     const view = diagram.view();
@@ -94,6 +96,13 @@ export const diagramCommands = (
       if (problem !== undefined) throw new Error(`Not laid out afresh. ${problem}`);
       changed();
       return {};
+    },
+    async arrange({ method, ids, spacing }, changed) {
+      await diagram.arrange(method, ids, spacing);
+      const revision = revisionOf(diagram.source());
+      await diagram.settle();
+      changed();
+      return { revision };
     },
     async select({ id }, changed) {
       const { view } = await drawn();

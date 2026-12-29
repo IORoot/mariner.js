@@ -135,6 +135,8 @@ const onLayerOf = ({ where = FIRST_LAYER }: Edit, step: Step): Step | undefined 
 
 /** The edit in terms of `after`: "gone" if it can't be made there, "done" if there is nothing left to do. */
 export const carried = (edit: Edit, whole: Step): Edit | "gone" | "done" => {
+  // Every place in it was worked out from the Map it was made on.
+  if (edit.type === "arrange") return "gone";
   const step = onLayerOf(edit, whole);
   if (!step) return "gone";
   const { before, by } = step;

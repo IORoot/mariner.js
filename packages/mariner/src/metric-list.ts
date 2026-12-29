@@ -80,6 +80,8 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
       label.style.cursor = "pointer";
     }
     label.append(title);
+    const used = part("small", "metric-used", "opacity:0.7;white-space:nowrap");
+    label.append(used);
     head.append(label, value);
     if (name !== UP) {
       const remove = button("×", `Remove ${name}`, () => changes.remove(id, name));
@@ -126,7 +128,10 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
     }
     const fill = (next: LiveMetric) => {
       current = next;
-      if (check) check.checked = next.shown;
+      // One the template names is shown whatever its tick says, so there is nothing to choose.
+      const named = next.template === "named";
+      if (check) Object.assign(check, { checked: named || next.shown, disabled: named });
+      used.textContent = named ? "in template" : "";
       const word = typeof next.value === "boolean" ? (next.value ? "yes" : "no") : next.value;
       value.textContent = `${word}${unit === undefined ? "" : ` ${unit}`}`;
       value.style.color = next.colour ?? "";
@@ -146,8 +151,12 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
   let last: [string | undefined, readonly LiveMetric[]] = [undefined, []];
   /** When any of them was last checked, and last changed. */
   const times = part("small", "metrics-time", "display:block;font-weight:normal;opacity:0.7");
+  const warning = part("small", "metrics-warning", "display:block;color:#ffa300");
   const fillAll = () => {
     const metrics = last[1];
+    const omitted = metrics.filter(({ template }) => template === "omitted").map(({ name }) => name);
+    warning.textContent = omitted.length ? `Not shown by the live data template: ${omitted.join(", ")}` : "";
+    warning.style.display = omitted.length ? "block" : "none";
     const newest = (key: "at" | "changedAt") => ago(Math.max(...metrics.map((metric) => metric[key])));
     times.textContent = metrics.length ? `checked ${newest("at")} · updated ${newest("changedAt")}` : "";
     rows.forEach(({ fill }, index) => {
@@ -179,7 +188,7 @@ export const createMetricList = (element: HTMLElement, changes: MetricChanges): 
         const heading = part("div", "metrics-title", "margin-bottom:4px;font-weight:bold");
         heading.textContent = id ?? "";
         heading.append(times);
-        box.replaceChildren(heading, ...rows.map(({ row }) => row));
+        box.replaceChildren(heading, ...rows.map(({ row }) => row), warning);
       }
       fillAll();
     },

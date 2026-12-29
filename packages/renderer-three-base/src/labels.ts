@@ -14,7 +14,9 @@ import {
   BW_DOWN,
   BW_UP,
   DOWN_COLOUR,
+  DEFAULT_TEMPLATE,
   type ElementRef,
+  fillTemplate,
   type Highlight,
   type LabelLook,
   type LabelPosition,
@@ -337,12 +339,15 @@ export const createLabelOverlay = (
       badge,
       dot,
       parts = [],
+      live,
     }: {
       rich?: boolean;
       look?: LabelLook | undefined;
       badge?: string;
       dot?: string | undefined;
       parts?: readonly LabelPart[];
+      /** The values a Live data template is filled with; without one they are `parts`. */
+      live?: MapNode["live"];
     } = {},
   ): Label => {
     const pinned = look.position !== undefined || look.offset !== undefined;
@@ -364,7 +369,9 @@ export const createLabelOverlay = (
     else body.textContent = text;
     /** Where text that follows the label goes: on its last line. */
     const end = body.querySelector("p:last-child") ?? body;
-    if (parts.length) {
+    // With no template of its own, values that would be listed are laid out by the default one.
+    const template = live && (look.template ?? (parts.length ? DEFAULT_TEMPLATE : undefined));
+    if (parts.length || template) {
       // Under the name if there is one, or else the whole label.
       let values: Element = body;
       if (text !== "") {
@@ -372,8 +379,12 @@ export const createLabelOverlay = (
         values = body.appendChild(document.createElement("div"));
         values.setAttribute("data-mariner", "values");
       }
+      if (template) {
+        const filled = fillTemplate(template, live);
+        values.append(richText(document, filled, Boolean(look.href || look.opens), true, true));
+      }
       // Set as text, so that a value reads as written and is never taken for Markdown.
-      parts.forEach(({ text: part, colour }, index) => {
+      (template ? [] : parts).forEach(({ text: part, colour }, index) => {
         if (index > 0) values.append(" · ");
         const span = document.createElement("span");
         span.textContent = part;
@@ -543,12 +554,19 @@ export const createLabelOverlay = (
         const ref: ElementRef = { kind: "node", id };
         if (childCount !== undefined)
           return {
-            ...create(text, anchors, 2, { rich: label !== undefined, look, badge: String(childCount), dot, parts }),
+            ...create(text, anchors, 2, {
+              rich: label !== undefined,
+              look,
+              badge: String(childCount),
+              dot,
+              parts,
+              live,
+            }),
             below,
             ref,
           };
         return {
-          ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot, parts }),
+          ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot, parts, live }),
           below,
           ref,
         };
@@ -567,6 +585,7 @@ export const createLabelOverlay = (
             rich: text !== "",
             look: link?.look,
             ...(parts && { parts }),
+            live: link?.live,
           }),
           ref,
         });

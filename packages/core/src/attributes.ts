@@ -362,6 +362,10 @@ const LOOK_EXAMPLES: Readonly<Record<LookKey, { text: string; expect: NonNullabl
   style: { text: "text-style: callout", expect: { style: "callout" } },
   lineLength: { text: "text-line-length: 40", expect: { lineLength: 40 } },
   offset: { text: "text-offset: 0,-12", expect: { offset: [0, -12] } },
+  template: {
+    text: 'live-template: "<b class=\\qa,b\\q>{{cpu}}]</b>\\n}%%"',
+    expect: { template: '<b class="a,b">{{cpu}}]</b>\n}%%' },
+  },
   href: { text: "href: https://example.dev", expect: { href: "https://example.dev" } },
   opens: { text: 'opens: "Shop, code"', expect: { opens: "Shop, code" } },
 };

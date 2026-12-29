@@ -8,6 +8,7 @@ import { keepTimings } from "./parse.ts";
 import { LiveBatchSchema } from "./schema.ts";
 import { Schema } from "effect";
 import { BW_DOWN, BW_UP, DEFAULT_POLL_INTERVAL, UP } from "./protocol.ts";
+import { templateMetrics } from "./live-template.ts";
 
 /** A metric as an update sends it: with its unit, or as the plain value. */
 export type LiveInput = LiveValue | LiveValue["value"];
@@ -83,6 +84,8 @@ export interface LiveMetric {
   /** The colour the diagram draws it in: `up`'s dot, a percentage's band, or grey once stale. Absent otherwise. */
   readonly colour?: string;
   readonly shown: boolean;
+  /** Where a Live data template applies: whether it names this one, lists it with the ticked, or leaves it out. */
+  readonly template?: "named" | "listed" | "omitted";
   /** When it last arrived, in milliseconds since the epoch. */
   readonly at: number;
   /** When its value or unit last changed, which a reading that repeats them leaves alone. */
@@ -129,6 +132,8 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
   /** Which metrics are shown, by id. A metric not in here is hidden, which is how a new one starts. */
   const shown = new Map<string, Set<string>>();
   const isShown = (id: string, metric: string) => metric === UP || (shown.get(id)?.has(metric) ?? false);
+  /** What the Live data template of each id that has one asks for, as of the last Map drawn. */
+  const templates = new Map<string, ReturnType<typeof templateMetrics>>();
   /** Per-metric colour bands, by id, for the metrics that have their own. */
   const thresholds = new Map<string, Map<string, readonly Band[]>>();
   const isPercent = ({ unit, value }: LiveValue) => unit === "%" && typeof value === "number";
@@ -137,7 +142,7 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
    * is never coloured, and any colour or staleness the batch sent is dropped.
    */
   const drawn = (id: string, metric: string, held: Held): LiveValue => {
-    const { colour: _colour, stale: _stale, ...live } = held.live;
+    const { colour: _colour, stale: _stale, unticked: _unticked, ...live } = held.live;
     if (isStale(held)) return { ...live, stale: true, colour: STALE_COLOUR };
     if (!isPercent(live)) return live;
     const colour = bandFor(thresholds.get(id)?.get(metric) ?? DEFAULT_BANDS, live.value as number);
@@ -165,9 +170,14 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
   const liveOf = (id: string): Record<string, LiveValue> | undefined => {
     // A Link's two percentages go by one toggle: either shows both.
     const both = BANDWIDTH.some((metric) => isShown(id, metric));
+    const ticked = (metric: string) => isShown(id, metric) || (both && BANDWIDTH.includes(metric));
+    const named = templates.get(id)?.named;
     const live = [...(values.get(id) ?? [])]
-      .filter(([metric]) => isShown(id, metric) || (both && BANDWIDTH.includes(metric)))
-      .map(([metric, held]) => [metric, drawn(id, metric, held)] as const);
+      .filter(([metric]) => ticked(metric) || named?.has(metric))
+      .map(([metric, held]) => {
+        const value = drawn(id, metric, held);
+        return [metric, ticked(metric) ? value : { ...value, unticked: true }] as const;
+      });
     return live.length > 0 ? Object.fromEntries(live) : undefined;
   };
   return {
@@ -185,6 +195,14 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
     applyTo(map) {
       const written = map.header?.staleAfter;
       staleAfter = own ?? (written === undefined ? DEFAULT_STALE_AFTER : 1000 * written);
+      templates.clear();
+      const everyLayer = [map, ...(map.levels ?? []).flatMap((level) => level.layers)];
+      for (const { nodes, links } of everyLayer) {
+        for (const { id, look } of [...nodes, ...links]) {
+          const template = look?.template ?? map.header?.look?.template;
+          if (template) templates.set(id, templateMetrics(template));
+        }
+      }
       if (values.size === 0) return map;
       const valued = <T extends Pick<MarinerMap, "nodes" | "links">>(drawing: T): T => ({
         ...drawing,
@@ -238,6 +256,14 @@ export const createLiveStore = ({ staleAfter: own, now = () => Date.now() }: Liv
           ...(live.unit !== undefined && { unit: live.unit }),
           ...(colour !== undefined && { colour }),
           shown: isShown(id, metric),
+          ...(templates.has(id) &&
+            metric !== UP && {
+              template: templates.get(id)!.named.has(metric)
+                ? ("named" as const)
+                : templates.get(id)!.repeats && isShown(id, metric)
+                  ? ("listed" as const)
+                  : ("omitted" as const),
+            }),
           at,
           changedAt,
           stale: isStale(held),

@@ -819,7 +819,7 @@ debossSize.addEventListener("change", () => {
   if (!applyToLabels({ type: "deboss-default-style", key: "deboss-size", value: debossSize.value.trim() }))
     debossSize.value = String(shown?.map.header?.debossSize ?? "");
 });
-const labelSettings = createLabelSettings(element("label-settings"), {
+const labelSettings = createLabelSettings(element("label-settings"), element("live-template-settings"), {
   set: (key, value) => applyToLabels({ type: "label-defaults", ...(key && { key }), value }),
   clearOwn: () => applyToLabels({ type: "clear-label-styles" }),
   drawn(key) {

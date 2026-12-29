@@ -113,7 +113,7 @@ level "Building 2" {
 
 ## Labels, of nodes and links
 
-\`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-style: ${LABEL_STYLES.join("|")}\` (\`callout\` is a rounded box with a dotted line up to its object), \`text-line-length: n\` (CSS px of a callout's line, 24 if not given), \`text-offset: x,y\`, \`href: <address>\` and \`opens: "<name of another diagram>"\` (neither in the Header). To show infrastructure, software stack and code, draw them as separate diagrams, and let a label in one open the next`;
+\`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-style: ${LABEL_STYLES.join("|")}\` (\`callout\` is a rounded box with a dotted line up to its object), \`text-line-length: n\` (CSS px of a callout's line, 24 if not given), \`text-offset: x,y\`, \`live-template: "<HTML>"\` (lays out live values under a label, with \`{{cpu}}\`, \`{{cpu.label}}\`, \`{{cpu.value}}\`, \`{{cpu.unit}}\`, \`{{cpu.colour}}\`, \`{{#cpu}}…{{/cpu}}\` and \`{{#metrics}}…{{/metrics}}\`; bars by default; in the quotes a new line is \`\\n\`, a double quote \`\\q\` and a backslash \`\\\\\`), \`href: <address>\` and \`opens: "<name of another diagram>"\` (neither in the Header). To show infrastructure, software stack and code, draw them as separate diagrams, and let a label in one open the next`;
 
 const entityLine = (name: string): string => {
   const type = getEntityType(name)!;

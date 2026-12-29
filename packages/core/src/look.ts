@@ -1,4 +1,5 @@
 /** How a label is set, and where clicking it leads: what the text may say of either. */
+import { readTemplate, writeTemplate } from "./live-template.ts";
 
 export interface LabelLook {
   /** CSS px. */
@@ -18,6 +19,8 @@ export interface LabelLook {
   readonly lineLength?: number;
   /** CSS px to shift it from there, right and down being positive. */
   readonly offset?: readonly [x: number, y: number];
+  /** A Live data template: how the Metrics under the label are laid out; absent is one after another. */
+  readonly template?: string;
   /** An address the label links to. */
   readonly href?: string;
   /** The name of another diagram: clicking the label fires `open` with it. Wins over `href`. */
@@ -43,6 +46,7 @@ export const LOOK_ATTRIBUTES: Readonly<Record<LookKey, string>> = {
   style: "text-style",
   lineLength: "text-line-length",
   offset: "text-offset",
+  template: "live-template",
   href: "href",
   opens: "opens",
 };
@@ -86,6 +90,7 @@ const RULES: Readonly<Record<LookKey, readonly [valid: (value: string) => boolea
     (value) => lengths(value).length === 2 && lengths(value).every(Number.isFinite),
     "two numbers, x,y, such as 0,-12",
   ],
+  template: [(value) => /^"[^"\r\n]*"$/.test(value), "HTML in double quotes"],
   // Nothing that would end the value early or swallow what follows it.
   href: [
     (value) => isSafeAddress(value) && !/[\]"\s]|%%|,[A-Za-z_]/.test(value),
@@ -104,8 +109,11 @@ export const lookProblem = (key: LookKey, value: string): string | undefined => 
 };
 
 /** A value as the Source has it: a diagram's name may hold anything, so it goes in quotes. */
-export const writtenLook = (key: LookKey, value: string): string =>
-  key === "opens" && value.trim() && !value.startsWith('"') ? `"${value.trim()}"` : value;
+export const writtenLook = (key: LookKey, value: string): string => {
+  // A template is taken as typed, and written escaped.
+  if (key === "template") return value.trim() ? writeTemplate(value.trim()) : "";
+  return key === "opens" && value.trim() && !value.startsWith('"') ? `"${value.trim()}"` : value;
+};
 
 export const lookKey = (attribute: string): LookKey | undefined =>
   (Object.keys(LOOK_ATTRIBUTES) as LookKey[]).find((key) => LOOK_ATTRIBUTES[key] === attribute);
@@ -122,7 +130,9 @@ export const lookOf = (written: Readonly<Record<string, string>>): LabelLook | u
           ? lengths(value)
           : key === "opens"
             ? value.replaceAll('"', "")
-            : value,
+            : key === "template"
+              ? readTemplate(value)
+              : value,
     ] as const;
   });
   return entries.length ? (Object.fromEntries(entries) as LabelLook) : undefined;

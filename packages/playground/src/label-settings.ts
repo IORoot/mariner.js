@@ -2,7 +2,16 @@
  * The Settings panel's controls for every label at once. They write the diagram's
  * header, so the look travels with the text; a label's own settings still win.
  */
-import { createColourPicker, fontMenu, moveOffset, POSITIONS, type LabelLook, type SharedLookKey } from "mariner-js";
+import {
+  createColourPicker,
+  fontMenu,
+  moveOffset,
+  POSITIONS,
+  TEMPLATE_PRESETS,
+  DEFAULT_TEMPLATE,
+  type LabelLook,
+  type SharedLookKey,
+} from "mariner-js";
 import { SWATCHES } from "./colour-themes.ts";
 
 export interface LabelSettingsActions {
@@ -14,7 +23,12 @@ export interface LabelSettingsActions {
   drawn(key: "color" | "background"): string | undefined;
 }
 
-export const createLabelSettings = (element: HTMLElement, { set, clearOwn, drawn }: LabelSettingsActions) => {
+export const createLabelSettings = (
+  element: HTMLElement,
+  /** Where the Live data template goes, which has a panel of its own. */
+  live: HTMLElement,
+  { set, clearOwn, drawn }: LabelSettingsActions,
+) => {
   let filled: string | undefined;
   /** The pickers left open, so that picking a colour doesn't close one. */
   const open = new Set<string>();
@@ -101,6 +115,28 @@ export const createLabelSettings = (element: HTMLElement, { set, clearOwn, drawn
         picker.addEventListener("toggle", () => void (picker.open ? open.add(key) : open.delete(key)));
         return picker;
       };
+
+      const template = document.createElement("textarea");
+      template.name = "labels.template";
+      template.className = "textarea textarea-sm w-full font-mono";
+      template.rows = 4;
+      template.spellcheck = false;
+      template.value = look.template ?? "";
+      template.placeholder = DEFAULT_TEMPLATE;
+      template.addEventListener("change", () => set("template", template.value));
+      const templated = row("Live data template", template);
+      templated.className = "flex flex-col gap-1 text-sm";
+
+      const presets = document.createElement("div");
+      presets.className = "flex flex-wrap gap-1";
+      for (const preset of TEMPLATE_PRESETS) {
+        const title = `Use the ${preset.name.toLowerCase()} template`;
+        const pill = button(preset.name, title, () => set("template", preset.template));
+        pill.className = "";
+        pill.dataset.mariner = "preset";
+        presets.append(pill);
+      }
+      live.replaceChildren(templated, presets);
 
       element.replaceChildren(
         row("Font", font),

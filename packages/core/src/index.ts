@@ -128,3 +128,4 @@ export {
   type View,
   type ViewOptions,
 } from "./view.ts";
+export { DEFAULT_TEMPLATE, fillTemplate, TEMPLATE_PRESETS, templateMetrics } from "./live-template.ts";

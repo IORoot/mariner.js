@@ -891,9 +891,10 @@ const labelDefaults = (
   document: Document,
   { key, value }: Edit & { type: "label-defaults" },
 ): Change[] => {
-  const problem = key && value && lookProblem(key, value);
+  const written = key ? writtenLook(key, value) : "";
+  const problem = key && written && lookProblem(key, written);
   if (problem) throw new EditError(problem);
-  return headerChanges(source, document, key ? [LOOK_ATTRIBUTES[key]] : LABEL_SETTINGS, key ? value : "");
+  return headerChanges(source, document, key ? [LOOK_ATTRIBUTES[key]] : LABEL_SETTINGS, written);
 };
 
 const clearLabelStyles = (source: string, map: MarinerMap, { nodes }: Document): string => {

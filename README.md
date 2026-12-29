@@ -94,6 +94,14 @@ The header sets the same for every label (`%%{ text-size: 14, text-bg: #00000080
 
 `text-style: callout` gives a label a rounded box, set a little above its object with a dotted line joining the two; `standard` (the default) is the plain box. The Settings panel's Labels section sets it for every label. `text-line-length` sets how long a callout's line is, in px (24 if not given). A length you give is kept even where labels then overlap; without one, a crowded callout moves higher to stay clear.
 
+`live-template` lays out the live values under a label's name in your own HTML. It can be set in the Header and on a node or link, or typed as plain HTML in the Settings and Properties panels:
+
+```html
+<table>{{#metrics}}<tr><td>{{label}}</td><td>{{value}} {{unit}}</td></tr>{{/metrics}}</table>
+```
+
+`{{cpu}}` is a metric's value and unit; `{{cpu.label}}`, `{{cpu.value}}`, `{{cpu.unit}}` and `{{cpu.colour}}` are its parts; `{{#cpu}}…{{/cpu}}` shows its contents only when `cpu` has a value; `{{#metrics}}` repeats for each ticked metric, and `{{#percent}}` inside it shows only for percentages. A drive is its own metric, named by its mount, as in `{{disk./}}`. With no template, values are drawn as bars. Naming a metric shows it, ticked or not. In the Source the value is a quoted string, with `\n` for a new line, `\q` for a double quote and `\\` for a backslash. Label HTML may use tables, SVG shapes, `<style>` (which stays inside its label), `class`, `id` and layout CSS; scripts, images and other loaded media, forms, `url()`, positioning and negative margins are removed. A PNG or PDF leaves out borders and SVG.
+
 `text-padding` takes one to four numbers in CSS's order: `4`, `4,8` or `8,3,6,1`.
 
 `text-font` is `pixel`, `sans`, `serif`, `mono` or a font the page has loaded. Nothing is bundled: a font shows only where it is installed or loaded, and falls back to sans-serif elsewhere. In Chromium the font menus can list the fonts installed on your machine: choose "Load installed fonts…" and allow it once. Lines take the same attributes: `a --> b : label [text-size: 14]`.

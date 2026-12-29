@@ -19,6 +19,8 @@ import {
   resolveIcon,
   splitAlpha,
   type LabelLook,
+  TEMPLATE_PRESETS,
+  DEFAULT_TEMPLATE,
   type LookKey,
   type MarinerMap,
   type MapLink,
@@ -234,6 +236,24 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         action("Reset label style", () => set(undefined, ""), Object.keys(look).length > 0),
       ];
     };
+    /** How an Object's or Link's live values are laid out: its own template, and ready-made ones to start from. */
+    const liveSection = (kind: "node" | "link", id: string, look: LabelLook = {}) => {
+      const set = (value: string) => void attempt({ type: "look", kind, id, key: "template", value });
+      const templated = lines("look.template", look.template ?? "", set);
+      templated.placeholder = header?.look?.template ?? DEFAULT_TEMPLATE;
+      const presets = create("div", "display:flex;flex-wrap:wrap;gap:4px;margin-top:4px");
+      for (const { name, template } of TEMPLATE_PRESETS) {
+        const pill = create(
+          "button",
+          "cursor:pointer;border:1px solid currentColor;border-radius:999px;padding:0 8px;font-size:11px;line-height:18px",
+          { type: "button", textContent: name },
+        );
+        pill.dataset.mariner = "preset";
+        pill.addEventListener("click", () => set(template));
+        presets.append(pill);
+      }
+      return section("Live data label", field("Live data template", templated), presets);
+    };
     if (link) {
       const { id } = link;
       const shown = linkLook(link);
@@ -350,6 +370,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           ),
           ...lookRows("link", id, link.look),
         ),
+        liveSection("link", id, link.look),
         section(
           "Line",
           field("Type", choose("line", LINE_STYLES, shown.line)),
@@ -448,6 +469,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         lines("label", node!.label ?? "", (label) => void attempt({ type: "label", id, label })),
       ),
       section("Label style", ...lookRows("node", id, node!.look, words)),
+      ...(words ? [] : [liveSection("node", id, node!.look)]),
     ];
 
     const body: HTMLElement[] = [];

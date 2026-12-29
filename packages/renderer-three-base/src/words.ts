@@ -7,16 +7,21 @@
  * corner of the screen to the right corner, chosen again as the view turns. It is part of the face: Links lie over
  * it, `text` Objects cover it, and a click on it is a click on the Platform.
  *
+ * So is the Label of a flat shape (`EntityType.flat`) while its style is `on-shape`: in the box its type has for it, in
+ * the middle. A click on it is a click on the shape.
+ *
  * They are painted as finely as the view shows them, again only when that, the words or how they look changes, and
  * with an ellipsis where they don't all fit. A new Map keeps what is painted of the texts it leaves as they were.
  */
 import {
+  getEntityType,
   topLabelOn,
   type LabelLook,
   type MapNode,
   type MarinerMap,
   registryRevision,
   type Theme,
+  turnRect,
   UNIT_PX,
 } from "@mariner/core";
 import {
@@ -38,7 +43,7 @@ import {
   Vector3,
 } from "three";
 import { bodyOf, colourIn, topLabelEdge, fontOf, type LabelStyle, paddingOf, PIXEL_FAMILY } from "./labels.ts";
-import { isPlatform, isWords } from "./overlaps.ts";
+import { isPlatform, isWords, isWrittenOn } from "./overlaps.ts";
 import { refOf } from "./picking.ts";
 import { createRecall } from "./recall.ts";
 import { paintText, RICH_CSS, richText, shorten } from "./rich-text.ts";
@@ -325,6 +330,7 @@ export const createWords = (
     { id, label, size }: MapNode,
     look: LabelLook,
     { background, colour }: ReturnType<typeof coloursOf>,
+    centred = false,
   ): HTMLElement => {
     const box = document.createElement("div");
     box.dataset.mariner = "label";
@@ -333,6 +339,9 @@ export const createWords = (
       `overflow-wrap:break-word;width:${size.width * UNIT_PX}px;height:${size.depth * UNIT_PX}px`;
     box.style.font = fontOf(look, own);
     box.style.padding = paddingOf(look);
+    // Too many words start at the top, so that the ones cut off are the last.
+    if (centred)
+      box.style.cssText += ";display:grid;grid-template-columns:100%;align-content:safe center;text-align:center";
     if (background) box.style.background = background;
     box.style.color = colour;
     const linked = Boolean(look.href || look.opens);
@@ -540,7 +549,7 @@ export const createWords = (
 
     /** Adds the Map's texts to what a Renderer `built` of the rest, which must be in place. */
     add(map: MarinerMap, built: Object3D, theme: Theme, { colour, picture, flipped }: Ground) {
-      const nodes = map.nodes.filter((node) => isWords(map, node));
+      const nodes = map.nodes.filter((node) => isWords(map, node) || (named && isWrittenOn(map, node)));
       const topLabelled = map.nodes.filter(
         (node) => named && node.childCount === undefined && isPlatform(map, node) && topLabelOn(map.header, node),
       );
@@ -563,17 +572,29 @@ export const createWords = (
         );
       const objects = nodes.map((placed) => {
         const node = unturned(placed);
-        const { width, depth } = node.size;
+        /** Where they go on a flat shape; `text` is all words. */
+        const face = getEntityType(node.type)?.flat?.(node.size).words;
+        const { x, y, width, depth, height } = face ?? { x: 0, y: 0, ...node.size, height: 0 };
         const look = { ...map.header?.look, ...node.look };
-        const colours = coloursOf(look, theme, () => under(placed));
-        const made = JSON.stringify([node.label, width, depth, look, colours]);
+        const spot = turnRect({ x, y, width, depth }, node.size, (placed.rotate ?? 0) / 90);
+        const { position } = placed;
+        const colours = coloursOf(look, theme, () =>
+          under({
+            ...placed,
+            position: { x: position.x + spot.x, y: position.y + spot.y, z: position.z + height },
+            size: { ...placed.size, width: spot.width, depth: spot.depth },
+          }),
+        );
+        const made = JSON.stringify([node.label, width, depth, look, colours, Boolean(face)]);
         const was = before.get(node.id);
         const kept = was?.made === made ? was : undefined;
         if (kept) before.delete(node.id);
-        const box = kept?.box ?? boxOf(node, look, colours);
+        const box = kept?.box ?? boxOf({ ...node, size: { ...node.size, width, depth } }, look, colours, Boolean(face));
         const texture = kept?.texture ?? textureOf(document.createElement("canvas"));
 
-        const flat = new PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(width / 2, LIFT, depth / 2);
+        const flat = new PlaneGeometry(width, depth)
+          .rotateX(-Math.PI / 2)
+          .translate(x + width / 2, height + LIFT, y + depth / 2);
         const { surface, ink } = surfaceOf(flat, texture, 1);
         // Over a Link that crosses it, at any zoom, as a Link is pulled towards the camera by as much.
         Object.assign(ink, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
@@ -584,7 +605,9 @@ export const createWords = (
         texts.push({ id: placed.id, made, box, ...size, surface, ink, texture, write: paint, density, cut });
         const whole = new Group();
         whole.add(surface);
-        whole.userData.outline = flat;
+        // The shape itself is what is picked and traced.
+        if (face) surface.raycast = () => {};
+        else whole.userData.outline = flat;
         const object = new Group();
         object.add(turned(placed, whole));
         object.position.set(placed.position.x, placed.position.z, placed.position.y);

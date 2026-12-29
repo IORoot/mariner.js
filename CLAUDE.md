@@ -12,6 +12,8 @@ The project was called inframap: ` ```inframap ` blocks and settings saved under
 
 **A generic type** goes in the starter Pack. It also needs: a voxel skin beside it in `entities-basic`, a place in `entities-basic/examples/all-entities.mariner`, and the lists in the `entities-basic` and `renderer-iso-lowpoly` tests. An object (not a platform) needs a model in `renderer-iso-lowpoly` and in every style of `renderer-iso-styles`, unless it is a plain shape built by `renderer-three-base/src/primitives.ts`. `text` has neither skin nor model: `renderer-three-base/src/words.ts` draws it for every renderer.
 
+**A flat shape** is one entry in `entities-basic/src/flat.ts`, plus `entities-basic/examples/all-entities.mariner` and Mermaid's names for it in `playground/src/mermaid.ts`. Every renderer draws it from there: no skin or model.
+
 ## Adding a render option
 
 Five places, listed in `docs/agents/render-options.md`.

@@ -4,7 +4,7 @@
  * files side by side, and tests in one file in turn.
  */
 import { entityTypeNames, getEntityType, isWordsType, parse, refit, registerEntities } from "@mariner/core";
-import { basicEntities, primitiveNames } from "@mariner/entities-basic";
+import { basicEntities, flatShapeNames, primitiveNames } from "@mariner/entities-basic";
 import { catalogue, languages } from "@mariner/entities-catalogue";
 import { sharedDrawing } from "@mariner/renderer-three-base";
 import { Box3, type Object3D } from "three";
@@ -36,7 +36,10 @@ export const checkModels = (share: number) =>
     (_name, style) => {
       it("has its own model of every object, on a footprint near the usual one, which it stays inside", async () => {
         expect(
-          objects.filter((type) => !style.models[type] && !primitiveNames.includes(type) && !sharedDrawing(type)),
+          objects.filter(
+            (type) =>
+              !style.models[type] && ![...primitiveNames, ...flatShapeNames].includes(type) && !sharedDrawing(type),
+          ),
         ).toEqual([]);
         for (const type of objects) {
           const [own, usual] = [sizeFor(style, type)!, getEntityType(type)!.size];

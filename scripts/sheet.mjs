@@ -27,13 +27,16 @@ const LIBRARY = `/@fs${fileURLToPath(new URL("../packages/mariner/src/index.ts",
 
 /** Runs in the page: draws every picture, and keeps them as `window.sheets`. */
 const takePictures = async ({ library, asked, only, picture }) => {
-  const { getEntityType, librarySections, parse, primitiveNames, render, rendererNames } = await import(library);
+  const { flatShapeNames, getEntityType, librarySections, parse, primitiveNames, render, rendererNames } = await import(
+    library
+  );
   // The catalogue is what is in a section but isn't a shape or a starter type, unless asked for: products have names.
   const sections = librarySections()
     .map(({ name, types }) => ({
       name,
       types: types.filter(
-        (type) => asked.includes(type) || (getEntityType(type).name && !primitiveNames.includes(type)),
+        (type) =>
+          asked.includes(type) || (getEntityType(type).name && ![...primitiveNames, ...flatShapeNames].includes(type)),
       ),
     }))
     .filter(({ types }) => types.length);

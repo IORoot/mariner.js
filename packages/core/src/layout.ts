@@ -186,8 +186,15 @@ const placeNodes = async ({ nodes, links, header }: Document, registry: Registry
       const entityType = registry.type(type.text)!;
       const { size: own, platform } = entityType;
       const written = { ...own, ...placement.size };
-      // A resized object keeps its proportions upwards; a platform is just a slab, and words lie flat.
-      if (placement.size && !platform && !isWordsType(entityType) && !nodes.some((node) => node.parent === id.text)) {
+      // A resized object keeps its proportions upwards; a platform is just a slab, words lie flat, and
+      // a flat shape is as high at any size.
+      if (
+        placement.size &&
+        !platform &&
+        !isWordsType(entityType) &&
+        !entityType.flat &&
+        !nodes.some((node) => node.parent === id.text)
+      ) {
         written.height = Math.max(
           1,
           Math.round(own.height * Math.min(written.width / own.width, written.depth / own.depth)),

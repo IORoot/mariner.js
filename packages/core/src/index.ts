@@ -4,6 +4,8 @@ export {
   type EntityPack,
   type EntityType,
   type Face,
+  type FlatPart,
+  type FlatShape,
   entityTypeNames,
   getEntityType,
   getSkin,
@@ -36,6 +38,7 @@ export type {
   OutlineStyle,
   TrafficStyle,
 } from "./map.ts";
+export { turnRect } from "./turn.ts";
 export { topLabelOn, platformRadius, everyElement, FIRST_LAYER, mapOfLayer, sameLayer } from "./map.ts";
 export type { TopLabelKey, TopLabelStyle } from "./map.ts";
 export {

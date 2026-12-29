@@ -113,13 +113,13 @@ level "Building 2" {
 
 ## Labels, of nodes and links
 
-\`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-style: ${LABEL_STYLES.join("|")}\` (\`callout\` is a rounded box with a dotted line up to its object), \`text-line-length: n\` (CSS px of a callout's line, 24 if not given), \`text-offset: x,y\`, \`live-template: "<HTML>"\` (lays out live values under a label, with \`{{cpu}}\`, \`{{cpu.label}}\`, \`{{cpu.value}}\`, \`{{cpu.unit}}\`, \`{{cpu.colour}}\`, \`{{#cpu}}…{{/cpu}}\` and \`{{#metrics}}…{{/metrics}}\`; bars by default; in the quotes a new line is \`\\n\`, a double quote \`\\q\` and a backslash \`\\\\\`), \`href: <address>\` and \`opens: "<name of another diagram>"\` (neither in the Header). To show infrastructure, software stack and code, draw them as separate diagrams, and let a label in one open the next`;
+\`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-style: ${LABEL_STYLES.join("|")}\` (\`on-shape\`, the default, is written on a \`flat-\` shape, and is \`standard\` on anything else; \`callout\` is a rounded box with a dotted line up to its object), \`text-line-length: n\` (CSS px of a callout's line, 24 if not given), \`text-offset: x,y\`, \`live-template: "<HTML>"\` (lays out live values under a label, with \`{{cpu}}\`, \`{{cpu.label}}\`, \`{{cpu.value}}\`, \`{{cpu.unit}}\`, \`{{cpu.colour}}\`, \`{{#cpu}}…{{/cpu}}\` and \`{{#metrics}}…{{/metrics}}\`; bars by default; in the quotes a new line is \`\\n\`, a double quote \`\\q\` and a backslash \`\\\\\`), \`href: <address>\` and \`opens: "<name of another diagram>"\` (neither in the Header). To show infrastructure, software stack and code, draw them as separate diagrams, and let a label in one open the next`;
 
 const entityLine = (name: string): string => {
   const type = getEntityType(name)!;
   const { platform, holds, colourRoles, iconSlots = [] } = type;
   const slots = iconSlots.map((slot) => slot.name).join(", ");
-  return `- ${name}: ${platform ? "platform; " : holds ? "may hold others; " : isWordsType(type) ? "only words, lying flat; " : ""}colour roles ${colourRoles.join(", ") || "none"}${slots && `; icon slots ${slots}`}`;
+  return `- ${name}: ${platform ? "platform; " : holds ? "may hold others; " : isWordsType(type) ? "only words, lying flat; " : type.flat ? `${type.name} in a flowchart, ${type.size.width}x${type.size.depth}; ` : ""}colour roles ${colourRoles.join(", ") || "none"}${slots && `; icon slots ${slots}`}`;
 };
 
 const entitySections = (): string =>

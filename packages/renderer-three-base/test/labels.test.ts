@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test, vi } from "vitest";
-import { DOWN_COLOUR, type MarinerMap, registerEntities, STALE_COLOUR, type Theme } from "@mariner/core";
+import { DOWN_COLOUR, type MapNode, type MarinerMap, registerEntities, STALE_COLOUR, type Theme } from "@mariner/core";
 import { Object3D } from "three";
 import { richText, scopedCss } from "../src/rich-text.ts";
 import { topLabelLines, wrapLines } from "../src/words.ts";
@@ -56,7 +56,8 @@ test("an Object's metrics go under its label, as written rather than as Markdown
     links: [],
   };
 
-  overlay.update(map, new Object3D(), { palette: {}, text: "#000", textBackground: "#fff" } as unknown as Theme);
+  const theme = { palette: {}, text: "#000", textBackground: "#fff" } as unknown as Theme;
+  overlay.update(map, new Object3D(), theme);
 
   expect(overlay.element.querySelectorAll('[data-mariner="label"]')).toHaveLength(1);
   const label = overlay.element.querySelector('[data-mariner="label"]')!;
@@ -64,6 +65,34 @@ test("an Object's metrics go under its label, as written rather than as Markdown
   const under = label.querySelector('[data-mariner="values"]')!.textContent!;
   for (const part of ["cpu", "95 %", "ver", "**2**_1_ <b>x</b>"]) expect(under).toContain(part);
   expect(label.textContent).toBe(`Web server${under}`);
+
+  // A flat shape has its words on it, so only its values float, unless its style or the diagram's says otherwise or it has no room for one.
+  const words = { x: 0, y: 0, width: 1, depth: 1, height: 1 };
+  const size = { width: 1, depth: 1, height: 1 };
+  registerEntities({
+    types: {
+      sheet: { size, colourRoles: [], flat: () => ({ parts: [], words }) },
+      dot: { size, colourRoles: [], flat: () => ({ parts: [] }) },
+    },
+  });
+  const sheet = { ...node, type: "sheet", label: "**Sheet**" };
+  const nodes: MapNode[] = [
+    { ...sheet, id: "a" },
+    { ...sheet, id: "b", look: { style: "standard" as const } },
+    { ...sheet, id: "c", live: { cpu: { value: 7 } } },
+    { ...sheet, id: "d", type: "dot" },
+  ];
+  overlay.update({ ...map, nodes }, new Object3D(), theme);
+  const floating = [...overlay.element.querySelectorAll('[data-mariner="label"]')].map((one) => one.textContent!);
+  expect(floating.map((text) => [text.includes("Sheet"), text.includes("7")])).toEqual([
+    [true, false],
+    [false, true],
+    [true, false],
+  ]);
+  // The diagram's own style, but for a shape that says otherwise.
+  nodes[1] = { ...sheet, id: "b", look: { style: "on-shape" as const } };
+  overlay.update({ ...map, header: { look: { style: "callout" } }, nodes }, new Object3D(), theme);
+  expect(overlay.element.querySelectorAll('[data-mariner="label"]')).toHaveLength(3);
   overlay.dispose();
   vi.unstubAllGlobals();
 });

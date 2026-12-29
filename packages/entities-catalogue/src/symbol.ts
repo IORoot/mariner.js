@@ -7,11 +7,11 @@
  * shows on the front and the back. The front of the stand is kept clear, for an
  * Icon and for the light that blinks there.
  */
-import type { Key } from "@mariner/entities-basic";
+import { along, type Key, type Outline } from "@mariner/entities-basic";
 import { type Product, product, rounded } from "./product.ts";
 import { arc, frame } from "./shapes.ts";
 
-export type Outline = readonly (readonly [number, number])[];
+export type { Outline };
 type Role = "body" | "accent" | "light";
 /** What is drawn in one colour. A later part covers an earlier one. */
 export type Part = readonly [role: Role, ...shapes: Outline[]];
@@ -45,23 +45,6 @@ export const ring = (x: number, y: number, radius: number, thick: number): Outli
 
 /** A line `width` thick through these points, with sharp corners. */
 export const line = (width: number, ...at: number[]): Outline => along(width, poly(...at));
-
-const along = (width: number, points: Outline): Outline => {
-  const side = (way: 1 | -1) =>
-    points.map(([x, y], i): [number, number] => {
-      const directions = [i - 1, i].flatMap((from) => {
-        const [a, b] = [points[from], points[from + 1]];
-        if (!a || !b) return [];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        return [[(a[1] - b[1]) / length, (b[0] - a[0]) / length] as const];
-      });
-      const [first, second = first] = directions as [readonly [number, number], (readonly [number, number])?];
-      // How far out the two sides meet, no further than twice the half width.
-      const reach = Math.min(2, 2 / Math.max(0.01, 1 + first[0] * second[0] + first[1] * second[1])) * (width / 2);
-      return [x + ((first[0] + second[0]) / 2) * reach * way, y + ((first[1] + second[1]) / 2) * reach * way];
-    });
-  return [...side(1), ...side(-1).reverse()];
-};
 
 /** Part of a circle, as a line; `from` and `to` are degrees, anticlockwise from the right. */
 export const curve = (width: number, x: number, y: number, radius: number, from: number, to: number): Outline =>

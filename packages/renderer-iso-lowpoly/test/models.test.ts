@@ -1,5 +1,5 @@
 import { type EntityType, registerEntities, type Size } from "@mariner/core";
-import { basicEntities, primitiveNames } from "@mariner/entities-basic";
+import { basicEntities, flatShapeNames, primitiveNames } from "@mariner/entities-basic";
 import { catalogue } from "@mariner/entities-catalogue";
 import { sharedDrawing } from "@mariner/renderer-three-base";
 import { Box3, type InstancedMesh, type Mesh, type Object3D } from "three";
@@ -18,9 +18,11 @@ test("every built-in model fills its entity's footprint and height, with named p
   const skins = lowpolyModels.skins!["iso-lowpoly"] as Record<string, LowpolySkin>;
   expect(Object.keys(skins)).toEqual(expect.arrayContaining(["server", "database", "router", "firewall", "cloud"]));
 
-  // Every starter type is covered: by a skin, as a plain shape, as words, or as a platform, tiles and border, even when empty.
+  // Every starter type is covered: by a skin, as a plain or flat shape, as words, or as a platform, tiles and border, even when empty.
   for (const [name, { size }] of Object.entries(basicEntities.types!)) {
     if (name in skins) continue;
+    // The pixel renderer's tests hold these to their boxes, in both.
+    if (flatShapeNames.includes(name)) continue;
     const node = { id: name, type: name, position: { x: 0, y: 0, z: 0 }, size: size as Size };
     const { children } = createIsoLowpolyDrawing().build({ version: 1, nodes: [node], links: [] }, navy);
     if (name === "text") {
@@ -77,7 +79,8 @@ test("every built-in model fills its entity's footprint and height, with named p
     for (const part of parts) expect(part.name, name).toMatch(/^(led|fan|dish|screen|bob|slide|throb|sweep):\w+$/);
     expect(parts.filter((part) => part.userData.animate).length, name).toBe(parts.length);
   }
-});
+  // Under 1 s when the machine is free, but it needn't be: slow is not wrong.
+}, 30_000);
 
 test("a Platform's bent corners are reused until its shape changes, wherever it stands", () => {
   registerEntities(basicEntities);

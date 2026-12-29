@@ -856,6 +856,12 @@ server s [at: 60,12]
     ["right", 99, "at: 10,10, size: 12x49, rotate: 90"],
   ] as const)
     expect(await edited(source, { type: "resize", id: "t", side, by })).toBe(source.replace(placed, written));
+  // So with a flat shape, which stays as high.
+  registerEntities({
+    types: { sheet: { size: { width: 14, depth: 8, height: 2 }, colourRoles: ["body"], flat: () => ({ parts: [] }) } },
+  });
+  const wider = await edited("sheet f [at: 0,0]\n", { type: "resize", id: "f", side: "right", by: 9 });
+  expect((await nodeIn(wider, "f")).size).toEqual({ width: 23, depth: 8, height: 2 });
   // Any other object keeps its proportions.
   expect(await edited(source, { type: "resize", id: "s", side: "right", by: 3 })).toBe(source);
 });

@@ -3,7 +3,7 @@
  * place that says which types are in which section.
  */
 import { entityTypeNames } from "@mariner/core";
-import { primitiveNames } from "@mariner/entities-basic";
+import { flatShapeNames, primitiveNames } from "@mariner/entities-basic";
 import { catalogue, languages } from "@mariner/entities-catalogue";
 
 /** In the order they are shown. Connections and Templates hold no entity types: the playground's Library fills them. */
@@ -57,7 +57,7 @@ const CLAIMED: Claims = {
   ...(Object.fromEntries(
     Object.entries(catalogue).map(([section, { types = {} }]) => [section, Object.keys(types)]),
   ) satisfies Claims),
-  Shapes: primitiveNames,
+  Shapes: [...flatShapeNames, ...primitiveNames],
 };
 
 /** A panel that holds other sections: the Library lists those sections inside it. */

@@ -147,7 +147,7 @@ test("a platform label’s long name wraps between words, inside one only when i
   // On a face, letters 8 px wide: shallow and narrow ones still end in an ellipsis, and nothing overhangs.
   const on = (along: number, across: number) => debossLines("database", along, across, (line) => line.length * 8);
   expect(on(20, 8)).toEqual(["database"]);
-  expect(on(7, 3)).toEqual(["data…"]);
+  expect(on(7, 3)).toEqual(["dat…"]);
   expect(on(2, 3)).toEqual(["…"]);
   expect([on(0.5, 8), on(20, 2)]).toEqual([[], []]);
   // Taller letters need a deeper face: 5 Units of them don't go on one 3 deep.

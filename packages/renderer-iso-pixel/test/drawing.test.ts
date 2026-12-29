@@ -69,7 +69,7 @@ test("draws a node from its voxel skin, or as a box without one, using only pale
   // A platform follows its contents' size, so only a skin that is a function of size can draw one.
   const slab = ({ width }: Size) => ({ colours: { b: "body" }, layers: [["b".repeat(width - 1)]] });
   registerEntities({ skins: { "iso-pixel": { region: slab } } });
-  const platform = { ...node("p", "region"), size: { width: 6, depth: 6, height: 1 } };
+  const platform = { ...node("p", "region"), size: { width: 6, depth: 6, height: 1 }, platformRadius: 0 };
   const nested = { ...map, nodes: [platform, { ...node("a", "server"), parent: "p" }], links: [] };
   expect(extent(createIsoPixelDrawing().build(nested, pico8).children[0]!.children[0] as Mesh)).toEqual([5, 1, 1]);
   // Collapsed, it is a solid block in the same pattern.

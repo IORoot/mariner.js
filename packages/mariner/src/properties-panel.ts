@@ -604,7 +604,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         section(
           "Platform shape",
           slider("Depth", "platform-depth", node!.platformDepth, header?.platformDepth ?? 1),
-          slider("Corner radius", "platform-radius", node!.platformRadius, header?.platformRadius ?? 0),
+          slider("Corner radius", "platform-radius", node!.platformRadius, header?.platformRadius ?? 2),
         ),
       );
       rows.push(

@@ -447,6 +447,16 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     const { id } = node!;
     const type = getEntityType(node!.type);
     const words = isWordsType(type);
+    const onShape = !container && Boolean(type?.flat?.(node!.size).words);
+    const topLabelBox = (title: string) => {
+      const topLabelled = topLabelOn(header);
+      // Nothing is written for what the diagram says already.
+      return checkbox(title, "top-label", node!.topLabel ?? topLabelled, (on) => ({
+        type: "top-label",
+        id,
+        ...(on !== topLabelled && { on }),
+      }));
+    };
     const entityType = create("select", `${control};width:100%`, { name: "entityType" });
     entityType.dataset.mariner = "entity-type";
     for (const section of librarySections()) {
@@ -468,7 +478,12 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         "Label",
         lines("label", node!.label ?? "", (label) => void attempt({ type: "label", id, label })),
       ),
-      section("Label style", ...lookRows("node", id, node!.look, words)),
+      section(
+        "Label style",
+        ...(onShape ? [topLabelBox("Label on shape")] : []),
+        // Where a floating label goes means nothing to words on a shape.
+        ...lookRows("node", id, node!.look, words || (onShape && topLabelOn(header, node))),
+      ),
       ...(words ? [] : [liveSection("node", id, node!.look)]),
     ];
 
@@ -571,7 +586,6 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     // Words have no faces to put one on.
     rows.push(section("Body style", ...body));
     if (!words) rows.push(section("Icons", ...icons));
-    const topLabelled = topLabelOn(header);
     const settings: HTMLElement[] = [];
     if (node!.icons?.length)
       settings.push(
@@ -582,17 +596,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           (set) => ({ type: "flag", id, flag: "crisp", set }),
         ),
       );
-    const onShape = !container && Boolean(type?.flat?.(node!.size).words);
-    if (container || type?.platform || onShape) {
-      // Nothing is written for what the diagram says already.
-      settings.push(
-        checkbox(onShape ? "Label on shape" : "Top label", "top-label", node!.topLabel ?? topLabelled, (on) => ({
-          type: "top-label",
-          id,
-          ...(on !== topLabelled && { on }),
-        })),
-      );
-    }
+    if (container || type?.platform) settings.push(topLabelBox("Top label"));
     if (container)
       settings.push(
         checkbox("Collapsed", "collapsed", Boolean(node!.collapsed), (set) => ({

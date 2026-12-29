@@ -1,4 +1,4 @@
-import type { DebossKey } from "./map.ts";
+import type { TopLabelKey } from "./map.ts";
 /**
  * The text-edit engine: an edit made in the view becomes a small change to the
  * Source that leaves the user's formatting and comments alone. With Levels, an
@@ -25,8 +25,8 @@ import {
   isCollapsed,
   isPlacing,
   LABEL_SETTINGS,
-  DEBOSS,
-  debossProblem,
+  TOP_LABEL,
+  topLabelProblem,
   linkAttributeChanges,
   type LinkValues,
   MAX_REACH,
@@ -868,7 +868,11 @@ const headerChanges = (source: string, { header }: Document, names: readonly str
   const { entries, end, span } = header;
   if (added) {
     const written = entries.find(({ name }) => name === names[0]);
-    if (written) return [{ start: written.value.start, end: written.value.end, text: value }];
+    // One written under its old name takes the new one.
+    if (written)
+      return source.startsWith(names[0]!, written.start)
+        ? [{ start: written.value.start, end: written.value.end, text: value }]
+        : [{ start: written.start, end: written.value.end, text: added }];
     return [{ start: end, end, text: entries.length ? `, ${added}` : ` ${added} ` }];
   }
   const gone = (index: number) => names.includes(entries[index]!.name);
@@ -880,8 +884,8 @@ const headerChanges = (source: string, { header }: Document, names: readonly str
   return [{ start: span.start, end: span.end + (newline?.[0].length ?? 0), text: "" }];
 };
 
-const debossDefault = (source: string, document: Document, key: DebossKey, value: string): Change[] => {
-  const problem = value && debossProblem(key, value);
+const topLabelDefault = (source: string, document: Document, key: TopLabelKey, value: string): Change[] => {
+  const problem = value && topLabelProblem(key, value);
   if (problem) throw new EditError(problem);
   return headerChanges(source, document, [key], value);
 };
@@ -1027,10 +1031,10 @@ const changed = (
         throw new EditError(`There is already a connection "${edit.to}"`);
       return rewriteLink(source, map, edit.id, (was) => ({ ...was, id: edit.to }));
     }
-    case "deboss-default":
-      return apply(source, headerChanges(source, document, [DEBOSS], edit.on ? "" : "off"));
-    case "deboss-default-style":
-      return apply(source, debossDefault(source, document, edit.key, edit.value));
+    case "top-label-default":
+      return apply(source, headerChanges(source, document, [TOP_LABEL], edit.on ? "" : "off"));
+    case "top-label-default-style":
+      return apply(source, topLabelDefault(source, document, edit.key, edit.value));
     case "label-defaults":
       return apply(source, labelDefaults(source, document, edit));
     case "clear-label-styles":

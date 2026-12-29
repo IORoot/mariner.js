@@ -36,8 +36,8 @@ export type {
   OutlineStyle,
   TrafficStyle,
 } from "./map.ts";
-export { debossOn, platformRadius, everyElement, FIRST_LAYER, mapOfLayer, sameLayer } from "./map.ts";
-export type { DebossKey, DebossStyle } from "./map.ts";
+export { topLabelOn, platformRadius, everyElement, FIRST_LAYER, mapOfLayer, sameLayer } from "./map.ts";
+export type { TopLabelKey, TopLabelStyle } from "./map.ts";
 export {
   type Band,
   createLiveStore,

@@ -1,12 +1,12 @@
 /**
  * The side panel for the selected node's id, label, colours, icons, collapsed
- * state and a Platform's Platform label checkbox, or the selected connection's collapsible sections: label, line, arrow heads and
+ * state and a Platform's Top label checkbox, or the selected connection's collapsible sections: label, line, arrow heads and
  * traffic. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
 import {
-  type DebossKey,
-  debossOn,
+  type TopLabelKey,
+  topLabelOn,
   type Edit,
   type ElementRef,
   HEAD_SHAPES,
@@ -75,7 +75,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     node: MapNode | undefined,
     link: MapLink | undefined,
     container: boolean,
-    /** Whether the diagram has platform labels, before a Platform's own say. */
+    /** Whether the diagram has top labels, before a Platform's own say. */
     header: MarinerMap["header"],
     theme: Theme,
   ) => {
@@ -571,7 +571,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     // Words have no faces to put one on.
     rows.push(section("Body style", ...body));
     if (!words) rows.push(section("Icons", ...icons));
-    const debossed = debossOn(header);
+    const topLabelled = topLabelOn(header);
     const settings: HTMLElement[] = [];
     if (node!.icons?.length)
       settings.push(
@@ -585,10 +585,10 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     if (container || type?.platform) {
       // Nothing is written for what the diagram says already.
       settings.push(
-        checkbox("Platform label", "deboss", node!.deboss ?? debossed, (on) => ({
-          type: "deboss",
+        checkbox("Top label", "top-label", node!.topLabel ?? topLabelled, (on) => ({
+          type: "top-label",
           id,
-          ...(on !== debossed && { on }),
+          ...(on !== topLabelled && { on }),
         })),
       );
     }
@@ -602,16 +602,16 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         })),
       );
     if (container || type?.platform) {
-      const style = (key: DebossKey, value: string) => void attempt({ type: "deboss-style", id, key, value });
-      const align = create("select", `${control};width:100%`, { name: "deboss-align" });
+      const style = (key: TopLabelKey, value: string) => void attempt({ type: "top-label-style", id, key, value });
+      const align = create("select", `${control};width:100%`, { name: "top-label-align" });
       align.append(
         create("option", "", { value: "", textContent: "as the diagram" }),
         ...["left", "center", "right"].map((value) => create("option", "", { value, textContent: value })),
       );
-      align.value = node!.debossAlign ?? "";
-      align.addEventListener("change", () => style("deboss-align", align.value));
+      align.value = node!.topLabelAlign ?? "";
+      align.addEventListener("change", () => style("top-label-align", align.value));
       /** A slider for one of its shape's settings; Reset leaves it to the diagram. */
-      const slider = (name: string, key: DebossKey, own: number | undefined, otherwise: number) => {
+      const slider = (name: string, key: TopLabelKey, own: number | undefined, otherwise: number) => {
         const range = create("input", "width:100%", { type: "range", name: key, min: "0", max: "4", step: "0.25" });
         range.value = String(own ?? otherwise);
         range.addEventListener("change", () => style(key, range.value));
@@ -631,20 +631,20 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       );
       rows.push(
         section(
-          "Platform label",
+          "Top label",
           field("Align", align),
           field(
             "Size (units)",
-            input("deboss-size", String(node!.debossSize ?? ""), (value) => style("deboss-size", value.trim())),
+            input("top-label-size", String(node!.topLabelSize ?? ""), (value) => style("top-label-size", value.trim())),
           ),
           createColourPicker(document, {
             label: "Colour",
-            name: "deboss-color",
-            value: node!.debossColor ?? "",
+            name: "top-label-color",
+            value: node!.topLabelColor ?? "",
             swatches: Object.entries(theme.palette),
             clearable: true,
             alpha: true,
-            onPick: (value) => style("deboss-color", value),
+            onPick: (value) => style("top-label-color", value),
           }),
         ),
       );

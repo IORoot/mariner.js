@@ -417,7 +417,7 @@ const writingsIn = (content: Object3D, camera: OrthographicCamera, width: number
     const { renderOrder: order } = object;
     found.push({ order, corners, width: written.width, height: written.height, opacity, words: record(written.paint) });
   });
-  // Those drawn first go under: a deboss label under a text on it.
+  // Those drawn first go under: a top label under a text on it.
   return found.sort((a, b) => a.order - b.order || b.corners[0]![2] - a.corners[0]![2]);
 };
 

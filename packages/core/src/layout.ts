@@ -1,4 +1,4 @@
-import { DEBOSS, debossStyle, nodeFields, STALE_AFTER } from "./attributes.ts";
+import { TOP_LABEL, topLabelStyle, nodeFields, STALE_AFTER } from "./attributes.ts";
 import { lookOf, readLabel } from "./look.ts";
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import { isWordsType, type Registry } from "./entities.ts";
@@ -157,15 +157,15 @@ const settingsOf = ({
   camera,
   look,
   [STALE_AFTER]: staleAfter,
-  [DEBOSS]: deboss,
+  [TOP_LABEL]: topLabel,
   ...header
 }: NonNullable<Document["header"]>): MapHeader => ({
   ...(look && looked(Object.entries(look).map(([key, token]) => [key, token.text] as const))),
   ...(renderer && { renderer: renderer.text }),
   ...(camera && { camera: camera.value }),
   ...(staleAfter && { staleAfter: Number(staleAfter.text) }),
-  ...(deboss && { deboss: deboss.text === "on" }),
-  ...debossStyle((key) => header[key]?.text),
+  ...(topLabel && { topLabel: topLabel.text === "on" }),
+  ...topLabelStyle((key) => header[key]?.text),
 });
 
 /**
@@ -255,10 +255,10 @@ const mapNodes = (nodes: Document["nodes"], boxes: Boxes): MapNode[] => {
       ...only(fields, [
         "icons",
         "collapsed",
-        "deboss",
-        "debossSize",
-        "debossAlign",
-        "debossColor",
+        "topLabel",
+        "topLabelSize",
+        "topLabelAlign",
+        "topLabelColor",
         "platformDepth",
         "platformRadius",
         "alsoIn",

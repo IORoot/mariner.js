@@ -1,9 +1,10 @@
-import type { DebossKey } from "./map.ts";
+import type { TopLabelKey } from "./map.ts";
 import {
   checkReach,
   DEFAULT_GAP,
   type Fail,
   headerSetting,
+  nameNow,
   MAX_REACH,
   readLinkAttributes,
   readNodeAttributes,
@@ -79,6 +80,7 @@ const parseAttributes = (source: string, lexemes: readonly Lexeme[], fail: Fail)
       [colon, ...value] = value.slice(1);
     }
     if (key?.kind !== "word") fail("Expected an attribute name", (key ?? lexemes[close]!).start);
+    key = { ...key!, text: nameNow(key!.text) };
     if (!colon) return { key: token(key!) };
     const [first, last] = [value[0], value.at(-1)];
     if (colon.text !== ":" || !first) fail(`Expected "${key!.text}: <value>"`, key!.end);
@@ -225,7 +227,8 @@ const parseHeader = (inside: string, start: number, fail: Fail): Omit<Header, "s
   const entries: { name: string; start: number; value: Token }[] = [];
   let end = start;
   for (let at = 0; at < lexemes.length; ) {
-    const [key, colon, first] = lexemes.slice(at, at + 3);
+    const [written, colon, first] = lexemes.slice(at, at + 3);
+    const key = { ...written!, text: nameNow(written!.text) };
     const setting = headerSetting(key!.text);
     if (!setting) fail(`Unknown header setting "${key!.text}"`, key!.start);
     if (Object.hasOwn(header, key!.text) || Object.hasOwn(look, key!.text))
@@ -248,7 +251,7 @@ const parseHeader = (inside: string, start: number, fail: Fail): Omit<Header, "s
     at = next + 1;
   }
   return {
-    ...(header as Pick<Header, "renderer" | "camera" | "stale-after" | "deboss" | DebossKey>),
+    ...(header as Pick<Header, "renderer" | "camera" | "stale-after" | "top-label" | TopLabelKey>),
     ...(Object.keys(look).length && { look }),
     entries,
     end,

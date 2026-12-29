@@ -4,8 +4,8 @@ import {
   replace,
   resetStyle,
   setColour,
-  setDeboss,
-  setDebossStyle,
+  setTopLabel,
+  setTopLabelStyle,
   setFlag,
   setIcon,
   setLook,
@@ -83,9 +83,9 @@ export const propertyChanges = (
       return setLook(source, node, edit.key, edit.value);
     case "flag":
       return setFlag(source, node, edit.flag, edit.set);
-    case "deboss":
-      return setDeboss(source, node, edit.on);
-    case "deboss-style":
-      return setDebossStyle(source, node, edit.key, edit.value);
+    case "top-label":
+      return setTopLabel(source, node, edit.on);
+    case "top-label-style":
+      return setTopLabelStyle(source, node, edit.key, edit.value);
   }
 };

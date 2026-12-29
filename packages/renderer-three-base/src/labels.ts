@@ -8,7 +8,8 @@
  * can label anything else, e.g. a link, by giving an object in its drawing a
  * `userData.label` string, `userData.parts` (`LabelPart`s), or both; the text
  * sits beside the object's position.
- * Labels that would overlap fade out, node labels outlasting the others.
+ * Labels that would overlap fade out, node labels outlasting the others. One
+ * label, that of what is pointed at or selected, is brought to the front.
  */
 import {
   BW_DOWN,
@@ -141,6 +142,24 @@ export const uncrowded = (candidates: readonly Candidate[]): (number | undefined
     chosen[index] = spot;
   }
   return chosen;
+};
+
+/**
+ * Which label comes to the front, given what each names: the one under the pointer, else that of what is hovered,
+ * else that of what is selected.
+ */
+export const raisedLabel = (
+  refs: readonly (ElementRef | undefined)[],
+  under: number | undefined,
+  hovered: ElementRef | null,
+  selected: ElementRef | null,
+): number | undefined => {
+  if (under !== undefined) return under;
+  for (const wanted of [hovered, selected]) {
+    const found = refs.findIndex((ref) => ref && ref.kind === wanted?.kind && ref.id === wanted.id);
+    if (found >= 0) return found;
+  }
+  return undefined;
 };
 
 /**
@@ -313,7 +332,9 @@ export const createLabelOverlay = (
   opened?: (name: string) => void,
 ) => {
   const element = document.createElement("div");
-  element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
+  // Isolated, so that a raised label is only over other labels.
+  element.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;isolation:isolate";
+  let raised: Label | undefined;
   let labels: Label[] = [];
   let theme: Theme;
   /** How the Source says every label looks. */
@@ -507,9 +528,60 @@ export const createLabelOverlay = (
     });
   };
 
+  /** Shows, hides and shades one label as it was last placed, or in full at the front if raised. */
+  const show = (label: Label) => {
+    const up = label === raised;
+    const hidden = !up && label.spot === undefined;
+    const faded = up || label.faded === undefined ? "" : String(label.faded);
+    // A hidden label's links can't be clicked.
+    label.element.inert = hidden;
+    label.element.style.zIndex = up ? "1" : "";
+    for (const part of [label.element, label.leader]) {
+      if (!part) continue;
+      // No fade the first time, or a re-parse would blink every label. Raising is immediate.
+      part.style.transition = up || !label.placed ? "none" : FADE;
+      part.style.opacity = hidden ? "0" : "1";
+      // Inside the box, whose own opacity says whether there is room for it.
+      for (const child of part.children) (child as HTMLElement).style.opacity = faded;
+    }
+  };
+
+  /** The label showing at a point in the view, the one on top where they overlap. */
+  const labelAt = ({ x, y }: Point) => {
+    const found = [raised, ...labels.toReversed()].find(
+      (label) =>
+        label?.box &&
+        (label === raised || label.spot !== undefined) &&
+        overlap(label.box, { left: x, top: y, width: 0, height: 0 }),
+    );
+    return found && labels.indexOf(found);
+  };
+
   return {
     element,
     place,
+
+    /**
+     * Brings one label to the front (`raisedLabel`), given where the pointer is in the view in CSS px. Call after
+     * `draw`, and when any of these changes.
+     */
+    front(pointer: Point | undefined, hovered: ElementRef | null, selected: ElementRef | null) {
+      const under = pointer && labelAt(pointer);
+      const next =
+        labels[
+          raisedLabel(
+            labels.map(({ ref }) => ref),
+            under,
+            hovered,
+            selected,
+          ) ?? -1
+        ];
+      if (next === raised) return;
+      const last = raised;
+      raised = next;
+      if (last) show(last);
+      if (next) show(next);
+    },
 
     /**
      * Call when the Map or its drawing changes, then `draw`. Returns each node
@@ -517,6 +589,7 @@ export const createLabelOverlay = (
      */
     update(map: MarinerMap, content: Object3D, nextTheme: Theme) {
       theme = nextTheme;
+      raised = undefined;
       shared = map.header?.look;
       // What a label with no colour of its own is drawn in, for a host that offers to change it.
       Object.assign(element.dataset, {
@@ -605,9 +678,7 @@ export const createLabelOverlay = (
       for (const label of labels) {
         const { ref } = label;
         label.faded = lit && ref && !(ref.kind === "node" ? lit.nodes : lit.links).has(ref.id) ? opacity : undefined;
-        // Inside the box, whose own opacity says whether there is room for it.
-        for (const child of [...label.element.children, ...(label.leader?.children ?? [])])
-          (child as HTMLElement).style.opacity = label.faded !== undefined ? String(label.faded) : "";
+        show(label);
       }
     },
 
@@ -622,18 +693,10 @@ export const createLabelOverlay = (
         const { left, top } = placed[index]!.box;
         const { style } = label.element;
         style.transform = `translate(${left}px,${top}px)`;
-        // No fade the first time, or a re-parse would blink every label.
-        style.transition = label.placed ? FADE : "none";
-        style.opacity = label.spot === undefined ? "0" : "1";
-        // A hidden label's links can't be clicked.
-        label.element.inert = label.spot === undefined;
+        show(label);
         const { leader } = label;
         if (leader) {
-          Object.assign(leader.style, {
-            transform: style.transform,
-            transition: style.transition,
-            opacity: style.opacity,
-          });
+          leader.style.transform = style.transform;
           const { anchor, box } = placed[index]!;
           const line = anchor && leaderOf(anchor, box);
           Object.assign(

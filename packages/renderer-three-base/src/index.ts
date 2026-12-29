@@ -426,6 +426,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let onEscape: ((event: KeyboardEvent) => void) | undefined;
   /** Where the pointer rests over the canvas, in client px. */
   let pointer: { x: number; y: number } | undefined;
+  /** The same for labels, which also counts over a label's link, where the canvas has no pointer. */
+  let overLabels: { x: number; y: number } | undefined;
 
   /** Client px as normalised device coordinates of the canvas. */
   const toDevice = (x: number, y: number) => {
@@ -458,6 +460,13 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     return editable && !alone ? undefined : words?.linkOf(ref.id);
   };
 
+  const raiseLabel = () => {
+    if (!gl) return;
+    const bounds = gl.domElement.getBoundingClientRect();
+    const at = overLabels && { x: overLabels.x - bounds.left, y: overLabels.y - bounds.top };
+    labels?.front(at, hovered, selection);
+  };
+
   /** Call when the pointer, the camera, the Map or the selection changes: any of them changes what a click there does. */
   const point = () => {
     const host = gl?.domElement.parentElement;
@@ -469,6 +478,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     gl!.domElement.style.cursor = linkAt(hovered) ? "pointer" : "";
     const bounds = host.getBoundingClientRect();
     tooltip?.show(lines, (pointer?.x ?? 0) - bounds.left, (pointer?.y ?? 0) - bounds.top);
+    raiseLabel();
   };
 
   let handles: ReturnType<typeof createHandles> | undefined;
@@ -842,6 +852,17 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       labels = createLabelOverlay(element.ownerDocument, fontLoaded, drawing.labels, (name) => emit("open", name));
       if (options.labels === false) labels.element.style.display = "none";
       element.append(words.element, frame, labels.element, resetButton, tooltip.element);
+      // The overlay too, as a label's link takes the pointer from the canvas.
+      for (const part of [frame, labels.element]) {
+        part.addEventListener("pointermove", ({ clientX, clientY }) => {
+          overLabels = controls.isDragging() ? undefined : { x: clientX, y: clientY };
+          raiseLabel();
+        });
+        part.addEventListener("pointerleave", () => {
+          overLabels = undefined;
+          raiseLabel();
+        });
+      }
       meter = createMeter({
         document: element.ownerDocument,
         gl,

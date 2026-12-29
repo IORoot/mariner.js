@@ -4,13 +4,28 @@ import { DOWN_COLOUR, type MarinerMap, registerEntities, STALE_COLOUR, type Them
 import { Object3D } from "three";
 import { richText } from "../src/rich-text.ts";
 import { debossLines, wrapLines } from "../src/words.ts";
-import { createLabelOverlay, debossEdge, platformSpots, statusDot, uncrowded, UP_COLOUR } from "../src/labels.ts";
+import {
+  createLabelOverlay,
+  debossEdge,
+  leaderOf,
+  platformSpots,
+  statusDot,
+  uncrowded,
+  UP_COLOUR,
+} from "../src/labels.ts";
 
 test("an Object's up value is a green or red dot", () => {
   expect(statusDot({ up: { value: true } })).toBe(UP_COLOUR);
   expect(statusDot({ up: { value: false } })).toBe(DOWN_COLOUR);
   expect(statusDot({ up: { value: false } }, true)).toBe(STALE_COLOUR);
   expect(statusDot({ cpu: { value: 42, unit: "%" } })).toBeUndefined();
+});
+
+test("a callout's dotted line runs from its object to the near edge of its box, or none where the box covers it", () => {
+  const box = { left: 10, top: 0, width: 40, height: 20 };
+  expect(leaderOf({ x: 30, y: 50 }, box)).toEqual({ left: 20, top: 20, height: 30 });
+  expect(leaderOf({ x: 30, y: 5 }, { ...box, top: 40 })).toEqual({ left: 20, top: -35, height: 35 });
+  expect(leaderOf({ x: 30, y: 10 }, box)).toEqual({ left: 20, top: 0, height: 0 });
 });
 
 test("an Object's metrics go under its label in their own colours, as written rather than as Markdown", () => {

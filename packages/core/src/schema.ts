@@ -31,6 +31,8 @@ const Look = Schema.Struct({
   font: Schema.optionalKey(Schema.String),
   padding: Schema.optionalKey(Schema.Array(Schema.Number)),
   position: Schema.optionalKey(Schema.Literals(["top", "bottom", "left", "right", "center"])),
+  style: Schema.optionalKey(Schema.Literals(["standard", "callout"])),
+  lineLength: Schema.optionalKey(Schema.Number),
   offset: Schema.optionalKey(Schema.Tuple([Schema.Number, Schema.Number])),
   href: Schema.optionalKey(Schema.String),
   opens: Schema.optionalKey(Schema.String),

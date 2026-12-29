@@ -359,6 +359,8 @@ const LOOK_EXAMPLES: Readonly<Record<LookKey, { text: string; expect: NonNullabl
   font: { text: "text-font: mono", expect: { font: "mono" } },
   padding: { text: "text-padding: 4,8", expect: { padding: [4, 8] } },
   position: { text: "text-position: top", expect: { position: "top" } },
+  style: { text: "text-style: callout", expect: { style: "callout" } },
+  lineLength: { text: "text-line-length: 40", expect: { lineLength: 40 } },
   offset: { text: "text-offset: 0,-12", expect: { offset: [0, -12] } },
   href: { text: "href: https://example.dev", expect: { href: "https://example.dev" } },
   opens: { text: 'opens: "Shop, code"', expect: { opens: "Shop, code" } },

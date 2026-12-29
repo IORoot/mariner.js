@@ -46,12 +46,12 @@ export const createLabelSettings = (element: HTMLElement, { set, clearOwn, drawn
       font.className = "select select-sm w-40";
       fontMenu(font, look, "the renderer's own", (name) => set("font", name));
 
-      const number = (key: "size" | "padding") => {
+      const number = (key: "size" | "padding" | "lineLength") => {
         const made = document.createElement("input");
         Object.assign(made, {
           name: `labels.${key}`,
           value: String(look[key] ?? ""),
-          placeholder: key === "size" ? "px" : "4 or 4,8 or 8,3,6,1",
+          placeholder: key === "padding" ? "4 or 4,8 or 8,3,6,1" : key === "size" ? "px" : "24",
         });
         if (key === "padding") made.title = "Top, right, bottom, left, as in CSS";
         made.className = "input input-sm w-40";
@@ -65,6 +65,14 @@ export const createLabelSettings = (element: HTMLElement, { set, clearOwn, drawn
       position.append(new Option("automatic", ""), ...POSITIONS.map((name) => new Option(name)));
       position.value = look.position ?? "";
       position.addEventListener("change", () => set("position", position.value));
+
+      // Standard is no setting at all, so that its choice removes the header's.
+      const style = document.createElement("select");
+      style.name = "labels.style";
+      style.className = "select select-sm w-40";
+      style.append(new Option("standard", ""), new Option("callout"));
+      style.value = look.style === "callout" ? "callout" : "";
+      style.addEventListener("change", () => set("style", style.value));
 
       const shift = (axis: "x" | "y") => {
         const made = document.createElement("input");
@@ -99,6 +107,8 @@ export const createLabelSettings = (element: HTMLElement, { set, clearOwn, drawn
         row("Font size", number("size")),
         row("Padding", number("padding")),
         row("Position", position),
+        row("Style", style),
+        ...(look.style === "callout" ? [row("Line length", number("lineLength"))] : []),
         row("Offset right", shift("x")),
         row("Offset down", shift("y")),
         colour("color", "Text"),

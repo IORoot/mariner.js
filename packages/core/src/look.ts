@@ -12,6 +12,10 @@ export interface LabelLook {
   readonly padding?: readonly number[];
   /** Where the label sits against what it names; absent is wherever the renderer puts it. */
   readonly position?: LabelPosition;
+  /** `callout`: a rounded box with a dotted line up to what it names. Absent is `standard`. */
+  readonly style?: LabelStyleKind;
+  /** CSS px of a callout's line: how far above what it names the box sits. */
+  readonly lineLength?: number;
   /** CSS px to shift it from there, right and down being positive. */
   readonly offset?: readonly [x: number, y: number];
   /** An address the label links to. */
@@ -23,6 +27,9 @@ export interface LabelLook {
 export const POSITIONS = ["top", "bottom", "left", "right", "center"] as const;
 export type LabelPosition = (typeof POSITIONS)[number];
 
+export const LABEL_STYLES = ["standard", "callout"] as const;
+export type LabelStyleKind = (typeof LABEL_STYLES)[number];
+
 export type LookKey = keyof LabelLook;
 
 /** The attribute that writes each. */
@@ -33,6 +40,8 @@ export const LOOK_ATTRIBUTES: Readonly<Record<LookKey, string>> = {
   font: "text-font",
   padding: "text-padding",
   position: "text-position",
+  style: "text-style",
+  lineLength: "text-line-length",
   offset: "text-offset",
   href: "href",
   opens: "opens",
@@ -71,6 +80,8 @@ const RULES: Readonly<Record<LookKey, readonly [valid: (value: string) => boolea
   font: [isFontName, `${FONTS.join(", ")} or a font's name`],
   padding: [isPadding, "one to four whole numbers from 0 to 40, such as 4 or 4,8 or 8,3,6,1"],
   position: [(value) => (POSITIONS as readonly string[]).includes(value), POSITIONS.join(", ")],
+  style: [(value) => (LABEL_STYLES as readonly string[]).includes(value), LABEL_STYLES.join(", ")],
+  lineLength: [(value) => /^\d+$/.test(value) && Number(value) <= 400, "a whole number from 0 to 400"],
   offset: [
     (value) => lengths(value).length === 2 && lengths(value).every(Number.isFinite),
     "two numbers, x,y, such as 0,-12",
@@ -105,7 +116,7 @@ export const lookOf = (written: Readonly<Record<string, string>>): LabelLook | u
     const key = lookKey(attribute)!;
     return [
       key,
-      key === "size"
+      key === "size" || key === "lineLength"
         ? Number(value)
         : key === "padding" || key === "offset"
           ? lengths(value)

@@ -103,7 +103,7 @@
             </summary>
             <div class="collapse-content grid grid-cols-2 gap-2">
               <div class="col-span-2 grid grid-cols-3 gap-2">
-                <button id="import-diagrams" type="button" class="btn btn-sm px-2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import</button>
+                <button id="import-diagrams" type="button" class="btn btn-sm px-2" aria-haspopup="dialog"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import</button>
                 <button id="open-export" type="button" class="btn btn-sm px-2" aria-haspopup="dialog"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Export</button>
                 <button id="share" type="button" class="btn btn-sm px-2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>
               </div>
@@ -434,6 +434,22 @@
         </header>
         <p id="share-link-about" class="text-sm">Your browser didn't let the link be copied. Copy it from here.</p>
         <input type="text" class="input w-full font-mono text-xs" aria-label="Link to this diagram" readonly autofocus />
+      </div>
+    </dialog>
+    <dialog id="import" class="modal" aria-labelledby="import-title">
+      <div class="modal-box flex flex-col gap-4">
+        <header class="flex items-center justify-between">
+          <h2 id="import-title" class="text-lg font-semibold">Import</h2>
+          <form method="dialog"><button class="btn btn-sm btn-circle btn-ghost" aria-label="Close" title="Close">✕</button></form>
+        </header>
+        <label for="import-mermaid" class="text-sm font-semibold">Paste a Mermaid flowchart</label>
+        <textarea id="import-mermaid" class="textarea min-h-32 w-full flex-1 font-mono text-xs" rows="12" spellcheck="false" autocomplete="off" aria-describedby="import-about import-problem" placeholder="flowchart LR&#10;  user[User] --> web[Web server]&#10;  web --> db[(Postgres)]" autofocus></textarea>
+        <p id="import-about" class="text-xs opacity-70">It opens as a new diagram. Colours, links to pages and direction are left out.</p>
+        <p id="import-problem" role="alert" class="alert alert-error alert-soft shrink-0 text-xs" hidden></p>
+        <footer class="flex flex-wrap items-center justify-end gap-2">
+          <button id="import-choose" type="button" class="btn btn-sm mr-auto" title="Open .mariner or Markdown files">Choose files…</button>
+          <button id="import-paste" type="button" class="btn btn-sm btn-primary">Import</button>
+        </footer>
       </div>
     </dialog>
     <dialog id="export" class="modal" aria-labelledby="export-title">

@@ -1,6 +1,6 @@
 # mariner.js
 
-![Mariner.js 0.8.0](https://img.shields.io/badge/Mariner.js-0.8.0-e03a2f) <!-- versions -->
+![Mariner.js 0.8.1](https://img.shields.io/badge/Mariner.js-0.8.1-e03a2f) <!-- versions -->
 
 Isometric infrastructure diagrams with live data, from code.
 

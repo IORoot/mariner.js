@@ -1,6 +1,6 @@
 {
   "name": "mariner-js",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Isometric infrastructure diagrams with live data, from code.",
   "keywords": [
     "diagram",

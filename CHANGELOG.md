@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.1 (2026-12-29)
+
+Auto arrange lays out a diagram for you, Mermaid flowcharts can be imported with a flat shape for each of theirs, and live values and labels have new looks.
 
 ### New features
 

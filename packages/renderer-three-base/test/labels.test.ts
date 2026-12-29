@@ -5,6 +5,7 @@ import { Object3D } from "three";
 import { richText } from "../src/rich-text.ts";
 import { debossLines, wrapLines } from "../src/words.ts";
 import {
+  calloutSpots,
   createLabelOverlay,
   debossEdge,
   leaderOf,
@@ -26,6 +27,13 @@ test("a callout's dotted line runs from its object to the near edge of its box, 
   expect(leaderOf({ x: 30, y: 50 }, box)).toEqual({ left: 20, top: 20, height: 30 });
   expect(leaderOf({ x: 30, y: 5 }, { ...box, top: 40 })).toEqual({ left: 20, top: -35, height: 35 });
   expect(leaderOf({ x: 30, y: 10 }, box)).toEqual({ left: 20, top: 0, height: 0 });
+});
+
+test("callouts that would overlap stack higher instead of hiding", () => {
+  const spots = calloutSpots({ x: 50, y: 200 }, { width: 40, height: 20 }, 24);
+  const candidate = { spots, priority: 1, last: undefined };
+  expect(uncrowded([candidate, candidate])).toEqual([0, 1]);
+  expect(spots[1]!.top).toBeLessThan(spots[0]!.top - 20);
 });
 
 test("an Object's metrics go under its label in their own colours, as written rather than as Markdown", () => {

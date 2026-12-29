@@ -92,7 +92,7 @@ The header sets the same for every label (`%%{ text-size: 14, text-bg: #00000080
 
 `text-position` puts a label at the `top`, `bottom`, `left`, `right` or `center` of its object, and `text-offset: x,y` shifts it (right and down are positive).
 
-`text-style: callout` gives a label a rounded box, set a little above its object with a dotted line joining the two; `standard` (the default) is the plain box. The Settings panel's Labels section sets it for every label. `text-line-length` sets how long a callout's line is, in px (24 if not given).
+`text-style: callout` gives a label a rounded box, set a little above its object with a dotted line joining the two; `standard` (the default) is the plain box. The Settings panel's Labels section sets it for every label. `text-line-length` sets how long a callout's line is, in px (24 if not given). A length you give is kept even where labels then overlap; without one, a crowded callout moves higher to stay clear.
 
 `text-padding` takes one to four numbers in CSS's order: `4`, `4,8` or `8,3,6,1`.
 

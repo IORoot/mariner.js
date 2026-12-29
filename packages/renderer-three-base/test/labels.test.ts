@@ -101,14 +101,15 @@ test("a label's `<style>` keeps layout but not positioning, and stays inside its
   expect(css).toBe('[data-mariner-scope="mine"]{td{width:40px;background-color:initial;}}');
 });
 
-test("of two crowded labels the free spot goes to the higher priority, else the one already there, and neither is hidden", () => {
+test("of two crowded labels one stays: higher priority, else the one already showing", () => {
   // Apart, touching is fine, overlapping is not.
-  expect(uncrowded([label(0, 0), label(40, 0), label(60, 6)])).toEqual([0, 0, 0]);
-  // With one other spot between them: a node label (1) beats a link label (0), and between equals the one there
-  // holds its place, so labels don't flicker during a spin.
-  const either = (priority: number, last?: number) => ({ spots: [at(0, 0), at(0, 40)], priority, last });
-  expect(uncrowded([either(0, 0), either(1)])).toEqual([1, 0]);
-  expect(uncrowded([either(1), either(1, 0)])).toEqual([1, 0]);
+  expect(uncrowded([label(0, 0), label(40, 0), label(60, 6)])).toEqual([0, 0, undefined]);
+  // A node label (1) beats a link label (0), even one already showing.
+  expect(uncrowded([label(0, 0, 0, 0), label(10, 0, 1)])).toEqual([undefined, 0]);
+  // Between equals the showing one holds its place, so labels don't flicker during a spin.
+  expect(uncrowded([label(0, 0), label(10, 0, 1, 0)])).toEqual([undefined, 0]);
+  // A hidden label hides nothing.
+  expect(uncrowded([label(0, 0), label(30, 0), label(60, 0)])).toEqual([0, undefined, 0]);
 });
 
 test("a label with other spots moves to a free one, and stays there", () => {

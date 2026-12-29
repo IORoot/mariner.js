@@ -8,7 +8,7 @@
  * can label anything else, e.g. a link, by giving an object in its drawing a
  * `userData.label` string, `userData.parts` (`LabelPart`s), or both; the text
  * sits beside the object's position.
- * No label is ever hidden: one with other spots moves to a free one, node labels choosing first, else they overlap. One
+ * Labels that would overlap fade out, node labels outlasting the others. One
  * label, that of what is pointed at or selected, is brought to the front.
  */
 import {
@@ -35,6 +35,7 @@ import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
 /** Installed fonts only, so no file ships; each glyph comes from the first one the machine has. */
 export const PIXEL_FAMILY = `"Courier New",Verdana`;
+const FADE = "opacity 150ms";
 
 /** CSS px. */
 const FONT_SIZE = 11;
@@ -43,7 +44,7 @@ const PADDING = { x: 4, y: 1 };
 const BADGE_GAP = 4;
 /** CSS px a callout's box sits above its anchor unless the Source says, so that its dotted line has room to show. */
 const CALLOUT_RISE = 24;
-/** How many heights a crowded callout may try before it overlaps another. */
+/** How many heights a crowded callout may try before it is hidden. */
 const CALLOUT_SPOTS = 8;
 
 /** A drawing's own way of setting names. */
@@ -122,9 +123,9 @@ export interface Candidate {
 const overlap = (a: Box, b: Box) =>
   a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
 
-/** The spot to show each label in so that as few as can be overlap. One with no free spot overlaps. */
-export const uncrowded = (candidates: readonly Candidate[]): number[] => {
-  const chosen: number[] = candidates.map(() => 0);
+/** The spot to show each label in so that no two overlap; `undefined` hides it. */
+export const uncrowded = (candidates: readonly Candidate[]): (number | undefined)[] => {
+  const chosen: (number | undefined)[] = candidates.map(() => undefined);
   const kept: Box[] = [];
   const ranked = [...candidates.entries()].sort(
     ([, a], [, b]) =>
@@ -135,7 +136,8 @@ export const uncrowded = (candidates: readonly Candidate[]): number[] => {
   for (const [index, { spots, last, pinned }] of ranked) {
     const order = [...spots.keys()];
     if (last !== undefined) order.unshift(last);
-    const spot = pinned ? 0 : (order.find((i) => kept.every((other) => !overlap(spots[i]!, other))) ?? order[0]!);
+    const spot = pinned ? 0 : order.find((i) => kept.every((other) => !overlap(spots[i]!, other)));
+    if (spot === undefined) continue;
     kept.push(spots[spot]!);
     chosen[index] = spot;
   }
@@ -294,6 +296,7 @@ interface Label {
   /** World position the label belongs to; a platform's top corners, in order round it. */
   readonly anchors: readonly Vector3[];
   readonly priority: number;
+  placed?: boolean;
   /** Where the Source puts it, and how far from there. */
   readonly position?: LabelPosition | undefined;
   readonly offset?: LabelLook["offset"] | undefined;
@@ -306,17 +309,17 @@ interface Label {
   anchor?: Point | undefined;
   /** Goes under the lowest of its anchors on screen. */
   readonly below?: boolean;
-  /** The spot it is showing in; absent until first drawn. */
+  /** The spot it is showing in; absent while hidden. */
   spot: number | undefined;
   /** Where it was last drawn, in CSS px from the view's top left. */
   box?: Box;
   size?: { readonly width: number; readonly height: number };
 }
 
-/** Where a label goes, in CSS px from the view's top left; */
+/** Where a label goes, in CSS px from the view's top left; with no `spot` there is no room for it. */
 export interface Placed {
   readonly box: Box;
-  readonly spot: number;
+  readonly spot: number | undefined;
   /** Where a single anchor is, for a callout's line. */
   readonly anchor?: Point | undefined;
 }
@@ -461,7 +464,7 @@ export const createLabelOverlay = (
 
   /**
    * Where each label goes in a view of `width` by `height` CSS px, on whole pixels at `ratio` of them to
-   * each. With `steady`, labels keep their spots if they can.
+   * each. With `steady`, those showing keep their spots if they can.
    */
   const place = (camera: Camera, width: number, height: number, ratio: number, steady: boolean): Placed[] => {
     // Whole device pixels, or the pixel font blurs.
@@ -518,28 +521,39 @@ export const createLabelOverlay = (
         }),
       };
     });
+    // A hidden label fades out in its best spot.
     return uncrowded(candidates).map((spot, index) => {
       const { spots, anchor } = candidates[index]!;
-      return { spot, box: spots[spot]!, anchor };
+      return { spot, box: spots[spot ?? 0]!, anchor };
     });
   };
 
-  /** Shades one label, or brings it to the front in full. */
+  /** Whether a label can be seen: it has room, or is raised. */
+  const showing = (label: Label) => label === raised || label.spot !== undefined;
+
+  /** Shows, hides and shades one label as it was last placed, or in full at the front if raised. */
   const show = (label: Label) => {
     const up = label === raised;
+    const hidden = !showing(label);
     const faded = up || label.faded === undefined ? "" : String(label.faded);
+    // A hidden label's links can't be clicked.
+    label.element.inert = hidden;
     for (const part of [label.element, label.leader]) {
       if (!part) continue;
       // The line too, or other labels cover it. It is earlier in the DOM, so stays under its own box.
       part.style.zIndex = up ? "1" : "";
+      // No fade the first time, or a re-parse would blink every label. Raising is immediate.
+      part.style.transition = up || !label.placed ? "none" : FADE;
+      part.style.opacity = hidden ? "0" : "1";
+      // Inside the box, whose own opacity says whether there is room for it.
       for (const child of part.children) (child as HTMLElement).style.opacity = faded;
     }
   };
 
-  /** The label at a point in the view, the one on top where they overlap. */
+  /** The label showing at a point in the view, the one on top where they overlap. */
   const labelAt = ({ x, y }: Point) => {
     const found = [raised, ...labels.toReversed()].find(
-      (label) => label?.box && overlap(label.box, { left: x, top: y, width: 0, height: 0 }),
+      (label) => label?.box && showing(label) && overlap(label.box, { left: x, top: y, width: 0, height: 0 }),
     );
     return found && labels.indexOf(found);
   };
@@ -680,6 +694,7 @@ export const createLabelOverlay = (
         const { left, top } = placed[index]!.box;
         const { style } = label.element;
         style.transform = `translate(${left}px,${top}px)`;
+        show(label);
         const { leader } = label;
         if (leader) {
           leader.style.transform = style.transform;
@@ -692,25 +707,26 @@ export const createLabelOverlay = (
               : { display: "none" },
           );
         }
+        label.placed = true;
       });
     },
 
-    /** Labels within the canvas, as of the last `draw`, out of all of them. */
+    /** Labels showing within the canvas, as of the last `draw`, out of all of them. */
     count({ clientWidth: width, clientHeight: height }: HTMLCanvasElement) {
       const view = { left: 0, top: 0, width, height };
-      const shown = labels.filter(({ box }) => box && overlap(box, view)).length;
+      const shown = labels.filter(({ spot, box }) => spot !== undefined && box && overlap(box, view)).length;
       return { shown, total: labels.length };
     },
 
     /**
-     * Draws the labels, as of the last `draw` or where `placed` has them, and
+     * Draws the showing labels, as of the last `draw` or where `placed` has them, and
      * without any fade, onto a context scaled to CSS px.
      */
-    paint(context: CanvasRenderingContext2D, placed: readonly Pick<Partial<Placed>, "box">[] = labels) {
+    paint(context: CanvasRenderingContext2D, placed: readonly Partial<Placed>[] = labels) {
       labels.forEach(({ element, faded }, index) => {
-        const { box } = placed[index]!;
+        const { box, spot } = placed[index]!;
         context.globalAlpha = faded ?? 1;
-        if (box) paintText(context, element, box);
+        if (box && spot !== undefined) paintText(context, element, box);
       });
       context.globalAlpha = 1;
     },

@@ -528,16 +528,20 @@ export const createLabelOverlay = (
     });
   };
 
+  /** Whether a label can be seen: it has room, or is raised. */
+  const showing = (label: Label) => label === raised || label.spot !== undefined;
+
   /** Shows, hides and shades one label as it was last placed, or in full at the front if raised. */
   const show = (label: Label) => {
     const up = label === raised;
-    const hidden = !up && label.spot === undefined;
+    const hidden = !showing(label);
     const faded = up || label.faded === undefined ? "" : String(label.faded);
     // A hidden label's links can't be clicked.
     label.element.inert = hidden;
-    label.element.style.zIndex = up ? "1" : "";
     for (const part of [label.element, label.leader]) {
       if (!part) continue;
+      // The line too, or other labels cover it. It is earlier in the DOM, so stays under its own box.
+      part.style.zIndex = up ? "1" : "";
       // No fade the first time, or a re-parse would blink every label. Raising is immediate.
       part.style.transition = up || !label.placed ? "none" : FADE;
       part.style.opacity = hidden ? "0" : "1";
@@ -549,10 +553,7 @@ export const createLabelOverlay = (
   /** The label showing at a point in the view, the one on top where they overlap. */
   const labelAt = ({ x, y }: Point) => {
     const found = [raised, ...labels.toReversed()].find(
-      (label) =>
-        label?.box &&
-        (label === raised || label.spot !== undefined) &&
-        overlap(label.box, { left: x, top: y, width: 0, height: 0 }),
+      (label) => label?.box && showing(label) && overlap(label.box, { left: x, top: y, width: 0, height: 0 }),
     );
     return found && labels.indexOf(found);
   };
@@ -565,7 +566,7 @@ export const createLabelOverlay = (
      * Brings one label to the front (`raisedLabel`), given where the pointer is in the view in CSS px. Call after
      * `draw`, and when any of these changes.
      */
-    front(pointer: Point | undefined, hovered: ElementRef | null, selected: ElementRef | null) {
+    raise(pointer: Point | undefined, hovered: ElementRef | null, selected: ElementRef | null) {
       const under = pointer && labelAt(pointer);
       const next =
         labels[

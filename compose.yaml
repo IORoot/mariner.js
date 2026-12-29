@@ -1,0 +1,31 @@
+services:
+  mariner:
+    build: .
+    init: true
+    # To this computer only: the trusted address below is safe no other way.
+    ports:
+      - "127.0.0.1:8800:8800" # playground
+      - "127.0.0.1:8801:8801" # MCP
+      - "127.0.0.1:8802:8802" # live data
+    environment:
+      # The gateway below, which is where your browser appears to come from.
+      MARINER_TRUSTED_ADDRESS: 172.31.88.1
+      MARINER_HOST: 0.0.0.0
+      MARINER_MCP_HOST: 0.0.0.0
+      MARINER_MCP_PORT: "8801"
+      MARINER_PORT: "8802"
+      XDG_CONFIG_HOME: /config
+    volumes:
+      - ./diagrams:/app/diagrams
+      - config:/config
+
+volumes:
+  config:
+
+# shortcut: a fixed subnet; change both addresses if another network already has it.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.31.88.0/24
+          gateway: 172.31.88.1

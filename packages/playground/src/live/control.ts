@@ -45,6 +45,8 @@ export const createLiveControl = async ({
   readonly origins: readonly string[];
 }): Promise<LiveControl> => {
   const path = settingsFile(env);
+  // Set where only one port is published, as in Docker: the panel can't then move off it.
+  const fixed = env.MARINER_PORT ? { port: Number(env.MARINER_PORT) } : {};
   let settings = DEFAULTS;
   try {
     const saved: unknown = JSON.parse(await readFile(path, "utf8"));
@@ -52,6 +54,7 @@ export const createLiveControl = async ({
   } catch {
     // No file yet, or one that can't be read: the defaults do.
   }
+  settings = { ...settings, ...fixed };
   let server: Server | undefined;
   let lastReceived: number | undefined;
   let error: string | undefined;
@@ -79,7 +82,7 @@ export const createLiveControl = async ({
     try {
       await new Promise<void>((resolve, reject) => {
         made.once("error", reject);
-        made.listen(settings.port, "127.0.0.1", resolve);
+        made.listen(settings.port, env.MARINER_HOST || "127.0.0.1", resolve);
       });
       server = made;
     } catch (failure) {
@@ -106,7 +109,7 @@ export const createLiveControl = async ({
     status,
     apply: (next) =>
       inTurn(async () => {
-        settings = { on: next.on, port: next.port, token: next.token };
+        settings = { on: next.on, port: next.port, token: next.token, ...fixed };
         if (settings.on) await start();
         else {
           await stop();

@@ -1,0 +1,7 @@
+.git
+**/node_modules
+**/dist
+diagrams
+**/.env*
+**/.mariner-mcp-token
+contact-sheets

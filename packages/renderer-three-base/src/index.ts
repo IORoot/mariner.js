@@ -442,6 +442,8 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let onEscape: ((event: KeyboardEvent) => void) | undefined;
   /** Where the pointer rests over the canvas, in client px. */
   let pointer: { x: number; y: number } | undefined;
+  /** The same for labels, which also counts over a label's link, where the canvas has no pointer. */
+  let overLabels: { x: number; y: number } | undefined;
 
   /** Client px as normalised device coordinates of the canvas. */
   const toDevice = (x: number, y: number) => {
@@ -474,6 +476,13 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     return editable && !alone ? undefined : words?.linkOf(ref.id);
   };
 
+  const raiseLabel = () => {
+    if (!gl) return;
+    const bounds = gl.domElement.getBoundingClientRect();
+    const at = overLabels && { x: overLabels.x - bounds.left, y: overLabels.y - bounds.top };
+    labels?.raise(at, hovered, selection);
+  };
+
   /** Call when the pointer, the camera, the Map or the selection changes: any of them changes what a click there does. */
   const point = () => {
     const host = gl?.domElement.parentElement;
@@ -485,6 +494,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
     gl!.domElement.style.cursor = linkAt(hovered) ? "pointer" : "";
     const bounds = host.getBoundingClientRect();
     tooltip?.show(lines, (pointer?.x ?? 0) - bounds.left, (pointer?.y ?? 0) - bounds.top);
+    raiseLabel();
   };
 
   let handles: ReturnType<typeof createHandles> | undefined;
@@ -830,15 +840,13 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       canvas.addEventListener("dblclick", (event) => {
         if (!controls.wasDrag()) emit("doubleClick", pick(event.clientX, event.clientY));
       });
+      // The tooltip gets out of the way of a drag.
+      const resting = ({ clientX, clientY }: PointerEvent) =>
+        controls.isDragging() ? undefined : { x: clientX, y: clientY };
       canvas.addEventListener("pointermove", (event) => {
-        // The tooltip gets out of the way of a drag.
-        pointer = controls.isDragging() ? undefined : { x: event.clientX, y: event.clientY };
+        pointer = overLabels = resting(event);
         point();
         if (pointer) lineHandles?.hover(pointer.x, pointer.y, hovered);
-      });
-      canvas.addEventListener("pointerleave", () => {
-        pointer = undefined;
-        point();
       });
       tooltip = createTooltip(element.ownerDocument);
       resetButton = controls.resetButton;
@@ -859,6 +867,20 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       labels = createLabelOverlay(element.ownerDocument, fontLoaded, drawing.labels, (name) => emit("open", name));
       if (options.labels === false) labels.element.style.display = "none";
       element.append(words.element, frame, labels.element, resetButton, tooltip.element);
+      // A label's link takes the pointer from the canvas: going between the two is not leaving.
+      const overlay = labels.element;
+      overlay.addEventListener("pointermove", (event) => {
+        overLabels = resting(event);
+        raiseLabel();
+      });
+      const left = ({ relatedTarget }: PointerEvent) => {
+        const to = relatedTarget as globalThis.Node | null;
+        if (canvas.contains(to) || overlay.contains(to)) return;
+        pointer = overLabels = undefined;
+        point();
+      };
+      canvas.addEventListener("pointerleave", left);
+      overlay.addEventListener("pointerleave", left);
       meter = createMeter({
         document: element.ownerDocument,
         gl,

@@ -10,6 +10,7 @@ import {
   debossEdge,
   leaderOf,
   platformSpots,
+  raisedLabel,
   statusDot,
   uncrowded,
   UP_COLOUR,
@@ -73,6 +74,18 @@ test("one line of flat text can be a heading, where a Label's is only what it sa
   expect(read(true)).toContain("title");
   expect(read(true)).not.toContain("#");
   expect(read()).toContain("title #");
+});
+
+test("the label brought to the front is the one under the pointer, else what is hovered, else what is selected", () => {
+  const [web, cable] = [{ kind: "node", id: "a" } as const, { kind: "link", id: "a" } as const];
+  // The third names nothing.
+  const refs = [web, cable, undefined];
+  expect(raisedLabel(refs, 2, web, cable)).toBe(2);
+  expect(raisedLabel(refs, undefined, web, cable)).toBe(0);
+  expect(raisedLabel(refs, undefined, null, cable)).toBe(1);
+  // Something hovered with no label leaves the selected one up.
+  expect(raisedLabel(refs, undefined, { kind: "node", id: "note" }, cable)).toBe(1);
+  expect(raisedLabel(refs, undefined, null, null)).toBeUndefined();
 });
 
 const at = (left: number, top: number) => ({ left, top, width: 40, height: 12 });

@@ -8,6 +8,7 @@
 - Live data templates: lay out a label's live values in your own HTML, with `live-template` or in the Settings and Properties panels. Label HTML can now also use tables, SVG shapes, `<style>` and layout CSS.
 - `docker compose up` runs the playground on `localhost:8800`, with MCP and live data.
 - Labels can be callouts: a rounded box with a dotted line up to its object, set with `text-style: callout` or in the Settings panel's Labels section, with a line as long as you like.
+- The label of a selected or hovered object comes to the front.
 
 ### Changes
 

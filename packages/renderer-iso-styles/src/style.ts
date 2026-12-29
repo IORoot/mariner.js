@@ -10,6 +10,17 @@ export type Colours = Readonly<Record<string, string>>;
 /** Draws one object type filling `size`, from the origin, facing +z. */
 export type Model = (kit: Kit, colours: Colours, theme: Theme, size: Required<StyleSize>) => void;
 
+/** What a Platform's drawing may go by, besides its size and colour. */
+export type PlatformLook = Pick<MapNode, "type" | "platformRadius">;
+/** What its scenery may. */
+export type Place = Pick<MapNode, "id" | "type" | "position">;
+
+/** What a Platform's scenery is told of the diagram: what is within 3 Units of it, each Link as single legs. */
+export interface Surroundings {
+  readonly nodes: readonly Pick<MapNode, "id" | "parent" | "type" | "position" | "size">[];
+  readonly links: readonly Pick<MapLink, "path">[];
+}
+
 export interface Style {
   /** The renderer's name in the text's header. */
   readonly name: string;
@@ -36,9 +47,9 @@ export interface Style {
   /** Names set otherwise than in the usual pixel font above each object. */
   readonly labels?: LabelStyle;
   /** A platform filling `size`; `colour` is its own. Its top face is at `size.height`. */
-  platform(kit: Kit, size: Required<StyleSize>, colour: string, theme: Theme, node: MapNode): void;
+  platform(kit: Kit, size: Required<StyleSize>, colour: string, theme: Theme, node: PlatformLook): void;
   /** Decoration round a platform, in its own coordinates, where `map` leaves room. Never picked. */
-  scenery?(kit: Kit, size: Required<StyleSize>, node: MapNode, map: MarinerMap, colour: string): void;
+  scenery?(kit: Kit, size: Required<StyleSize>, node: Place, map: Surroundings, colour: string): void;
   /** Lights and shadow catchers, for a lit style. Shadows are on if there are any. */
   lights?(map: MarinerMap): Object3D[];
   /** A line, if not the plain flat one. `userData.ref` and the label anchor come from `cable`. */

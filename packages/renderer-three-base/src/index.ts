@@ -18,8 +18,10 @@ import {
   highlighted,
   type Picked,
   type PictureOptions,
+  type MapLink,
   type MarinerMap,
   refit,
+  registryRevision,
   type Renderer,
   type RendererEvents,
   type Theme,
@@ -87,6 +89,7 @@ export { WORDS_LAYER } from "./words.ts";
 export type { LabelStyle } from "./labels.ts";
 export { emblem, emblemOf } from "./emblem.ts";
 export { isPlatform, isWords, platformOverlaps } from "./overlaps.ts";
+export { createRecall, type Recall } from "./recall.ts";
 export { platformSlab } from "./slab.ts";
 export { natural, scaled, turned, unturned } from "./turned.ts";
 export { boxName, nearest, roleName } from "./colours.ts";
@@ -109,7 +112,7 @@ export interface ThreeDrawing {
   /**
    * Builds the objects for a Map. To make an object pickable, set
    * `userData.ref` (an `ElementRef`) on it or on an ancestor. Geometries and
-   * materials in the result are disposed when it is replaced. Nodes are labelled
+   * materials in the result are disposed when it is replaced, but for those its replacement has too. Nodes are labelled
    * already, and flat text (`isWords`) is drawn already; `userData.label` (a string) labels any other object.
    * `userData.animate` (an `Animate`) on an object animates it. An SVG leaves out a mesh with `userData.glow`, which
    * fades out across a face, and reads a material with `userData.shell` as back faces pushed out along their
@@ -117,6 +120,8 @@ export interface ThreeDrawing {
    * `redraw` if the objects change later, e.g. when an image arrives.
    */
   build(map: MarinerMap, theme: Theme, redraw?: () => void): Object3D;
+  /** Draws one Link as `build` does, to replace it when only its live values have changed. Nothing else may show those. */
+  link(link: MapLink, theme: Theme): Object3D;
   /**
    * A style's own footprints. The Map given to `build`, and everything on screen,
    * is then `refit` to them.
@@ -172,14 +177,20 @@ export interface ThreeRendererOptions {
 
 const CAMERA_DISTANCE = 1000;
 
-const disposeTree = (root: Object3D) => {
+/** Frees all that `root` is drawn with, but for what `kept` is drawn with too. */
+const disposeTree = (root: Object3D, kept?: Object3D) => {
+  const shared = new Set<unknown>();
+  kept?.traverse((object) => {
+    const { geometry, material } = object as Mesh;
+    for (const one of [geometry, material].flat()) shared.add(one);
+  });
   root.traverse((object) => {
     // Instance buffers and shadow maps belong to their object.
     const owner = object as { isInstancedMesh?: boolean; isLight?: boolean; dispose?(): void };
     if (owner.isInstancedMesh || owner.isLight) owner.dispose?.();
     const { geometry, material } = object as { geometry?: { dispose(): void }; material?: unknown };
-    geometry?.dispose();
-    for (const one of [material].flat()) (one as { dispose?(): void } | undefined)?.dispose?.();
+    for (const one of [geometry, material].flat())
+      if (!shared.has(one)) (one as { dispose?(): void } | undefined)?.dispose?.();
   });
 };
 
@@ -241,6 +252,11 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
   let shown: MarinerMap | undefined;
   /** `shown` as it was given, before any refit. */
   let given: MarinerMap | undefined;
+
+  /** All that the scene was built from, and by id what each Link was drawn with that may change without it. */
+  let builtFrom: { readonly key: string; readonly theme: Theme; readonly links: Map<string, string> } | undefined;
+  /** Set once a drag has left things out of place: the next Map is then built, whatever it says. */
+  let disturbed = false;
 
   const emit = <E extends keyof RendererEvents>(event: E, payload: RendererEvents[E]) => {
     for (const listener of listeners[event]) listener(payload);
@@ -504,6 +520,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         resting = [...ids].flatMap((id) => followers.get(id) ?? []).map((point) => [point, point.clone()]);
       }
       by = { dx, dy };
+      disturbed = true;
       // The handles don't travel with the node: they come back once it is put down.
       handles?.show(undefined, undefined);
       lineHandles?.show(undefined, null);
@@ -886,18 +903,56 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       theme = nextTheme;
       clearHighlight();
       clearHighlight = () => {};
-      disposeTree(content);
-      content.clear();
       const drawn = separateFinishes(map);
-      const built = drawing.build(drawn.map, theme, draw);
-      if (viewState.flipped) faceUpObjects(built, drawn.map);
-      words?.add(drawn.map, built, theme, {
-        colour: new Color(viewState.backdrop?.colour ?? theme.background),
-        picture: viewState.backdrop?.texture && groundTexture(viewState.backdrop.texture).image,
-      });
-      content.add(built);
-      // What was built is one group of the nodes' and lines' objects.
-      finish(content.children[0]!, drawn.finishes, theme);
+      const ground = viewState.backdrop?.colour ?? theme.background;
+      const key = JSON.stringify([
+        map.header,
+        map.nodes.map(({ live: _live, stale: _stale, ...node }) => node),
+        map.links.map(({ live: _live, bandwidth: _bandwidth, ...link }) => link),
+        [flipped, ground, viewState.backdrop?.texture, registryRevision()],
+      ]);
+      const valuesOf = ({ live, bandwidth }: MapLink) => JSON.stringify([live, bandwidth]);
+      /** What was on screen, freed only once the new is drawn: until then the GPU's programs are shared by both. */
+      const replaced: Object3D[] = [];
+      if (builtFrom?.key === key && builtFrom.theme === theme && !disturbed && !motion.moving()) {
+        const built = content.children[0]!;
+        const { links } = builtFrom;
+        const changed = new Map(
+          drawn.map.links.filter((link) => links.get(link.id) !== valuesOf(link)).map((link) => [link.id, link]),
+        );
+        for (const was of [...built.children]) {
+          const ref = was.userData.ref as ElementRef | undefined;
+          const link = ref?.kind === "link" ? changed.get(ref.id) : undefined;
+          if (!link) continue;
+          const now = drawing.link(link, theme);
+          // Links are raised over the names on Platforms.
+          now.position.copy(was.position);
+          // In its place among the others, as crowded Labels go by that order.
+          const at = built.children.indexOf(was);
+          built.remove(was);
+          built.add(now);
+          built.children.splice(at, 0, built.children.pop()!);
+          finish([now], drawn.finishes, theme);
+          links.set(link.id, valuesOf(link));
+          replaced.push(was);
+        }
+        if (changed.size) measured = undefined;
+      } else {
+        const built = drawing.build(drawn.map, theme, draw);
+        if (flipped) faceUpObjects(built, drawn.map);
+        words?.add(drawn.map, built, theme, {
+          colour: new Color(ground),
+          picture: viewState.backdrop?.texture && groundTexture(viewState.backdrop.texture).image,
+          flipped,
+        });
+        replaced.push(...content.children);
+        content.clear();
+        // One group of the nodes' and lines' objects.
+        content.add(built);
+        finish(built.children, drawn.finishes, theme);
+        builtFrom = { key, theme, links: new Map(map.links.map((link) => [link.id, valuesOf(link)])) };
+        disturbed = false;
+      }
       backdrop = viewState.backdrop;
       scene.background = new Color(backdrop?.colour ?? theme.background);
       showGround(backdrop?.texture);
@@ -961,6 +1016,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
         Object.assign(resetButton.style, { color: text, background: textBackground, border: `1px solid ${text}` });
       }
       draw();
+      if (replaced.length) disposeTree(new Group().add(...replaced), content);
       point();
     },
 
@@ -1045,6 +1101,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
       clock.stop();
       unwatch();
       shown = undefined;
+      builtFrom = undefined;
       dropped = undefined;
       resizeObserver?.disconnect();
       clearHighlight();

@@ -5,6 +5,7 @@
  */
 import { Context } from "effect";
 import type { Size } from "./map.ts";
+import { revise } from "./revision.ts";
 
 /**
  * A side of an entity's footprint, named as seen in the default 45° view:
@@ -119,6 +120,7 @@ export const registerEntities = (pack: EntityPack): void => {
     skins.set(renderer, known);
     for (const [type, skin] of Object.entries(byType)) known.set(type, skin);
   }
+  revise();
 };
 
 /** The registered entity type of this name, if any. */

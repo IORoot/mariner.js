@@ -66,8 +66,12 @@ const finishOf = ({ userData }: Object3D, finishes: ReadonlyMap<string, Finish>)
 };
 
 /** Finishes what was drawn for each of `finishes`, leaving alone whatever shares its materials. */
-export const finish = (content: Object3D, finishes: ReadonlyMap<string, Finish>, { palette }: Theme): void => {
-  for (const object of content.children) {
+export const finish = (
+  objects: readonly Object3D[],
+  finishes: ReadonlyMap<string, Finish>,
+  { palette }: Theme,
+): void => {
+  for (const object of objects) {
     const wanted = finishOf(object, finishes);
     if (!wanted) continue;
     const made = new Map<Material, Material>();

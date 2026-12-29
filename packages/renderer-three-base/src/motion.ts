@@ -80,6 +80,9 @@ export const createMotion = (redraw: () => void, frames: Frames = BROWSER) => {
       pending = frames.request(step);
     },
 
+    /** Whether anything is still on its way. */
+    moving: () => moves.size > 0,
+
     stop,
 
     /** Jumps everything to where it was heading. */

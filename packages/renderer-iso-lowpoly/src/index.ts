@@ -1,5 +1,5 @@
 /** The `iso-lowpoly` renderer: rounded shapes, full resolution, lit, with soft shadows. */
-import { getEntityType, getSkin, type MapNode, type Renderer, type Theme } from "@mariner/core";
+import { getEntityType, getSkin, type MapLink, type MapNode, type Renderer, type Theme } from "@mariner/core";
 import {
   boxName,
   cable,
@@ -11,6 +11,7 @@ import {
   createThreeRenderer,
   isPlatform,
   platformSlab,
+  createRecall,
   isWords,
   platformOverlaps,
   primitive,
@@ -81,6 +82,7 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
   /** Built once per size and reused from one Map to the next. */
   const cache = new Map<string, BufferGeometry>();
   const icons = createLowpolyIcons();
+  const bends = createRecall<BufferGeometry>();
 
   const cached = (key: string, make: () => BufferGeometry) => {
     let geometry = cache.get(key);
@@ -196,6 +198,21 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     return model;
   };
 
+  const drawLink = (link: MapLink, theme: Theme) => {
+    const colour = hexFor(theme, link.color, theme.roles.link!);
+    const line = cable(paintedHeads(link, theme), colour, pulseOn(theme, colour));
+    // The edge is the line's own outer part, in the theme's outline unless the Source sets one.
+    const outer = outerLook(link, theme, { colour: theme.outline, opacity: 1 });
+    if (outer) {
+      // The line sits a little above its edge, and the edge a little above the floor, so that they stack.
+      for (const part of line.children) part.position.y += LINE_LIFT;
+      const edge = edgeRibbon(link, outer);
+      edge.position.y = EDGE_LIFT;
+      line.add(edge);
+    }
+    return line;
+  };
+
   return {
     maxPixelRatio: MAX_PIXEL_RATIO,
     highlightWidth: HIGHLIGHT_WIDTH,
@@ -204,6 +221,7 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
 
     build(map, theme, redraw = () => {}) {
       icons.reset();
+      bends.turn();
       const group = new Group();
       for (const [index, placed] of map.nodes.entries()) {
         if (isWords(map, placed)) continue;
@@ -213,7 +231,7 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
         // A collapsed container stays the square block it is.
         const block =
           isContainer && node.childCount === undefined
-            ? platformSlab(map, node, (unit) => shadowed(platform(unit, theme)))
+            ? platformSlab(map, node, (unit) => shadowed(platform(unit, theme)), bends)
             : undefined;
         const mesh = isContainer
           ? (block?.object ?? shadowed(platform(node, theme)))
@@ -235,23 +253,12 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
       )) {
         group.add(patch);
       }
-      for (const link of map.links) {
-        const colour = hexFor(theme, link.color, theme.roles.link!);
-        const line = cable(paintedHeads(link, theme), colour, pulseOn(theme, colour));
-        // The edge is the line's own outer part, in the theme's outline unless the Source sets one.
-        const outer = outerLook(link, theme, { colour: theme.outline, opacity: 1 });
-        if (outer) {
-          // The line sits a little above its edge, and the edge a little above the floor, so that they stack.
-          for (const part of line.children) part.position.y += LINE_LIFT;
-          const edge = edgeRibbon(link, outer);
-          edge.position.y = EDGE_LIFT;
-          line.add(edge);
-        }
-        group.add(line);
-      }
+      for (const link of map.links) group.add(drawLink(link, theme));
       group.add(...lighting(map));
       return group;
     },
+
+    link: drawLink,
 
     render(gl, scene, camera, { animating }) {
       gl.shadowMap.enabled = true;

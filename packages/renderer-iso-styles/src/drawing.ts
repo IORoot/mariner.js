@@ -23,6 +23,7 @@ import {
   createRecall,
   isWords,
   platformOverlaps,
+  flatParts,
   primitive,
   traffic,
   roleName,
@@ -152,8 +153,9 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
         const isContainer = placed.childCount !== undefined || isPlatform(map, placed);
         const node = isContainer ? placed : unturned(placed);
         const colours = coloursOf(node, theme);
-        /** As the style draws it, before any resizing by the text. */
-        const size = isContainer ? node.size : (sizeFor(style, node.type) ?? node.size);
+        /** As the style draws it, before any resizing by the text. A flat shape is made at the size it has. */
+        const size =
+          isContainer || getEntityType(node.type)?.flat ? node.size : (sizeFor(style, node.type) ?? node.size);
         const drawPlatform = (of: MapNode) =>
           cast(["platform", of.type, of.platformRadius, of.size, colours.body], (kit) =>
             style.platform(kit, of.size, colours.body!, theme, of),
@@ -162,6 +164,9 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
           // A platform may be drawn by any of its node.
           if (isContainer) return drawPlatform(node);
           return cast(["object", node.type, size.width, size.height, size.depth, colours], (kit) => {
+            const parts = flatParts(node.type, size);
+            for (const { role, geometry } of parts ?? []) kit.mesh(colours[role]!, geometry);
+            if (parts) return;
             const own = modelOf(style, node.type);
             const shape = own ? undefined : primitive(node.type, size);
             if (shape) kit.mesh(colours.body!, shape);

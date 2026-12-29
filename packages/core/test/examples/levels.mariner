@@ -1,4 +1,4 @@
-%%{ deboss: off }%%
+%%{ top-label: off }%%
 %% Two buildings, the first with two Layers over the same Nodes.
 level "Building 1" {
   rack r {

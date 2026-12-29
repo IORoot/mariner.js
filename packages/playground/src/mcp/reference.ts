@@ -48,7 +48,7 @@ db --- 24,8 : "spare uplink"
 
 ## Header
 
-Optional, first: \`%%{ setting: value, ... }%%\`. Settings: \`renderer\`, \`camera: panX,panY,zoom,yaw\`, \`stale-after: seconds\`, \`deboss: off\` (no platform has its name written on its top face), \`deboss-size: n\` (the height of those letters in units, 2 if not said), \`deboss-align: left|center|right\` (right if not said), \`deboss-color: colour\`; a platform line may say any of these three for itself, \`platform-depth: n\` (how thick platforms are, 0 to 4 units; 0 is flat, 1 if not said), \`platform-radius: n\` (how round their corners are, 0 to 4 units), and any \`text-*\` attribute below, for every label.
+Optional, first: \`%%{ setting: value, ... }%%\`. Settings: \`renderer\`, \`camera: panX,panY,zoom,yaw\`, \`stale-after: seconds\`, \`top-label: off\` (no platform has its name written on its top face), \`top-label-size: n\` (the height of those letters in units, 2 if not said), \`top-label-align: left|center|right\` (right if not said), \`top-label-color: colour\`; a platform line may say any of these three for itself, \`platform-depth: n\` (how thick platforms are, 0 to 4 units; 0 is flat, 1 if not said), \`platform-radius: n\` (how round their corners are, 0 to 4 units), and any \`text-*\` attribute below, for every label.
 
 ## Nodes
 
@@ -63,7 +63,7 @@ Nodes are placed automatically. Only say where one goes when it matters.
 - \`size: <width>x<depth>\`: a platform's footprint, or the box of a \`text\`
 - \`also-in: id id\`: other platforms an object also stands on
 - \`collapsed\`: a platform shown closed
-- \`deboss: on\` or \`off\`: whether a platform's name is written on its top face, over what the header says; on by default
+- \`top-label: on\` or \`off\`: whether a platform's name is written on its top face, over what the header says; on by default
 - \`platform-depth: n\`, \`platform-radius: n\`: this platform's own thickness and corner radius, over what the header says; platforms nested in it don't take them
 - \`color: <name or #hex>\`: the first colour role; \`color.<role>: ...\`: another
 - \`opacity: 0 to 1\`
@@ -113,13 +113,13 @@ level "Building 2" {
 
 ## Labels, of nodes and links
 
-\`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-style: ${LABEL_STYLES.join("|")}\` (\`callout\` is a rounded box with a dotted line up to its object), \`text-line-length: n\` (CSS px of a callout's line, 24 if not given), \`text-offset: x,y\`, \`live-template: "<HTML>"\` (lays out live values under a label, with \`{{cpu}}\`, \`{{cpu.label}}\`, \`{{cpu.value}}\`, \`{{cpu.unit}}\`, \`{{cpu.colour}}\`, \`{{#cpu}}…{{/cpu}}\` and \`{{#metrics}}…{{/metrics}}\`; bars by default; in the quotes a new line is \`\\n\`, a double quote \`\\q\` and a backslash \`\\\\\`), \`href: <address>\` and \`opens: "<name of another diagram>"\` (neither in the Header). To show infrastructure, software stack and code, draw them as separate diagrams, and let a label in one open the next`;
+\`text-size: n\`, \`text-color\`, \`text-bg\`, \`text-font: ${FONTS.join("|")} or a font's name\`, \`text-padding: 4 or 4,8 or 8,3,6,1\`, \`text-position: ${POSITIONS.join("|")}\`, \`text-style: ${LABEL_STYLES.join("|")}\` (\`on-shape\`, the default, is written on a \`flat-\` shape, and is \`standard\` on anything else; \`callout\` is a rounded box with a dotted line up to its object), \`text-line-length: n\` (CSS px of a callout's line, 24 if not given), \`text-offset: x,y\`, \`live-template: "<HTML>"\` (lays out live values under a label, with \`{{cpu}}\`, \`{{cpu.label}}\`, \`{{cpu.value}}\`, \`{{cpu.unit}}\`, \`{{cpu.colour}}\`, \`{{#cpu}}…{{/cpu}}\` and \`{{#metrics}}…{{/metrics}}\`; bars by default; in the quotes a new line is \`\\n\`, a double quote \`\\q\` and a backslash \`\\\\\`), \`href: <address>\` and \`opens: "<name of another diagram>"\` (neither in the Header). To show infrastructure, software stack and code, draw them as separate diagrams, and let a label in one open the next`;
 
 const entityLine = (name: string): string => {
   const type = getEntityType(name)!;
   const { platform, holds, colourRoles, iconSlots = [] } = type;
   const slots = iconSlots.map((slot) => slot.name).join(", ");
-  return `- ${name}: ${platform ? "platform; " : holds ? "may hold others; " : isWordsType(type) ? "only words, lying flat; " : ""}colour roles ${colourRoles.join(", ") || "none"}${slots && `; icon slots ${slots}`}`;
+  return `- ${name}: ${platform ? "platform; " : holds ? "may hold others; " : isWordsType(type) ? "only words, lying flat; " : type.flat ? `${type.name} in a flowchart, ${type.size.width}x${type.size.depth}; ` : ""}colour roles ${colourRoles.join(", ") || "none"}${slots && `; icon slots ${slots}`}`;
 };
 
 const entitySections = (): string =>

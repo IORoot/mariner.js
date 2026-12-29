@@ -1,4 +1,4 @@
-import { DEBOSS, debossStyle, nodeFields, STALE_AFTER } from "./attributes.ts";
+import { TOP_LABEL, topLabelStyle, nodeFields, STALE_AFTER } from "./attributes.ts";
 import { lookOf, readLabel } from "./look.ts";
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
 import { isWordsType, type Registry } from "./entities.ts";
@@ -157,15 +157,15 @@ const settingsOf = ({
   camera,
   look,
   [STALE_AFTER]: staleAfter,
-  [DEBOSS]: deboss,
+  [TOP_LABEL]: topLabel,
   ...header
 }: NonNullable<Document["header"]>): MapHeader => ({
   ...(look && looked(Object.entries(look).map(([key, token]) => [key, token.text] as const))),
   ...(renderer && { renderer: renderer.text }),
   ...(camera && { camera: camera.value }),
   ...(staleAfter && { staleAfter: Number(staleAfter.text) }),
-  ...(deboss && { deboss: deboss.text === "on" }),
-  ...debossStyle((key) => header[key]?.text),
+  ...(topLabel && { topLabel: topLabel.text === "on" }),
+  ...topLabelStyle((key) => header[key]?.text),
 });
 
 /**
@@ -186,8 +186,15 @@ const placeNodes = async ({ nodes, links, header }: Document, registry: Registry
       const entityType = registry.type(type.text)!;
       const { size: own, platform } = entityType;
       const written = { ...own, ...placement.size };
-      // A resized object keeps its proportions upwards; a platform is just a slab, and words lie flat.
-      if (placement.size && !platform && !isWordsType(entityType) && !nodes.some((node) => node.parent === id.text)) {
+      // A resized object keeps its proportions upwards; a platform is just a slab, words lie flat, and
+      // a flat shape is as high at any size.
+      if (
+        placement.size &&
+        !platform &&
+        !isWordsType(entityType) &&
+        !entityType.flat &&
+        !nodes.some((node) => node.parent === id.text)
+      ) {
         written.height = Math.max(
           1,
           Math.round(own.height * Math.min(written.width / own.width, written.depth / own.depth)),
@@ -255,10 +262,10 @@ const mapNodes = (nodes: Document["nodes"], boxes: Boxes): MapNode[] => {
       ...only(fields, [
         "icons",
         "collapsed",
-        "deboss",
-        "debossSize",
-        "debossAlign",
-        "debossColor",
+        "topLabel",
+        "topLabelSize",
+        "topLabelAlign",
+        "topLabelColor",
         "platformDepth",
         "platformRadius",
         "alsoIn",

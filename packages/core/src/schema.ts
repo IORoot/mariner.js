@@ -2,10 +2,10 @@ import { ARROWHEADS, HEAD_SHAPES, LINE_STYLES, TRAFFIC } from "./renderer.ts";
 import { Schema } from "effect";
 import type { MarinerMap } from "./map.ts";
 
-const DebossStyle = {
-  debossSize: Schema.optionalKey(Schema.Number),
-  debossAlign: Schema.optionalKey(Schema.Literals(["left", "center", "right"])),
-  debossColor: Schema.optionalKey(Schema.String),
+const TopLabelStyle = {
+  topLabelSize: Schema.optionalKey(Schema.Number),
+  topLabelAlign: Schema.optionalKey(Schema.Literals(["left", "center", "right"])),
+  topLabelColor: Schema.optionalKey(Schema.String),
   platformDepth: Schema.optionalKey(Schema.Number),
   platformRadius: Schema.optionalKey(Schema.Number),
 };
@@ -31,7 +31,7 @@ const Look = Schema.Struct({
   font: Schema.optionalKey(Schema.String),
   padding: Schema.optionalKey(Schema.Array(Schema.Number)),
   position: Schema.optionalKey(Schema.Literals(["top", "bottom", "left", "right", "center"])),
-  style: Schema.optionalKey(Schema.Literals(["standard", "callout"])),
+  style: Schema.optionalKey(Schema.Literals(["on-shape", "standard", "callout"])),
   lineLength: Schema.optionalKey(Schema.Number),
   offset: Schema.optionalKey(Schema.Tuple([Schema.Number, Schema.Number])),
   template: Schema.optionalKey(Schema.String),
@@ -71,8 +71,8 @@ const MapNode = Schema.Struct({
     ),
   ),
   collapsed: Schema.optionalKey(Schema.Boolean),
-  deboss: Schema.optionalKey(Schema.Boolean),
-  ...DebossStyle,
+  topLabel: Schema.optionalKey(Schema.Boolean),
+  ...TopLabelStyle,
   alsoIn: Schema.optionalKey(Schema.Array(Schema.String)),
   live: Schema.optionalKey(Schema.Record(Schema.String, LiveValue)),
   stale: Schema.optionalKey(Schema.Boolean),
@@ -129,8 +129,8 @@ export const MapSchema: Schema.Codec<MarinerMap> = Schema.Struct({
       renderer: Schema.optionalKey(Schema.String),
       look: Schema.optionalKey(Look),
       staleAfter: Schema.optionalKey(Schema.Number),
-      deboss: Schema.optionalKey(Schema.Boolean),
-      ...DebossStyle,
+      topLabel: Schema.optionalKey(Schema.Boolean),
+      ...TopLabelStyle,
       camera: Schema.optionalKey(
         Schema.Struct({
           panX: Schema.Finite,

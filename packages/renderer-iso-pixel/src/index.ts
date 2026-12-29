@@ -17,10 +17,11 @@ import {
   type ThreeRendererOptions,
   natural,
   scaled,
+  flatParts,
   turned,
   unturned,
 } from "@mariner/renderer-three-base";
-import { type BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, Vector4 } from "three";
+import { type BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Vector4 } from "three";
 import { createPixelIcons } from "./icons.ts";
 import { createOutlinePass } from "./outline.ts";
 import { contrasting, darker, hexOf, limitOf, pick } from "./themes.ts";
@@ -74,6 +75,17 @@ const faceColours = (theme: Theme, name: string): FaceColours => {
   return { top: hexOf(theme, name), front: hexOf(theme, front), side: hexOf(theme, darker(theme, front)) };
 };
 
+/** Paints each face of a flat shape by the way it looks, as a voxel's are. */
+const painted = (geometry: BufferGeometry, { top, front, side }: FaceColours): BufferGeometry => {
+  const normal = geometry.getAttribute("normal");
+  const [up, forwards, across] = [top, front, side].map((hex) => new Color(hex)) as [Color, Color, Color];
+  const colours = Array.from({ length: normal.count }, (_, i) => {
+    const [x, y, z] = [normal.getX(i), normal.getY(i), normal.getZ(i)].map(Math.abs) as [number, number, number];
+    return (y > 0.5 ? up : z >= x ? forwards : across).toArray();
+  });
+  return geometry.setAttribute("color", new Float32BufferAttribute(colours.flat(), 3));
+};
+
 /** The block of a collapsed container: its platform's pattern, as thick as the block is tall. */
 const stacked = ({ colours, layers }: VoxelSkin, height: number): VoxelSkin => ({
   colours,
@@ -109,6 +121,13 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
         const node = flat ? natural(unturned(placed)) : placed;
         const collapsed = node.childCount !== undefined;
         const isContainer = collapsed || isPlatform(map, placed);
+        const facing = (name: string): FaceColours => {
+          const colours = faceColours(theme, name);
+          // A quarter turn swaps which faces look which way, and so their shading.
+          return flat && (node.rotate ?? 0) % 180
+            ? { top: colours.top, front: colours.side, side: colours.front }
+            : colours;
+        };
         const draw = (of: MapNode) => {
           const found = getSkin("iso-pixel", of.type) as Skin | undefined;
           // A container is sized by its contents, which a fixed voxel model can't follow.
@@ -116,21 +135,22 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
           if (skin && collapsed) skin = stacked(skin, of.size.height);
           const box = skin ? undefined : boxSkin(of, theme);
           const model = skin ?? box!.model;
-          const geometry = voxelGeometry(model, (key) => {
-            const role = model.colours[key]!;
-            // A platform's grid and border are shades of its body.
-            const shaded = role === "grid" || role === "edge";
-            const own = box
-              ? pick(theme, node.colors?.[role], box.fallback)
-              : roleColour(theme, node, shaded ? "body" : role);
-            const name = role === "grid" ? faint(theme, own) : role === "edge" ? contrasting(theme, own) : own;
-            const colours = faceColours(theme, name);
-            // A quarter turn swaps which faces look which way, and so their shading.
-            return flat && (node.rotate ?? 0) % 180
-              ? { top: colours.top, front: colours.side, side: colours.front }
-              : colours;
-          });
-          const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true }));
+          const voxels = () =>
+            voxelGeometry(model, (key) => {
+              const role = model.colours[key]!;
+              // A platform's grid and border are shades of its body.
+              const shaded = role === "grid" || role === "edge";
+              const own = box
+                ? pick(theme, node.colors?.[role], box.fallback)
+                : roleColour(theme, node, shaded ? "body" : role);
+              const name = role === "grid" ? faint(theme, own) : role === "edge" ? contrasting(theme, own) : own;
+              return facing(name);
+            });
+          const inked = (geometry: BufferGeometry) => new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true }));
+          const parts = flat ? flatParts(of.type, of.size) : undefined;
+          const mesh = parts ? new Group() : inked(voxels());
+          for (const { role, geometry } of parts ?? [])
+            mesh.add(inked(painted(geometry, facing(roleColour(theme, node, role)))));
           for (const icon of of.icons ?? []) {
             const painted = icons.mesh(of, model, icon, isContainer, theme, redraw);
             if (painted) mesh.add(painted);

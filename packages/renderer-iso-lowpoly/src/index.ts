@@ -14,6 +14,7 @@ import {
   createRecall,
   isWords,
   platformOverlaps,
+  flatParts,
   primitive,
   roleName,
   type ThreeDrawing,
@@ -122,8 +123,16 @@ export const createIsoLowpolyDrawing = (): ThreeDrawing => {
     return mesh;
   };
 
-  /** A plain shape, in the body colour. */
+  /** A plain shape: a solid in the body colour, or a flat one with each part in its role's. */
   const shaped = ({ type, size, colors }: MapNode, theme: Theme) => {
+    const parts = flatParts(type, size);
+    if (parts) {
+      const whole = new Group();
+      for (const { role, geometry } of parts)
+        whole.add(shadowed(new Mesh(geometry, material(hexFor(theme, colors?.[role], roleName(theme, type, role))))));
+      whole.userData.outline = outline(size.width, size.height, size.depth, INSET);
+      return whole;
+    }
     const geometry = primitive(type, size);
     if (!geometry) return undefined;
     const mesh = shadowed(new Mesh(geometry, material(hexFor(theme, colors?.body, roleName(theme, type, "body")))));

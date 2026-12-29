@@ -8,6 +8,7 @@ import {
   type Size,
   type Theme,
 } from "@mariner/core";
+import { basicEntities, flatShapeNames } from "@mariner/entities-basic";
 import { createIsoLowpolyDrawing, glbSkin, navy } from "@mariner/renderer-iso-lowpoly";
 import { Box3, Color, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D } from "three";
 import { expect, test, vi } from "vitest";
@@ -392,4 +393,37 @@ test("draws a .glb skin fitted to the node, its role-named materials coloured by
   expect(parts.map((part) => painted(own!, part))).toEqual([navy.palette.green, "#123456", "#000000"]);
   expect(themed!.userData.ref).toEqual({ kind: "node", id: "a" });
   await expect(glbSkin(new Uint8Array([1, 2, 3, 4]))).rejects.toThrow("Not a .glb file");
+});
+
+// Last, as the tests before it are of types they register themselves.
+test("a flat shape, with its words, fills the box it is given, however small or long, and is always as high", () => {
+  registerEntities(basicEntities);
+  for (const type of flatShapeNames) {
+    const { size, flat } = basicEntities.types![type]!;
+    for (const [width, depth] of [
+      [size.width, size.depth],
+      [2, 2],
+      [40, 9],
+    ] as const) {
+      const box = { width, depth, height: 2 };
+      const name = `${type} ${width}x${depth}`;
+      const map = { version: 1 as const, nodes: [{ ...node("f", type), size: box }], links: [] };
+      for (const drawn of [
+        createIsoPixelDrawing().build(map, pico8).children[0]!,
+        createIsoLowpolyDrawing().build(map, navy).children[0]!,
+      ]) {
+        const { min, max } = new Box3().setFromObject(drawn);
+        expect(Math.min(min.x, min.y, min.z), name).toBeGreaterThan(-0.001);
+        expect(Math.max(max.x - width, max.y - 2, max.z - depth), name).toBeLessThan(0.001);
+        // One brace leaves the rest of its box to the words.
+        const across = type.startsWith("flat-curly-brace") ? 1 : (max.x - min.x) / width;
+        expect(Math.min(across, (max.z - min.z) / depth), name).toBeGreaterThan(0.9);
+      }
+      const { words } = flat!(box);
+      if (!words) continue;
+      expect(Math.min(words.x, words.y, words.width, words.depth), `${name}'s words`).toBeGreaterThanOrEqual(0);
+      expect(words.x + words.width, `${name}'s words`).toBeLessThanOrEqual(width);
+      expect(words.y + words.depth, `${name}'s words`).toBeLessThanOrEqual(depth);
+    }
+  }
 });

@@ -87,7 +87,7 @@ export {
   type PictureOptions,
   type Backdrop,
   type BackdropGrid,
-  debossOn,
+  topLabelOn,
   everyElement,
   mapOfLayer,
   previousFor,
@@ -118,7 +118,7 @@ export {
 export { navy } from "@mariner/renderer-iso-lowpoly";
 export { pico8, type VoxelSkin, voxSkin } from "@mariner/renderer-iso-pixel";
 
-export { primitiveNames } from "@mariner/entities-basic";
+export { flatShapeNames, primitiveNames } from "@mariner/entities-basic";
 export { pictureSize, type Size } from "@mariner/renderer-three-base";
 /** What an Entity pack draws a type with, under the skin name `shared-drawing`, for every modelled renderer. */
 export type { Brush, Gadget, Paint } from "@mariner/renderer-three-base/brush";

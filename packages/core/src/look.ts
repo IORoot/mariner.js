@@ -30,7 +30,7 @@ export interface LabelLook {
 export const POSITIONS = ["top", "bottom", "left", "right", "center"] as const;
 export type LabelPosition = (typeof POSITIONS)[number];
 
-export const LABEL_STYLES = ["standard", "callout"] as const;
+export const LABEL_STYLES = ["on-shape", "standard", "callout"] as const;
 export type LabelStyleKind = (typeof LABEL_STYLES)[number];
 
 export type LookKey = keyof LabelLook;

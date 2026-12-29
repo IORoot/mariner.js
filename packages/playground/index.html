@@ -117,7 +117,7 @@
             </summary>
             <div class="collapse-content grid grid-cols-2 gap-2">
               <div class="col-span-2 grid grid-cols-3 gap-2">
-                <button id="import-diagrams" type="button" class="btn btn-sm px-2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import</button>
+                <button id="import-diagrams" type="button" class="btn btn-sm px-2" aria-haspopup="dialog"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import</button>
                 <button id="open-export" type="button" class="btn btn-sm px-2" aria-haspopup="dialog"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Export</button>
                 <button id="share" type="button" class="btn btn-sm px-2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>
               </div>
@@ -252,9 +252,29 @@
               <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="labels">
                 <summary class="collapse-title">
                   <span class="block text-sm font-semibold">All labels</span>
-                  <span class="block text-xs opacity-60">Font, size, colours and position</span>
+                  <span class="block text-xs opacity-60">Style, font, size, colours and position</span>
                 </summary>
                 <div class="collapse-content">
+                  <div class="mb-3 flex flex-col gap-2 border-b border-base-300 pb-3">
+                    <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
+                      Top labels
+                      <input id="top-label" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
+                    </label>
+                    <p class="text-xs opacity-60">Each platform's name written on its surface. Written in the diagram's text.</p>
+                    <label class="mt-2 flex items-center justify-between gap-2 text-sm">
+                      Top label size
+                      <input id="top-label-size" type="text" inputmode="decimal" class="input input-sm w-28" placeholder="2 Units" />
+                    </label>
+                    <label class="flex items-center justify-between gap-2 text-sm text-base-content">
+                      Top label align
+                      <select id="top-label-align" class="select select-sm w-28">
+                        <option value="">right</option>
+                        <option value="center">center</option>
+                        <option value="left">left</option>
+                      </select>
+                    </label>
+                    <div id="top-label-color" class="text-sm text-base-content"></div>
+                  </div>
                   <div id="label-settings" class="flex flex-col gap-2"></div>
                   <p class="mt-2 text-xs opacity-60">Written into the first line of the code. A label's own style wins.</p>
                 </div>
@@ -272,7 +292,7 @@
               <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="platforms">
                 <summary class="collapse-title">
                   <span class="block text-sm font-semibold">Platforms</span>
-                  <span class="block text-xs opacity-60">Their shape, and the names written on their surfaces</span>
+                  <span class="block text-xs opacity-60">Their depth and corners</span>
                 </summary>
                 <div class="collapse-content flex flex-col gap-2">
                   <label class="flex items-center justify-between gap-2 text-sm text-base-content">
@@ -289,24 +309,6 @@
                       <button id="platform-radius-reset" type="button" class="btn btn-xs">Reset</button>
                     </span>
                   </label>
-                  <label class="label w-full cursor-pointer justify-between gap-2 text-sm text-base-content">
-                    Platform labels
-                    <input id="deboss" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
-                  </label>
-                  <p class="text-xs opacity-60">Each platform's name written on its surface. Written in the diagram's text.</p>
-                  <label class="mt-2 flex items-center justify-between gap-2 text-sm">
-                    Platform label size
-                    <input id="deboss-size" type="text" inputmode="decimal" class="input input-sm w-28" placeholder="2 Units" />
-                  </label>
-                  <label class="flex items-center justify-between gap-2 text-sm text-base-content">
-                    Platform label align
-                    <select id="deboss-align" class="select select-sm w-28">
-                      <option value="">right</option>
-                      <option value="center">center</option>
-                      <option value="left">left</option>
-                    </select>
-                  </label>
-                  <div id="deboss-color" class="text-sm text-base-content"></div>
                 </div>
               </details>
               <details class="section collapse collapse-arrow border border-base-300 bg-base-100" data-section="themes">
@@ -448,6 +450,22 @@
         </header>
         <p id="share-link-about" class="text-sm">Your browser didn't let the link be copied. Copy it from here.</p>
         <input type="text" class="input w-full font-mono text-xs" aria-label="Link to this diagram" readonly autofocus />
+      </div>
+    </dialog>
+    <dialog id="import" class="modal" aria-labelledby="import-title">
+      <div class="modal-box flex flex-col gap-4">
+        <header class="flex items-center justify-between">
+          <h2 id="import-title" class="text-lg font-semibold">Import</h2>
+          <form method="dialog"><button class="btn btn-sm btn-circle btn-ghost" aria-label="Close" title="Close">✕</button></form>
+        </header>
+        <label for="import-mermaid" class="text-sm font-semibold">Paste a Mermaid flowchart</label>
+        <textarea id="import-mermaid" class="textarea min-h-32 w-full flex-1 font-mono text-xs" rows="12" spellcheck="false" autocomplete="off" aria-describedby="import-about import-problem" placeholder="flowchart LR&#10;  user[User] --> web[Web server]&#10;  web --> db[(Postgres)]" autofocus></textarea>
+        <p id="import-about" class="text-xs opacity-70">It opens as a new diagram. Colours, links to pages and direction are left out.</p>
+        <p id="import-problem" role="alert" class="alert alert-error alert-soft shrink-0 text-xs" hidden></p>
+        <footer class="flex flex-wrap items-center justify-end gap-2">
+          <button id="import-choose" type="button" class="btn btn-sm mr-auto" title="Open .mariner or Markdown files">Choose files…</button>
+          <button id="import-paste" type="button" class="btn btn-sm btn-primary">Import</button>
+        </footer>
       </div>
     </dialog>
     <dialog id="export" class="modal" aria-labelledby="export-title">

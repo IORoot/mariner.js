@@ -10,9 +10,13 @@
 - Labels can be callouts: a rounded box with a dotted line up to its object, set with `text-style: callout` or in the Settings panel's Labels section, with a line as long as you like.
 - The label of a selected or hovered object comes to the front.
 - Auto arrange, at the top of the playground's Infra tab, lays out the whole diagram or only what is selected: horizontally, vertically, as a tree or in a grid, with as much space between things as you choose. It can also change only the spacing of the layout there is. It is also an MCP tool.
+- Paste a Mermaid flowchart into the playground's Import to get it as a Mariner diagram, each node in its own shape.
+- 52 flat shapes in the Library's Shapes, one for each of Mermaid's flowchart shapes: `flat-diamond`, `flat-document` and the rest. Their words are written on top, and each side can be dragged. The label's Style, in the Properties panel or for all labels in Settings, is now `on shape`, `standard` or `callout`.
 
 ### Changes
 
+- Whether platforms have a top label is now with the other label settings: the Properties panel's Label style, and the Settings panel's All labels.
+- `deboss` is now `top-label`, as are its settings (`top-label-size`, `top-label-align`, `top-label-color`). Diagrams written with the old names still work, and take the new one when the setting is changed. In the API, the Map's fields and the edits are renamed too: `debossSize` is `topLabelSize`.
 - Edits and live values redraw much faster in every renderer: only what changed is drawn again.
 - Platforms have rounded corners of 2 Units unless the diagram says otherwise; `platform-radius: 0` keeps them square.
 

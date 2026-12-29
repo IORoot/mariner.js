@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "header": { "deboss": false },
+  "header": { "topLabel": false },
   "nodes": [
     {
       "id": "r",

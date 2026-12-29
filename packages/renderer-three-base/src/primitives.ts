@@ -1,8 +1,8 @@
 /**
- * The plain shapes, built once for every renderer to paint its own way. Each
+ * The plain shapes, solid and flat, built once for every renderer to paint its own way. Each
  * fills the box from the origin to its size: x right, y up, z towards the front.
  */
-import type { Size } from "@mariner/core";
+import { getEntityType, type Size } from "@mariner/core";
 import {
   BoxGeometry,
   type BufferGeometry,
@@ -26,9 +26,11 @@ const faceted = (geometry: BufferGeometry) => {
   return flat;
 };
 
+const outlined = (corners: readonly (readonly [number, number])[]) => corners.map(([x, y]) => new Vector2(x, y));
+
 /** An upright outline, `[x, y]` corners, pushed from the back to the front. */
 const across = (corners: readonly (readonly [number, number])[], depth: number) =>
-  new ExtrudeGeometry(new Shape(corners.map(([x, y]) => new Vector2(x, y))), { depth, bevelEnabled: false });
+  new ExtrudeGeometry(new Shape(outlined(corners)), { depth, bevelEnabled: false });
 
 /** Unit shapes are centred on the origin, one unit each way. */
 const centred = (geometry: BufferGeometry, { width, depth, height }: Size) =>
@@ -77,3 +79,15 @@ const SHAPES: Readonly<Record<string, (size: Size) => BufferGeometry>> = {
 /** The geometry of a primitive; nothing for any other type. */
 export const primitive = (type: string, size: Size): BufferGeometry | undefined =>
   Object.hasOwn(SHAPES, type) ? SHAPES[type]!(size) : undefined;
+
+/** The parts of a flat shape, each with the Colour role to paint it in; nothing for any other type. */
+export const flatParts = (type: string, size: Size): { role: string; geometry: BufferGeometry }[] | undefined =>
+  getEntityType(type)
+    ?.flat?.(size)
+    .parts.map(({ role, outline, hole, from, to }) => {
+      const shape = new Shape(outlined(outline));
+      if (hole) shape.holes.push(new Path(outlined(hole)));
+      // Laid on its back, which leaves its top where the outline was drawn.
+      const geometry = new ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false });
+      return { role, geometry: geometry.rotateX(Math.PI / 2).translate(0, to, 0) };
+    });

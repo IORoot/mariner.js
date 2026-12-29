@@ -1,7 +1,7 @@
 import { editSource, isWordsType, parse, registerEntities } from "@mariner/core";
 import { expect, test } from "vitest";
 import source from "../examples/all-entities.mariner?raw";
-import { basicEntities, primitiveNames } from "../src/index.ts";
+import { basicEntities, flatShapeNames, primitiveNames } from "../src/index.ts";
 import { checkSkin } from "./skins.ts";
 
 /** The starter pack as the spec (§7.4) lists it, then the devices added since. */
@@ -15,16 +15,17 @@ const SPEC = [
   ...["iot-hub", "games-console", "printer-3d", "laser-cutter", "vpn", "proxy", "tunnel"],
   ...["zone", "region", "vpc", "subnet", "rack", "cluster"],
   ...primitiveNames,
+  ...flatShapeNames,
   "text",
 ];
 
-test("every entity of the starter pack but text has a skin that fits it, and is used by the example", async () => {
+test("every entity of the starter pack but text and flat shapes has a skin that fits it, and is used by the example", async () => {
   registerEntities(basicEntities);
   expect(Object.keys(basicEntities.types!).sort()).toEqual([...SPEC].sort());
 
   for (const name of SPEC) {
-    // Words are drawn by the renderers' shared base.
-    if (isWordsType(basicEntities.types![name])) continue;
+    // Words are drawn by the renderers' shared base, and flat shapes from their outlines.
+    if (isWordsType(basicEntities.types![name]) || flatShapeNames.includes(name)) continue;
     // A plain shape has no flat face promised for an icon.
     checkSkin(name, { iconSlots: !primitiveNames.includes(name) });
   }

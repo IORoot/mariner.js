@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { expect, test, vi } from "vitest";
-import { DOWN_COLOUR, type MarinerMap, registerEntities, STALE_COLOUR, type Theme } from "@mariner/core";
+import { DOWN_COLOUR, type MapNode, type MarinerMap, registerEntities, STALE_COLOUR, type Theme } from "@mariner/core";
 import { Object3D } from "three";
 import { richText, scopedCss } from "../src/rich-text.ts";
-import { debossLines, wrapLines } from "../src/words.ts";
+import { topLabelLines, wrapLines } from "../src/words.ts";
 import {
   calloutSpots,
   createLabelOverlay,
-  debossEdge,
+  topLabelEdge,
   leaderOf,
   platformSpots,
   raisedLabel,
@@ -56,7 +56,8 @@ test("an Object's metrics go under its label, as written rather than as Markdown
     links: [],
   };
 
-  overlay.update(map, new Object3D(), { palette: {}, text: "#000", textBackground: "#fff" } as unknown as Theme);
+  const theme = { palette: {}, text: "#000", textBackground: "#fff" } as unknown as Theme;
+  overlay.update(map, new Object3D(), theme);
 
   expect(overlay.element.querySelectorAll('[data-mariner="label"]')).toHaveLength(1);
   const label = overlay.element.querySelector('[data-mariner="label"]')!;
@@ -64,6 +65,34 @@ test("an Object's metrics go under its label, as written rather than as Markdown
   const under = label.querySelector('[data-mariner="values"]')!.textContent!;
   for (const part of ["cpu", "95 %", "ver", "**2**_1_ <b>x</b>"]) expect(under).toContain(part);
   expect(label.textContent).toBe(`Web server${under}`);
+
+  // A flat shape has its words on it, so only its values float, unless its style or the diagram's says otherwise or it has no room for one.
+  const words = { x: 0, y: 0, width: 1, depth: 1, height: 1 };
+  const size = { width: 1, depth: 1, height: 1 };
+  registerEntities({
+    types: {
+      sheet: { size, colourRoles: [], flat: () => ({ parts: [], words }) },
+      dot: { size, colourRoles: [], flat: () => ({ parts: [] }) },
+    },
+  });
+  const sheet = { ...node, type: "sheet", label: "**Sheet**" };
+  const nodes: MapNode[] = [
+    { ...sheet, id: "a" },
+    { ...sheet, id: "b", look: { style: "standard" as const } },
+    { ...sheet, id: "c", live: { cpu: { value: 7 } } },
+    { ...sheet, id: "d", type: "dot" },
+  ];
+  overlay.update({ ...map, nodes }, new Object3D(), theme);
+  const floating = [...overlay.element.querySelectorAll('[data-mariner="label"]')].map((one) => one.textContent!);
+  expect(floating.map((text) => [text.includes("Sheet"), text.includes("7")])).toEqual([
+    [true, false],
+    [false, true],
+    [true, false],
+  ]);
+  // The diagram's own style, but for a shape that says otherwise.
+  nodes[1] = { ...sheet, id: "b", look: { style: "on-shape" as const } };
+  overlay.update({ ...map, header: { look: { style: "callout" } }, nodes }, new Object3D(), theme);
+  expect(overlay.element.querySelectorAll('[data-mariner="label"]')).toHaveLength(3);
   overlay.dispose();
   vi.unstubAllGlobals();
 });
@@ -138,7 +167,7 @@ test("a platform's label goes on the edge facing the viewer, whichever way it is
   expect(centres([...diamond.slice(2), ...diamond.slice(0, 2)])).toEqual(centres(diamond));
 });
 
-test("a platform's deboss label runs from the bottom corner up to the right corner, whichever way it is spun", () => {
+test("a platform's top label runs from the bottom corner up to the right corner, whichever way it is spun", () => {
   // A face's corners on screen, in order round it, at the Iso view's four rotations.
   const diamond = [
     { x: 100, y: 0 },
@@ -148,7 +177,7 @@ test("a platform's deboss label runs from the bottom corner up to the right corn
   ];
   for (let turns = 0; turns < 4; turns++) {
     const corners = [...diamond.slice(turns), ...diamond.slice(0, turns)];
-    const { from, to } = debossEdge(corners);
+    const { from, to } = topLabelEdge(corners);
     // It ends, so is right-aligned, at the right corner.
     expect([corners[from], corners[to]]).toEqual([diamond[2], diamond[1]]);
   }
@@ -161,12 +190,12 @@ test("a platform's deboss label runs from the bottom corner up to the right corn
   ];
   for (let turns = 0; turns < 4; turns++) {
     const corners = [...square.slice(turns), ...square.slice(0, turns)];
-    const { from, to } = debossEdge(corners);
+    const { from, to } = topLabelEdge(corners);
     expect([corners[from], corners[to]]).toEqual([square[3], square[2]]);
   }
 });
 
-test("a platform label’s long name wraps between words, inside one only when it must, and is cut off past its lines", () => {
+test("a top label’s long name wraps between words, inside one only when it must, and is cut off past its lines", () => {
   // A letter is one wide.
   const wrap = (text: string, most = 9) => wrapLines(text, 6, most, (line) => line.length);
   expect(wrap("web and db\nedge")).toEqual(["web", "and db", "edge"]);
@@ -175,11 +204,11 @@ test("a platform label’s long name wraps between words, inside one only when i
   expect(wrap("web", 0)).toEqual([]);
 
   // On a face, letters 8 px wide: shallow and narrow ones still end in an ellipsis, and nothing overhangs.
-  const on = (along: number, across: number) => debossLines("database", along, across, (line) => line.length * 8);
+  const on = (along: number, across: number) => topLabelLines("database", along, across, (line) => line.length * 8);
   expect(on(20, 8)).toEqual(["database"]);
   expect(on(7, 3)).toEqual(["dat…"]);
   expect(on(2, 3)).toEqual(["…"]);
   expect([on(0.5, 8), on(20, 2)]).toEqual([[], []]);
   // Taller letters need a deeper face: 5 Units of them don't go on one 3 deep.
-  expect(debossLines("db", 20, 3, (line) => line.length * 8, 5)).toEqual([]);
+  expect(topLabelLines("db", 20, 3, (line) => line.length * 8, 5)).toEqual([]);
 });

@@ -191,40 +191,56 @@ describe("editing properties", () => {
     );
   });
 
-  it("switches deboss labels for the diagram in the header, and for one platform on its line", async () => {
+  it("switches top labels for the diagram in the header, and for one platform on its line", async () => {
     const source = "%%{ renderer: minimal }%%\nvpc v\n";
-    const off = await edited(source, { type: "deboss-default", on: false });
-    expect(off).toBe("%%{ renderer: minimal, deboss: off }%%\nvpc v\n");
-    const one = await edited(off, { type: "deboss", id: "v", on: true });
-    expect(one).toContain("vpc v [deboss: on]");
+    const off = await edited(source, { type: "top-label-default", on: false });
+    expect(off).toBe("%%{ renderer: minimal, top-label: off }%%\nvpc v\n");
+    const one = await edited(off, { type: "top-label", id: "v", on: true });
+    expect(one).toContain("vpc v [top-label: on]");
     const { header, nodes } = await parse(one);
-    expect([header?.deboss, nodes[0]!.deboss]).toEqual([false, true]);
-    expect(await edited(one, { type: "deboss", id: "v", on: false })).toContain("vpc v [deboss: off]");
-    expect(await edited(one, { type: "deboss", id: "v" })).toBe(off);
-    expect(await edited(off, { type: "deboss-default", on: true })).toBe(source);
-    await expect(parse("vpc v [deboss: maybe]")).rejects.toThrow('Expected "deboss: on or off"');
+    expect([header?.topLabel, nodes[0]!.topLabel]).toEqual([false, true]);
+    expect(await edited(one, { type: "top-label", id: "v", on: false })).toContain("vpc v [top-label: off]");
+    expect(await edited(one, { type: "top-label", id: "v" })).toBe(off);
+    expect(await edited(off, { type: "top-label-default", on: true })).toBe(source);
+    // Its name before 0.9, which is read, and goes once the setting is changed.
+    const old = "%%{ deboss: off, deboss-size: 3 }%%\nvpc v [color: red, deboss: on, deboss-align: left]\n";
+    const { header: was, nodes: named } = await parse(old);
+    expect(was).toMatchObject({ topLabel: false, topLabelSize: 3 });
+    expect(named[0]).toMatchObject({ topLabel: true, topLabelAlign: "left" });
+    const sized = await edited(old, { type: "top-label-default-style", key: "top-label-size", value: "4" });
+    expect(await edited(sized, { type: "top-label", id: "v", on: false })).toBe(
+      "%%{ deboss: off, top-label-size: 4 }%%\nvpc v [color: red, top-label: off, deboss-align: left]\n",
+    );
+    await expect(parse("%%{ deboss: on, top-label: on }%%")).rejects.toThrow('Duplicate header setting "top-label"');
+    await expect(parse("vpc v [top-label: maybe]")).rejects.toThrow('Expected "top-label: on or off"');
   });
 
-  it("sets the deboss letter size in the header, and takes it away when emptied", async () => {
+  it("sets the top label letter size in the header, and takes it away when emptied", async () => {
     const source = "%%{ renderer: minimal }%%\nvpc v\n";
-    const sized = await edited(source, { type: "deboss-default-style", key: "deboss-size", value: "3.5" });
-    expect(sized).toBe("%%{ renderer: minimal, deboss-size: 3.5 }%%\nvpc v\n");
-    expect((await parse(sized)).header?.debossSize).toBe(3.5);
-    expect(await edited(sized, { type: "deboss-default-style", key: "deboss-size", value: "" })).toBe(source);
+    const sized = await edited(source, { type: "top-label-default-style", key: "top-label-size", value: "3.5" });
+    expect(sized).toBe("%%{ renderer: minimal, top-label-size: 3.5 }%%\nvpc v\n");
+    expect((await parse(sized)).header?.topLabelSize).toBe(3.5);
+    expect(await edited(sized, { type: "top-label-default-style", key: "top-label-size", value: "" })).toBe(source);
     for (const value of ["0", "-1", "big"]) {
-      await expect(edited(source, { type: "deboss-default-style", key: "deboss-size", value })).rejects.toThrow(
-        '"deboss-size" takes a number',
+      await expect(edited(source, { type: "top-label-default-style", key: "top-label-size", value })).rejects.toThrow(
+        '"top-label-size" takes a number',
       );
-      await expect(parse(`%%{ deboss-size: ${value} }%%`)).rejects.toThrow('"deboss-size" takes a number');
+      await expect(parse(`%%{ top-label-size: ${value} }%%`)).rejects.toThrow('"top-label-size" takes a number');
     }
 
     // Alignment and colour go the same way, and a Platform's own are read beside the diagram's.
-    const own = "%%{ deboss-align: center, deboss-color: #ff8800 }%%\nvpc v [deboss-align: left]\n";
+    const own = "%%{ top-label-align: center, top-label-color: #ff8800 }%%\nvpc v [top-label-align: left]\n";
     const { header, nodes } = await parse(own);
-    expect([header?.debossAlign, header?.debossColor, nodes[0]!.debossAlign]).toEqual(["center", "#ff8800", "left"]);
-    const coloured = await edited(own, { type: "deboss-style", id: "v", key: "deboss-color", value: "red" });
-    expect(coloured).toContain("vpc v [deboss-align: left, deboss-color: red]");
-    await expect(parse("vpc v [deboss-align: top]")).rejects.toThrow('"deboss-align" takes left, center or right');
+    expect([header?.topLabelAlign, header?.topLabelColor, nodes[0]!.topLabelAlign]).toEqual([
+      "center",
+      "#ff8800",
+      "left",
+    ]);
+    const coloured = await edited(own, { type: "top-label-style", id: "v", key: "top-label-color", value: "red" });
+    expect(coloured).toContain("vpc v [top-label-align: left, top-label-color: red]");
+    await expect(parse("vpc v [top-label-align: top]")).rejects.toThrow(
+      '"top-label-align" takes left, center or right',
+    );
   });
 
   it("writes a colour for each role", async () => {
@@ -841,6 +857,12 @@ server s [at: 60,12]
     ["right", 99, "at: 10,10, size: 12x49, rotate: 90"],
   ] as const)
     expect(await edited(source, { type: "resize", id: "t", side, by })).toBe(source.replace(placed, written));
+  // So with a flat shape, which stays as high.
+  registerEntities({
+    types: { sheet: { size: { width: 14, depth: 8, height: 2 }, colourRoles: ["body"], flat: () => ({ parts: [] }) } },
+  });
+  const wider = await edited("sheet f [at: 0,0]\n", { type: "resize", id: "f", side: "right", by: 9 });
+  expect((await nodeIn(wider, "f")).size).toEqual({ width: 23, depth: 8, height: 2 });
   // Any other object keeps its proportions.
   expect(await edited(source, { type: "resize", id: "s", side: "right", by: 3 })).toBe(source);
 });

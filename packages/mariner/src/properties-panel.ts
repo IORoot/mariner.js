@@ -1,12 +1,12 @@
 /**
  * The side panel for the selected node's id, label, colours, icons, collapsed
- * state and a Platform's Platform label checkbox, or the selected connection's collapsible sections: label, line, arrow heads and
- * traffic. It only asks for edits: what it shows comes from the Map, so a field
+ * state and a Platform's Top label checkbox, or the selected connection's
+ * collapsible sections: label, line, arrow heads and traffic. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
 import {
-  type DebossKey,
-  debossOn,
+  type TopLabelKey,
+  topLabelOn,
   type Edit,
   type ElementRef,
   HEAD_SHAPES,
@@ -75,7 +75,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     node: MapNode | undefined,
     link: MapLink | undefined,
     container: boolean,
-    /** Whether the diagram has platform labels, before a Platform's own say. */
+    /** Whether the diagram has top labels, before a Platform's own say. */
     header: MarinerMap["header"],
     theme: Theme,
   ) => {
@@ -171,8 +171,19 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       group.append(heading, ...rows);
       return group;
     };
-    /** `flat` is for flat text, which has no place but its box and no colours but those written. */
-    const lookRows = (kind: "node" | "link", id: string, look: LabelLook = {}, flat = false): HTMLElement[] => {
+    const lookRows = (
+      kind: "node" | "link",
+      id: string,
+      look: LabelLook = {},
+      /** Whose it is, if it lies flat: flat text's always does, and a flat shape's unless its style says otherwise. */
+      of?: "flat text" | "flat shape",
+    ): HTMLElement[] => {
+      const inForce = (style: LabelLook["style"] = "on-shape") =>
+        style === "on-shape" && of !== "flat shape" ? "standard" : style;
+      // Shows the style in force. The Header's own choice is no setting of this one's, so choosing it clears the look.
+      const shared = inForce(header?.look?.style);
+      const styled = inForce(look.style ?? header?.look?.style);
+      const flat = of === "flat text" || styled === "on-shape";
       const set = (key: LookKey | undefined, value: string) =>
         void attempt({ type: "look", kind, id, ...(key && { key }), value });
       const written = (key: LookKey) => String(look[key] ?? "");
@@ -198,11 +209,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       );
       position.value = written("position");
       position.addEventListener("change", () => set("position", position.value));
-      // Shows the style in force. The Header's own choice is no setting of this one's, so choosing it clears the look.
-      const shared = header?.look?.style ?? "standard";
-      const styled = look.style ?? shared;
       const style = create("select", `${control};width:100%`, { name: "look.style" });
       style.append(
+        ...(of === "flat shape" ? [create("option", "", { value: "on-shape", textContent: "on shape" })] : []),
         create("option", "", { value: "standard", textContent: "standard" }),
         create("option", "", { value: "callout", textContent: "callout" }),
       );
@@ -219,11 +228,12 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       return [
         field("Link", text("href", "https://…")),
         field("Opens diagram", text("opens", "its name")),
+        ...(of === "flat text" ? [] : [field("Style", style)]),
+        // Where a floating label goes means nothing to words that lie on something.
         ...(flat
           ? []
           : [
               field("Position", position),
-              field("Style", style),
               ...(styled === "callout" ? [field("Line length", text("lineLength", "px"))] : []),
               field("Offset right", shift("x")),
               field("Offset down", shift("y")),
@@ -447,6 +457,16 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     const { id } = node!;
     const type = getEntityType(node!.type);
     const words = isWordsType(type);
+    const onShape = !container && Boolean(type?.flat?.(node!.size).words);
+    const topLabelBox = () => {
+      const topLabelled = topLabelOn(header);
+      // Nothing is written for what the diagram says already.
+      return checkbox("Top label", "top-label", node!.topLabel ?? topLabelled, (on) => ({
+        type: "top-label",
+        id,
+        ...(on !== topLabelled && { on }),
+      }));
+    };
     const entityType = create("select", `${control};width:100%`, { name: "entityType" });
     entityType.dataset.mariner = "entity-type";
     for (const section of librarySections()) {
@@ -468,7 +488,11 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         "Label",
         lines("label", node!.label ?? "", (label) => void attempt({ type: "label", id, label })),
       ),
-      section("Label style", ...lookRows("node", id, node!.look, words)),
+      section(
+        "Label style",
+        ...(container || type?.platform ? [topLabelBox()] : []),
+        ...lookRows("node", id, node!.look, words ? "flat text" : onShape ? "flat shape" : undefined),
+      ),
       ...(words ? [] : [liveSection("node", id, node!.look)]),
     ];
 
@@ -571,7 +595,6 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     // Words have no faces to put one on.
     rows.push(section("Body style", ...body));
     if (!words) rows.push(section("Icons", ...icons));
-    const debossed = debossOn(header);
     const settings: HTMLElement[] = [];
     if (node!.icons?.length)
       settings.push(
@@ -582,16 +605,6 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           (set) => ({ type: "flag", id, flag: "crisp", set }),
         ),
       );
-    if (container || type?.platform) {
-      // Nothing is written for what the diagram says already.
-      settings.push(
-        checkbox("Platform label", "deboss", node!.deboss ?? debossed, (on) => ({
-          type: "deboss",
-          id,
-          ...(on !== debossed && { on }),
-        })),
-      );
-    }
     if (container)
       settings.push(
         checkbox("Collapsed", "collapsed", Boolean(node!.collapsed), (set) => ({
@@ -602,16 +615,16 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
         })),
       );
     if (container || type?.platform) {
-      const style = (key: DebossKey, value: string) => void attempt({ type: "deboss-style", id, key, value });
-      const align = create("select", `${control};width:100%`, { name: "deboss-align" });
+      const style = (key: TopLabelKey, value: string) => void attempt({ type: "top-label-style", id, key, value });
+      const align = create("select", `${control};width:100%`, { name: "top-label-align" });
       align.append(
         create("option", "", { value: "", textContent: "as the diagram" }),
         ...["left", "center", "right"].map((value) => create("option", "", { value, textContent: value })),
       );
-      align.value = node!.debossAlign ?? "";
-      align.addEventListener("change", () => style("deboss-align", align.value));
+      align.value = node!.topLabelAlign ?? "";
+      align.addEventListener("change", () => style("top-label-align", align.value));
       /** A slider for one of its shape's settings; Reset leaves it to the diagram. */
-      const slider = (name: string, key: DebossKey, own: number | undefined, otherwise: number) => {
+      const slider = (name: string, key: TopLabelKey, own: number | undefined, otherwise: number) => {
         const range = create("input", "width:100%", { type: "range", name: key, min: "0", max: "4", step: "0.25" });
         range.value = String(own ?? otherwise);
         range.addEventListener("change", () => style(key, range.value));
@@ -631,20 +644,20 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       );
       rows.push(
         section(
-          "Platform label",
+          "Top label",
           field("Align", align),
           field(
             "Size (units)",
-            input("deboss-size", String(node!.debossSize ?? ""), (value) => style("deboss-size", value.trim())),
+            input("top-label-size", String(node!.topLabelSize ?? ""), (value) => style("top-label-size", value.trim())),
           ),
           createColourPicker(document, {
             label: "Colour",
-            name: "deboss-color",
-            value: node!.debossColor ?? "",
+            name: "top-label-color",
+            value: node!.topLabelColor ?? "",
             swatches: Object.entries(theme.palette),
             clearable: true,
             alpha: true,
-            onPick: (value) => style("deboss-color", value),
+            onPick: (value) => style("top-label-color", value),
           }),
         ),
       );

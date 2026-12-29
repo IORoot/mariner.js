@@ -30,7 +30,7 @@ import {
 } from "@mariner/core";
 import { type Camera, type Object3D, Vector3 } from "three";
 import { FADED } from "./fade.ts";
-import { isWords } from "./overlaps.ts";
+import { isWords, isWrittenOn } from "./overlaps.ts";
 import { paintText, RICH_CSS, richText } from "./rich-text.ts";
 
 /** Installed fonts only, so no file ships; each glyph comes from the first one the machine has. */
@@ -205,10 +205,10 @@ export const platformSpots = (
 };
 
 /**
- * The edge a platform's deboss label runs along, as indices of its top face's corners on screen (CSS px,
+ * The edge a platform's top label runs along, as indices of its top face's corners on screen (CSS px,
  * y down) in order round the face: from the bottom corner to the neighbour further right, where it ends.
  */
-export const debossEdge = (corners: readonly Point[]): { from: number; to: number } => {
+export const topLabelEdge = (corners: readonly Point[]): { from: number; to: number } => {
   // Level to within a px, as seen from above: the left one, so that the bottom edge is taken.
   const lower = (a: Point, b: Point) => (Math.abs(a.y - b.y) > 1 ? a.y > b.y : a.x < b.x);
   const from = corners.reduce((best, corner, index) => (lower(corner, corners[best]!) ? index : best), 0);
@@ -599,10 +599,13 @@ export const createLabelOverlay = (
         background: colourOf(shared?.background ?? theme.textBackground),
       });
       const platforms = new Set(map.nodes.map((node) => node.parent));
-      // Flat text is its label already.
-      const named = map.nodes.filter((node) => !isWords(map, node));
+      const written = new Set(map.nodes.filter((node) => isWrittenOn(map, node)).map(({ id }) => id));
+      // Flat text is its label already, and so are the words on a flat shape, but its live values float.
+      const named = map.nodes.filter(
+        (node) => !isWords(map, node) && (!written.has(node.id) || node.live || node.stale),
+      );
       labels = named.map(({ id, label, look, position, size, childCount, live, stale }) => {
-        const [text, parts] = [label ?? id, metricParts(live)];
+        const [text, parts] = [written.has(id) ? "" : (label ?? id), metricParts(live)];
         const [x, y, z] = [position.x, position.z + size.height, position.y];
         // A callout always sits above its object, where its line can reach it.
         const callout = (look?.style ?? shared?.style) === "callout";
@@ -640,7 +643,13 @@ export const createLabelOverlay = (
             ref,
           };
         return {
-          ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot, parts, live }),
+          ...create(text, anchors, platforms.has(id) ? 0.5 : 1, {
+            rich: text !== "" && label !== undefined,
+            look,
+            dot,
+            parts,
+            live,
+          }),
           below,
           ref,
         };

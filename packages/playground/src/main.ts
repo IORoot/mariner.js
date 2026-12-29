@@ -8,7 +8,7 @@ import {
   type Camera,
   connectUpdates,
   createColourPicker,
-  debossOn,
+  topLabelOn,
   DEFAULT_CAMERA,
   type Edit,
   type ElementRef,
@@ -302,11 +302,11 @@ const afterDrawing = (map: MarinerMap, text: string) => {
   infra.show(onLayer(map));
   labelSettings.show(map.header?.look);
   showPlatformShape(map.header);
-  (element("deboss") as HTMLInputElement).checked = debossOn(map.header);
-  (element("deboss-size") as HTMLInputElement).value = String(map.header?.debossSize ?? "");
-  (element("deboss-align") as HTMLSelectElement).value =
-    map.header?.debossAlign === "right" ? "" : (map.header?.debossAlign ?? "");
-  showDebossColour(map.header?.debossColor ?? "");
+  (element("top-label") as HTMLInputElement).checked = topLabelOn(map.header);
+  (element("top-label-size") as HTMLInputElement).value = String(map.header?.topLabelSize ?? "");
+  (element("top-label-align") as HTMLSelectElement).value =
+    map.header?.topLabelAlign === "right" ? "" : (map.header?.topLabelAlign ?? "");
+  showTopLabelColour(map.header?.topLabelColor ?? "");
   if (view) showView();
   // A line drawn on the ground is selected once the text has drawn it.
   if (linksBeforeDrawn) {
@@ -361,8 +361,8 @@ const PROPERTY_EDITS: readonly Edit["type"][] = [
   "color",
   "icon",
   "flag",
-  "deboss",
-  "deboss-style",
+  "top-label",
+  "top-label-style",
   "restyle",
   "look",
   "opacity",
@@ -832,42 +832,42 @@ const showPlatformShape = (header: MarinerMap["header"]) => {
 };
 for (const { key } of PLATFORM_SHAPE) {
   const set = (value: string) => {
-    if (!applyToLabels({ type: "deboss-default-style", key, value })) showPlatformShape(shown?.map.header);
+    if (!applyToLabels({ type: "top-label-default-style", key, value })) showPlatformShape(shown?.map.header);
   };
   const slider = element(key) as HTMLInputElement;
   slider.addEventListener("change", () => set(slider.value));
   element(`${key}-reset`).addEventListener("click", () => set(""));
 }
-const deboss = element("deboss") as HTMLInputElement;
-deboss.addEventListener("change", () => {
+const topLabel = element("top-label") as HTMLInputElement;
+topLabel.addEventListener("change", () => {
   // Back as it was, if it could not be written.
-  if (!applyToLabels({ type: "deboss-default", on: deboss.checked })) deboss.checked = !deboss.checked;
+  if (!applyToLabels({ type: "top-label-default", on: topLabel.checked })) topLabel.checked = !topLabel.checked;
 });
 /** Made again only when the colour changes, staying open if it was. */
-const showDebossColour = (value: string) => {
-  const holder = element("deboss-color");
+const showTopLabelColour = (value: string) => {
+  const holder = element("top-label-color");
   if (holder.dataset.value === value) return;
   holder.dataset.value = value;
   const picker = createColourPicker(document, {
-    label: "Platform label colour",
-    name: "deboss-color",
+    label: "Top label colour",
+    name: "top-label-color",
     value,
     swatches: SWATCHES,
     clearable: true,
     alpha: true,
-    onPick: (colour) => void applyToLabels({ type: "deboss-default-style", key: "deboss-color", value: colour }),
+    onPick: (colour) => void applyToLabels({ type: "top-label-default-style", key: "top-label-color", value: colour }),
   }) as HTMLDetailsElement;
   picker.open = holder.querySelector("details")?.open ?? false;
   holder.replaceChildren(picker);
 };
-const debossAlign = element("deboss-align") as HTMLSelectElement;
-debossAlign.addEventListener("change", () => {
-  applyToLabels({ type: "deboss-default-style", key: "deboss-align", value: debossAlign.value });
+const topLabelAlign = element("top-label-align") as HTMLSelectElement;
+topLabelAlign.addEventListener("change", () => {
+  applyToLabels({ type: "top-label-default-style", key: "top-label-align", value: topLabelAlign.value });
 });
-const debossSize = element("deboss-size") as HTMLInputElement;
-debossSize.addEventListener("change", () => {
-  if (!applyToLabels({ type: "deboss-default-style", key: "deboss-size", value: debossSize.value.trim() }))
-    debossSize.value = String(shown?.map.header?.debossSize ?? "");
+const topLabelSize = element("top-label-size") as HTMLInputElement;
+topLabelSize.addEventListener("change", () => {
+  if (!applyToLabels({ type: "top-label-default-style", key: "top-label-size", value: topLabelSize.value.trim() }))
+    topLabelSize.value = String(shown?.map.header?.topLabelSize ?? "");
 });
 const labelSettings = createLabelSettings(element("label-settings"), element("live-template-settings"), {
   set: (key, value) => applyToLabels({ type: "label-defaults", ...(key && { key }), value }),
@@ -913,6 +913,7 @@ const diagramTiles = createDiagramTiles(element("diagram-tiles"), openSaved, () 
 });
 const openNew = (name?: string, source?: string) => open(newDiagram(name, source));
 const importing = createImporting({
+  dialog: element("import") as HTMLDialogElement,
   input: element("import-files") as HTMLInputElement,
   async keep(found: readonly NewDiagram[]) {
     open(await openDiagram.keep(found));
@@ -961,7 +962,7 @@ const sharing = createSharing({
   said: element("shared"),
   diagram: onScreen,
 });
-element("import-diagrams").addEventListener("click", importing.files);
+element("import-diagrams").addEventListener("click", importing.open);
 element("open-export").addEventListener("click", exporting.open);
 element("share").addEventListener("click", sharing.share);
 element("diagrams").addEventListener("click", () => {

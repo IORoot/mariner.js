@@ -88,7 +88,7 @@ vpc w [at: 16,0, size: 12x12]
     const shared = await drag(source, "w", -12, 0);
     expect(shared).toContain("server a [at: 2,2, also-in: w]");
     expect((await nodeIn(shared, "a")).alsoIn).toEqual(["w"]);
-    expect(await drag(shared, "w", 12, 0)).toBe(source.replace("size: 12x12]\n", "size: 12x12]\n"));
+    expect(await drag(shared, "w", 12, 0)).toBe(source);
     const carried = await drag(shared, "v", 0, 30);
     expect(await nodeIn(carried, "a")).toMatchObject({ parent: "v", position: { x: 2, y: 32 } });
     expect((await nodeIn(carried, "a")).alsoIn).toBeUndefined();

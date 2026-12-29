@@ -17,7 +17,7 @@ The label of whatever I select or hover comes to the front, over every other lab
 5. As a viewer, I want the label to go back to normal when I move off, so that the diagram looks as before.
 6. As a viewer, I want clicking empty ground or pressing Escape to drop the selected label back, so that nothing stays raised by accident.
 7. As a viewer, I want hover to win over selection while it lasts, so that I can peek at other labels and return to my selection.
-8. As a viewer, I want a label hidden for lack of room to appear when its Node is selected or hovered, so that crowding never stops me reading it.
+8. As a viewer, I want no label ever hidden for lack of room, so that none goes missing. Where there is no free spot, labels overlap.
 9. As a viewer, I want a raised label at full opacity even if the selection has faded it, so that it is readable.
 10. As a viewer, I want the same for a Link's label, so that lines and objects behave alike.
 11. As a touch user, I want tapping to select and raise, so that I get the same without a pointer.
@@ -30,11 +30,12 @@ The label of whatever I select or hover comes to the front, over every other lab
 - One raised label at a time. Precedence: hovered label, then hovered Node or Link, then selected Node or Link.
 - The rule is a small pure function beside the existing crowding rule. The label overlay is told which label is raised and applies it.
 - The raised label is layered above the other labels and stays below the tooltip and the size, turn and line handles.
-- A raised label that has no room is shown in its first spot. Other labels keep their places.
+- Placement still looks for a free spot, where a label has more than one. With none, it overlaps in place of being hidden. Picture export includes every label.
+- Raising a label does not move the others.
 - Label hover is detected by comparing the pointer with the boxes where labels were last drawn. Labels stay transparent to the pointer, so clicks, drags and object hover are unaffected. Where boxes overlap, the label on top wins.
 - Raising is immediate.
 - Flat text drawn on the ground (platform labels and `text` Nodes) is not part of the label overlay and does not change.
-- Picture export is unaffected.
+- Raising does not affect picture export.
 
 ## Testing Decisions
 
@@ -53,4 +54,5 @@ The label of whatever I select or hover comes to the front, over every other lab
 ## Further Notes
 
 - Changelog, under `New features`: "The label of a selected or hovered object comes to the front."
-- Link labels, showing a crowded-out label and full opacity (stories 8 to 10) were added when this spec was written. They were not part of the interview.
+- Link labels and full opacity (stories 9 and 10) were added when this spec was written. They were not part of the interview.
+- Never hiding labels (story 8) was asked for after trying the change.

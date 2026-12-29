@@ -102,7 +102,7 @@ The header sets the same for every label (`%%{ text-size: 14, text-bg: #00000080
 
 `text-position` puts a label at the `top`, `bottom`, `left`, `right` or `center` of its object, and `text-offset: x,y` shifts it (right and down are positive).
 
-`text-style: callout` gives a label a rounded box, set a little above its object with a dotted line joining the two; `standard` (the default) is the plain box. The Settings panel's Labels section sets it for every label. `text-line-length` sets how long a callout's line is, in px (24 if not given). A length you give is kept even where labels then overlap; without one, a crowded callout moves higher to stay clear.
+`text-style: callout` gives a label a rounded box, set a little above its object with a dotted line joining the two; `standard` (the default) is the plain box. The Settings panel's Labels section sets it for every label. `text-line-length` sets how long a callout's line is, in px (24 if not given). A length you give is kept even where labels then overlap; without one, a crowded callout moves higher to stay clear. Labels are never hidden: where there is no room they overlap, and the one you hover or select comes to the front.
 
 `live-template` lays out the live values under a label's name in your own HTML. It can be set in the Header and on a node or link, or typed as plain HTML in the Settings and Properties panels:
 

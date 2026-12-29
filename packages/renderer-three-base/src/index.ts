@@ -641,7 +641,7 @@ export const createThreeRenderer = (drawing: ThreeDrawing, options: ThreeRendere
           width: drawn.width * seen.zoom,
           height: drawn.height * seen.zoom,
         },
-        ...placed.filter(({ spot }) => spot !== undefined).map(({ box }) => box),
+        ...placed.map(({ box }) => box),
       ]);
       const frame = pictureFrame(size, everything, pixel);
       const spare = fit(frame);

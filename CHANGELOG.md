@@ -14,6 +14,7 @@
 
 ### Changes
 
+- Whether a label is on top is now with the other label settings: the Properties panel's Label style, and the Settings panel's All labels.
 - `deboss` is now `top-label`, as are its settings (`top-label-size`, `top-label-align`, `top-label-color`). Diagrams written with the old names still work, and take the new one when the setting is changed. In the API, the Map's fields and the edits are renamed too: `debossSize` is `topLabelSize`.
 - Edits and live values redraw much faster in every renderer: only what changed is drawn again.
 - Platforms have rounded corners of 2 Units unless the diagram says otherwise; `platform-radius: 0` keeps them square.

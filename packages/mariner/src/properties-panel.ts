@@ -480,7 +480,7 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       ),
       section(
         "Label style",
-        ...(onShape ? [topLabelBox("Label on shape")] : []),
+        ...(onShape || container || type?.platform ? [topLabelBox(onShape ? "Label on shape" : "Top label")] : []),
         // Where a floating label goes means nothing to words on a shape.
         ...lookRows("node", id, node!.look, words || (onShape && topLabelOn(header, node))),
       ),
@@ -596,7 +596,6 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           (set) => ({ type: "flag", id, flag: "crisp", set }),
         ),
       );
-    if (container || type?.platform) settings.push(topLabelBox("Top label"));
     if (container)
       settings.push(
         checkbox("Collapsed", "collapsed", Boolean(node!.collapsed), (set) => ({

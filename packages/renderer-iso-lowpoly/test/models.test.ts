@@ -79,7 +79,8 @@ test("every built-in model fills its entity's footprint and height, with named p
     for (const part of parts) expect(part.name, name).toMatch(/^(led|fan|dish|screen|bob|slide|throb|sweep):\w+$/);
     expect(parts.filter((part) => part.userData.animate).length, name).toBe(parts.length);
   }
-});
+  // Under 1 s when the machine is free, but it needn't be: slow is not wrong.
+}, 30_000);
 
 test("a Platform's bent corners are reused until its shape changes, wherever it stands", () => {
   registerEntities(basicEntities);

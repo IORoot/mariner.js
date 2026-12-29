@@ -82,7 +82,7 @@ server web "**Web**\n<span style='color:red'>primary</span>" [text-size: 14, tex
 
 `opens: "Shop code"` makes a label open another diagram, so that infrastructure, the software stack on it and the code in that can each be a diagram of their own. In the playground it opens the saved diagram of that name, or the template; on your own page, listen for it: `view.on("open", (name) => ...)`. The "LAMP stack" and "Shop code" templates open each other.
 
-The `flat-` shapes are those of [Mermaid's flowcharts](https://mermaid.js.org/syntax/flowchart.html), lying on the ground and extruded a little: `flat-diamond`, `flat-document`, `flat-cylinder` and the rest, 52 in all. The label is written on top, and wraps inside the shape's `size`; `top-label: off` floats it as for other objects.
+The `flat-` shapes are those of [Mermaid's flowcharts](https://mermaid.js.org/syntax/flowchart.html), lying on the ground and extruded a little: `flat-diamond`, `flat-document`, `flat-cylinder` and the rest, 52 in all. The label is written on top, and wraps inside the shape's `size`; `text-style: standard` or `callout` floats it as for other objects.
 
 `text` is an object that is only words, lying on the ground at the diagram's angle: a heading over an area, or a note beside something. Its label is what it says. The words wrap inside its `size` (16x6 units if not given), and what doesn't fit is left out, with an ellipsis to say so. With `href` or `opens` the whole text is a link: a click follows it, except that where the diagram can be edited the first click selects the text and another, with nothing else selected, follows. Labels' attributes apply to it, except `text-position` and `text-offset`; without `text-color` its colour is one that can be read on what it lies on, and it has no background unless `text-bg` gives it one:
 
@@ -104,7 +104,7 @@ The header sets the same for every label (`%%{ text-size: 14, text-bg: #00000080
 
 `text-position` puts a label at the `top`, `bottom`, `left`, `right` or `center` of its object, and `text-offset: x,y` shifts it (right and down are positive).
 
-`text-style: callout` gives a label a rounded box, set a little above its object with a dotted line joining the two; `standard` (the default) is the plain box. The Settings panel's Labels section sets it for every label. `text-line-length` sets how long a callout's line is, in px (24 if not given). A length you give is kept even where labels then overlap; without one, a crowded callout moves higher to stay clear.
+`text-style: callout` gives a label a rounded box, set a little above its object with a dotted line joining the two; `standard` is the plain box; `on-shape` (the default) writes it on a `flat-` shape, and is `standard` on anything else. The Settings panel's Labels section sets it for every label. `text-line-length` sets how long a callout's line is, in px (24 if not given). A length you give is kept even where labels then overlap; without one, a crowded callout moves higher to stay clear.
 
 `live-template` lays out the live values under a label's name in your own HTML. It can be set in the Header and on a node or link, or typed as plain HTML in the Settings and Properties panels:
 

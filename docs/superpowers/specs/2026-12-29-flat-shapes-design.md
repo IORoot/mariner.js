@@ -13,7 +13,7 @@ The Library's Shapes have a flat version of every shape on Mermaid's flowchart p
 1. As an author, I want every Mermaid flowchart shape in the Library, so that I can draw a flowchart by hand.
 2. As an author, I want them in every Renderer, so that changing the look keeps the meaning.
 3. As an author, I want the Label written on the shape, wrapped and centred, so that it reads as in Mermaid.
-4. As an author, I want a "Label on shape" checkbox, so that I can have the floating Label instead.
+4. As an author, I want the Label's Style to be on shape, standard or callout, for one shape or for all, so that I can have a floating Label instead.
 5. As an author, I want to drag a side to make room for more words, without stretching its corners and lines.
 6. As someone importing Mermaid, I want each shape to become its flat one, large enough for its words.
 7. As the owner of an old diagram, I want `diamond`, `sphere` and the rest drawn as before.
@@ -26,7 +26,7 @@ The Library's Shapes have a flat version of every shape on Mermaid's flowchart p
 - `renderer-three-base` turns the parts into geometry, for every Renderer to paint. iso-pixel draws this too rather than voxels: at a Unit to a voxel most outlines couldn't be told apart.
 - The words are flat text, as `text` has: Markdown, wrapped, cut with an ellipsis, in a colour that can be read on what is under them. They turn with the shape. A comment's words lie on the ground beside its brace.
 - Shapes too small for words (fork, junction, start, stop, summary, collate, lightning bolt) have none on them, so they keep the floating Label.
-- `top-label` says which Label is shown, by the shape or by the Header. Only one is, but live values always float.
+- `text-style: on-shape` puts the Label on the shape, by the shape or by the Header. It is the default, and `standard` on anything but a flat shape. Only one Label is shown, but live values always float. `top-label` is for Platforms alone.
 - Person is a head and a body. Bucket, browser, console and cloud are outlines of the thing.
 - Import: a label that names a thing still picks it, in a plain or rounded box or a cylinder. Every other shape is its flat one. A shape whose words don't fit is written with a `size`.
 

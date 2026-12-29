@@ -7,7 +7,7 @@
  * corner of the screen to the right corner, chosen again as the view turns. It is part of the face: Links lie over
  * it, `text` Objects cover it, and a click on it is a click on the Platform.
  *
- * So is the Label of a flat shape (`EntityType.flat`) while its top label is on: in the box its type has for it, in
+ * So is the Label of a flat shape (`EntityType.flat`) while its style is `on-shape`: in the box its type has for it, in
  * the middle. A click on it is a click on the shape.
  *
  * They are painted as finely as the view shows them, again only when that, the words or how they look changes, and

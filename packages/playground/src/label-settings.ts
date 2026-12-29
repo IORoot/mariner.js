@@ -80,13 +80,17 @@ export const createLabelSettings = (
       position.value = look.position ?? "";
       position.addEventListener("change", () => set("position", position.value));
 
-      // Standard is no setting at all, so that its choice removes the header's.
+      // On shape is no setting at all, so that its choice removes the header's: only flat shapes have room for it.
       const style = document.createElement("select");
       style.name = "labels.style";
       style.className = "select select-sm w-40";
-      style.append(new Option("standard", ""), new Option("callout"));
-      style.value = look.style === "callout" ? "callout" : "";
+      style.append(new Option("on shape", ""), new Option("standard"), new Option("callout"));
+      style.value = !look.style || look.style === "on-shape" ? "" : look.style;
       style.addEventListener("change", () => set("style", style.value));
+
+      const note = document.createElement("p");
+      note.className = "text-xs opacity-60";
+      note.textContent = "On shape is for flat shapes. Other objects' labels are then standard.";
 
       const shift = (axis: "x" | "y") => {
         const made = document.createElement("input");
@@ -144,6 +148,7 @@ export const createLabelSettings = (
         row("Padding", number("padding")),
         row("Position", position),
         row("Style", style),
+        note,
         ...(look.style === "callout" ? [row("Line length", number("lineLength"))] : []),
         row("Offset right", shift("x")),
         row("Offset down", shift("y")),

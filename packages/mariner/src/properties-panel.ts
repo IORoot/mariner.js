@@ -1,7 +1,7 @@
 /**
  * The side panel for the selected node's id, label, colours, icons, collapsed
- * state, a Platform's Top label checkbox and a flat shape's Label on shape, or the selected connection's collapsible sections: label, line, arrow heads and
- * traffic. It only asks for edits: what it shows comes from the Map, so a field
+ * state and a Platform's Top label checkbox, or the selected connection's
+ * collapsible sections: label, line, arrow heads and traffic. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
 import {
@@ -171,8 +171,19 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       group.append(heading, ...rows);
       return group;
     };
-    /** `flat` is for flat text, which has no place but its box and no colours but those written. */
-    const lookRows = (kind: "node" | "link", id: string, look: LabelLook = {}, flat = false): HTMLElement[] => {
+    const lookRows = (
+      kind: "node" | "link",
+      id: string,
+      look: LabelLook = {},
+      /** Whose it is, if it lies flat: flat text's always does, and a flat shape's unless its style says otherwise. */
+      of?: "flat text" | "flat shape",
+    ): HTMLElement[] => {
+      const inForce = (style: LabelLook["style"] = "on-shape") =>
+        style === "on-shape" && of !== "flat shape" ? "standard" : style;
+      // Shows the style in force. The Header's own choice is no setting of this one's, so choosing it clears the look.
+      const shared = inForce(header?.look?.style);
+      const styled = inForce(look.style ?? header?.look?.style);
+      const flat = of === "flat text" || styled === "on-shape";
       const set = (key: LookKey | undefined, value: string) =>
         void attempt({ type: "look", kind, id, ...(key && { key }), value });
       const written = (key: LookKey) => String(look[key] ?? "");
@@ -198,11 +209,9 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       );
       position.value = written("position");
       position.addEventListener("change", () => set("position", position.value));
-      // Shows the style in force. The Header's own choice is no setting of this one's, so choosing it clears the look.
-      const shared = header?.look?.style ?? "standard";
-      const styled = look.style ?? shared;
       const style = create("select", `${control};width:100%`, { name: "look.style" });
       style.append(
+        ...(of === "flat shape" ? [create("option", "", { value: "on-shape", textContent: "on shape" })] : []),
         create("option", "", { value: "standard", textContent: "standard" }),
         create("option", "", { value: "callout", textContent: "callout" }),
       );
@@ -219,11 +228,12 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       return [
         field("Link", text("href", "https://…")),
         field("Opens diagram", text("opens", "its name")),
+        ...(of === "flat text" ? [] : [field("Style", style)]),
+        // Where a floating label goes means nothing to words that lie on something.
         ...(flat
           ? []
           : [
               field("Position", position),
-              field("Style", style),
               ...(styled === "callout" ? [field("Line length", text("lineLength", "px"))] : []),
               field("Offset right", shift("x")),
               field("Offset down", shift("y")),
@@ -448,10 +458,10 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
     const type = getEntityType(node!.type);
     const words = isWordsType(type);
     const onShape = !container && Boolean(type?.flat?.(node!.size).words);
-    const topLabelBox = (title: string) => {
+    const topLabelBox = () => {
       const topLabelled = topLabelOn(header);
       // Nothing is written for what the diagram says already.
-      return checkbox(title, "top-label", node!.topLabel ?? topLabelled, (on) => ({
+      return checkbox("Top label", "top-label", node!.topLabel ?? topLabelled, (on) => ({
         type: "top-label",
         id,
         ...(on !== topLabelled && { on }),
@@ -480,9 +490,8 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
       ),
       section(
         "Label style",
-        ...(onShape || container || type?.platform ? [topLabelBox(onShape ? "Label on shape" : "Top label")] : []),
-        // Where a floating label goes means nothing to words on a shape.
-        ...lookRows("node", id, node!.look, words || (onShape && topLabelOn(header, node))),
+        ...(container || type?.platform ? [topLabelBox()] : []),
+        ...lookRows("node", id, node!.look, words ? "flat text" : onShape ? "flat shape" : undefined),
       ),
       ...(words ? [] : [liveSection("node", id, node!.look)]),
     ];

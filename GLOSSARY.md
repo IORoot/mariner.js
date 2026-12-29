@@ -96,11 +96,11 @@ The words shown for a **Node** or **Link**. A Node without one shows its id.
 _Avoid_: name, caption, title
 
 **Top label**:
-A **Platform**'s **Label** name written flat on its top face, along the edge from the bottom corner to the right corner. It is shown beside the floating **Label**, not instead of it, and is written `top-label` in the **Source** (once `deboss`, which is still read). A Platform's own **Attribute** wins over the diagram's **Setting**. On a **Flat shape** it is the whole **Label**, in the middle of the top face, and the floating one is not shown.
+A **Platform**'s **Label** name written flat on its top face, along the edge from the bottom corner to the right corner. It is shown beside the floating **Label**, not instead of it, and is written `top-label` in the **Source** (once `deboss`, which is still read). A Platform's own **Attribute** wins over the diagram's **Setting**.
 _Avoid_: deboss, platform label, embossed label, watermark
 
 **Flat shape**:
-One of Mermaid's flowchart shapes as an outline lying on the ground and extruded a little way up, named `flat-` and what Mermaid calls it. It is made for its size rather than stretched to it, and is as high at any size. The plain solids, such as `diamond` and `sphere`, are not flat shapes.
+One of Mermaid's flowchart shapes as an outline lying on the ground and extruded a little way up, named `flat-` and what Mermaid calls it. It is made for its size rather than stretched to it, and is as high at any size. Its **Label** is written on it, unless its `text-style` says otherwise. The plain solids, such as `diamond` and `sphere`, are not flat shapes.
 _Avoid_: 2D shape, flowchart shape, block
 
 **Platform depth**:

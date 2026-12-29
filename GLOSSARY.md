@@ -168,6 +168,10 @@ _Avoid_: position, coordinates
 A named live value on a **Node** or **Link**, such as `cpu`. Only its latest value is kept, and it is never written into the **Source**.
 _Avoid_: reading, stat, measurement
 
+**Live data template**:
+HTML that says how the **Metrics** in a **Label** are laid out, with a placeholder in double braces wherever a Metric's name, value or unit goes. A Node's or Link's own wins over the diagram's.
+_Avoid_: value template, metric layout
+
 **Stale**:
 Said of a **Metric** whose value is older than the stale timeout: what it says can no longer be trusted.
 _Avoid_: expired, old, offline

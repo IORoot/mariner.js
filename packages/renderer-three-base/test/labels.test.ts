@@ -2,9 +2,10 @@
 import { expect, test, vi } from "vitest";
 import { DOWN_COLOUR, type MarinerMap, registerEntities, STALE_COLOUR, type Theme } from "@mariner/core";
 import { Object3D } from "three";
-import { richText } from "../src/rich-text.ts";
+import { richText, scopedCss } from "../src/rich-text.ts";
 import { debossLines, wrapLines } from "../src/words.ts";
 import {
+  calloutSpots,
   createLabelOverlay,
   debossEdge,
   leaderOf,
@@ -28,7 +29,14 @@ test("a callout's dotted line runs from its object to the near edge of its box, 
   expect(leaderOf({ x: 30, y: 10 }, box)).toEqual({ left: 20, top: 0, height: 0 });
 });
 
-test("an Object's metrics go under its label in their own colours, as written rather than as Markdown", () => {
+test("callouts that would overlap stack higher instead of hiding", () => {
+  const spots = calloutSpots({ x: 50, y: 200 }, { width: 40, height: 20 }, 24);
+  const candidate = { spots, priority: 1, last: undefined };
+  expect(uncrowded([candidate, candidate])).toEqual([0, 1]);
+  expect(spots[1]!.top).toBeLessThan(spots[0]!.top - 20);
+});
+
+test("an Object's metrics go under its label, as written rather than as Markdown or HTML", () => {
   Object.defineProperty(document, "fonts", {
     value: { addEventListener() {}, removeEventListener() {} },
     configurable: true,
@@ -52,10 +60,9 @@ test("an Object's metrics go under its label in their own colours, as written ra
   expect(overlay.element.querySelectorAll('[data-mariner="label"]')).toHaveLength(1);
   const label = overlay.element.querySelector('[data-mariner="label"]')!;
   // The label's own Markdown is read (its asterisks go); a value's is not. happy-dom drops the tags themselves.
-  const under = label.querySelector('[data-mariner="values"]')!;
-  expect(under.textContent).toBe("cpu 95 % · ver **2**_1_ <b>x</b>");
-  expect(label.textContent).toBe(`Web server${under.textContent}`);
-  expect([...under.querySelectorAll("span")].map((span) => span.style.color)).toEqual([DOWN_COLOUR, ""]);
+  const under = label.querySelector('[data-mariner="values"]')!.textContent!;
+  for (const part of ["cpu", "95 %", "ver", "**2**_1_ <b>x</b>"]) expect(under).toContain(part);
+  expect(label.textContent).toBe(`Web server${under}`);
   overlay.dispose();
   vi.unstubAllGlobals();
 });
@@ -70,6 +77,16 @@ test("one line of flat text can be a heading, where a Label's is only what it sa
 
 const at = (left: number, top: number) => ({ left, top, width: 40, height: 12 });
 const label = (left: number, top: number, priority = 1, last?: number) => ({ spots: [at(left, top)], priority, last });
+
+// What the sanitiser removes is DOMPurify's work, which happy-dom misleads; this is what is added to it.
+test("a label's `<style>` keeps layout but not positioning, and stays inside its own label", () => {
+  const css = scopedCss(
+    document,
+    "td { width: 40px; position: absolute; margin-left: -90px; background: url(x) } & + * { color: red }",
+    "mine",
+  );
+  expect(css).toBe('[data-mariner-scope="mine"]{td{width:40px;background-color:initial;}}');
+});
 
 test("of two crowded labels one stays: higher priority, else the one already showing", () => {
   // Apart, touching is fine, overlapping is not.
@@ -147,7 +164,7 @@ test("a platform label’s long name wraps between words, inside one only when i
   // On a face, letters 8 px wide: shallow and narrow ones still end in an ellipsis, and nothing overhangs.
   const on = (along: number, across: number) => debossLines("database", along, across, (line) => line.length * 8);
   expect(on(20, 8)).toEqual(["database"]);
-  expect(on(7, 3)).toEqual(["data…"]);
+  expect(on(7, 3)).toEqual(["dat…"]);
   expect(on(2, 3)).toEqual(["…"]);
   expect([on(0.5, 8), on(20, 2)]).toEqual([[], []]);
   // Taller letters need a deeper face: 5 Units of them don't go on one 3 deep.

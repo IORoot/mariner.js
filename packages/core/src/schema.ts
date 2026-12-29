@@ -34,6 +34,7 @@ const Look = Schema.Struct({
   style: Schema.optionalKey(Schema.Literals(["standard", "callout"])),
   lineLength: Schema.optionalKey(Schema.Number),
   offset: Schema.optionalKey(Schema.Tuple([Schema.Number, Schema.Number])),
+  template: Schema.optionalKey(Schema.String),
   href: Schema.optionalKey(Schema.String),
   opens: Schema.optionalKey(Schema.String),
 });
@@ -45,6 +46,7 @@ const LiveValue = Schema.Struct({
   unit: Schema.optionalKey(Schema.String),
   colour: Schema.optionalKey(Schema.String),
   stale: Schema.optionalKey(Schema.Boolean),
+  unticked: Schema.optionalKey(Schema.Boolean),
 });
 
 export const LiveBatchSchema = Schema.Record(

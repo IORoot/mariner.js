@@ -14,7 +14,9 @@ import {
   BW_DOWN,
   BW_UP,
   DOWN_COLOUR,
+  DEFAULT_TEMPLATE,
   type ElementRef,
+  fillTemplate,
   type Highlight,
   type LabelLook,
   type LabelPosition,
@@ -41,6 +43,8 @@ const PADDING = { x: 4, y: 1 };
 const BADGE_GAP = 4;
 /** CSS px a callout's box sits above its anchor unless the Source says, so that its dotted line has room to show. */
 const CALLOUT_RISE = 24;
+/** How many heights a crowded callout may try before it is hidden. */
+const CALLOUT_SPOTS = 8;
 
 /** A drawing's own way of setting names. */
 export interface LabelStyle {
@@ -204,6 +208,17 @@ export const leaderOf = (anchor: Point, box: Box): { left: number; top: number; 
   return { left, top: 0, height: 0 };
 };
 
+/** Where a callout's box may go, best first: `rise` above its anchor, then a box higher each time. */
+export const calloutSpots = (anchor: Point, size: { readonly width: number; readonly height: number }, rise: number) =>
+  Array.from(
+    { length: CALLOUT_SPOTS },
+    (_, level): Box => ({
+      ...size,
+      left: anchor.x - size.width / 2,
+      top: anchor.y - rise - size.height - level * (size.height + PADDING.x),
+    }),
+  );
+
 /** A label's place against the screen bounds of what it names. */
 export const positioned = (
   position: LabelPosition,
@@ -324,12 +339,15 @@ export const createLabelOverlay = (
       badge,
       dot,
       parts = [],
+      live,
     }: {
       rich?: boolean;
       look?: LabelLook | undefined;
       badge?: string;
       dot?: string | undefined;
       parts?: readonly LabelPart[];
+      /** The values a Live data template is filled with; without one they are `parts`. */
+      live?: MapNode["live"];
     } = {},
   ): Label => {
     const pinned = look.position !== undefined || look.offset !== undefined;
@@ -351,7 +369,9 @@ export const createLabelOverlay = (
     else body.textContent = text;
     /** Where text that follows the label goes: on its last line. */
     const end = body.querySelector("p:last-child") ?? body;
-    if (parts.length) {
+    // With no template of its own, values that would be listed are laid out by the default one.
+    const template = live && (look.template ?? (parts.length ? DEFAULT_TEMPLATE : undefined));
+    if (parts.length || template) {
       // Under the name if there is one, or else the whole label.
       let values: Element = body;
       if (text !== "") {
@@ -359,8 +379,12 @@ export const createLabelOverlay = (
         values = body.appendChild(document.createElement("div"));
         values.setAttribute("data-mariner", "values");
       }
+      if (template) {
+        const filled = fillTemplate(template, live);
+        values.append(richText(document, filled, Boolean(look.href || look.opens), true, true));
+      }
       // Set as text, so that a value reads as written and is never taken for Markdown.
-      parts.forEach(({ text: part, colour }, index) => {
+      (template ? [] : parts).forEach(({ text: part, colour }, index) => {
         if (index > 0) values.append(" · ");
         const span = document.createElement("span");
         span.textContent = part;
@@ -385,8 +409,12 @@ export const createLabelOverlay = (
     const callout = look.style === "callout";
     const ink = look.color ? colourOf(look.color) : theme.text;
     if (callout) {
-      body.style.borderRadius = "6px";
-      body.style.border = `1px solid color-mix(in srgb, ${ink} 40%, transparent)`;
+      // The background goes on what is rounded, or its square corners would show round the border.
+      // A link is inline unless told otherwise, which would break its box up.
+      Object.assign(body.style, { display: "block", borderRadius: "6px", background: box.style.background });
+      // Mixed with the theme's background, not the label's, so that changing that leaves the border be.
+      body.style.border = `1px solid color-mix(in srgb, ${ink} 40%, ${theme.textBackground})`;
+      box.style.background = "none";
     }
     box.append(body);
     // Moved as the box is, with the line in it placed in the box's own px.
@@ -451,7 +479,7 @@ export const createLabelOverlay = (
           : points.length > 1
             ? platformSpots(points, size)
             : label.style === "callout"
-              ? [{ ...size, left: x - size.width / 2, top: y - size.height - (label.lineLength ?? CALLOUT_RISE) }]
+              ? calloutSpots(points[0]!, size, label.lineLength ?? CALLOUT_RISE)
               : (label.priority >= NODE_PRIORITY ? NODE_SPOTS : OTHER_SPOTS).map(([across, down]) => ({
                   ...size,
                   left: x + across * size.width,
@@ -464,8 +492,12 @@ export const createLabelOverlay = (
         spots,
         ...(points.length === 1 && { anchor: points[0] }),
         priority: label.priority,
-        last: steady ? label.spot : undefined,
-        ...(label.pinned && { pinned: true }),
+        // A callout doesn't stay high once there is room lower down.
+        last: steady && label.style !== "callout" ? label.spot : undefined,
+        // A callout's line is as long as the Source says, so it doesn't climb out of another's way.
+        ...((label.pinned || (label.style === "callout" && label.lineLength !== undefined && points.length === 1)) && {
+          pinned: true,
+        }),
       };
     });
     // A hidden label fades out in its best spot.
@@ -522,12 +554,19 @@ export const createLabelOverlay = (
         const ref: ElementRef = { kind: "node", id };
         if (childCount !== undefined)
           return {
-            ...create(text, anchors, 2, { rich: label !== undefined, look, badge: String(childCount), dot, parts }),
+            ...create(text, anchors, 2, {
+              rich: label !== undefined,
+              look,
+              badge: String(childCount),
+              dot,
+              parts,
+              live,
+            }),
             below,
             ref,
           };
         return {
-          ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot, parts }),
+          ...create(text, anchors, platforms.has(id) ? 0.5 : 1, { rich: label !== undefined, look, dot, parts, live }),
           below,
           ref,
         };
@@ -546,6 +585,7 @@ export const createLabelOverlay = (
             rich: text !== "",
             look: link?.look,
             ...(parts && { parts }),
+            live: link?.live,
           }),
           ref,
         });

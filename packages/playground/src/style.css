@@ -270,6 +270,9 @@ main[data-collapsed] #sidebar-toggle { position: fixed; top: 0.5rem; left: 0.5re
 #view [data-mariner="metrics"] { overscroll-behavior: contain; }
 #view :is(button, summary, select, textarea, input) { min-height: 44px; }
 #view :is(button, input[type="checkbox"], input[type="color"]) { min-width: 44px; }
+/* The Live data template's pre-configured pills: close round their text with a mouse, full size for a finger. */
+:is(#view, #settings) button[data-mariner="preset"] { cursor: pointer; border: 1px solid var(--color-base-300); border-radius: 999px; padding: 0 10px; background: var(--color-base-200); font-size: 11px; line-height: 18px; }
+@media (pointer: fine) { :is(#view, #settings) button[data-mariner="preset"] { min-width: 0; min-height: 0; } }
 /* The selection buttons were spaced for 24px controls; keep 44px targets separate. */
 #view button[data-action="smaller"] { translate: -16px -12px; }
 #view button[data-action="bigger"] { translate: 16px -12px; }

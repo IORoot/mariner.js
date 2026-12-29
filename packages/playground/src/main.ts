@@ -772,7 +772,7 @@ const applyToLabels = (edit: Edit): boolean => {
 /** The sliders for the diagram's Platforms: their value, and what they show when nothing is written. */
 const PLATFORM_SHAPE = [
   { key: "platform-depth", field: "platformDepth", unset: 1 },
-  { key: "platform-radius", field: "platformRadius", unset: 0 },
+  { key: "platform-radius", field: "platformRadius", unset: 2 },
 ] as const;
 const showPlatformShape = (header: MarinerMap["header"]) => {
   for (const { key, field, unset } of PLATFORM_SHAPE) {
@@ -819,7 +819,7 @@ debossSize.addEventListener("change", () => {
   if (!applyToLabels({ type: "deboss-default-style", key: "deboss-size", value: debossSize.value.trim() }))
     debossSize.value = String(shown?.map.header?.debossSize ?? "");
 });
-const labelSettings = createLabelSettings(element("label-settings"), {
+const labelSettings = createLabelSettings(element("label-settings"), element("live-template-settings"), {
   set: (key, value) => applyToLabels({ type: "label-defaults", ...(key && { key }), value }),
   clearOwn: () => applyToLabels({ type: "clear-label-styles" }),
   drawn(key) {

@@ -93,6 +93,8 @@ export interface LiveValue {
   readonly colour?: string;
   /** Set once it is older than the stale timeout. Absent otherwise. */
   readonly stale?: boolean;
+  /** Not ticked: here only because the Live data template names it. */
+  readonly unticked?: boolean;
 }
 
 export interface MapNode extends DebossStyle {

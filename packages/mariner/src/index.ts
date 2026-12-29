@@ -51,6 +51,8 @@ export {
   FONTS,
   fontChoices,
   LABEL_STYLES,
+  TEMPLATE_PRESETS,
+  DEFAULT_TEMPLATE,
   type LabelStyleKind,
   splitAlpha,
   moveOffset,

@@ -239,7 +239,8 @@ const outlineOf = ({ width, depth, radius }: Corners, height: number) => {
  */
 export const platformSlab = (map: MarinerMap, node: MapNode, draw: (unit: MapNode) => Object3D) => {
   const { width, depth } = node.size;
-  const written = platformRadius(map.header, node);
+  // Two Units unless the Map or the Platform says otherwise.
+  const written = platformRadius(map.header, node) ?? 2;
   const unit: MapNode = {
     ...node,
     size: { ...node.size, height: 1 },

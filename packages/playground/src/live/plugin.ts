@@ -2,6 +2,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Plugin } from "vite";
+import { trustedAddress } from "../mcp/own-page.ts";
 import { createLiveControl, isSettings, type LiveControl } from "./control.ts";
 import { LIVE_PATH } from "./status.ts";
 
@@ -22,7 +23,8 @@ export const mayControl = (
   secure = false,
 ): boolean => {
   const host = headers.host ?? "";
-  if (!LOOPBACK.includes(socket.remoteAddress ?? "") || !LOCAL_HOSTS.includes(host.replace(/:\d+$/, ""))) return false;
+  const near = LOOPBACK.includes(socket.remoteAddress ?? "") || trustedAddress(socket.remoteAddress);
+  if (!near || !LOCAL_HOSTS.includes(host.replace(/:\d+$/, ""))) return false;
   return method === "GET" || headers.origin === `${secure ? "https" : "http"}://${host}`;
 };
 

@@ -39,6 +39,16 @@ pnpm install
 pnpm dev
 ```
 
+## Run it with Docker
+
+Needs Docker, and nothing else.
+
+```sh
+docker compose up
+```
+
+Open http://localhost:8800. MCP is on port `8801` and the command that connects Claude Code is in the output. Live data is on port `8802` once you switch it on in Settings. `.mariner` files are in `diagrams/`. The ports are open to your computer only; leave them that way, since the container treats your browser's Docker address as your own machine (`MARINER_TRUSTED_ADDRESS`). Run `docker compose up --build` after updating your clone.
+
 ## Connect an AI (MCP)
 
 `pnpm dev` also serves MCP (Streamable HTTP) on port 5180, and prints the command that connects Claude Code:
@@ -92,7 +102,15 @@ The header sets the same for every label (`%%{ text-size: 14, text-bg: #00000080
 
 `text-position` puts a label at the `top`, `bottom`, `left`, `right` or `center` of its object, and `text-offset: x,y` shifts it (right and down are positive).
 
-`text-style: callout` gives a label a rounded box, set a little above its object with a dotted line joining the two; `standard` (the default) is the plain box. The Settings panel's Labels section sets it for every label. `text-line-length` sets how long a callout's line is, in px (24 if not given).
+`text-style: callout` gives a label a rounded box, set a little above its object with a dotted line joining the two; `standard` (the default) is the plain box. The Settings panel's Labels section sets it for every label. `text-line-length` sets how long a callout's line is, in px (24 if not given). A length you give is kept even where labels then overlap; without one, a crowded callout moves higher to stay clear.
+
+`live-template` lays out the live values under a label's name in your own HTML. It can be set in the Header and on a node or link, or typed as plain HTML in the Settings and Properties panels:
+
+```html
+<table>{{#metrics}}<tr><td>{{label}}</td><td>{{value}} {{unit}}</td></tr>{{/metrics}}</table>
+```
+
+`{{cpu}}` is a metric's value and unit; `{{cpu.label}}`, `{{cpu.value}}`, `{{cpu.unit}}` and `{{cpu.colour}}` are its parts; `{{#cpu}}…{{/cpu}}` shows its contents only when `cpu` has a value; `{{#metrics}}` repeats for each ticked metric, and `{{#percent}}` inside it shows only for percentages. A drive is its own metric, named by its mount, as in `{{disk./}}`. With no template, values are drawn as bars. Naming a metric shows it, ticked or not. In the Source the value is a quoted string, with `\n` for a new line, `\q` for a double quote and `\\` for a backslash. Label HTML may use tables, SVG shapes, `<style>` (which stays inside its label), `class`, `id` and layout CSS; scripts, images and other loaded media, forms, `url()`, positioning and negative margins are removed. A PNG or PDF leaves out borders and SVG.
 
 `text-padding` takes one to four numbers in CSS's order: `4`, `4,8` or `8,3,6,1`.
 

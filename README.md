@@ -39,6 +39,16 @@ pnpm install
 pnpm dev
 ```
 
+## Run it with Docker
+
+Needs Docker, and nothing else.
+
+```sh
+docker compose up
+```
+
+Open http://localhost:8800. MCP is on port `8801` and the command that connects Claude Code is in the output. Live data is on port `8802` once you switch it on in Settings. `.mariner` files are in `diagrams/`. The ports are open to your computer only; leave them that way, since the container treats your browser's Docker address as your own machine (`MARINER_TRUSTED_ADDRESS`). Run `docker compose up --build` after updating your clone.
+
 ## Connect an AI (MCP)
 
 `pnpm dev` also serves MCP (Streamable HTTP) on port 5180, and prints the command that connects Claude Code:

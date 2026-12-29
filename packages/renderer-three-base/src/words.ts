@@ -58,8 +58,10 @@ const READABLE = 4.5;
 const LETTERS = 2;
 /** Its line height, in letter heights. */
 const LINE = 1.125;
-/** Units it keeps from the Platform's edge and corner. */
-const MARGIN = 1;
+/** Where its baseline sits in a line, in letter heights: the letters' bottom, not the line's, so the gap below them is the gap above. */
+const BASELINE = 0.85;
+/** Units it keeps from the Platform's edge and corner, to the letters. */
+const MARGIN = 1.5;
 
 /** The words as CSS has them: the canvas's own colours, which the browser gives multiplied by their opacity. */
 const inkOf = (map: CanvasTexture) =>
@@ -400,7 +402,7 @@ export const createWords = (
         context.fillText(
           line,
           align === "left" ? 0 : align === "center" ? spare / 2 : spare,
-          i * lineHeight + px * 0.85,
+          i * lineHeight + px * BASELINE,
         );
       });
       return false;
@@ -434,10 +436,12 @@ export const createWords = (
       // How far the block's middle is from the right corner.
       const inset = Math.min(MARGIN, (length - width) / 2) + width / 2;
       const back = align === "left" ? length - inset : align === "center" ? length / 2 : inset;
+      // The line box is taller than the letters below their baseline, so the block moves that far towards the edge.
+      const below = (LINE - BASELINE) * letters;
       const middle = end
         .clone()
         .addScaledVector(along, -back)
-        .addScaledVector(out, -Math.min(MARGIN, (deep - height) / 2) - height / 2);
+        .addScaledVector(out, below - Math.min(MARGIN, (deep - height) / 2) - height / 2);
       surface.geometry.dispose();
       surface.geometry = new PlaneGeometry(width, height)
         .rotateX(-Math.PI / 2)

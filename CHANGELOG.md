@@ -6,7 +6,16 @@
 
 - Live values under a label are now drawn as bars by default.
 - Live data templates: lay out a label's live values in your own HTML, with `live-template` or in the Settings and Properties panels. Label HTML can now also use tables, SVG shapes, `<style>` and layout CSS.
+- `docker compose up` runs the playground on `localhost:8800`, with MCP and live data.
 - Labels can be callouts: a rounded box with a dotted line up to its object, set with `text-style: callout` or in the Settings panel's Labels section, with a line as long as you like.
+
+### Changes
+
+- Platforms have rounded corners of 2 Units unless the diagram says otherwise; `platform-radius: 0` keeps them square.
+
+### Bug fixes
+
+- A platform's name sits evenly from the edges of its top face, with its letters as far from the front edge as from the sides.
 
 ## 0.8.0 (2026-12-28)
 

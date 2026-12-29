@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { createLiveControl } from "../src/live/control.ts";
 import { mayControl } from "../src/live/plugin.ts";
 
@@ -15,6 +15,13 @@ test("the settings answer only this machine by a local name, and change only for
   expect(from("POST", { host })).toBe(false);
   expect(from("GET", { host: "evil.test" })).toBe(false);
   expect(from("GET", { host }, "192.168.1.9")).toBe(false);
+  // One named address is trusted as well, and it alone: a wildcard names nobody.
+  vi.stubEnv("MARINER_TRUSTED_ADDRESS", "172.31.88.1");
+  expect(from("GET", { host }, "::ffff:172.31.88.1")).toBe(true);
+  expect(from("GET", { host }, "172.31.88.3")).toBe(false);
+  vi.stubEnv("MARINER_TRUSTED_ADDRESS", "0.0.0.0");
+  expect(from("GET", { host }, "192.168.1.9")).toBe(false);
+  vi.unstubAllEnvs();
 });
 
 test("switching on runs an update server that the next dev server starts again, and switching off stops it", async () => {
@@ -44,6 +51,8 @@ test("switching on runs an update server that the next dev server starts again, 
   const next = await createLiveControl({ env, origins: [] });
   expect(next.status()).toMatchObject({ on: true, running: true, port });
   await next.apply({ on: false, port, token: "s3cret" });
+  const published = await createLiveControl({ env: { ...env, MARINER_PORT: "8802" }, origins: [] });
+  expect((await published.apply({ on: false, port, token: "s3cret" })).port).toBe(8802);
   await expect(send()).rejects.toThrow();
   await rm(env.XDG_CONFIG_HOME, { recursive: true });
 });

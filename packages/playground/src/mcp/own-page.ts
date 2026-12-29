@@ -19,9 +19,15 @@ export const ownPage = ({ headers: { origin, host } }: IncomingMessage, allowedH
   return from !== undefined && from.host === host && ownName(from.hostname, allowedHosts);
 };
 
+/** The one other address `MARINER_TRUSTED_ADDRESS` has treated as this machine: a Docker network's gateway. */
+export const trustedAddress = (remoteAddress: string | undefined): boolean =>
+  Boolean(process.env.MARINER_TRUSTED_ADDRESS) &&
+  remoteAddress?.replace(/^::ffff:/, "") === process.env.MARINER_TRUSTED_ADDRESS;
+
 /**
  * Anything but a browser can say it is any page, so where it connects from is
  * checked too: a loopback address, or the very one it connected to.
  */
 export const thisMachine = ({ socket: { remoteAddress, localAddress } }: IncomingMessage) =>
-  remoteAddress !== undefined && (/^(::1$|(::ffff:)?127\.)/.test(remoteAddress) || remoteAddress === localAddress);
+  remoteAddress !== undefined &&
+  (/^(::1$|(::ffff:)?127\.)/.test(remoteAddress) || remoteAddress === localAddress || trustedAddress(remoteAddress));

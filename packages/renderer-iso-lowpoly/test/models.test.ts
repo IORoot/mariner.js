@@ -2,7 +2,7 @@ import { type EntityType, registerEntities, type Size } from "@mariner/core";
 import { basicEntities, primitiveNames } from "@mariner/entities-basic";
 import { catalogue } from "@mariner/entities-catalogue";
 import { sharedDrawing } from "@mariner/renderer-three-base";
-import { Box3, type Object3D } from "three";
+import { Box3, type InstancedMesh, type Mesh, type Object3D } from "three";
 import { expect, test } from "vitest";
 import { createIsoLowpolyDrawing, type LowpolySkin, lowpolyModels, navy } from "../src/index.ts";
 
@@ -40,8 +40,13 @@ test("every built-in model fills its entity's footprint and height, with named p
       });
       continue;
     }
-    // In the platform's holder, the slab: its floor of tiles, then a strip of border along each side.
-    expect(drawn!.children[0]!.children.length, name).toBe(5);
+    // In the platform's holder, the slab: a strip of border along each side, the floor of tiles, and those in its corners.
+    const floor = drawn!.children[0]!.children;
+    expect(floor.length, name).toBe(6);
+    // Only the 4 corner tiles are merged to be bent. Bending them all froze the browser on a large platform.
+    const tiles = floor.find((part): part is InstancedMesh => (part as InstancedMesh).isInstancedMesh)!;
+    const { width, depth } = node.size;
+    expect(tiles.count, name).toBe(Math.round(width / 3) * Math.round(depth / 3) - 4);
     const { min, max } = new Box3().setFromObject(drawn!);
     expect(Math.min(min.x, min.z), name).toBeGreaterThanOrEqual(-0.01);
     expect(Math.max(max.x / node.size.width, max.z / node.size.depth), name).toBeLessThanOrEqual(1.01);
@@ -72,4 +77,23 @@ test("every built-in model fills its entity's footprint and height, with named p
     for (const part of parts) expect(part.name, name).toMatch(/^(led|fan|dish|screen|bob|slide|throb|sweep):\w+$/);
     expect(parts.filter((part) => part.userData.animate).length, name).toBe(parts.length);
   }
+});
+
+test("a Platform's bent corners are reused until its shape changes, wherever it stands", () => {
+  registerEntities(basicEntities);
+  const drawing = createIsoLowpolyDrawing();
+  const geometries = (x: number, width: number) => {
+    const node = { id: "z", type: "zone", position: { x, y: 0, z: 0 }, size: { width, depth: 12, height: 1 } };
+    const slab = drawing.build({ version: 1, nodes: [node], links: [] }, navy).children[0]!.children[0]!;
+    return [slab, ...slab.children].map((part) => (part as Mesh).geometry);
+  };
+  const first = geometries(0, 12);
+  geometries(5, 12).forEach((geometry, i) => {
+    expect(geometry).toBe(first[i]);
+  });
+  const wider = geometries(0, 15);
+  expect(wider[0]).not.toBe(first[0]);
+  // Rounded for its own size, not the last one's.
+  wider[0]!.computeBoundingBox();
+  expect(wider[0]!.boundingBox!.max.x).toBeCloseTo(15);
 });

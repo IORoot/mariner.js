@@ -1,5 +1,13 @@
 /** A `Style` turned into what the Three.js base draws a Map with. */
-import { getEntityType, type MapNode, type Renderer, type StyleSize, type Theme } from "@mariner/core";
+import {
+  getEntityType,
+  type MapNode,
+  type MarinerMap,
+  registryRevision,
+  type Renderer,
+  type StyleSize,
+  type Theme,
+} from "@mariner/core";
 import { createLowpolyIcons } from "@mariner/renderer-iso-lowpoly";
 import {
   boxName,
@@ -12,6 +20,7 @@ import {
   createThreeRenderer,
   isPlatform,
   platformSlab,
+  createRecall,
   isWords,
   platformOverlaps,
   primitive,
@@ -23,10 +32,10 @@ import {
   turned,
   unturned,
 } from "@mariner/renderer-three-base";
-import { BoxGeometry, type Color, Group, MeshBasicMaterial } from "three";
+import { BoxGeometry, type BufferGeometry, type Color, Group, MeshBasicMaterial } from "three";
 import { standing } from "./devices.ts";
-import { build, mould } from "./kit.ts";
-import type { Model, Style } from "./style.ts";
+import { type Finish, type Kit, mould } from "./kit.ts";
+import type { Model, Style, Surroundings } from "./style.ts";
 import { hexFor } from "./themes.ts";
 
 /** Selection outlines, in device px. */
@@ -54,14 +63,48 @@ const modelOf = (style: Style, type: string): Model | undefined => {
   return style.mounted?.model(gadget) ?? standing(style, gadget);
 };
 
+/** Units round a Platform that its scenery may look at. */
+const NEAR = 3;
+
+/** What of the Map a Platform's scenery goes by: where things are close to it, and no more. */
+const nearby = (map: MarinerMap, { position: at, size }: MapNode): Surroundings => {
+  const close = (x0: number, y0: number, x1: number, y1: number) =>
+    x0 < at.x + size.width + NEAR && x1 > at.x - NEAR && y0 < at.y + size.depth + NEAR && y1 > at.y - NEAR;
+  return {
+    nodes: map.nodes
+      .filter(({ position: p, size: s }) => close(p.x, p.y, p.x + s.width, p.y + s.depth))
+      .map(({ id, parent, type, position, size }) => ({
+        id,
+        ...(parent !== undefined && { parent }),
+        type,
+        position,
+        size,
+      })),
+    // Each leg as a line of its own, as the others may be far away.
+    links: map.links.flatMap(({ path }) =>
+      path.slice(1).flatMap((b, i) => {
+        const a = path[i]!;
+        const by = close(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y));
+        return by ? [{ path: [a, b] }] : [];
+      }),
+    ),
+  };
+};
+
 const plain: Model = (kit, { body }, _theme, { width, depth, height }) => {
   kit.box(body!, [0.2, 0, 0.2], [width - 0.2, height, depth - 0.2]);
 };
 
 export const createStyleDrawing = (style: Style): ThreeDrawing => {
   const icons = createLowpolyIcons();
+  const bends = createRecall<BufferGeometry>();
   const outlines = new Map<string, BoxGeometry>();
   let lit = false;
+  /** What each look of an object, Platform or its scenery has been drawn as, in `finish`: a large diagram has a few, many times over. */
+  let moulds = createRecall<() => Group>();
+  let finish: Finish;
+  /** What `finish` and `moulds` are for. */
+  let madeFor: readonly unknown[] = [];
 
   /** The sharp box that highlighting traces. */
   const outline = (width: number, height: number, depth: number) => {
@@ -93,10 +136,17 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
 
     build(map, theme, redraw = () => {}) {
       icons.reset();
+      const revision = registryRevision();
+      if (madeFor[0] !== theme || madeFor[1] !== revision) {
+        madeFor = [theme, revision];
+        finish = style.finish(theme);
+        moulds = createRecall();
+      }
+      moulds.turn();
+      bends.turn();
+      const cast = (key: readonly unknown[], draw: (kit: Kit) => void) =>
+        moulds.get(JSON.stringify(key), () => mould(finish, draw))();
       const group = new Group();
-      const finish = style.finish(theme);
-      /** What each look of an object has been drawn as: a large diagram has a few, many times over. */
-      const moulds = new Map<string, () => Group>();
       for (const placed of map.nodes) {
         if (isWords(map, placed)) continue;
         const isContainer = placed.childCount !== undefined || isPlatform(map, placed);
@@ -105,31 +155,31 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
         /** As the style draws it, before any resizing by the text. */
         const size = isContainer ? node.size : (sizeFor(style, node.type) ?? node.size);
         const drawPlatform = (of: MapNode) =>
-          build(finish, (kit) => style.platform(kit, of.size, colours.body!, theme, of));
+          cast(["platform", of.type, of.platformRadius, of.size, colours.body], (kit) =>
+            style.platform(kit, of.size, colours.body!, theme, of),
+          );
         const draw = () => {
           // A platform may be drawn by any of its node.
           if (isContainer) return drawPlatform(node);
-          const look = JSON.stringify([node.type, size.width, size.height, size.depth, colours]);
-          let cast = moulds.get(look);
-          if (!cast) {
-            cast = mould(finish, (kit) => {
-              const own = modelOf(style, node.type);
-              const shape = own ? undefined : primitive(node.type, size);
-              if (shape) kit.mesh(colours.body!, shape);
-              else (own ?? plain)(kit, colours, theme, size);
-            });
-            moulds.set(look, cast);
-          }
-          return cast();
+          return cast(["object", node.type, size.width, size.height, size.depth, colours], (kit) => {
+            const own = modelOf(style, node.type);
+            const shape = own ? undefined : primitive(node.type, size);
+            if (shape) kit.mesh(colours.body!, shape);
+            else (own ?? plain)(kit, colours, theme, size);
+          });
         };
         // A collapsed container stays the square block it is.
-        const block = isContainer && node.childCount === undefined ? platformSlab(map, node, drawPlatform) : undefined;
+        const block =
+          isContainer && node.childCount === undefined ? platformSlab(map, node, drawPlatform, bends) : undefined;
         const mesh = (block?.object as Group | undefined) ?? draw();
         if (!block) mesh.userData.outline = outline(size.width, size.height, size.depth);
         /** What stands on a platform, or round it, goes by where its top is drawn. */
         const stoodOn = block?.top ?? node;
         if (isContainer && style.scenery) {
-          const around = build(finish, (kit) => style.scenery!(kit, stoodOn.size, stoodOn, map, colours.body!));
+          const near = nearby(map, stoodOn);
+          const around = cast(["scenery", node.id, node.type, node.position, stoodOn.size, colours.body, near], (kit) =>
+            style.scenery!(kit, stoodOn.size, stoodOn, near, colours.body!),
+          );
           around.traverse((part) => (part.raycast = () => {}));
           // Inside the platform, so that selecting it traces the slab alone.
           mesh.add(around);
@@ -140,7 +190,9 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
           mesh.add(
             emblem(
               stoodOn,
-              build(finish, (kit) => standing(style, gadget)(kit, colours, theme, badge.size)),
+              cast(["emblem", badge.type, badge.size, colours], (kit) =>
+                standing(style, gadget)(kit, colours, theme, badge.size),
+              ),
             ),
           );
         let object = mesh;
@@ -188,26 +240,24 @@ export const createStyleDrawing = (style: Style): ThreeDrawing => {
       for (const patch of platformOverlaps(map, bodyOf, (colour: Color) => new MeshBasicMaterial({ color: colour }))) {
         group.add(patch);
       }
-      for (const link of map.links) {
-        const headed = paintedHeads(link, theme);
-        // A line with bandwidth takes its band's colour, and so does whatever a style draws along it.
-        const { colour } = drawnAs(link, hexFor(theme, link.color, theme.roles.link!));
-        const line = style.cable?.(headed, colour, theme) ?? cable(headed, colour);
-        // Traffic stops short of the arrowheads, further for riding higher, so that they stay clear.
-        const flow = style.traffic(theme, colour);
-        const clear = bodyPath(
-          link,
-          style.head && ((forward) => style.head!(link, forward)),
-          0.2 + (flow.lift ?? 0) * 2,
-        );
-        const moving = traffic({ ...link, path: clear }, flow);
-        if (moving) line.add(moving);
-        group.add(line);
-      }
+      for (const link of map.links) group.add(this.link(link, theme));
       const lights = style.lights?.(map) ?? [];
       lit = lights.length > 0;
       if (lit) group.add(...lights);
       return group;
+    },
+
+    link(link, theme) {
+      const headed = paintedHeads(link, theme);
+      // A line with bandwidth takes its band's colour, and so does whatever a style draws along it.
+      const { colour } = drawnAs(link, hexFor(theme, link.color, theme.roles.link!));
+      const line = style.cable?.(headed, colour, theme) ?? cable(headed, colour);
+      // Traffic stops short of the arrowheads, further for riding higher, so that they stay clear.
+      const flow = style.traffic(theme, colour);
+      const clear = bodyPath(link, style.head && ((forward) => style.head!(link, forward)), 0.2 + (flow.lift ?? 0) * 2);
+      const moving = traffic({ ...link, path: clear }, flow);
+      if (moving) line.add(moving);
+      return line;
     },
 
     render(gl, scene, camera, { animating }) {

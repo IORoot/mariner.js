@@ -19,6 +19,7 @@ import {
 } from "three";
 import type { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+import type { Recall } from "./recall.ts";
 
 /** A flat platform is squashed to this, and only `SHOWS` of it stands above where it is, so its layers don't fight. */
 const SQUASHED = 0.05;
@@ -51,6 +52,11 @@ const cutsOf = ({ width, depth, radius }: Corners): [0 | 2, number][] =>
       [axis, (axis ? depth : width) - at],
     ]),
   );
+
+/** Whether a part of the square footprint reaches into a corner. All the rest is left as it was drawn. */
+const reachesCorner = (xs: number[], zs: number[], { width, depth, radius }: Corners) =>
+  (Math.min(...xs) < radius || Math.max(...xs) > width - radius) &&
+  (Math.min(...zs) < radius || Math.max(...zs) > depth - radius);
 
 /** A vertex as all its attributes in a row, position first. */
 type Vertex = number[];
@@ -101,7 +107,15 @@ const bent = (geometry: BufferGeometry, placements: Matrix4[], back: Matrix4, co
         );
       for (let i = start; i < start + count; i += 3) {
         let polygons = [[vertex(i), vertex(i + 1), vertex(i + 2)]];
-        for (const [axis, at] of cuts) polygons = polygons.flatMap((polygon) => split(polygon, axis, at));
+        for (const [axis, at] of cuts) {
+          polygons = polygons.flatMap((polygon) => {
+            const crossed =
+              polygon.some((corner) => corner[axis]! < at) && polygon.some((corner) => corner[axis]! > at);
+            if (!crossed) return [polygon];
+            const [xs, zs] = [polygon.map((corner) => corner[0]!), polygon.map((corner) => corner[2]!)];
+            return reachesCorner(xs, zs, corners) ? split(polygon, axis, at) : [polygon];
+          });
+        }
         for (const polygon of polygons) {
           for (let k = 1; k < polygon.length - 1; k++) {
             for (const corner of [polygon[0]!, polygon[k]!, polygon[k + 1]!]) {
@@ -132,6 +146,44 @@ const bent = (geometry: BufferGeometry, placements: Matrix4[], back: Matrix4, co
   return result.applyMatrix4(back);
 };
 
+/** A 53-bit hash of numbers, at the precision geometry has. */
+const hashOf = (lists: Iterable<ArrayLike<number>>): number => {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (const list of lists) {
+    for (const bits of new Uint32Array(Float32Array.from(list).buffer)) {
+      a = Math.imul(a ^ bits, 2654435761);
+      b = Math.imul(b ^ bits, 1597334677);
+      a ^= a >>> 15;
+      b ^= b >>> 13;
+    }
+    a = Math.imul(a ^ list.length, 2654435761);
+  }
+  return 4294967296 * (2097151 & b) + (a >>> 0);
+};
+
+/**
+ * `bent`, remembered: bending is slow, and few redraws change a Platform. Told apart by all that goes into them, so
+ * where a Platform stands makes no difference.
+ */
+const bend = (
+  bends: Recall<BufferGeometry>,
+  geometry: BufferGeometry,
+  placements: Matrix4[],
+  back: Matrix4,
+  corners: Corners,
+) => {
+  const { attributes, index, groups } = geometry;
+  const names = Object.keys(attributes);
+  const hash = hashOf([
+    ...names.map((name) => attributes[name]!.array),
+    index?.array ?? [],
+    ...placements.map(({ elements }) => elements),
+    back.elements,
+  ]);
+  const key = JSON.stringify([hash, names, groups, placements.length, corners]);
+  return bends.get(key, () => bent(geometry, placements, back, corners));
+};
+
 /** Line segments, each a pair of points, cut and bent the same way. */
 const bentLines = (points: number[], matrix: Matrix4, corners: Corners): number[] => {
   const back = matrix.clone().invert();
@@ -156,7 +208,7 @@ const bentLines = (points: number[], matrix: Matrix4, corners: Corners): number[
 };
 
 /** Rounds the corners of everything in a drawing of a Platform, but for what moves. */
-const roundCorners = (drawing: Object3D, corners: Corners) => {
+const roundCorners = (drawing: Object3D, corners: Corners, bends: Recall<BufferGeometry>) => {
   drawing.updateMatrixWorld(true);
   const parts: Object3D[] = [];
   const visit = (part: Object3D) => {
@@ -179,19 +231,27 @@ const roundCorners = (drawing: Object3D, corners: Corners) => {
       mesh.geometry = new LineSegmentsGeometry().setPositions(bentLines(points, matrix, corners));
     } else if ((part as InstancedMesh).isInstancedMesh) {
       const tiles = part as InstancedMesh;
-      const placements = Array.from({ length: tiles.count }, (_, i) => {
+      tiles.geometry.computeBoundingBox();
+      const placements: Matrix4[] = [];
+      // Only the copies in a corner are merged, to be bent: a large platform has thousands of others.
+      let kept = 0;
+      for (let i = 0; i < tiles.count; i++) {
         const own = new Matrix4();
         tiles.getMatrixAt(i, own);
-        return own.premultiply(matrix);
-      });
-      const merged = new Mesh(bent(tiles.geometry, placements, back, corners), tiles.material);
+        const placement = matrix.clone().multiply(own);
+        const { min, max } = tiles.geometry.boundingBox!.clone().applyMatrix4(placement);
+        if (reachesCorner([min.x, max.x], [min.z, max.z], corners)) placements.push(placement);
+        else tiles.setMatrixAt(kept++, own);
+      }
+      tiles.count = kept;
+      const merged = new Mesh(bend(bends, tiles.geometry, placements, back, corners), tiles.material);
       merged.applyMatrix4(tiles.matrix);
       merged.castShadow = tiles.castShadow;
       merged.receiveShadow = tiles.receiveShadow;
       tiles.parent!.add(merged);
-      tiles.removeFromParent();
+      if (!kept) tiles.removeFromParent();
     } else if (mesh.isMesh) {
-      mesh.geometry = bent(mesh.geometry, [matrix], back, corners);
+      mesh.geometry = bend(bends, mesh.geometry, [matrix], back, corners);
     } else if (mesh.geometry?.getAttribute("position")) {
       const points = Array.from((mesh.geometry.toNonIndexed().getAttribute("position") as BufferAttribute).array);
       mesh.geometry = new BufferGeometry().setAttribute(
@@ -236,8 +296,14 @@ const outlineOf = ({ width, depth, radius }: Corners, height: number) => {
  * A Platform drawn by `draw`, which is given it 1 Unit thick. `object` is the
  * whole of it, to be placed where the node is; what belongs on its surface, such
  * as icons, goes in `slab` with `unit`; what stands on it goes in `object` with `top`.
+ * `bends` keeps bent corners from one drawing to the next.
  */
-export const platformSlab = (map: MarinerMap, node: MapNode, draw: (unit: MapNode) => Object3D) => {
+export const platformSlab = (
+  map: MarinerMap,
+  node: MapNode,
+  draw: (unit: MapNode) => Object3D,
+  bends: Recall<BufferGeometry>,
+) => {
   const { width, depth } = node.size;
   // Two Units unless the Map or the Platform says otherwise.
   const written = platformRadius(map.header, node) ?? 2;
@@ -251,7 +317,7 @@ export const platformSlab = (map: MarinerMap, node: MapNode, draw: (unit: MapNod
   // Some renderers ink a silhouette from behind, which covers the layers of a platform squashed thinner than drawn.
   if (node.size.height < 1) removeShells(slab);
   const corners = { width, depth, radius: Math.min(written ?? 0, width / 2, depth / 2) };
-  if (corners.radius > 0) roundCorners(slab, corners);
+  if (corners.radius > 0) roundCorners(slab, corners, bends);
 
   // Flat platforms one on another are lifted apart.
   let flat = 0;

@@ -9,6 +9,7 @@ import {
   createThreeRenderer,
   isPlatform,
   platformSlab,
+  createRecall,
   isWords,
   platformOverlaps,
   roleName,
@@ -19,7 +20,7 @@ import {
   turned,
   unturned,
 } from "@mariner/renderer-three-base";
-import { Color, Group, Mesh, MeshBasicMaterial, Vector4 } from "three";
+import { type BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, Vector4 } from "three";
 import { createPixelIcons } from "./icons.ts";
 import { createOutlinePass } from "./outline.ts";
 import { contrasting, darker, hexOf, limitOf, pick } from "./themes.ts";
@@ -90,6 +91,7 @@ const emblemMesh = (node: MapNode, skin: VoxelSkin, theme: Theme) =>
 export const createIsoPixelDrawing = (): ThreeDrawing => {
   let outline: ReturnType<typeof createOutlinePass> | undefined;
   const icons = createPixelIcons();
+  const bends = createRecall<BufferGeometry>();
 
   return {
     pixelSize: PIXEL_SIZE,
@@ -98,6 +100,7 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
 
     build(map, theme, redraw = () => {}) {
       icons.reset();
+      bends.turn();
       const group = new Group();
       for (const placed of map.nodes) {
         if (isWords(map, placed)) continue;
@@ -135,7 +138,7 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
           return mesh;
         };
         // A collapsed container stays the square block it is.
-        const block = isContainer && !collapsed ? platformSlab(map, node, draw) : undefined;
+        const block = isContainer && !collapsed ? platformSlab(map, node, draw, bends) : undefined;
         const mesh = block?.object ?? draw(node);
         const badge = flat ? undefined : emblemOf(placed);
         const voxels = badge && getSkin("iso-pixel", badge.type);
@@ -151,21 +154,23 @@ export const createIsoPixelDrawing = (): ThreeDrawing => {
         (colour) => new MeshBasicMaterial({ color: colour }),
       );
       for (const patch of patches) group.add(patch);
-      for (const link of map.links) {
-        const colour = hexOf(theme, pick(theme, link.color, theme.roles.link!));
-        const object = cable(
-          paintedHeads(link, theme),
-          colour,
-          hexOf(theme, pick(theme, undefined, colour === hexOf(theme, "blue") ? "white" : "blue")),
-        );
-        const border = borderOf(link, theme);
-        if (border)
-          object.traverse((part) => {
-            part.userData.border = border;
-          });
-        group.add(object);
-      }
+      for (const link of map.links) group.add(this.link(link, theme));
       return group;
+    },
+
+    link(link, theme) {
+      const colour = hexOf(theme, pick(theme, link.color, theme.roles.link!));
+      const object = cable(
+        paintedHeads(link, theme),
+        colour,
+        hexOf(theme, pick(theme, undefined, colour === hexOf(theme, "blue") ? "white" : "blue")),
+      );
+      const border = borderOf(link, theme);
+      if (border)
+        object.traverse((part) => {
+          part.userData.border = border;
+        });
+      return object;
     },
 
     render(gl, scene, camera, frame) {

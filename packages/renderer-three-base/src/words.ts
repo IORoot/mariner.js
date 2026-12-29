@@ -10,7 +10,15 @@
  * They are painted as finely as the view shows them, again only when that, the words or how they look changes, and
  * with an ellipsis where they don't all fit. A new Map keeps what is painted of the texts it leaves as they were.
  */
-import { debossOn, type LabelLook, type MapNode, type MarinerMap, type Theme, UNIT_PX } from "@mariner/core";
+import {
+  debossOn,
+  type LabelLook,
+  type MapNode,
+  type MarinerMap,
+  registryRevision,
+  type Theme,
+  UNIT_PX,
+} from "@mariner/core";
 import {
   type BufferAttribute,
   type Camera,
@@ -32,6 +40,7 @@ import {
 import { bodyOf, colourIn, debossEdge, fontOf, type LabelStyle, paddingOf, PIXEL_FAMILY } from "./labels.ts";
 import { isPlatform, isWords } from "./overlaps.ts";
 import { refOf } from "./picking.ts";
+import { createRecall } from "./recall.ts";
 import { paintText, RICH_CSS, richText, shorten } from "./rich-text.ts";
 import { turned, unturned } from "./turned.ts";
 
@@ -153,6 +162,21 @@ const coloursUnder = (map: MarinerMap, { position, size }: MapNode, built: Objec
   });
 };
 
+/** All that `coloursUnder` a Node goes by, measured from the Node, given which nodes hold others. */
+const underKey = (map: MarinerMap, { position: at, size }: MapNode, holding: ReadonlySet<string | undefined>) =>
+  JSON.stringify(
+    map.nodes
+      .filter(
+        ({ position: p, size: s }) =>
+          p.x < at.x + size.width && p.x + s.width > at.x && p.y < at.y + size.depth && p.y + s.depth > at.y,
+      )
+      .map(({ label: _label, look: _look, live: _live, stale: _stale, position: p, ...node }) => [
+        node,
+        [p.x - at.x, p.y - at.y, p.z - at.z],
+        holding.has(node.id),
+      ]),
+  );
+
 /**
  * `text` in lines no wider than `max`, broken between words, and inside one only if it is too long by itself.
  * Past `most` lines, the last that stays ends in an ellipsis.
@@ -213,6 +237,8 @@ export const debossLines = (
 export interface Ground {
   readonly colour: Color;
   readonly picture?: CanvasImageSource | undefined;
+  /** Whether the objects are tipped to face up. */
+  readonly flipped?: boolean;
 }
 
 /** What an SVG needs of a text, as its surface's `userData.words`: its box, in CSS px at zoom 1, and what paints it. */
@@ -260,6 +286,7 @@ export const createWords = (
   element.dataset.mariner = "words";
   const style = element.appendChild(document.createElement("style"));
   let texts: FlatText[] = [];
+  const grounds = createRecall<Color[]>();
   /** What is drawn of them. */
   let shown: "words" | "solid" | "nothing" = "words";
   const solid = new MeshBasicMaterial({ color: "#fd02fe" });
@@ -512,7 +539,7 @@ export const createWords = (
     },
 
     /** Adds the Map's texts to what a Renderer `built` of the rest, which must be in place. */
-    add(map: MarinerMap, built: Object3D, theme: Theme, { colour, picture }: Ground) {
+    add(map: MarinerMap, built: Object3D, theme: Theme, { colour, picture, flipped }: Ground) {
       const nodes = map.nodes.filter((node) => isWords(map, node));
       const debossed = map.nodes.filter(
         (node) => named && node.childCount === undefined && isPlatform(map, node) && debossOn(map.header, node),
@@ -527,11 +554,18 @@ export const createWords = (
       if (style.textContent !== RICH_CSS + focused) style.textContent = RICH_CSS + focused;
       const ground = picture ? over(colour, (context) => context.drawImage(picture, 0, 0, 1, 1)) : colour;
       built.updateMatrixWorld(true);
+      grounds.turn();
+      const holding = new Set(map.nodes.map(({ parent }) => parent));
+      const all = JSON.stringify([map.header, theme, ground.getHex(), flipped, registryRevision()]);
+      const under = (node: MapNode) =>
+        grounds.get(`${all}${underKey(map, node, holding)}${JSON.stringify(node.size)}`, () =>
+          coloursUnder(map, node, built, ground),
+        );
       const objects = nodes.map((placed) => {
         const node = unturned(placed);
         const { width, depth } = node.size;
         const look = { ...map.header?.look, ...node.look };
-        const colours = coloursOf(look, theme, () => coloursUnder(map, placed, built, ground));
+        const colours = coloursOf(look, theme, () => under(placed));
         const made = JSON.stringify([node.label, width, depth, look, colours]);
         const was = before.get(node.id);
         const kept = was?.made === made ? was : undefined;
@@ -563,7 +597,7 @@ export const createWords = (
         const top = position.z + size.height;
         const raised = { ...node, position: { ...position, z: top } };
         const was = before.get(node.id);
-        const colours = coloursUnder(map, raised, built, ground);
+        const colours = under(raised);
         const colour = node.debossColor ?? map.header?.debossColor;
         const text = debossOf(
           node,

@@ -1,6 +1,7 @@
 /** The platforms: rounded decks over a grey-green hull, mossy and trailing at their edges. */
-import { getEntityType, type MarinerMap, type MapNode, type StyleSize } from "@mariner/core";
+import { getEntityType, type StyleSize } from "@mariner/core";
 import type { Kit } from "../../kit.ts";
+import type { Place, Surroundings } from "../../style.ts";
 import { mix } from "../../themes.ts";
 import { bush, chance, front, HULL, moss, porthole, rounded, side, soft, vine, type Face } from "./parts.ts";
 
@@ -59,7 +60,7 @@ export const platform = (kit: Kit, { width, depth, height }: Required<StyleSize>
 };
 
 /** What is on or over the deck and must be left clear: objects, other platforms and lines. */
-const taken = (map: MarinerMap, node: MapNode) => {
+const taken = (map: Surroundings, node: Place) => {
   const parents = new Map(map.nodes.map((n) => [n.id, n.parent]));
   const holds = (outer: string, id: string | undefined): boolean =>
     id !== undefined && (id === outer || holds(outer, parents.get(id)));
@@ -81,7 +82,7 @@ const taken = (map: MarinerMap, node: MapNode) => {
 };
 
 /** Growth in clumps round the edge of a deck, where nothing else is. */
-export const scenery = (kit: Kit, { width, depth, height }: Required<StyleSize>, node: MapNode, map: MarinerMap) => {
+export const scenery = (kit: Kit, { width, depth, height }: Required<StyleSize>, node: Place, map: Surroundings) => {
   if (width < 6 || depth < 6) return;
   const busy = taken(map, node);
   const clear = (x: number, z: number, r: number) => {

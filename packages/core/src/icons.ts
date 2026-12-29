@@ -2,6 +2,8 @@
  * Where icons come from. Renderers only ever get a URL to load as an image:
  * SVG is never put into the page as markup, so scripts in it can't run.
  */
+import { revise } from "./revision.ts";
+
 const icons = new Map<string, string>();
 /** `true` allows every address, `false` none, and a list only those origins. */
 let urlLoading: boolean | readonly string[] = true;
@@ -10,6 +12,7 @@ let urlLoading: boolean | readonly string[] = true;
 export const registerIcons = (added: Readonly<Record<string, string>>): void => {
   for (const [name, svg] of Object.entries(added))
     icons.set(name, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+  revise();
 };
 
 /** Every registered icon's name, in the order they arrived. */
@@ -22,6 +25,7 @@ export const iconNames = (): string[] => [...icons.keys()];
  */
 export const setIconUrlLoading = (allowed: boolean | readonly string[]): void => {
   urlLoading = allowed;
+  revise();
 };
 
 /** The page the address is resolved against, so `//example.com/x.svg` is that site. */

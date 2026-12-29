@@ -11,10 +11,12 @@
 
 ### Changes
 
+- Edits and live values redraw much faster in every renderer: only what changed is drawn again.
 - Platforms have rounded corners of 2 Units unless the diagram says otherwise; `platform-radius: 0` keeps them square.
 
 ### Bug fixes
 
+- Diagrams with large platforms no longer freeze the browser in Iso Low Poly, which took seconds over each redraw to round the platforms' corners.
 - A platform's name sits evenly from the edges of its top face, with its letters as far from the front edge as from the sides.
 
 ## 0.8.0 (2026-12-28)

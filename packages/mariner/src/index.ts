@@ -82,7 +82,7 @@ export {
   type PictureOptions,
   type Backdrop,
   type BackdropGrid,
-  debossOn,
+  topLabelOn,
   everyElement,
   mapOfLayer,
   previousFor,

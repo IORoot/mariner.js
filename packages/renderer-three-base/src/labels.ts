@@ -205,10 +205,10 @@ export const platformSpots = (
 };
 
 /**
- * The edge a platform's deboss label runs along, as indices of its top face's corners on screen (CSS px,
+ * The edge a platform's top label runs along, as indices of its top face's corners on screen (CSS px,
  * y down) in order round the face: from the bottom corner to the neighbour further right, where it ends.
  */
-export const debossEdge = (corners: readonly Point[]): { from: number; to: number } => {
+export const topLabelEdge = (corners: readonly Point[]): { from: number; to: number } => {
   // Level to within a px, as seen from above: the left one, so that the bottom edge is taken.
   const lower = (a: Point, b: Point) => (Math.abs(a.y - b.y) > 1 ? a.y > b.y : a.x < b.x);
   const from = corners.reduce((best, corner, index) => (lower(corner, corners[best]!) ? index : best), 0);

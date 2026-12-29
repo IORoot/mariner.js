@@ -47,26 +47,26 @@ export interface MapLayer {
   readonly links: readonly MapLink[];
 }
 
-export interface MapHeader extends DebossStyle {
+export interface MapHeader extends TopLabelStyle {
   readonly renderer?: string;
   /** How every label looks, unless it says otherwise itself. */
   readonly look?: LabelLook;
   /** `stale-after`: seconds after which a live value is stale. Absent is the default. */
   readonly staleAfter?: number;
-  /** `deboss: off` takes every Platform's platform label away, unless it says otherwise itself. */
-  readonly deboss?: boolean;
+  /** `top-label: off` takes every Platform's top label away, unless it says otherwise itself. */
+  readonly topLabel?: boolean;
   /** The saved view. */
   readonly camera?: Camera;
 }
 
-/** How a platform label is set, by the Header for all of them or by a Platform for its own. Absent is the default. */
-export interface DebossStyle {
-  /** `deboss-size`: the letter height, in Units. */
-  readonly debossSize?: number;
-  /** `deboss-align`: where it sits along its edge. */
-  readonly debossAlign?: "left" | "center" | "right";
-  /** `deboss-color`: a palette name, CSS colour name or hex value. */
-  readonly debossColor?: string;
+/** How a top label is set, by the Header for all of them or by a Platform for its own. Absent is the default. */
+export interface TopLabelStyle {
+  /** `top-label-size`: the letter height, in Units. */
+  readonly topLabelSize?: number;
+  /** `top-label-align`: where it sits along its edge. */
+  readonly topLabelAlign?: "left" | "center" | "right";
+  /** `top-label-color`: a palette name, CSS colour name or hex value. */
+  readonly topLabelColor?: string;
   // The Platform's own shape is set the same two ways, so it travels with its label.
   /** `platform-depth`: how thick a Platform is, in Units; 0 is flat. Already in its `size.height`. */
   readonly platformDepth?: number;
@@ -75,11 +75,12 @@ export interface DebossStyle {
 }
 
 /** The attribute that writes each. */
-export type DebossKey = "deboss-size" | "deboss-align" | "deboss-color" | "platform-depth" | "platform-radius";
+export type TopLabelKey =
+  "top-label-size" | "top-label-align" | "top-label-color" | "platform-depth" | "platform-radius";
 
-/** Whether a Platform has a platform label: its own say, else the Header's, else it has one. */
-export const debossOn = (header: MapHeader | undefined, node?: MapNode): boolean =>
-  node?.deboss ?? header?.deboss ?? true;
+/** Whether a Platform has a top label: its own say, else the Header's, else it has one. */
+export const topLabelOn = (header: MapHeader | undefined, node?: MapNode): boolean =>
+  node?.topLabel ?? header?.topLabel ?? true;
 
 /** A Platform's corner radius: its own, else the Header's, else the renderer's own look. */
 export const platformRadius = (header: MapHeader | undefined, node: MapNode): number | undefined =>
@@ -97,7 +98,7 @@ export interface LiveValue {
   readonly unticked?: boolean;
 }
 
-export interface MapNode extends DebossStyle {
+export interface MapNode extends TopLabelStyle {
   /** Unique across the whole diagram. */
   readonly id: string;
   /** Entity type name, e.g. `server`. */
@@ -118,8 +119,8 @@ export interface MapNode extends DebossStyle {
   readonly icons?: readonly MapIcon[];
   /** `[collapsed]` in the Source: a container that starts collapsed. */
   readonly collapsed?: boolean;
-  /** A Platform's own say on its platform label: its name written on its top face. Absent follows the Header's. */
-  readonly deboss?: boolean;
+  /** A Platform's own say on its top label: its name written on its top face. Absent follows the Header's. */
+  readonly topLabel?: boolean;
   /** `also-in`: the platforms an object stands on besides its `parent`'s. */
   readonly alsoIn?: readonly string[];
   /** Each live metric's latest value, by metric name. Absent when none has arrived. Not in a parsed Map. */

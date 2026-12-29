@@ -3,11 +3,11 @@ import { expect, test, vi } from "vitest";
 import { DOWN_COLOUR, type MarinerMap, registerEntities, STALE_COLOUR, type Theme } from "@mariner/core";
 import { Object3D } from "three";
 import { richText, scopedCss } from "../src/rich-text.ts";
-import { debossLines, wrapLines } from "../src/words.ts";
+import { topLabelLines, wrapLines } from "../src/words.ts";
 import {
   calloutSpots,
   createLabelOverlay,
-  debossEdge,
+  topLabelEdge,
   leaderOf,
   platformSpots,
   raisedLabel,
@@ -138,7 +138,7 @@ test("a platform's label goes on the edge facing the viewer, whichever way it is
   expect(centres([...diamond.slice(2), ...diamond.slice(0, 2)])).toEqual(centres(diamond));
 });
 
-test("a platform's deboss label runs from the bottom corner up to the right corner, whichever way it is spun", () => {
+test("a platform's top label runs from the bottom corner up to the right corner, whichever way it is spun", () => {
   // A face's corners on screen, in order round it, at the Iso view's four rotations.
   const diamond = [
     { x: 100, y: 0 },
@@ -148,7 +148,7 @@ test("a platform's deboss label runs from the bottom corner up to the right corn
   ];
   for (let turns = 0; turns < 4; turns++) {
     const corners = [...diamond.slice(turns), ...diamond.slice(0, turns)];
-    const { from, to } = debossEdge(corners);
+    const { from, to } = topLabelEdge(corners);
     // It ends, so is right-aligned, at the right corner.
     expect([corners[from], corners[to]]).toEqual([diamond[2], diamond[1]]);
   }
@@ -161,12 +161,12 @@ test("a platform's deboss label runs from the bottom corner up to the right corn
   ];
   for (let turns = 0; turns < 4; turns++) {
     const corners = [...square.slice(turns), ...square.slice(0, turns)];
-    const { from, to } = debossEdge(corners);
+    const { from, to } = topLabelEdge(corners);
     expect([corners[from], corners[to]]).toEqual([square[3], square[2]]);
   }
 });
 
-test("a platform label’s long name wraps between words, inside one only when it must, and is cut off past its lines", () => {
+test("a top label’s long name wraps between words, inside one only when it must, and is cut off past its lines", () => {
   // A letter is one wide.
   const wrap = (text: string, most = 9) => wrapLines(text, 6, most, (line) => line.length);
   expect(wrap("web and db\nedge")).toEqual(["web", "and db", "edge"]);
@@ -175,11 +175,11 @@ test("a platform label’s long name wraps between words, inside one only when i
   expect(wrap("web", 0)).toEqual([]);
 
   // On a face, letters 8 px wide: shallow and narrow ones still end in an ellipsis, and nothing overhangs.
-  const on = (along: number, across: number) => debossLines("database", along, across, (line) => line.length * 8);
+  const on = (along: number, across: number) => topLabelLines("database", along, across, (line) => line.length * 8);
   expect(on(20, 8)).toEqual(["database"]);
   expect(on(7, 3)).toEqual(["dat…"]);
   expect(on(2, 3)).toEqual(["…"]);
   expect([on(0.5, 8), on(20, 2)]).toEqual([[], []]);
   // Taller letters need a deeper face: 5 Units of them don't go on one 3 deep.
-  expect(debossLines("db", 20, 3, (line) => line.length * 8, 5)).toEqual([]);
+  expect(topLabelLines("db", 20, 3, (line) => line.length * 8, 5)).toEqual([]);
 });

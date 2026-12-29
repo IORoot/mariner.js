@@ -18,7 +18,7 @@ import {
   type SharedLookKey,
   writtenLook,
 } from "./look.ts";
-import type { MapLink, DebossKey, DebossStyle, MapNode } from "./map.ts";
+import type { MapLink, TopLabelKey, TopLabelStyle, MapNode } from "./map.ts";
 import {
   ARROW_SIZE_WORDS,
   type ArrowHeads,
@@ -82,29 +82,32 @@ export const opacityValue = ({ key, value }: Attribute, fail: Fail): Token => {
   return value!;
 };
 
+/** An attribute's or setting's name today: `top-label` was once called `deboss`, which is still read. */
+export const nameNow = (name: string): string => name.replace(/^deboss(?=$|-(?:size|align|color)$)/, "top-label");
+
 const NUMBER = /^-?\d+(\.\d+)?$/;
 
 const upToFour = (text: string) => NUMBER.test(text) && Number(text) >= 0 && Number(text) <= 4;
 const FOUR = "a number of Units from 0 to 4";
 
-/** A platform label's and a Platform's shape settings: each a Header setting and a Platform's attribute. */
-const DEBOSS_STYLE: Readonly<
-  Record<DebossKey, { field: keyof DebossStyle; valid: (text: string) => boolean; takes: string; example: string }>
+/** A top label's and a Platform's shape settings: each a Header setting and a Platform's attribute. */
+const TOP_LABEL_STYLE: Readonly<
+  Record<TopLabelKey, { field: keyof TopLabelStyle; valid: (text: string) => boolean; takes: string; example: string }>
 > = {
-  "deboss-size": {
-    field: "debossSize",
+  "top-label-size": {
+    field: "topLabelSize",
     valid: (text) => NUMBER.test(text) && Number(text) > 0,
     takes: "a number of Units above 0",
     example: "3",
   },
-  "deboss-align": {
-    field: "debossAlign",
+  "top-label-align": {
+    field: "topLabelAlign",
     valid: (text) => ["left", "center", "right"].includes(text),
     takes: "left, center or right",
     example: "left",
   },
-  "deboss-color": {
-    field: "debossColor",
+  "top-label-color": {
+    field: "topLabelColor",
     valid: (text) => COLOUR.test(text),
     takes: "a colour name or hex value",
     example: "#ff8800",
@@ -113,25 +116,25 @@ const DEBOSS_STYLE: Readonly<
   "platform-radius": { field: "platformRadius", valid: (text) => upToFour(text), takes: FOUR, example: "2" },
 };
 
-export const DEBOSS_KEYS = Object.keys(DEBOSS_STYLE) as DebossKey[];
+export const TOP_LABEL_KEYS = Object.keys(TOP_LABEL_STYLE) as TopLabelKey[];
 
-/** What is wrong with a written platform label setting. */
-export const debossProblem = (key: DebossKey, text: string): string | undefined =>
-  DEBOSS_STYLE[key].valid(text) ? undefined : `"${key}" takes ${DEBOSS_STYLE[key].takes}`;
+/** What is wrong with a written top label setting. */
+export const topLabelProblem = (key: TopLabelKey, text: string): string | undefined =>
+  TOP_LABEL_STYLE[key].valid(text) ? undefined : `"${key}" takes ${TOP_LABEL_STYLE[key].takes}`;
 
 /** What the Map says of the settings written, found by their attribute's name. */
-export const debossStyle = (written: (key: DebossKey) => string | undefined): DebossStyle =>
+export const topLabelStyle = (written: (key: TopLabelKey) => string | undefined): TopLabelStyle =>
   Object.fromEntries(
-    DEBOSS_KEYS.flatMap((key) => {
+    TOP_LABEL_KEYS.flatMap((key) => {
       const text = written(key);
       return text === undefined
         ? []
-        : [[DEBOSS_STYLE[key].field, key === "deboss-align" || key === "deboss-color" ? text : Number(text)]];
+        : [[TOP_LABEL_STYLE[key].field, key === "top-label-align" || key === "top-label-color" ? text : Number(text)]];
     }),
   );
 
-const debossValue = ({ text, start }: Token, fail: Fail) => {
-  if (text !== "on" && text !== "off") fail('Expected "deboss: on or off"', start);
+const topLabelValue = ({ text, start }: Token, fail: Fail) => {
+  if (text !== "on" && text !== "off") fail('Expected "top-label: on or off"', start);
 };
 
 export const lookValue = ({ key, value }: Attribute, fail: Fail): Token => {
@@ -196,7 +199,11 @@ export const changeValue = (
   value: string | null,
 ): Change[] => {
   if (value === null) return dropAttributes(source, node, [attribute]);
-  return value === attribute.value?.text ? [] : [replace(attribute.value!, value)];
+  if (value === attribute.value?.text) return [];
+  const { key } = attribute;
+  // One written under its old name takes the new one.
+  const renamed = source.slice(key.start, key.end) === key.text ? [] : [replace(key, key.text)];
+  return [...renamed, replace(attribute.value!, value)];
 };
 
 /** Adds an attribute after the others, giving the node `[ ]` if it has none. */
@@ -475,26 +482,26 @@ export const NODE_ATTRIBUTES: readonly NodeAttribute[] = [
     },
   }),
   CRISP,
-  define("deboss", {
-    check: ({ key, value }, { fail }) => debossValue(value ?? { text: "", start: key.end, end: key.end }, fail),
+  define("top-label", {
+    check: ({ key, value }, { fail }) => topLabelValue(value ?? { text: "", start: key.end, end: key.end }, fail),
     toMap: ({ attributes }) => {
-      const written = attributes.find((a) => a.key.text === "deboss")?.value;
-      return written ? { deboss: written.text === "on" } : {};
+      const written = attributes.find((a) => a.key.text === "top-label")?.value;
+      return written ? { topLabel: written.text === "on" } : {};
     },
-    example: { text: "deboss: off", expect: { deboss: false }, remove: { type: "deboss" } },
+    example: { text: "top-label: off", expect: { topLabel: false }, remove: { type: "top-label" } },
   }),
-  ...DEBOSS_KEYS.map((name) =>
+  ...TOP_LABEL_KEYS.map((name) =>
     define(name, {
       check: ({ key, value }, { fail }) => {
-        const problem = debossProblem(name, value?.text ?? "");
+        const problem = topLabelProblem(name, value?.text ?? "");
         if (problem) fail(problem, value?.start ?? key.end);
       },
       toMap: ({ attributes }) =>
-        debossStyle((key) => attributes.find((a) => a.key.text === name && key === name)?.value?.text),
+        topLabelStyle((key) => attributes.find((a) => a.key.text === name && key === name)?.value?.text),
       example: {
-        text: `${name}: ${DEBOSS_STYLE[name].example}`,
-        expect: debossStyle((key) => (key === name ? DEBOSS_STYLE[name].example : undefined)) as Partial<MapNode>,
-        remove: { type: "deboss-style", key: name, value: "" },
+        text: `${name}: ${TOP_LABEL_STYLE[name].example}`,
+        expect: topLabelStyle((key) => (key === name ? TOP_LABEL_STYLE[name].example : undefined)) as Partial<MapNode>,
+        remove: { type: "top-label-style", key: name, value: "" },
       },
     }),
   ),
@@ -675,16 +682,16 @@ export const setFlag = (source: string, node: NodeStatement, name: "collapsed" |
 export const isCollapsed = (node: NodeStatement): boolean => attributesOf(node, named("collapsed")).length > 0;
 
 /** `undefined` takes the node's own choice away, leaving it to the Header's. */
-export const setDeboss = (source: string, node: NodeStatement, on: boolean | undefined): Change[] => {
-  const [attribute] = attributesOf(node, named("deboss"));
+export const setTopLabel = (source: string, node: NodeStatement, on: boolean | undefined): Change[] => {
+  const [attribute] = attributesOf(node, named("top-label"));
   const text = on === undefined ? null : on ? "on" : "off";
   if (attribute) return changeValue(source, node, attribute, text);
-  return text === null ? [] : addAttribute(node, `deboss: ${text}`);
+  return text === null ? [] : addAttribute(node, `top-label: ${text}`);
 };
 
 /** An empty value takes the node's own setting away, leaving it to the Header's. */
-export const setDebossStyle = (source: string, node: NodeStatement, key: DebossKey, value: string): Change[] => {
-  const problem = value && debossProblem(key, value);
+export const setTopLabelStyle = (source: string, node: NodeStatement, key: TopLabelKey, value: string): Change[] => {
+  const problem = value && topLabelProblem(key, value);
   if (problem) throw new EditError(problem);
   const [attribute] = attributesOf(node, named(key));
   if (attribute) return changeValue(source, node, attribute, value || null);
@@ -1158,8 +1165,8 @@ export const STALE_AFTER = "stale-after";
 /** The Header's camera setting. */
 export const CAMERA = "camera";
 
-/** The Header's setting for platform labels, on unless it says off. */
-export const DEBOSS = "deboss";
+/** The Header's setting for top labels, on unless it says off. */
+export const TOP_LABEL = "top-label";
 
 const cameraValue = ({ text, start }: Token, fail: Fail): Camera => {
   const parts = text.split(",").map((part) => part.trim());
@@ -1245,20 +1252,20 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
     },
   },
   {
-    name: DEBOSS,
+    name: TOP_LABEL,
     places: ["header"],
     shape: "on or off",
     runs: false,
     look: false,
-    check: (value, fail) => void debossValue(value, fail),
+    check: (value, fail) => void topLabelValue(value, fail),
     example: {
-      text: `${DEBOSS}: off`,
-      expect: { deboss: false },
-      remove: { type: "deboss-default", on: true },
+      text: `${TOP_LABEL}: off`,
+      expect: { topLabel: false },
+      remove: { type: "top-label-default", on: true },
     },
   },
-  ...DEBOSS_KEYS.map((key): HeaderSetting => {
-    const { example } = DEBOSS_STYLE[key];
+  ...TOP_LABEL_KEYS.map((key): HeaderSetting => {
+    const { example } = TOP_LABEL_STYLE[key];
     return {
       name: key,
       places: ["header"],
@@ -1267,14 +1274,14 @@ export const HEADER_SETTINGS: readonly HeaderSetting[] = [
       runs: true,
       look: false,
       check: ({ text, start }, fail) => {
-        const problem = debossProblem(key, text);
+        const problem = topLabelProblem(key, text);
         if (problem) fail(problem, start);
         return undefined;
       },
       example: {
         text: `${key}: ${example}`,
-        expect: debossStyle((each) => (each === key ? example : undefined)) as Record<string, unknown>,
-        remove: { type: "deboss-default-style", key, value: "" },
+        expect: topLabelStyle((each) => (each === key ? example : undefined)) as Record<string, unknown>,
+        remove: { type: "top-label-default-style", key, value: "" },
       },
     };
   }),

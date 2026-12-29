@@ -95,9 +95,9 @@ _Avoid_: overlay, view
 The words shown for a **Node** or **Link**. A Node without one shows its id.
 _Avoid_: name, caption, title
 
-**Platform label**:
-A **Platform**'s **Label** name written flat on its top face, along the edge from the bottom corner to the right corner. It is shown beside the floating **Label**, not instead of it, and is written `deboss` in the **Source**. A Platform's own **Attribute** wins over the diagram's **Setting**.
-_Avoid_: deboss label, embossed label, watermark
+**Top label**:
+A **Platform**'s **Label** name written flat on its top face, along the edge from the bottom corner to the right corner. It is shown beside the floating **Label**, not instead of it, and is written `top-label` in the **Source** (once `deboss`, which is still read). A Platform's own **Attribute** wins over the diagram's **Setting**.
+_Avoid_: deboss, platform label, embossed label, watermark
 
 **Platform depth**:
 How thick a **Platform** is, from its top face down, in **Units**; at none it is flat. Unlike other sizes it need not be a whole number. A Platform's own **Attribute** wins over the diagram's **Setting**.

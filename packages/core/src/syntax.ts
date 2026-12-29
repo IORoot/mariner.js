@@ -23,12 +23,12 @@ export interface Header {
   readonly renderer?: Token;
   /** `stale-after: seconds`, checked. */
   readonly "stale-after"?: Token;
-  /** `deboss: on` or `off`, checked. */
-  readonly deboss?: Token;
-  /** A platform label's settings, checked. */
-  readonly "deboss-size"?: Token;
-  readonly "deboss-align"?: Token;
-  readonly "deboss-color"?: Token;
+  /** `top-label: on` or `off`, checked. */
+  readonly "top-label"?: Token;
+  /** A top label's settings, checked. */
+  readonly "top-label-size"?: Token;
+  readonly "top-label-align"?: Token;
+  readonly "top-label-color"?: Token;
   readonly "platform-depth"?: Token;
   readonly "platform-radius"?: Token;
   /** `camera: panX,panY,zoom,yaw`, checked. */

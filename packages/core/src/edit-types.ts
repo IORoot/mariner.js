@@ -1,4 +1,4 @@
-import type { DebossKey } from "./map.ts";
+import type { TopLabelKey } from "./map.ts";
 /** The shapes of an Edit and of a Change to the Source: types only, so that definitions and the engine can both name them. */
 import type { LayerRef } from "./view.ts";
 import type { LookKey, SharedLookKey } from "./look.ts";
@@ -57,10 +57,10 @@ export type PropertyEdit =
   /** Takes away all of a node's colours, and its opacity. */
   | { readonly type: "reset-style"; readonly id: string }
   | { readonly type: "flag"; readonly id: string; readonly flag: "collapsed" | "crisp"; readonly set: boolean }
-  /** A Platform's own say on its platform label; without `on` it follows the diagram's. */
-  | { readonly type: "deboss"; readonly id: string; readonly on?: boolean }
-  /** A Platform's own setting of its platform label; an empty value follows the diagram's. */
-  | { readonly type: "deboss-style"; readonly id: string; readonly key: DebossKey; readonly value: string };
+  /** A Platform's own say on its top label; without `on` it follows the diagram's. */
+  | { readonly type: "top-label"; readonly id: string; readonly on?: boolean }
+  /** A Platform's own setting of its top label; an empty value follows the diagram's. */
+  | { readonly type: "top-label-style"; readonly id: string; readonly key: TopLabelKey; readonly value: string };
 
 export type Edit = EditKind & {
   /** The Level and Layer it was made on, in a diagram with Levels: the first of each if absent. */
@@ -116,10 +116,10 @@ type EditKind =
     }
   /** A node goes with its contents and every link to any of them. `also` holds the ids of more Nodes and Links. */
   | ({ readonly type: "delete"; readonly also?: readonly string[] } & ElementRef)
-  /** The diagram's platform labels, all on or all off, written in its header. */
-  | { readonly type: "deboss-default"; readonly on: boolean }
-  /** A setting of every platform label, written in the header. An empty value removes it. */
-  | { readonly type: "deboss-default-style"; readonly key: DebossKey; readonly value: string }
+  /** The diagram's top labels, all on or all off, written in its header. */
+  | { readonly type: "top-label-default"; readonly on: boolean }
+  /** A setting of every top label, written in the header. An empty value removes it. */
+  | { readonly type: "top-label-default-style"; readonly key: TopLabelKey; readonly value: string }
   /** How every label looks, written in the header. An empty value removes a setting; without `key`, all go. */
   | { readonly type: "label-defaults"; readonly key?: SharedLookKey; readonly value: string }
   /** Takes each label's own look away, so that all look alike. Links stay. */

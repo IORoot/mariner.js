@@ -48,7 +48,7 @@ db --- 24,8 : "spare uplink"
 
 ## Header
 
-Optional, first: \`%%{ setting: value, ... }%%\`. Settings: \`renderer\`, \`camera: panX,panY,zoom,yaw\`, \`stale-after: seconds\`, \`deboss: off\` (no platform has its name written on its top face), \`deboss-size: n\` (the height of those letters in units, 2 if not said), \`deboss-align: left|center|right\` (right if not said), \`deboss-color: colour\`; a platform line may say any of these three for itself, \`platform-depth: n\` (how thick platforms are, 0 to 4 units; 0 is flat, 1 if not said), \`platform-radius: n\` (how round their corners are, 0 to 4 units), and any \`text-*\` attribute below, for every label.
+Optional, first: \`%%{ setting: value, ... }%%\`. Settings: \`renderer\`, \`camera: panX,panY,zoom,yaw\`, \`stale-after: seconds\`, \`top-label: off\` (no platform has its name written on its top face), \`top-label-size: n\` (the height of those letters in units, 2 if not said), \`top-label-align: left|center|right\` (right if not said), \`top-label-color: colour\`; a platform line may say any of these three for itself, \`platform-depth: n\` (how thick platforms are, 0 to 4 units; 0 is flat, 1 if not said), \`platform-radius: n\` (how round their corners are, 0 to 4 units), and any \`text-*\` attribute below, for every label.
 
 ## Nodes
 
@@ -63,7 +63,7 @@ Nodes are placed automatically. Only say where one goes when it matters.
 - \`size: <width>x<depth>\`: a platform's footprint, or the box of a \`text\`
 - \`also-in: id id\`: other platforms an object also stands on
 - \`collapsed\`: a platform shown closed
-- \`deboss: on\` or \`off\`: whether a platform's name is written on its top face, over what the header says; on by default
+- \`top-label: on\` or \`off\`: whether a platform's name is written on its top face, over what the header says; on by default
 - \`platform-depth: n\`, \`platform-radius: n\`: this platform's own thickness and corner radius, over what the header says; platforms nested in it don't take them
 - \`color: <name or #hex>\`: the first colour role; \`color.<role>: ...\`: another
 - \`opacity: 0 to 1\`

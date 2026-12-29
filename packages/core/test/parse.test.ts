@@ -719,7 +719,7 @@ test.each([
   ["a statement between Levels", 'level "A" {\n}\n  server a', 3, 3, "Only comments may come between levels"],
   [
     "a Header after the first Level",
-    'level "A" {\n}\n%%{ deboss: off }%%',
+    'level "A" {\n}\n%%{ top-label: off }%%',
     3,
     1,
     "The header must come before any statement",

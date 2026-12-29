@@ -53,7 +53,7 @@ export interface MapHeader extends TopLabelStyle {
   readonly look?: LabelLook;
   /** `stale-after`: seconds after which a live value is stale. Absent is the default. */
   readonly staleAfter?: number;
-  /** `top-label: off` takes every Platform's top label away, unless it says otherwise itself. */
+  /** `top-label: off` takes every Platform's and flat shape's top label away, unless it says otherwise itself. */
   readonly topLabel?: boolean;
   /** The saved view. */
   readonly camera?: Camera;
@@ -78,7 +78,7 @@ export interface TopLabelStyle {
 export type TopLabelKey =
   "top-label-size" | "top-label-align" | "top-label-color" | "platform-depth" | "platform-radius";
 
-/** Whether a Platform has a top label: its own say, else the Header's, else it has one. */
+/** Whether a Platform or a flat shape has a top label: its own say, else the Header's, else it has one. */
 export const topLabelOn = (header: MapHeader | undefined, node?: MapNode): boolean =>
   node?.topLabel ?? header?.topLabel ?? true;
 

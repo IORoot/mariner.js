@@ -39,8 +39,34 @@ export interface IconSlot {
   readonly inset?: number;
 }
 
+/** A piece of a flat shape: an outline, `[x, y]` corners in Units from the back left, standing between two heights. */
+export interface FlatPart {
+  /** The Colour role it is painted in. */
+  readonly role: string;
+  readonly outline: readonly (readonly [number, number])[];
+  readonly hole?: readonly (readonly [number, number])[];
+  readonly from: number;
+  readonly to: number;
+}
+
+/** An outline lying on the ground and extruded upwards, at one size. */
+export interface FlatShape {
+  readonly parts: readonly FlatPart[];
+  /** The box its Label is written in, and how high up. Absent if it has no room for one. */
+  readonly words?: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly depth: number;
+    readonly height: number;
+  };
+}
+
 export interface EntityType {
-  /** The product it stands for, as people write it, e.g. "Azure Virtual Network". Absent for a generic thing. */
+  /**
+   * The product it stands for, as people write it, e.g. "Azure Virtual Network", or what a flowchart means by a
+   * flat shape. Absent for a generic thing.
+   */
   readonly name?: string;
   /** Footprint (`width` along x, `depth` along y) and `height`, in units. */
   readonly size: Size;
@@ -58,6 +84,11 @@ export interface EntityType {
    * has. It is as wide and deep as its box, and its words stay the same size in any box.
    */
   readonly words?: string;
+  /**
+   * A flat shape, made for the size it has rather than stretched to it. Every Renderer draws it from this, with its
+   * Label on top, so it needs no skin. Its height is the same at any size.
+   */
+  readonly flat?: (size: { readonly width: number; readonly depth: number }) => FlatShape;
   /** Default: true. Set to false so the Top view's Flip leaves objects of this type as they are. */
   readonly flips?: boolean;
   /** Names of the colours skins and themes deal in; the first is the primary one. */

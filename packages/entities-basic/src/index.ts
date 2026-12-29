@@ -34,6 +34,7 @@ import {
   router,
   user,
 } from "./network.ts";
+import { flatShapes } from "./flat.ts";
 import { primitives } from "./primitives.ts";
 
 /** Words on the ground. Every Renderer has them from renderer-three-base, so there is no skin. */
@@ -94,9 +95,12 @@ const entities = Object.entries({
 
 export { platform } from "./containers.ts";
 export { type Key, round, type Skin, type Span, voxels } from "./voxels.ts";
+export { along, type Outline } from "./outline.ts";
 export { primitiveNames } from "./primitives.ts";
 
+export const flatShapeNames: readonly string[] = Object.keys(flatShapes);
+
 export const basicEntities: EntityPack = {
-  types: { text, ...Object.fromEntries(entities.map(([name, { type }]) => [name, type])) },
+  types: { text, ...flatShapes, ...Object.fromEntries(entities.map(([name, { type }]) => [name, type])) },
   skins: { "iso-pixel": Object.fromEntries(entities.map(([name, { skin }]) => [name, skin])) },
 };

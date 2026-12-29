@@ -66,7 +66,7 @@ import { thicken } from "./thicken.ts";
 import { createWords, WORDS_LAYER } from "./words.ts";
 import { createTooltip, tooltipLines } from "./tooltip.ts";
 
-export { primitive } from "./primitives.ts";
+export { flatParts, primitive } from "./primitives.ts";
 export { pictureSize, type Size } from "./export.ts";
 export { richText } from "./rich-text.ts";
 export {

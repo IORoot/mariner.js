@@ -1,6 +1,6 @@
 /**
  * The side panel for the selected node's id, label, colours, icons, collapsed
- * state and a Platform's Top label checkbox, or the selected connection's collapsible sections: label, line, arrow heads and
+ * state, a Platform's Top label checkbox and a flat shape's Label on shape, or the selected connection's collapsible sections: label, line, arrow heads and
  * traffic. It only asks for edits: what it shows comes from the Map, so a field
  * changes for good once the edited text has been parsed.
  */
@@ -582,10 +582,11 @@ export const createPropertiesPanel = (element: HTMLElement, request: (edit: Edit
           (set) => ({ type: "flag", id, flag: "crisp", set }),
         ),
       );
-    if (container || type?.platform) {
+    const onShape = !container && Boolean(type?.flat?.(node!.size).words);
+    if (container || type?.platform || onShape) {
       // Nothing is written for what the diagram says already.
       settings.push(
-        checkbox("Top label", "top-label", node!.topLabel ?? topLabelled, (on) => ({
+        checkbox(onShape ? "Label on shape" : "Top label", "top-label", node!.topLabel ?? topLabelled, (on) => ({
           type: "top-label",
           id,
           ...(on !== topLabelled && { on }),

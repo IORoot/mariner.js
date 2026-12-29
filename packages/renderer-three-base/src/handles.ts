@@ -15,7 +15,7 @@ import {
 } from "@mariner/core";
 import { BufferGeometry, type Camera, Line, LineBasicMaterial, type Object3D, Vector3 } from "three";
 import type { Size } from "./export.ts";
-import { isPlatform, isWords } from "./overlaps.ts";
+import { isFlatShape, isPlatform, isWords } from "./overlaps.ts";
 
 /** Per side: the axis it moves along, which way is outwards, and the middle of its edge as a share of the footprint. */
 const SIDES: Record<NodeSide, { readonly x: number; readonly y: number; readonly at: readonly [number, number] }> = {
@@ -227,7 +227,8 @@ export const createHandles = ({ document, camera, size, scene, redraw, resize, t
       map = next;
       node = map?.nodes.find((n) => n.id === id);
       // A collapsed container is a block with no platform to size.
-      sided = !!node && node.childCount === undefined && (isPlatform(map!, node) || isWords(map!, node));
+      sided =
+        !!node && node.childCount === undefined && [isPlatform, isWords, isFlatShape].some((is) => is(map!, node!));
       preview = undefined;
     },
     dispose() {

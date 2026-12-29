@@ -56,7 +56,8 @@ test("an Object's metrics go under its label, as written rather than as Markdown
     links: [],
   };
 
-  overlay.update(map, new Object3D(), { palette: {}, text: "#000", textBackground: "#fff" } as unknown as Theme);
+  const theme = { palette: {}, text: "#000", textBackground: "#fff" } as unknown as Theme;
+  overlay.update(map, new Object3D(), theme);
 
   expect(overlay.element.querySelectorAll('[data-mariner="label"]')).toHaveLength(1);
   const label = overlay.element.querySelector('[data-mariner="label"]')!;
@@ -64,6 +65,30 @@ test("an Object's metrics go under its label, as written rather than as Markdown
   const under = label.querySelector('[data-mariner="values"]')!.textContent!;
   for (const part of ["cpu", "95 %", "ver", "**2**_1_ <b>x</b>"]) expect(under).toContain(part);
   expect(label.textContent).toBe(`Web server${under}`);
+
+  // A flat shape has its words on it, so only its values float, unless its top label is off or it has no room for one.
+  const words = { x: 0, y: 0, width: 1, depth: 1, height: 1 };
+  const size = { width: 1, depth: 1, height: 1 };
+  registerEntities({
+    types: {
+      sheet: { size, colourRoles: [], flat: () => ({ parts: [], words }) },
+      dot: { size, colourRoles: [], flat: () => ({ parts: [] }) },
+    },
+  });
+  const sheet = { ...node, type: "sheet", label: "**Sheet**" };
+  const nodes = [
+    { ...sheet, id: "a" },
+    { ...sheet, id: "b", topLabel: false },
+    { ...sheet, id: "c", live: { cpu: { value: 7 } } },
+    { ...sheet, id: "d", type: "dot" },
+  ];
+  overlay.update({ ...map, nodes }, new Object3D(), theme);
+  const floating = [...overlay.element.querySelectorAll('[data-mariner="label"]')].map((one) => one.textContent!);
+  expect(floating.map((text) => [text.includes("Sheet"), text.includes("7")])).toEqual([
+    [true, false],
+    [false, true],
+    [true, false],
+  ]);
   overlay.dispose();
   vi.unstubAllGlobals();
 });

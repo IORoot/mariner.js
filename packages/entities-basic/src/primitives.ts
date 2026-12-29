@@ -44,4 +44,5 @@ export const primitives = {
   wedge: shape(8, 6, 5, (x, _, z) => (x + 1) / 2 <= taper(z), { flips: false }),
 };
 
+/** The solids. The Library lists `flatShapes` before them. */
 export const primitiveNames: readonly string[] = Object.keys(primitives);

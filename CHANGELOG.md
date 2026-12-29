@@ -9,7 +9,8 @@
 - `docker compose up` runs the playground on `localhost:8800`, with MCP and live data.
 - Labels can be callouts: a rounded box with a dotted line up to its object, set with `text-style: callout` or in the Settings panel's Labels section, with a line as long as you like.
 - The label of a selected or hovered object comes to the front.
-- Paste a Mermaid flowchart into the playground's Import to get it as a Mariner diagram.
+- Paste a Mermaid flowchart into the playground's Import to get it as a Mariner diagram, each node in its own shape.
+- 52 flat shapes in the Library's Shapes, one for each of Mermaid's flowchart shapes: `flat-diamond`, `flat-document` and the rest. Their words are written on top, and each side can be dragged. Untick "Label on shape" in the Properties panel for a floating label.
 
 ### Changes
 

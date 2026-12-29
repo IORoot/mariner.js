@@ -2,7 +2,7 @@
  * Where two platforms partly overlap, the shared area in a blend of their
  * colours, with its grid and edge. It also hides the two slabs fighting there.
  */
-import { getEntityType, isWordsType, type MarinerMap, type MapNode } from "@mariner/core";
+import { getEntityType, isWordsType, type MarinerMap, type MapNode, topLabelOn } from "@mariner/core";
 import {
   BoxGeometry,
   BufferGeometry,
@@ -24,6 +24,16 @@ export const isPlatform = (map: MarinerMap, node: MapNode): boolean =>
 /** Whether a Node is flat text, drawn by `words.ts`. One that something has been put in is a Platform like any other. */
 export const isWords = (map: MarinerMap, node: MapNode): boolean =>
   isWordsType(getEntityType(node.type)) && node.childCount === undefined && !isPlatform(map, node);
+
+/** Whether a Node is a flat shape, which is drawn at its size rather than stretched to it. */
+export const isFlatShape = (map: MarinerMap, node: MapNode): boolean =>
+  Boolean(getEntityType(node.type)?.flat) && node.childCount === undefined && !isPlatform(map, node);
+
+/** Whether a Node is a flat shape with its Label written on it, by `words.ts`, instead of floating over it. */
+export const isWrittenOn = (map: MarinerMap, node: MapNode): boolean =>
+  isFlatShape(map, node) &&
+  topLabelOn(map.header, node) &&
+  getEntityType(node.type)!.flat!(node.size).words !== undefined;
 
 export const platformOverlaps = (
   map: MarinerMap,

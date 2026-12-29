@@ -14,8 +14,8 @@ export interface Item extends Rect {
   /** Quarter turns clockwise, ancestors' included. */
   readonly turns: number;
   readonly platform: boolean;
-  /** Flat text: an object, but each of its sides moves alone. */
-  readonly words?: boolean;
+  /** Flat text or a flat shape: an object, but each of its sides moves alone. */
+  readonly flat?: boolean;
   /** Closed: nothing can be dropped into it. */
   readonly closed: boolean;
   /** An object's footprint as its type has it, before it is turned. */
@@ -35,7 +35,7 @@ export const itemsOf = ({ nodes }: MarinerMap): Item[] => {
     depth: node.size.depth,
     turns: turnsOf(node),
     platform: parents.has(node.id) || Boolean(getEntityType(node.type)?.platform),
-    words: isWordsType(getEntityType(node.type)),
+    flat: isWordsType(getEntityType(node.type)) || Boolean(getEntityType(node.type)?.flat),
     closed: Boolean(node.collapsed),
   }));
 };

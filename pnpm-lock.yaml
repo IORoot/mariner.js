@@ -195,6 +195,9 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
     devDependencies:
+      '@mariner/entities-basic':
+        specifier: workspace:*
+        version: link:../entities-basic
       '@mariner/renderer-iso-lowpoly':
         specifier: workspace:*
         version: link:../renderer-iso-lowpoly

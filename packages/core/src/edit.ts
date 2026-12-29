@@ -549,7 +549,7 @@ const move = (source: string, map: MarinerMap, { id, dx, dy, also = [] }: NodeMo
 
 const resize = (source: string, map: MarinerMap, { id, side, by }: NodeResize): string => {
   const items = itemsOf(map);
-  if (!items.some((item) => item.id === id && (item.platform || item.words))) return source;
+  if (!items.some((item) => item.id === id && (item.platform || item.flat))) return source;
   const next = resized(items, id, side, by);
   const same = next.every((item, i) => item.width === items[i]!.width && item.depth === items[i]!.depth);
   return same ? source : write(source, settle(next));
